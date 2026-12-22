@@ -214,7 +214,7 @@ The frame (`dragframe.ts`), the Drag widgets (`dragwidgets.ts`), the six layouts
 result screens (`dragresult.ts`), the one publisher and the commands (`dragscreen.ts`) and the phone pages (`dragphone.ts`) are in. Open:
 
 - **A racer's dial-in has no login.** Any phone on the network can send one for any racer until the pair is called (only when the event takes
-  dial-ins; at most 12 a minute from one address; the race director sees every change in the log). A PIN per racer would close it.
+  dial-ins; at most 12 a minute from one address; the race director sees every change in the log). The user chose no PIN (2026-12-22).
 - **Slip on a phone:** a phone browser can show a slip but not save its picture or print it (that needs the app).
 - **Phones do not say** how many minutes until your pair, and give no dial-in advice. No honest figure is there for it yet.
 - **Swap lanes** is not a Race Director command: the session has no method for it.

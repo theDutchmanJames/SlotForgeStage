@@ -62,7 +62,8 @@ const EventPagesLib = (function (root: any) {
   const kindName = (ev: Event) => G.PHASE[String(ev.kind)] || 'Event';
   const stepsOf = (ev: Event): { kind: string; name: string; status: string }[] => listOf(ev.program);
   const has = (ev: Event, k: string) => stepsOf(ev).some(s => s.kind === k);
-  const profileOf = (d: Data, ev: Event) => D.profileOf(G.byId(d.profiles, ev.profileId) as unknown as Record<string, unknown> | null);
+  const profileOf = (d: Data, ev: Event) =>
+    D.profileOf((ev.profile || G.byId(d.profiles, ev.profileId)) as unknown as Record<string, unknown> | null); // (raced: the rules of that day)
   const stripOf = (d: Data, ev: Event) => D.stripOf(G.byId(d.strips, ev.stripId) as unknown as Record<string, unknown> | null);
   const runsOf = (ev: Event) => F.runs(ev.passes as Pass[]);
   const roundsOf = (ev: Event) => (ev.ladder ? Number(ev.ladder.rounds) || 0 : 0);

@@ -181,7 +181,7 @@ const DragEventsLib = (function (root: any) {
     pairs: LadderPair[];
     entrants: Record<string, LadderEntrant>;
     prefs: Record<string, Drag.Lane>;
-    dials: Record<string, Record<string, number>>;
+    dials: Record<string, Record<string, number | null>>;
     laneChoice: Drag.Profile['laneChoice'];
     byeRun: Drag.Profile['byeRun'];
     passBye: Drag.Profile['passBye'];
@@ -342,16 +342,15 @@ const DragEventsLib = (function (root: any) {
   // the dial-in of an entrant for a round: the last one set at or before it (null: none)
   function dialFor(L: Ladder, entryId: string, round: number): number | null {
     for (let r = round; r >= 1; r--) {
-      const v = L.dials[r] && L.dials[r][entryId];
-      if (ok(v)) return v;
+      const d = L.dials[r];
+      if (d && Object.hasOwn(d, entryId)) return ok(d[entryId]) ? d[entryId] : null; // (null: taken away for this round)
     }
     return null;
   }
   const setDial = (L: Ladder, entryId: string, round: number, us: number | null): Ladder => {
     const n = clone(L);
     n.dials[round] = n.dials[round] || {};
-    if (ok(us) && us > 0) n.dials[round][entryId] = Math.round(us);
-    else delete n.dials[round][entryId];
+    n.dials[round][entryId] = ok(us) && us > 0 ? Math.round(us) : null;
     return n;
   };
   const setPreference = (L: Ladder, entryId: string, lane: Drag.Lane): Ladder => {

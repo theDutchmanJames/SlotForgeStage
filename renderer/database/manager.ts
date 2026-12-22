@@ -525,7 +525,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const extra =
       s.linked === false
         ? ''
-        : `\n\nThis also deletes ${laps} saved ${laps === 1 ? 'pass' : 'passes'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past events' : ''}.`;
+        : `\n\nThis also deletes ${laps} saved ${laps === 1 ? 'pass' : 'passes'} and the records they hold${e === 'tracks' ? ', and the events that were raced there' : ''}.${e === 'drivers' || e === 'slotcars' ? ' The ladders and results of past events keep the name.' : ''}`;
     const retire = e === 'drivers' ? '\n\nTo keep their results, choose Retire instead.' : '';
     if (
       !(await Dialog.confirm(`Delete ${name}?${extra}${usedText(list)}${retire}\n\nThis can't be undone.`, { ok: 'Delete', danger: true }))
@@ -721,7 +721,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       const extra =
         s.linked === false
           ? ''
-          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'pass' : 'passes'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past events' : ''}.`;
+          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'pass' : 'passes'} and the records they hold${e === 'tracks' ? ', and the events that were raced there' : ''}.${e === 'drivers' || e === 'slotcars' ? ' The ladders and results of past events keep the name.' : ''}`;
       if (
         !(await Dialog.confirm(`Delete "${titleOf(e, it)}"?${extra}${usedText([it])}\n\nThis can't be undone.`, {
           ok: 'Delete',

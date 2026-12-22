@@ -26,7 +26,7 @@ const DragSystemsLib = (function (root: any) {
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))
       .map(e => {
         const ev = EventPages.eventOf(d, e.id) || e,
-          profile = D.profileOf(G.byId(d.profiles, e.profileId) as Rec | null),
+          profile = D.profileOf((e.profile || G.byId(d.profiles, e.profileId)) as Rec | null),
           records = EventPages.recordsOf(d, ev as never).map((r: { entryId: string }) => r.entryId),
           mine = s.classId ? { ...ev, entries: listOf(ev.entries).filter((x: Rec) => x.classId === s.classId) } : ev,
           champ = ev.ladder ? E.champion(ev.ladder) : null,

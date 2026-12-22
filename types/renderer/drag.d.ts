@@ -17,7 +17,7 @@ declare namespace Drag {
   type Foul = 'deslot' | 'redLight' | 'breakout';
   /** what a lane can have against it in a run: the profile's fouls, plus a disqualification and not running at all */
   type LaneFoul = Foul | 'dq' | 'noShow' | 'noStart';
-  type Reason = 'faster' | 'holeshot' | 'redLight' | 'breakout' | 'deslot' | 'noShow' | 'bye' | 'dq' | 'rerun';
+  type Reason = 'faster' | 'holeshot' | 'redLight' | 'breakout' | 'deslot' | 'noShow' | 'bye' | 'dq' | 'director' | 'rerun';
 
   /** series points (event.ts seriesPoints) */
   interface Points {

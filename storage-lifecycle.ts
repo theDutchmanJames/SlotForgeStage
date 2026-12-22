@@ -3,8 +3,12 @@
 const { randomUUID } = require('node:crypto');
 const copy = <T>(value: T) => structuredClone(value);
 const plain = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+// a race that can be brought back: a drag race (its session is in race.drag.state, renderer/race.ts checkpoint)
 const validResume = (value: unknown) =>
-  plain(value) && value.v === 1 && plain(value.race) && (plain(value.eng) || (plain(value.heat) && plain(value.heat.state)));
+  plain(value) &&
+  value.v === 1 &&
+  plain(value.race) &&
+  ((plain(value.race.drag) && plain(value.race.drag.state)) || plain(value.eng) || (plain(value.heat) && plain(value.heat.state)));
 function settingsPatch(value: unknown) {
   if (!plain(value) || !Object.keys(value).every(k => !['__proto__', 'constructor', 'prototype'].includes(k)))
     throw Error('Invalid settings patch.');

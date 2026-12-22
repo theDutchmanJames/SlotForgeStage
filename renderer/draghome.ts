@@ -55,6 +55,8 @@ const DragHomeLib = (function (root: any) {
     const opts = D.setupOpts(o.setup),
       kind = opts.kind;
     if (!o.strip) bad.push({ text: 'The race setup has no strip', go: 'setup' });
+    else if (D.laneIds(o.strip).length < 2 && opts.programSteps.some(s => ['ladder', 'bracket', 'index', 'koth', 'match'].includes(s)))
+      bad.push({ text: 'This kind of race needs a strip with two lanes', go: 'setup' });
     const full = o.rows.filter(r => r.driverId && r.carId),
       name = (r: Row) => G.racerName(o.d, r.driverId),
       lane = (i: number) => (i < 2 && o.rows.length <= 2 ? (i ? 'The right lane' : 'The left lane') : `Entrant ${i + 1}`);

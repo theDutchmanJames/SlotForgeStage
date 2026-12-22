@@ -1330,6 +1330,14 @@ function registerResumeAndLiveHandlers() {
         // (follow-up audit) the database could not tell: the drivers, cars and track keep their ids, so on this computer the race links to them again
         keep: Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, Object.fromEntries([...v].map(id => [id, id]))]))
       };
+    // (SlotForge Stage) the event goes along as a record of its own, as a save would have kept it
+    const event = require('./drag-passes').eventRecord(
+      s,
+      s.id,
+      (bundle.items.dragevents || []).find((x: SF.RecordBase) => x.id === s.eventId)
+    );
+    if (event) bundle.items.dragevents = [event];
+    delete s.event;
     bundle.items.sessions = [s];
     bundle.items.laps = list.filter((l: unknown) => l && typeof l === 'object');
     const c = transfer.check(bundle);

@@ -1020,10 +1020,9 @@ class Database {
     return path.join(path.dirname(this.file), 'race-resume.json');
   }
   getResume() {
-    // (a heat race that waits between two races has no engine, only the state of its heats: 1.24.0)
     try {
       const x = JSON.parse(fs.readFileSync(this.resumeFile(), 'utf8'));
-      return x && x.v === 1 && x.race && (x.eng || (x.heat && x.heat.state)) ? x : null;
+      return require('./storage-lifecycle').validResume(x) ? x : null;
     } catch {
       return null;
     }

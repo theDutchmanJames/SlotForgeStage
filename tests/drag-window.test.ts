@@ -474,3 +474,41 @@ test('TrackMate: its lane sensors are the finish beams, the ET runs from the gre
   assert.equal(v.winner, 'L');
   close(p);
 });
+
+test('what the window sends as its recovery is taken by the real storage, and a refusal is shown', async () => {
+  const { validResume } = require('../storage-lifecycle.js');
+  const p = page();
+  await open(p);
+  runPair(p);
+  p.live().act('accept');
+  await wait(20);
+  const sent = p.names('saveResume');
+  assert.ok(sent.length);
+  sent.forEach(x => assert.equal(validResume(x[1]), true));
+  const last = sent[sent.length - 1][1];
+  assert.equal(last.trackName, 'Clubhouse Strip');
+  assert.ok(last.name && last.race.storageRunId);
+  close(p);
+  const no = page({ api: { saveResume: async () => false } });
+  await open(no);
+  runPair(no);
+  no.live().act('accept');
+  await wait(20);
+  assert.equal(no.live().cpFail, true);
+  close(no);
+});
+
+test('a result that is not accepted yet is not thrown away by C, N, saving or leaving', async () => {
+  const p = page();
+  await open(p, race({ setup: { ...race().setup, bestOf: 5 } }));
+  runPair(p);
+  const L = p.live();
+  for (const a of ['call', 'next', 'save', 'home', 'endstep']) {
+    L.act(a);
+    assert.ok(L.ses.judge(), a);
+    assert.match(L.msg, /not accepted yet/, a);
+  }
+  L.act('accept');
+  assert.equal(L.ses.state.passes.length, 2);
+  close(p);
+});

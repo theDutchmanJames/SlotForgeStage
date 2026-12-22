@@ -309,7 +309,7 @@ const DragSessionLib = (function (root: any) {
       const p = clone(baseProfile);
       if (stepId === 'bracket') p.handicap = 'dial';
       else if (stepId === 'index') p.handicap = 'index';
-      else if (stepId === 'qualifying' || stepId === 'proxy') {
+      else if (stepId === 'qualifying' || stepId === 'proxy' || stepId === 'testTune') {
         p.handicap = 'none';
         p.breakout = false; // (nobody races against a dial-in here: a quick pass is a good pass)
       }
@@ -530,16 +530,8 @@ const DragSessionLib = (function (root: any) {
     // the director's changes on the judge's verdict: a foul per lane (null: none) and/or the winner (or a rerun)
     function apply(v: Drag.Verdict, c: Change | null): Drag.Verdict {
       if (!c) return v;
-      const n: Drag.Verdict = clone(v);
+      let n: Drag.Verdict = clone(v);
       const lanes = LANES.filter(l => n.perLane[l]);
-      let touched = false;
-      if (c.fouls)
-        for (const l of lanes) {
-          if (!(l in c.fouls)) continue;
-          const f = c.fouls[l];
-          n.perLane[l]!.fouls = f ? [f] : [];
-          touched = true;
-        }
       if (c.rerun) {
         n.winner = n.loser = null;
         n.reason = 'rerun';
@@ -548,53 +540,23 @@ const DragSessionLib = (function (root: any) {
         n.notes = [...n.notes, 'Rerun (race director).'];
         return n;
       }
-      const p = run ? run.profile : baseProfile;
-      if (c.winner !== undefined) {
+      const changed = lanes.filter(l => c.fouls && l in c.fouls);
+      if (changed.length && run) {
+        // the judge decides again, from the fouls as they are now (first or worse, both the same foul, a bye), else from the times
+        for (const l of changed) n.perLane[l]!.fouls = c.fouls![l] ? [c.fouls![l]!] : [];
+        n = J.decide({ ...run.result(), aborted: false }, n.perLane, run.profile, { strip });
+        n.notes = [...n.notes, 'Foul changed by the race director.'];
+      }
+      if (c.winner !== undefined && (c.winner !== n.winner || n.rerun)) {
         n.winner = c.winner;
         n.loser = c.winner && lanes.length === 2 ? other(c.winner) : null;
         n.rerun = false;
-        const lf = c.winner && n.loser ? n.perLane[n.loser]!.fouls[0] : undefined;
-        n.reason = !c.winner ? 'noShow' : lanes.length === 1 ? 'bye' : lf ? (lf === 'noStart' ? 'noShow' : lf) : winReason(n, c.winner);
+        n.mov = null; // (not won on the track, so not by a distance)
+        const lf = n.loser ? n.perLane[n.loser]!.fouls[0] : undefined;
+        n.reason = !c.winner ? 'noShow' : lanes.length === 1 ? 'bye' : !lf ? 'director' : lf === 'noStart' ? 'noShow' : lf;
         n.notes = [...n.notes, 'Winner set by the race director.'];
-        return n;
-      }
-      if (touched && lanes.length === 2) {
-        // the winner again from the fouls as they are now (first or worse), else from the times
-        const list: string[] = ['dq', 'noShow', 'noStart', ...p.order];
-        const rank = (f: Drag.LaneFoul | undefined) => (!f ? Infinity : list.indexOf(f) < 0 ? 99 : list.indexOf(f));
-        const rl = rank(n.perLane.L!.fouls[0]),
-          rr = rank(n.perLane.R!.fouls[0]);
-        n.rerun = false;
-        if (rl !== rr) {
-          const loser: Drag.Lane = rl < rr ? 'L' : 'R';
-          const f = n.perLane[loser]!.fouls[0]!;
-          n.winner = other(loser);
-          n.loser = loser;
-          n.reason = f === 'noStart' ? 'noShow' : f;
-        } else if (rl === Infinity) {
-          const w = timesWinner(n, p);
-          n.winner = w;
-          n.loser = w ? other(w) : null;
-          n.reason = w ? winReason(n, w) : 'rerun';
-          n.rerun = !w;
-        }
-        n.notes = [...n.notes, 'Foul changed by the race director.'];
       }
       return n;
-    }
-    function timesWinner(n: Drag.Verdict, p: Drag.Profile): Drag.Lane | null {
-      const a = n.perLane.L!,
-        b = n.perLane.R!;
-      if (p.winBy === 'firstToFinish' && ok(a.finishAt) && ok(b.finishAt) && a.finishAt !== b.finishAt)
-        return a.finishAt < b.finishAt ? 'L' : 'R';
-      if (ok(a.et) && ok(b.et) && a.et !== b.et) return a.et < b.et ? 'L' : 'R';
-      if (ok(a.et) !== ok(b.et)) return ok(a.et) ? 'L' : 'R';
-      return null;
-    }
-    function winReason(n: Drag.Verdict, w: Drag.Lane): Drag.Reason {
-      const me = n.perLane[w],
-        op = n.perLane[other(w)];
-      return me && op && ok(me.et) && ok(op.et) && me.et > op.et ? 'holeshot' : 'faster';
     }
     // the director changes a foul or the winner, or asks for a rerun (null: every change is taken back)
     function setChange(c: Change | null) {
@@ -823,7 +785,8 @@ const DragSessionLib = (function (root: any) {
         deslot: "the other's deslot",
         noShow: 'a no-show',
         bye: 'a bye run',
-        dq: 'a disqualification'
+        dq: 'a disqualification',
+        director: "the race director's decision"
       };
       if (!w) return v.reason === 'rerun' ? 'rerun.' : 'no winner.';
       return `${w} wins (${why[v.reason] || v.reason}${v.mov && v.reason !== 'bye' ? ', by ' + (v.mov.us / 1e6).toFixed(4) : ''}).`;
@@ -863,11 +826,31 @@ const DragSessionLib = (function (root: any) {
       return true;
     }
     function undo(t: number) {
-      if (busy() || !undoStack.length) return false;
+      if (busy()) return false;
+      if (waits()) {
+        // (a result that is not accepted yet goes first; the run before it stays)
+        const label = runPlan ? runPlan.label : 'Run';
+        clearRun();
+        log(t, `${label}: the result was dropped before it was accepted.`);
+        return true;
+      }
+      if (!undoStack.length) return false;
+      const was = st;
       st = undoStack.pop()!;
       forget();
-      log(t, 'Undo: the last accepted run was taken back.');
+      keepDials(was);
+      log(t, 'Undo: the last accepted run was taken back. The dial-ins stay as they are now.');
       return true;
+    }
+    const waits = () => !!run && run.state === 'judged' && !!judge();
+    // an undo takes back a run, not the dial-ins that were typed since
+    function keepDials(was: typeof st) {
+      for (const e of was.entrants) {
+        const mine = entry(e.id);
+        if (mine) mine.dialUs = e.dialUs;
+      }
+      if (st.ladder && was.ladder) st.ladder.dials = clone(was.ladder.dials);
+      refreshCurrent();
     }
     // the director ends the step now (test & tune, or a step cut short)
     function endStep(t: number) {
@@ -904,14 +887,23 @@ const DragSessionLib = (function (root: any) {
       if (st.ladder) st.ladder = E.setPreference(st.ladder, entryId, lane);
       refreshCurrent();
     }
-    function setConditions(c: Partial<Conditions>) {
-      const n = (v: unknown) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+    // false: a figure that is not a number was left as it was (a decimal comma is fine)
+    function setConditions(c: { [K in keyof Conditions]?: Conditions[K] | string }) {
+      let good = true;
+      const n = (v: unknown, old: number | null) => {
+        const s = typeof v === 'string' ? v.trim().replace(',', '.') : v;
+        if (s === '' || s === null || s === undefined) return null;
+        if (Number.isFinite(Number(s))) return Number(s);
+        good = false;
+        return old;
+      };
       st.conditions = {
-        trackC: 'trackC' in c ? n(c.trackC) : st.conditions.trackC,
-        airC: 'airC' in c ? n(c.airC) : st.conditions.airC,
-        humidity: 'humidity' in c ? n(c.humidity) : st.conditions.humidity,
+        trackC: 'trackC' in c ? n(c.trackC, st.conditions.trackC) : st.conditions.trackC,
+        airC: 'airC' in c ? n(c.airC, st.conditions.airC) : st.conditions.airC,
+        humidity: 'humidity' in c ? n(c.humidity, st.conditions.humidity) : st.conditions.humidity,
         prep: 'prep' in c ? String(c.prep || '').slice(0, 120) : st.conditions.prep
       };
+      return good;
     }
 
     // ---- what the screens and the save read ----
@@ -976,6 +968,7 @@ const DragSessionLib = (function (root: any) {
         kind: st.kind,
         stripId: o.stripId || strip.id,
         profileId: o.profileId || baseProfile.id,
+        profile: clone(baseProfile), // (the rules it was raced with: its points stay when the profile is changed later)
         program: st.steps.map((s, i) => ({
           kind: s,
           name: STEP_NAMES[s],
@@ -1074,7 +1067,7 @@ const DragSessionLib = (function (root: any) {
       abort,
       clearRun,
       undo,
-      canUndo: () => undoStack.length > 0,
+      canUndo: () => undoStack.length > 0 || waits(),
       endStep,
       choose,
       setDial,

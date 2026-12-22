@@ -3,8 +3,8 @@
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'championships'],
-    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems'],
+    tracks: ['sessions', 'championships', 'dragevents'],
+    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems', 'dragevents'],
     slotcars: ['sessions'],
     laps: ['sessions'],
     teams: ['championships'],
@@ -38,6 +38,9 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     );
     removeLapsWhere((l: SF.Lap) => l.trackId === id || removedSessions.has(l.sessionId));
     d.sessions = d.sessions.filter((s: SF.Session) => s.trackId !== id);
+    // (its events go with their passes; one that is only planned stays and asks for another strip)
+    d.dragevents = d.dragevents.filter((e: SF.RecordBase) => e.stripId !== id || e.status === 'planned');
+    d.dragevents = d.dragevents.map((e: SF.RecordBase) => (e.stripId === id ? { ...e, stripId: '' } : e));
     d.racesetups.forEach((r: SF.RaceSetup) => {
       if (r.track === id) r.track = '';
     });
@@ -125,6 +128,27 @@ function merge(
       Object.assign(s, copy);
     }
   }
+  // the events: entries and results, with the name (copies, as above)
+  d.dragevents = (d.dragevents || []).map((e: SF.RecordBase) => {
+    if (!linked('dragevents', e).length) return e;
+    const walk = (v: any, k = ''): any => {
+      // any: a part of a stored event
+      if (Array.isArray(v)) return v.map(x => walk(x, k));
+      if (!v || typeof v !== 'object') return v;
+      const o = Object.fromEntries(Object.entries(v).map(([key, x]) => [key, walk(x, key)]));
+      if (v.driverId === fromId) {
+        o.driverId = intoId;
+        if (name !== undefined)
+          for (const n of k === 'entries' ? ['name', 'driverName'] : ['driverName']) if (Object.hasOwn(o, n)) o[n] = name;
+      }
+      if (v.ownerId === fromId) {
+        o.ownerId = intoId;
+        if (name !== undefined && Object.hasOwn(o, 'ownerName')) o.ownerName = name;
+      }
+      return o;
+    };
+    return walk(e);
+  });
   (d.teams || []).forEach((t: SF.Team) => {
     if (!Array.isArray(t.drivers) || !t.drivers.includes(fromId)) return;
     const out: string[] = [];

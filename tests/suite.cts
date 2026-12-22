@@ -254,6 +254,7 @@ module.exports = [
   ['drag-window.test.js', 'node-test'],
   ['drag-displays.test.js', 'node-test'],
   ['drag-remote.test.js', 'node-test'],
+  ['drag-review.test.js', 'node-test'],
   ['dragdata.test.js', 'node-test'],
   ['ruleprofiles.test.js', 'node-test']
 ];

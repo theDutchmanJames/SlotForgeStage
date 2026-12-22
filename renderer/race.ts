@@ -315,20 +315,34 @@ async function renderRace() {
   }
 
   // ---- the checkpoint (Home offers it after a crash) ----
-  let cpBusy = false,
+  let cpOn: Promise<void> | null = null,
     cpAgain = false;
-  async function checkpoint(): Promise<void> {
-    if (!api.saveResume || L.saved) return;
+  // (resolves when the race as it is now is kept: the results are saved only after that, both write the same recovery)
+  function checkpoint(): Promise<void> {
+    if (!api.saveResume || L.saved) return Promise.resolve();
     L.started = true;
-    if (cpBusy) {
+    if (cpOn) {
       cpAgain = true;
-      return;
+      return cpOn;
     }
-    cpBusy = true;
+    cpOn = (async () => {
+      do {
+        cpAgain = false;
+        await keepRace();
+      } while (cpAgain && !L.saved);
+      cpOn = null;
+    })();
+    return cpOn;
+  }
+  async function keepRace(): Promise<void> {
     try {
-      await api.saveResume({
+      const kept = await api.saveResume!({
+        v: 1,
         at: new Date().toISOString(),
+        name: ses.state.name,
+        trackName: String((r.track as Record<string, unknown>).name || strip.name || ''),
         race: {
+          storageRunId, // (a race that was saved after all is not kept again: sqlite-lifecycle.ts)
           setup: r.setup,
           track: r.track,
           rows: r.rows,
@@ -336,21 +350,19 @@ async function renderRace() {
           drag: { storageRunId, state: ses.state }
         }
       });
+      if (kept === false) throw Error('The recovery of this race was refused by the storage.');
       L.cpFail = false;
     } catch (x) {
       L.cpFail = true;
       console.error(x);
-    } finally {
-      cpBusy = false;
-    }
-    if (cpAgain) {
-      cpAgain = false;
-      return checkpoint();
     }
   }
 
   // ---- the actions (buttons and keys) ----
   const t = () => nowUs();
+  // a result that waits for Accept: nothing may throw it away by accident
+  const waiting = () => !!ses.run && ses.run.state === 'judged' && !!ses.judge();
+  const WAITS = 'This result is not accepted yet: accept it (Enter), run the pair again (R) or drop it (U).';
   const over = () => L.saved || ses.state.done; // nothing left to run (also after Finish and save results halfway)
   function act(a: string, lane?: Drag.Lane, extra?: string) {
     const run = ses.run;
@@ -368,6 +380,10 @@ async function renderRace() {
       if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
     L.msg = '';
+    if (waiting() && ['call', 'next', 'endstep', 'save', 'home'].includes(a)) {
+      L.msg = WAITS;
+      return afterChange();
+    }
     if (a === 'call') {
       if (L.saved || ses.busy()) return;
       if (run) ses.clearRun();
@@ -1176,7 +1192,10 @@ async function renderRace() {
       host
         .querySelectorAll('[data-dr-cond]')
         .forEach((i: Element) => (c[(i as HTMLInputElement).dataset.drCond!] = (i as HTMLInputElement).value));
-      ses.setConditions(c);
+      if (!ses.setConditions(c)) {
+        L.msg = 'A temperature or the humidity is not a number, so it was not changed.';
+        return afterChange();
+      }
       L.editCond = false;
       checkpoint();
       return afterChange();

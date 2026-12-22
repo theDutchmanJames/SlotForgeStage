@@ -79,6 +79,7 @@ const DragUILib = (function (root: any) {
     noStart: 'Did not start',
     bye: 'Bye run',
     dq: 'Disqualified',
+    director: "Director's decision",
     rerun: 'Rerun'
   };
   // where a run was: "Round 2 · pair 3", "Session 1 · pair 4"

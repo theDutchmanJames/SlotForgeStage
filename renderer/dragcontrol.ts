@@ -327,6 +327,7 @@ const DragControlLib = (function (root: any) {
     overshoot: 'rolled through',
     bye: 'bye run',
     dq: 'disqualified',
+    director: "race director's decision",
     rerun: 'rerun'
   };
   const why = (code: string) => WHY[code] || code;

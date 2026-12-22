@@ -64,12 +64,22 @@ const DragJudgeLib = (function (root: any) {
     const lanes = LANES.filter(l => data.lanes[l]);
     const per: Partial<Record<Drag.Lane, Drag.LaneVerdict>> = {};
     for (const l of lanes) per[l] = perLane(data.lanes[l]!, profile, dialOf(data.lanes[l], l, opts.dials));
+    return decide(data, per, profile, opts);
+  }
+  // who won, from the lanes as they are judged (also after the race director changed a foul: session.ts apply)
+  function decide(
+    data: Drag.RunData,
+    per: Partial<Record<Drag.Lane, Drag.LaneVerdict>>,
+    profile: Drag.Profile,
+    opts: { strip?: Pick<Drag.Strip, 'carLengthMm'> | null } = {}
+  ): Drag.Verdict {
+    const lanes = LANES.filter(l => per[l]);
     const notes: string[] = [];
     const out = (winner: Drag.Lane | null, reason: Drag.Reason, extra: Partial<Drag.Verdict> = {}): Drag.Verdict => ({
       winner,
       loser: winner && lanes.length === 2 ? other(winner) : null,
       reason,
-      mov: margin(per, winner, opts.strip),
+      mov: !winner && (reason === 'dq' || reason === 'noShow') ? null : margin(per, winner, opts.strip), // (nobody won: no margin)
       perLane: per,
       rerun: reason === 'rerun',
       notes,
@@ -84,7 +94,13 @@ const DragJudgeLib = (function (root: any) {
     // ---- a bye: one lane ----
     if (lanes.length === 1) {
       const l = lanes[0],
-        d = data.lanes[l]!;
+        d = data.lanes[l]!,
+        f = per[l]!.fouls;
+      // (a disqualified car does not go through on a bye, nor one the race director calls a no-show)
+      if (f.includes('dq') || (f.includes('noShow') && !d.noShow)) {
+        notes.push('The car on the bye is out.');
+        return out(null, f.includes('dq') ? 'dq' : 'noShow');
+      }
       if (profile.byeRun === 'free') return out(l, 'bye');
       if ((d.stagedAtTree || d.staged) && data.treeStart !== null) return out(l, 'bye');
       notes.push('The bye run did not stage and take the tree.');
@@ -140,6 +156,16 @@ const DragJudgeLib = (function (root: any) {
     }
 
     // ---- no fouls: the winner by the profile ----
+    // no ET at all (tree only): the reaction time decides, whatever the profile says
+    if (!ok(L.et) && !ok(R.et) && ok(L.rt) && ok(R.rt) && L.rt !== R.rt) return out(L.rt < R.rt ? 'L' : 'R', 'faster');
+    // a typed slip without a reaction time: the finish moments cannot be compared, the clock can (with a handicap: against the dial-ins)
+    if (profile.winBy === 'firstToFinish' && ok(L.et) && ok(R.et) && (!ok(L.rt) || !ok(R.rt))) {
+      const dial = profile.handicap !== 'none' && ok(L.dialDelta) && ok(R.dialDelta),
+        a = dial ? L.dialDelta! : L.et,
+        b = dial ? R.dialDelta! : R.et;
+      if (a !== b) return out(a < b ? 'L' : 'R', 'faster', { mov: null });
+      return tie(out, per, profile, notes, 'faster');
+    }
     if (profile.winBy === 'etOnly' || profile.winBy === 'closestToDial') {
       const key = (v: Drag.LaneVerdict) => (profile.winBy === 'etOnly' ? v.et : ok(v.dialDelta) ? Math.abs(v.dialDelta) : null);
       const a = key(L),
@@ -161,8 +187,13 @@ const DragJudgeLib = (function (root: any) {
     if (fl === fr) return tie(out, per, profile, notes, 'faster');
     const w: Drag.Lane = fl < fr ? 'L' : 'R',
       lo = other(w);
-    const holeshot = ok(per[w]!.et) && ok(per[lo]!.et) && per[w]!.et! > per[lo]!.et!;
-    return out(w, holeshot ? 'holeshot' : 'faster');
+    return out(w, isHoleshot(per[w]!, per[lo]!, profile) ? 'holeshot' : 'faster');
+  }
+  // a holeshot: the winner was slower on the clock. With a handicap the clock is read against the dial-in or index of each lane.
+  function isHoleshot(w: Drag.LaneVerdict, lo: Drag.LaneVerdict, profile: Drag.Profile) {
+    if (!ok(w.et) || !ok(lo.et)) return false;
+    if (profile.handicap !== 'none' && ok(w.dialDelta) && ok(lo.dialDelta)) return w.dialDelta > lo.dialDelta;
+    return w.et > lo.et;
   }
 
   // which of two moments came first (null: a missing one or the same moment)
@@ -218,6 +249,7 @@ const DragJudgeLib = (function (root: any) {
       noShow: 'no-show',
       bye: 'bye run',
       dq: 'disqualified',
+      director: "race director's decision",
       rerun: 'rerun'
     };
     if (!v.winner) return v.reason === 'rerun' ? 'Rerun' : 'No winner · ' + why[v.reason];
@@ -225,7 +257,7 @@ const DragJudgeLib = (function (root: any) {
     return `${name(v.winner)} wins${by}${why[v.reason] ? ' · ' + why[v.reason] : ''}`;
   }
 
-  const api = { judge, foulsOf, words };
+  const api = { judge, decide, foulsOf, words };
   root.DragJudge = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

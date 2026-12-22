@@ -24,6 +24,7 @@ const DragFrameLib = (function (root: any) {
     noShow: 'No-show',
     noStart: 'No start',
     dq: 'Disqualified',
+    director: "Director's decision",
     bye: 'Bye run',
     rerun: 'Rerun'
   };

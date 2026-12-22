@@ -99,6 +99,17 @@ test('Home: what stops a start and what is only good to know', () => {
     ]
   });
   assert.equal(good.bad.length, 0, texts(good.bad));
+  // pairs need two lanes; practice does not
+  const one = {
+    ...base,
+    strip: { id: 't', scale: '1:24', lanes: 1 },
+    rows: [
+      { driverId: 'a', carId: 'c1' },
+      { driverId: 'b', carId: 'c2' }
+    ]
+  };
+  assert.match(texts(Home.check(one).bad), /two lanes/);
+  assert.doesNotMatch(texts(Home.check({ ...one, setup: { id: 's', sessionType: 'testTune', track: 't' } }).bad), /two lanes/);
   assert.match(texts(good.know), /Camaro/, 'a car under the minimum weight is a warning, not a stop');
 });
 

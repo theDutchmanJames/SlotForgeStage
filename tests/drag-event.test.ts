@@ -206,7 +206,8 @@ test('bracket dial-ins per round: the last one set counts; dialsFor gives them b
   assert.equal(E.dialFor(lad, 'e1', 3), 1140000, 'a later round keeps the last dial');
   assert.equal(E.dialFor(lad, 'e2', 1), null);
   lad = E.setDial(lad, 'e1', 2, null);
-  assert.equal(E.dialFor(lad, 'e1', 2), 1150000, 'cleared: back to the earlier one');
+  assert.equal(E.dialFor(lad, 'e1', 2), null, 'cleared for that round: not back to the earlier one');
+  assert.equal(E.dialFor(lad, 'e1', 1), 1150000);
 });
 
 test('qualifying: best ET per entrant, tie-breaks ET → speed → RT, field and bump spot (only when entrants outnumber it)', () => {
