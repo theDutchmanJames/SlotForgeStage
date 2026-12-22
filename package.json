@@ -48,7 +48,6 @@
     "lint": "eslint --quiet .",
     "format": "node tools/format.cts",
     "test:results": "node tools/node-ts.cts tests/resultsview.test.js",
-    "test:racesetuprewrite": "node tools/node-ts.cts tests/racesetuprewrite.test.js",
     "test:penalty-rewrite": "node tools/node-ts.cts tests/penaltyrewrite.test.js",
     "test:widget-polish": "node tools/node-ts.cts tests/widgetpolish.test.js",
     "test:lane-style:electron": "node tools/node-ts.cts --electron tools/qa/lane-styles-electron.cts",

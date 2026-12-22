@@ -1,12 +1,12 @@
 'use strict';
 // 2.4.0: Race Control (renderer/racecontrol.js, SlotForgeRestyle.md "Race Control"): the bar on top of the race window (the state in words with the
 // colour of its flag, the clock, the controls whatever the layout has, the timing status and Tools), the call that waits as a decision, the order as a
-// timing tower, the race screen as a monitor. And the engine's decisions on a call, the default layout for eight lanes, and how race.js uses it.
+// timing tower, the race screen as a monitor. And the engine's decisions on a call, and the default layout for eight lanes.
+// (SlotForge Stage: the drag race window has its own Race Control bar, renderer/dragcontrol.ts; how the lap race window used this one is gone.)
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const RC = require('../renderer/racecontrol.js'),
   E = require('../renderer/engine.js');
-const { code, has } = require('./source.cjs');
 /** A control of the Race Control bar, as RC.controlsOf makes it (renderer/racecontrol.js): what it does, its classes, whether it is off, its key. */
 interface RaceControlButton {
   act: string;
@@ -214,23 +214,4 @@ test('the engine: a lap given or taken, the red flag, a note; racing resumes aft
   r.call(0, 1000);
   assert.equal(r.resolveCall(1, 'lapminus', 1500, { resume: true }), false);
   assert.equal(r.calls[0].open, true);
-});
-
-test('race.js: Race Control on the race page, the race screen without its own controls, the call with its note', () => {
-  const race = code('renderer/race.js');
-  assert(has(race, "const rcOn = typeof RaceControl !== 'undefined';"));
-  assert(has(race, '<div id="rcbar" class="rc-bar" role="region" aria-label="Race control"></div>'));
-  assert(
-    has(race, 'rcOn ? Widgets.withoutControls(lay, lanes).layout : lay'),
-    'the race screen leaves its own buttons out, as the second screen does'
-  );
-  assert(has(race, 'if (menu && tools) menu.appendChild(tools);'), 'the tool bar of before is the Tools menu');
-  assert(
-    has(
-      race,
-      "actions.callResolve(Number(b.dataset.id), b.dataset.call, rcOn ? { note: note ? note.value : '', resume: true } : undefined);"
-    )
-  );
-  assert(has(race, 'state.settings = await api.setSettings({ raceMonitor: live.rc.size });'), 'the size of the monitor is remembered');
-  assert(code('renderer/index.html').includes('<script src="racecontrol.js"></script>'));
 });

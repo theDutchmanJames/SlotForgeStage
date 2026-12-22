@@ -1,0 +1,426 @@
+// SlotForge Stage: the timing sources of a drag race, each registered in the device list (devices.ts). Every source turns what it sees into the
+// engine's events on the app clock (µs, performance.now() × 1000): beam edges ({ type: 'sensor', ev }) and the real green of a lane ({ type:
+// 'green' }), and does what the run asks (Drag.Command: tree, treeAbort, power, win, state).
+//
+// - stage: the SlotForge Stage board over Web Serial (stagelink.ts, docs/slotforge-stage/PROTOCOL.md). The board runs the tree (TREE with the
+//   profile's mode, amber time, Pro delay, handicap offsets, ambers that stay lit, the leave beam, relay launch and power at green), switches lane
+//   power (P), launch relays (LAUNCH) and the win lights (W), and stamps every beam edge in µs. Board µs map to the app clock with one offset per run
+//   (latched at the first edge after the call, from the link's tick clock), so differences of board times stay exact.
+// - virtual: the same protocol against the virtual board (stagesim.ts): the demo without hardware. Its cars stage by themselves when staging opens and
+//   run with the figures of their car (carFor) when the board starts the tree.
+// - trackmate: ET only for now (the TrackMate drag protocol is not known): the app runs the tree, the cars count as staged when staging opens, the
+//   leave is the green (no RT) and the TrackMate's lane sensors are the finish. The ET is from the green, so it includes the reaction time.
+// - plugin: plugin timing with the v1 timing contract: its lane inputs are finish beams, as TrackMate (a v2-drag contract with beam roles is to come).
+// - treeonly: the app's tree on screen; keys 1 / 2 (or a foot switch that types them) are the launch of lane L / R: RT practice, no ET.
+// - manual: typed slips: the director types RT, ET and speed per lane; they go through the engine as the beam edges they mean.
+// - judge: the app's tree; keys 1 / 2 at the finish line are the finish of lane L / R (ET from the green, no RT).
+const DragSourcesLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const LANES: Drag.Lane[] = ['L', 'R'];
+  const nowUs = () => Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 1000);
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const K = () => root.StageLink;
+  const St = () => root.DragStrip as typeof DragStripLib;
+  const STAGING = ['prestage', 'stage', 'start', 'guard'];
+
+  // ---- the board link (stage and virtual) ----
+  function boardBinding(
+    link: any,
+    ctx: SF.DragBindContext,
+    o: { sim?: any; name: string; later?: (ms: number, f: () => void) => void }
+  ): SF.DragBinding {
+    // any: a StageLink link and a StageSim board (their methods are added at run time)
+    let off: number | null = null;
+    const map = (boardUs: number) => {
+      if (off === null) {
+        const pc = link.toPc(boardUs);
+        off = Math.round((pc === null ? nowUs() / 1000 : pc) * 1000) - boardUs;
+      }
+      return boardUs + off;
+    };
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = o.later || ((ms: number, f: () => void) => void timers.push(setTimeout(f, ms)));
+    const forced: Partial<Record<Drag.Lane, { rtMs?: number; etMs?: number; noShow?: boolean }>> = {};
+    let treeLanes: Drag.Lane[] = [];
+    const unsub = link.on((e: any) => {
+      // any: a link event (its fields depend on its type)
+      if (e.type === 'edge' && ctx.lanes().includes(e.lane))
+        ctx.emit({ type: 'sensor', ev: { lane: e.lane, role: e.role, edge: e.edge, us: map(e.boardUs) } });
+      else if (e.type === 'green' && ctx.lanes().includes(e.lane)) ctx.emit({ type: 'green', lane: e.lane, us: map(e.boardUs) });
+      else if (e.type === 'treeStart' && o.sim) {
+        // the virtual cars go: reaction and ET from their car (a forced figure first)
+        for (const l of treeLanes) {
+          const f = forced[l],
+            car = ctx.carFor(l) || { etMs: 1100, rtMs: 60, redChance: 0 };
+          if (f && f.noShow) continue;
+          let rt = f && ok(f.rtMs) ? f.rtMs : car.rtMs + (Math.random() - 0.5) * 30;
+          if (!(f && ok(f.rtMs)) && car.redChance && Math.random() < car.redChance) rt = -(5 + Math.random() * 30);
+          const et = f && ok(f.etMs) ? f.etMs : car.etMs + (Math.random() - 0.5) * 12;
+          delete forced[l];
+          o.sim.car(l, { reactionMs: Math.round(rt * 10) / 10, etMs: Math.round(et * 10) / 10 });
+        }
+      } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state') ctx.emit({ type: 'status' });
+    });
+    const unstat = link.onStatus(() => ctx.emit({ type: 'status' }));
+    const prof = () => ctx.profile();
+    function send(cmd: Drag.Command) {
+      const C = K().C;
+      if (cmd.cmd === 'state') {
+        if (cmd.state === 'called') {
+          off = null;
+          link.send(C.treeClear());
+          if (o.sim) for (const l of LANES) for (const r of STAGING) if (link.beams[l] && link.beams[l][r]) o.sim.beam(l, r, false);
+        }
+        if (cmd.state === 'prestage') {
+          // the beams already blocked when staging opens (a car that was staged before) count from now
+          const t = nowUs();
+          for (const l of ctx.lanes())
+            for (const r of STAGING)
+              if (link.beams[l] && link.beams[l][r])
+                ctx.emit({ type: 'sensor', ev: { lane: l, role: r as Drag.Role, edge: 'block', us: t } });
+          if (o.sim)
+            for (const l of ctx.lanes()) {
+              if (forced[l] && forced[l]!.noShow) continue;
+              later(300 + Math.random() * 1200, () => o.sim.stageCar(l));
+            }
+        }
+        return;
+      }
+      if (cmd.cmd === 'tree') {
+        const p = prof();
+        treeLanes = LANES.filter(l => ok(cmd.greens[l]));
+        const offset: Partial<Record<Drag.Lane, number | null>> = {};
+        for (const l of LANES) offset[l] = treeLanes.includes(l) ? cmd.schedule[l].offsetUs : null;
+        link.send(
+          C.tree({
+            mode: p.tree,
+            amberMs: p.amberMs,
+            proDelayMs: p.proDelayMs,
+            offsetUs: offset,
+            ambersStayLit: p.ambersStayLit,
+            leave: p.etStart === 'prestageRelease' ? 'prestage' : p.etStart === 'startTrigger' ? 'start' : 'stage',
+            launch: cmd.relay ? treeLanes : [],
+            powerAtGreen: p.powerOn === 'atGreen' ? treeLanes : []
+          })
+        );
+      } else if (cmd.cmd === 'treeAbort') link.send(C.treeAbort());
+      else if (cmd.cmd === 'power') link.send(C.power([cmd.lane], cmd.on));
+      else if (cmd.cmd === 'win') link.send(C.win([cmd.lane]));
+    }
+    return {
+      send,
+      off() {
+        unsub();
+        unstat();
+        timers.forEach(clearTimeout);
+      },
+      status: () =>
+        link.connected
+          ? link.safe
+            ? { text: o.name + ' · safe state', tone: 'warn' }
+            : { text: o.name + (link.version ? ' · v' + link.version.version : ''), tone: 'on' }
+          : { text: o.name + ' · not connected', tone: 'warn' },
+      force(f) {
+        forced[f.lane] = { rtMs: f.rtMs, etMs: f.etMs, noShow: f.noShow };
+      },
+      info: () => ({ id: o.sim ? 'virtual' : 'stage', fw: link.version ? link.version.version : null, board: link.board() })
+    };
+  }
+
+  // ---- the board over Web Serial ----
+  const board: any = { link: null, port: null, writer: null, reader: null, ka: null }; // any: the open port and its streams
+  const boardLink = () => (board.link = board.link || K().createLink());
+  async function boardConnect(force = false) {
+    const link = boardLink();
+    if (link.connected) return true;
+    const serial = typeof navigator !== 'undefined' ? (navigator as any).serial : null; // any: Web Serial (Electron)
+    if (!serial) return false;
+    let port = (await serial.getPorts())[0] || null;
+    if (!port && force) port = await serial.requestPort();
+    if (!port) return false;
+    await port.open({ baudRate: K().BAUD });
+    board.port = port;
+    board.writer = port.writable.getWriter();
+    link.setSender((b: Uint8Array) => board.writer.write(b));
+    link.setGuard(true);
+    link.setConnected(true);
+    board.ka = setInterval(() => link.connected && link.send(K().C.keepalive()), K().KEEPALIVE_MS);
+    (async () => {
+      board.reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await board.reader.read();
+          if (done) break;
+          if (value) link.feed(value);
+        }
+      } catch {
+        /* the port went away */
+      }
+      link.setConnected(false);
+      clearInterval(board.ka);
+    })();
+    return true;
+  }
+  async function boardClose() {
+    const link = boardLink();
+    clearInterval(board.ka);
+    try {
+      if (board.reader) await board.reader.cancel();
+      if (board.writer) board.writer.releaseLock();
+      if (board.port) await board.port.close();
+    } catch {
+      /* already closed */
+    }
+    board.port = board.reader = board.writer = null;
+    link.setConnected(false);
+  }
+
+  // ---- the virtual board ----
+  const virt: any = { sim: null, link: null, timer: null, ka: null }; // any: the virtual board and its link
+  function virtualStart() {
+    if (virt.link && virt.link.connected) return virt;
+    const SimLib = root.StageSim;
+    virt.sim = SimLib.createSim({ board: 'mega', layout: K().layout('mega') });
+    virt.link = K().createLink({ board: 'mega' });
+    virt.sim.onData((b: Uint8Array) => virt.link.feed(b));
+    virt.link.setSender((b: Uint8Array) => virt.sim.write(b));
+    virt.link.setConnected(true);
+    virt.sim.start();
+    virt.timer = setInterval(() => virt.sim.tick(), 5);
+    virt.ka = setInterval(() => virt.link.send(K().C.keepalive()), 1000);
+    return virt;
+  }
+  function virtualStop() {
+    if (virt.timer) clearInterval(virt.timer);
+    if (virt.ka) clearInterval(virt.ka);
+    if (virt.link) virt.link.setConnected(false);
+    virt.timer = virt.ka = null;
+  }
+
+  // ---- the app's own tree (the sources without a board) ----
+  // staging: the cars count as staged when staging opens; leave: at the green (or a key); greens: from the run's tree command
+  function appBinding(
+    ctx: SF.DragBindContext,
+    o: {
+      name: string;
+      leaveAtGreen: boolean;
+      finishKeys?: boolean;
+      launchKeys?: boolean;
+      manual?: boolean;
+      finishFrom?: (cb: (lane: Drag.Lane, us: number) => void) => () => void;
+      connected?: () => boolean;
+    }
+  ): SF.DragBinding {
+    let greens: Partial<Record<Drag.Lane, number>> = {};
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const strip = () => ctx.strip();
+    const emit = (ev: Drag.SensorEvent) => ctx.emit({ type: 'sensor', ev });
+    const leaveEdges = (l: Drag.Lane, us: number) => {
+      const s = strip(),
+        S = St();
+      const out: Drag.SensorEvent[] = [];
+      if (S.has(s, l, 'prestage') && S.prestageRole(s, l)) out.push({ lane: l, role: 'prestage', edge: 'clear', us: us - 2000 });
+      if (S.has(s, l, 'start') && S.stageRole(s, l) !== 'start') out.push({ lane: l, role: 'start', edge: 'block', us: us - 1000 });
+      const st = S.stageRole(s, l);
+      if (st) out.push({ lane: l, role: st, edge: 'clear', us });
+      return out;
+    };
+    const finishEdges = (l: Drag.Lane, us: number, mph?: number | null): Drag.SensorEvent[] => {
+      const s = strip(),
+        S = St();
+      const out: Drag.SensorEvent[] = [];
+      if (ok(mph) && mph > 0 && S.has(s, l, 'trapIn')) {
+        const mm = S.between(s, l, 'trapIn', 'finish');
+        const mmps = (mph * 1609344) / 3600;
+        if (mm) out.push({ lane: l, role: 'trapIn', edge: 'block', us: us - Math.round((mm / mmps) * 1e6) });
+      }
+      out.push({ lane: l, role: 'finish', edge: 'block', us }, { lane: l, role: 'finish', edge: 'clear', us: us + 20000 });
+      return out;
+    };
+    const unfinish = o.finishFrom
+      ? o.finishFrom((lane, us) => {
+          if (ok(greens[lane])) finishEdges(lane, us).forEach(emit);
+        })
+      : () => {};
+    const leftAt: Partial<Record<Drag.Lane, number>> = {};
+    function send(cmd: Drag.Command) {
+      if (cmd.cmd === 'state' && cmd.state === 'called') greens = {};
+      if (cmd.cmd === 'state' && cmd.state === 'prestage') {
+        const t = nowUs(),
+          s = strip(),
+          S = St();
+        for (const l of ctx.lanes()) {
+          const pre = S.prestageRole(s, l),
+            st = S.stageRole(s, l);
+          if (pre) emit({ lane: l, role: pre, edge: 'block', us: t });
+          if (st) emit({ lane: l, role: st, edge: 'block', us: t + 1000 });
+        }
+      }
+      if (cmd.cmd === 'tree') {
+        greens = { ...cmd.greens };
+        for (const l of LANES) delete leftAt[l];
+        if (o.leaveAtGreen)
+          for (const l of LANES) {
+            const g = greens[l];
+            if (!ok(g)) continue;
+            timers.push(setTimeout(() => leaveEdges(l, g).forEach(emit), Math.max(0, (g - nowUs()) / 1000)));
+          }
+      }
+    }
+    return {
+      send,
+      off() {
+        unfinish();
+        timers.forEach(clearTimeout);
+      },
+      status: () => (o.connected && !o.connected() ? { text: o.name + ' · not connected', tone: 'warn' } : { text: o.name, tone: 'on' }),
+      press(lane, t) {
+        if (!ok(greens[lane])) return false;
+        if (o.launchKeys) {
+          if (ok(leftAt[lane])) return false;
+          leftAt[lane] = t;
+          leaveEdges(lane, t).forEach(emit);
+          finishEdges(lane, t + 1000000).forEach(emit); // (no finish beam: the lane is done one second later; the ET is not kept)
+          return true;
+        }
+        if (o.finishKeys) {
+          finishEdges(lane, t).forEach(emit);
+          return true;
+        }
+        return false;
+      },
+      manual: o.manual
+        ? (values, _t) => {
+            const evs: Drag.SensorEvent[] = [];
+            for (const l of LANES) {
+              const v = values[l],
+                g = greens[l];
+              if (!v || !ok(g)) continue;
+              const rt = ok(v.rt) ? Math.round(v.rt) : 0;
+              evs.push(...leaveEdges(l, g + rt));
+              if (ok(v.et) && v.et > 0) evs.push(...finishEdges(l, g + rt + Math.round(v.et), v.mph));
+            }
+            evs.sort((a, b) => a.us - b.us).forEach(emit);
+            return evs.length > 0;
+          }
+        : undefined,
+      info: () => ({ id: o.name })
+    };
+  }
+
+  // a lane sensor (lane 0 / 1 of TrackMate or a plugin input) as a finish of L / R
+  const sensorFinish = (link: any) => (cb: (lane: Drag.Lane, us: number) => void) => {
+    // any: a Trackmate or DigitalInputs link
+    if (!link || typeof link.onSensor !== 'function') return () => {};
+    return link.onSensor((s: { lane: number; on: boolean; at: number }) => {
+      if (s.on && (s.lane === 0 || s.lane === 1)) cb(LANES[s.lane], Math.round(s.at * 1000));
+    });
+  };
+
+  const caps = (c: Partial<SF.DragSourceCaps>): SF.DragSourceCaps => ({
+    tree: 'app',
+    beams: false,
+    rt: false,
+    et: true,
+    keys: 'none',
+    manual: false,
+    autoStage: true,
+    ...c
+  });
+  const SOURCES: SF.DragSourceDef[] = [
+    {
+      id: 'stage',
+      name: 'SlotForge Stage board',
+      sub: 'Arduino Mega, Uno, Nano or ESP32 with the SlotForge Stage sketch: beams, tree, win lights and lane power',
+      note: 'The board runs the tree and times every beam in microseconds.',
+      caps: caps({ tree: 'board', beams: true, rt: true, autoStage: false }),
+      connected: () => !!(board.link && board.link.connected),
+      connect: boardConnect,
+      close: boardClose,
+      bind: ctx => boardBinding(boardLink(), ctx, { name: 'Stage board' })
+    },
+    {
+      id: 'virtual',
+      name: 'Virtual strip (demo)',
+      sub: 'A simulated SlotForge Stage board with cars that stage and run by themselves',
+      note: 'No hardware: simulated cars run with the figures of their car.',
+      caps: caps({ tree: 'board', beams: true, rt: true, autoStage: false }),
+      connected: () => true,
+      connect: async () => {
+        virtualStart();
+        return true;
+      },
+      close: async () => virtualStop(),
+      bind: ctx => {
+        const v = virtualStart();
+        return boardBinding(v.link, ctx, { sim: v.sim, name: 'Virtual strip' });
+      }
+    },
+    {
+      id: 'trackmate',
+      name: 'TrackMate (ET only)',
+      sub: 'The TrackMate lane sensors as the finish beams; the app runs the tree',
+      note: 'ET only until the TrackMate drag protocol is known: no staging beams, no reaction time; the ET runs from the green.',
+      caps: caps({}),
+      connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected),
+      bind: ctx =>
+        appBinding(ctx, {
+          name: 'TrackMate',
+          leaveAtGreen: true,
+          finishFrom: sensorFinish(root.Trackmate && root.Trackmate.link),
+          connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected)
+        })
+    },
+    {
+      id: 'plugin',
+      name: 'Plugin timing (ET only)',
+      sub: 'A timing plugin: its lane 1 and 2 inputs are the finish beams; the app runs the tree',
+      note: 'The timing plugin contract has lane inputs only (v1): they are the finish beams. A drag contract with beam roles is still to come.',
+      caps: caps({}),
+      connected: () => !!(root.pt && root.pt.link && root.pt.link.connected),
+      bind: ctx =>
+        appBinding(ctx, {
+          name: 'Plugin timing',
+          leaveAtGreen: true,
+          finishFrom: sensorFinish(root.pt && root.pt.link),
+          connected: () => !!(root.pt && root.pt.link && root.pt.link.connected)
+        })
+    },
+    {
+      id: 'treeonly',
+      name: 'Tree only (keys)',
+      sub: 'The tree on screen; keys 1 and 2, or a foot switch, launch the left and right car',
+      note: 'Reaction time practice: no finish beams, so no ET.',
+      caps: caps({ rt: true, et: false, keys: 'launch' }),
+      connected: () => true,
+      bind: ctx => appBinding(ctx, { name: 'Tree only', leaveAtGreen: false, launchKeys: true })
+    },
+    {
+      id: 'manual',
+      name: 'Manual entry',
+      sub: 'Type the time slip of every run: reaction time, ET and speed per lane',
+      note: 'The figures are typed: the app judges them as if the beams had seen them.',
+      caps: caps({ rt: true, manual: true }),
+      connected: () => true,
+      bind: ctx => appBinding(ctx, { name: 'Manual entry', leaveAtGreen: false, manual: true })
+    },
+    {
+      id: 'judge',
+      name: 'Finish judge (keys)',
+      sub: 'The tree on screen; a judge at the finish presses 1 or 2 when the left or right car crosses',
+      note: 'The ET runs from the green (it includes the reaction time); no reaction time of its own.',
+      caps: caps({ keys: 'finish' }),
+      connected: () => true,
+      bind: ctx => appBinding(ctx, { name: 'Finish judge', leaveAtGreen: true, finishKeys: true })
+    }
+  ];
+  function registerAll() {
+    if (root.Devices && typeof root.Devices.register === 'function') SOURCES.forEach(d => root.Devices.register(d));
+  }
+  registerAll();
+  const api = { SOURCES, registerAll, boardLink, virtualStart, virtualStop, appBinding, boardBinding, nowUs, virtual: () => virt };
+  root.DragSources = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var DragSources: typeof DragSourcesLib;

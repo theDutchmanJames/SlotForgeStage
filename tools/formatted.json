@@ -267,6 +267,14 @@
     "renderer/drag/records.ts",
     "renderer/drag/sim.ts",
     "renderer/drag/slip.ts",
+    "renderer/drag/session.ts",
+    "renderer/devices.ts",
+    "renderer/dragsources.ts",
+    "renderer/dragcontrol.ts",
+    "renderer/dragcalls.ts",
+    "tests/drag-session.test.ts",
+    "tests/drag-sources.test.ts",
+    "tests/drag-control.test.ts",
     "tests/drag-basics.test.ts",
     "tests/drag-run.test.ts",
     "tests/drag-judge.test.ts",
@@ -278,6 +286,8 @@
     "renderer/layoutcheck.ts",
     "renderer/mainclock.ts",
     "renderer/tmmonitor.ts",
-    "tools/untyped.cts"
+    "tools/untyped.cts",
+    "renderer/dragdata.ts",
+    "renderer/ruleprofiles.ts"
   ]
 }

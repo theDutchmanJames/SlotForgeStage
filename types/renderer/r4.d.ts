@@ -502,6 +502,8 @@ declare namespace SF {
     ref?: string;
     /** shown only when one of these matches the form: [{ key: [values] }] (database/fields.ts isShown) */
     showIf?: Record<string, unknown[]>[];
+    /** (SlotForge Stage) a checklist whose options are the records of this kind */
+    optionsFrom?: string;
     [field: string]: unknown;
   }
 }

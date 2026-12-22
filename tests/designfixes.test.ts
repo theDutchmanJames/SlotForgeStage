@@ -10,10 +10,9 @@ const { code, has } = require('./source.cjs');
 test('a value never saved shows what the race uses; no "(optional)" beside "Missing"', () => {
   const schema = require('../schema.js'),
     s = schema.tracks || (schema.SCHEMA || {}).tracks || (typeof schema === 'function' ? null : null);
-  const tracks = s || Object.values<SF.SchemaKindDef>(schema).find(x => x && Array.isArray(x.fields) && x.fields.some((f: SF.SchemaFieldDef) => f.key === 'laneModifier'));
-  const len = tracks.fields.find((f: SF.SchemaFieldDef) => f.key === 'length');
-  assert.equal(len.optional, true, 'it can still be left empty');
-  assert.equal(len.optionalMark, false);
+  const tracks = s;
+  const pos = tracks.fields.find((f: SF.SchemaFieldDef) => f.key === 'posFinish');
+  assert.equal(pos.optional, true, 'it can still be left empty (SlotForge Stage: a beam place of a strip)');
   assert(
     has(code('renderer/database/fields.js'), "f.optional && f.optionalMark !== false ? ' <span class=\"muted\">(optional)</span>' : ''")
   );
@@ -57,9 +56,7 @@ test('the suggestions for a word a text does not know', () => {
 });
 
 test('the texts that were cut off', () => {
-  assert(has(code('renderer/race.js'), "if (e.setAttribute) e.setAttribute('title', e.textContent);"));
   const css = code('renderer/styles.css');
-  assert(has(css, 'html .rc-bar #tmstatus{max-width:260px;'));
   assert(has(css, '@media (max-width:1500px){html .gx-sort>span{display:none}}'));
   assert(has(code('renderer/database/recordbookview.js'), 'placeholder="Race or driver"'));
 });

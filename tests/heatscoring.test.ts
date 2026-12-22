@@ -2,7 +2,7 @@
 // count the lowest total time, then laps (as before); Points stays everywhere. The setup, the old setups, the engine, the words and the choices in the form.
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), E = require('../renderer/engine.js'), Ht = require('../renderer/heats.js');
-const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
+const Database = require('../db.js'), T = require('../transfer.js');
 /** A row of the overall result of a heat race (H.overall() of renderer/engine.js), with the fields this test reads. */
 interface HeatScoringRow {
   participant: number;
@@ -200,7 +200,7 @@ const lanes = cmp([10, 12]);
   ok('the plan on Home says it too', sm.some((l: string) => /the most laps wins; with the same laps the lowest total time wins/.test(l))); }
 
 // ---- the form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaFieldDef) => f.key === k);
+const F = require('./fixtures/lap-setup-fields.json').racesetups, field = (k: string) => F.fields.find((f: SF.SchemaFieldDef) => f.key === k);
 const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaFieldDef) => shown(f, vals)).map((f: SF.SchemaFieldDef) => f.key);
 { const rt = field('resultByTime'), rb = field('resultBy');

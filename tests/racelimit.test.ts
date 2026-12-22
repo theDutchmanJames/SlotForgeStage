@@ -1,7 +1,7 @@
 // 1.62.0: a Race can be limited by a time (next to laps and a distance), the old session type Timed race becomes a Race limited by a time, and the Next Heat widget.
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
-const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
+const Database = require('../db.js'), T = require('../transfer.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- what limits a race ----
@@ -17,7 +17,7 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaPickFieldDef) => f.key === k);
+const F = require('./fixtures/lap-setup-fields.json').racesetups, field = (k: string) => F.fields.find((f: SF.SchemaPickFieldDef) => f.key === k);
 const shown = (f: SF.SchemaPickFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaPickFieldDef) => shown(f, vals)).map((f: SF.SchemaPickFieldDef) => f.key);
 ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: string[]) => o[0]).join() === 'practice,qualifying,shootout,race,heats,solo' && field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race');

@@ -20,8 +20,8 @@ assert(words('results').includes('red flag') && words('results').includes('Track
 assert(words('charteditor').includes('Charts → Race Chart') && words('charteditor').includes('Layout Editor') && words('charteditor').includes('Delta Trend'), 'Chart Editor explains the separate editor and widget workflow');
 assert(words('chartoptions').includes('red-flag') && words('chartoptions').includes('second display') && words('chartoptions').includes('display-only'), 'chart Help explains eligibility, shared designs and display-only behavior');
 assert(words('calculations').includes('drag calculators') && words('calculations').includes('later version'), 'Calculations says the drag calculators come later (SlotForge Stage)');
-// (2.4.0, Setup Sheet: The race, Start and flags, Race systems, Screen and sound; the summary is This race in one line)
-assert(words('setups').includes('Start and flags') && words('setups').includes('start lights') && words('setups').includes('Screen and sound') && words('setups').includes('Race systems') && words('setups').includes('Drivethrough or Stop-and-Go'), 'Race Setup Help follows the current page structure, with the pit hold that serves a penalty');
+// (SlotForge Stage, Setup Sheet: the session kind and strip, Event, Rules and classes, Screen and sound; the rules of the runs live in a rule profile)
+assert(words('setups').includes('Event holds the qualifying sessions') && words('setups').includes('Rules and classes') && words('setups').includes('Screen and sound') && words('setups').includes('rule profile'), 'Race Setup Help follows the current page structure, with the rules in a rule profile');
 assert(words('setupwords').includes('This race in one line') && !words('setupwords').includes('Pits and service') && words('setupwords').includes('Used by'), 'the setup rail and its summary are explained');
 assert(words('start').includes('After a red flag') && words('start').includes('The first lap'), 'starting Help uses the current controls');
 assert(words('screen').includes("Director's Final Check") && words('screen').includes('Victory Spotlight'), 'the finished-race flow is explained');

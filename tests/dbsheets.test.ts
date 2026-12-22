@@ -9,59 +9,28 @@ const S = require('../renderer/database/sheets.js');
 const schema = require('../schema.js');
 const { code, has } = require('./source.cjs');
 
-const oval = {
-  name: 'Club Oval',
-  lanes: 4,
-  scale: '1:32',
-  length: 24.5,
-  laneModifier: 'bends',
-  laneSpacing: 100,
-  netTurns: 1,
-  outsideLane: 'last'
+const strip = {
+  name: 'Clubhouse Strip',
+  lanes: 2,
+  scale: '1:24',
+  timedFt: '660',
+  beamRoles: ['prestage', 'stage', 's60', 's330', 'trapIn', 'finish']
 };
 
-test('the lane strip: every lane worked out from the bends, the difference to the longest, the sentence', () => {
-  const { rows, top, low } = S.laneRows(oval);
-  assert.deepEqual(
-    rows.map((r: { lane: number; len: number; from: string }) => [r.lane, Math.round(r.len * 100) / 100, r.from]),
-    [
-      [0, 22.62, 'worked out'],
-      [1, 23.24, 'worked out'],
-      [2, 23.87, 'worked out'],
-      [3, 24.5, 'the track length']
-    ]
-  );
-  assert.equal(Math.round((top - low) * 100) / 100, 1.88);
-  assert.equal(S.laneSay(oval), 'Lane 1 is 1.88 m shorter than lane 4: over a 20-lap race a car in lane 1 drives 37.70 m less.');
-  assert.equal(S.laneSay({ ...oval, laneModifier: 'none' }), 'Every lane is 24.50 m.');
-  assert.equal(S.laneSay({ lanes: 2 }), 'Give the track a length to get speeds and distances.');
-  const measured = S.laneRows({ ...oval, laneModifier: 'measured', laneLengths: '22.4, , 23.9' });
-  assert.deepEqual(
-    measured.rows.map((r: { len: number; from: string }) => [r.len, r.from]),
-    [
-      [22.4, 'measured'],
-      [24.5, 'the track length'],
-      [23.9, 'measured'],
-      [24.5, 'the track length']
-    ]
-  );
-  const html = S.stripHtml({ ...oval, laneModifier: 'measured' }, {}, ['22.4', '23.1']);
-  assert(html.includes('data-ts-lane="0" value="22.4"') && html.includes('data-ts-lane="3" value=""'), 'measured: a box per lane');
-  assert(S.stripHtml(oval, {}).includes('22.62 m<small>worked out</small>'));
-});
-
-test('the header and the rail of a track, a driver and a team', () => {
-  const d = S.describe('tracks', { ...oval, sectors: 3 }, {});
+test('the header and the rail of a strip, a racer and a team (SlotForge Stage: the strip is the entity tracks)', () => {
+  const d = S.describe('tracks', strip, {});
   assert.deepEqual(
     d.pills.map((p: { text: string }) => p.text),
-    ['4 lanes', '1:32', '22.62 m – 24.50 m', '3 sectors']
+    ['1:24', '1/8 mile', '2 lanes', '6 beams']
   );
+  assert.equal(d.say[0].t, '1/8 mile at 1:24: 8.38 m timed, Left and Right, 6 beams a lane.');
   assert.deepEqual(d.ready, { ok: true, text: 'Ready to race' });
-  assert.deepEqual(S.describe('tracks', { name: 'X', lanes: 2 }, {}).ready, { ok: false, text: 'Length not set' });
-  const r = S.rail('tracks', { ...oval, sectors: 3, sectorNames: 'Start, Hairpin', minLap: 2, deslotTime: 5 }, {});
-  assert.equal(r.sectors.rail, '3 sectors · 2 named');
-  assert.equal(r.laps.rail, 'min 2 s · deslot 5 s');
-  assert.equal(r.length.rail, '22.62 m – 24.50 m');
+  assert.deepEqual(S.describe('tracks', { lanes: 1 }, {}).ready, { ok: false, text: 'Give it a name' });
+  const r = S.rail('tracks', { ...strip, posFinish: 8400, stagingMm: 300 }, {});
+  assert.equal(r.basics.rail, '1:24 · 1/8 mile · 2 lanes');
+  assert.equal(r.beams.rail, '6 beams · 1 placed by hand');
+  assert.equal(r.room.rail, 'staging 300 mm');
+  assert(S.trackSvg({ lanes: 1 }).includes('#2f9fc5') && !S.trackSvg({ lanes: 1 }).includes('#76a747'), 'one lane: only the Left lane is drawn');
   const dr = S.describe(
     'drivers',
     { name: 'Anna', callsign: 'ann', flag: 'NL', retired: 'retired' },
@@ -141,7 +110,7 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
 test('the sheets: rails in the schema, the controls over the fields, More, lane boxes in a race setup', () => {
   assert.deepEqual(
     schema.tracks.rail.map((x: { id: string }) => x.id),
-    ['basics', 'length', 'sectors', 'laps', 'extras']
+    ['basics', 'beams', 'room', 'extras']
   );
   assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(
@@ -157,12 +126,9 @@ test('the sheets: rails in the schema, the controls over the fields, More, lane 
       S.moreHtml('drivers', { id: 'a', retired: 'retired' }).includes('Back to racing')
   );
   assert.equal(S.moreHtml('tracks', null), '', 'a new track has no More');
-  assert(S.sectorsHtml(3, ['Start', 'Hairpin']).includes('data-ts-sector="1" value="Hairpin"'));
-  assert(S.laneTilesHtml(4).includes('data-ts-lanes="4" aria-pressed="true"'));
   assert.equal(S.joinList(['15.4', '', '16', '', '']), '15.4, , 16');
   const db = code('renderer/database.js');
   assert(has(db, 'sheetUpdate = DbSheet.wire(dlg, e, {'));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'laneDistances', {"));
   assert(!db.includes('swapMomentsDist'), 'no driver swaps (SlotForge Stage)');
   assert(has(code('renderer/systemsheet.js'), '.rsform:not(.sy):not(.ts-sheet)'));
   assert(has(code('renderer/index.html'), '<script src="database/sheets.js"></script>'));

@@ -14,8 +14,8 @@ const D = {
   ],
   slotcars: [{ id: 'c1', name: 'BRM Chevron' }],
   tracks: [
-    { id: 't', name: 'Club Oval', lanes: 4, laneLengths: '22.6, 24.5' },
-    { id: 't2', name: 'Big Wood', lanes: 2, length: 15 }
+    { id: 't', name: 'Club Oval', lanes: 2, scale: '1:24', timedFt: '660' },
+    { id: 't2', name: 'Big Wood', lanes: 1, timedFt: '1320' }
   ],
   teams: [{ id: 'tm', name: 'QA Racing', drivers: ['a', 'b'] }],
   racesetups: [{ id: 'su', name: 'Check race', sessionType: 'race', track: 't' }],
@@ -68,16 +68,15 @@ test('every kind of thing is found, each with a line of facts', () => {
     assert(kinds.has(k), k)
   );
   const t = items.find((x: FindHit) => x.key === 'track:t');
-  assert.equal(t.sub, '4 lanes · 22.6–24.5 m · best 5.000 Anna');
-  assert.equal(t.kicker, 'Track · raced on 1 time');
-  assert.equal(items.find((x: FindHit) => x.key === 'track:t2').sub, '2 lanes · 15 m · best 6.000 Bjorn', 'one length: the track length');
+  assert.equal(t.sub, '2 lanes · 1/8 mile · 1:24', 'SlotForge Stage: a strip');
+  assert.equal(t.kicker, 'Strip · raced on 1 time');
+  assert.equal(items.find((x: FindHit) => x.key === 'track:t2').sub, '1 lane · 1/4 mile', 'a test strip of one lane');
   assert.equal(items.find((x: FindHit) => x.key === 'driver:a').sub, 'Team QA Racing · 1 race · best 5.000');
   const race = items.find((x: FindHit) => x.key === 'race:s1');
   assert.match(race.sub, /^Thu 19 Nov · Club Oval · Anna won · 2 drivers$/);
   assert.deepEqual(race.facts[0], ['Winner', 'Anna']);
   assert.equal(race.setupId, 'su', 'the race setup of a race, by its name: Race it again');
   assert.equal(items.find((x: FindHit) => x.key === 'champ:ch').sub, '2 rounds · 1 driver · Anna leads · next Round 2');
-  assert.equal(F.build({ tracks: [{ id: 'x', name: 'X', lanes: 2, length: 10 }] }, { unit: 'ft' })[0].sub, '2 lanes · 32.8 ft');
 });
 
 test('the best match first, with what is linked to it', () => {

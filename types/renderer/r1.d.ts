@@ -167,7 +167,10 @@ declare namespace SF {
 
   /** what setupwords.ts describe and rail are told besides the setup: its track, its rotation setup, how to say a distance, and for the rail the standard values and which settings are shown */
   interface SetupWordsContext {
-    track?: { name?: string; lanes?: string | number } | null;
+    track?: { name?: string; lanes?: string | number; timedFt?: unknown } | null;
+    /** (SlotForge Stage) the name of the setup's rule profile ('' = the standard rules) and the names of its classes */
+    profile?: string;
+    classes?: string[];
     rotation?: string;
     dist?: (n: number) => string;
     defaults?: Record<string, string | number | null | undefined>;

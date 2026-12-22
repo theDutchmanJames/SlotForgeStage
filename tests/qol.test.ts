@@ -12,11 +12,13 @@ test('A1: the computer stays awake while a race is on, and is let go when the ra
   assert(has(main, 'if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);'));
   assert(has(main, "wc.on('render-process-gone', off);") && has(main, "wc.on('did-start-navigation', nav);"), 'a reload or a crash of the window lets go too');
   assert(has(code('preload.js'), "raceAwake: on => call('race:awake', !!on),"));
-  assert(has(race, "const awake = ['countdown', 'running', 'paused', 'between', 'review'].includes(live.phase) || !!live.saving || !!live.rescue;"), 'also while the results are saved, or wait for Retry');
-  assert(has(race, 'if (live.awake && api.raceAwake) api.raceAwake(false).catch(() => {});'), 'leaving the race lets the computer sleep again');
+  // (SlotForge Stage: the drag race window, renderer/race.ts)
+  assert(has(race, "if (typeof api.raceAwake === 'function') api.raceAwake(true).catch(() => {});"), 'the race keeps the computer awake');
+  const leave = race.slice(race.indexOf('L.leave = () => {'));
+  assert(leave.slice(0, leave.indexOf('\n  };')).includes('raceAwake(false)'), 'leaving the race lets the computer sleep again');
 });
 
-test('A2: a lap counted by hand can be taken back with Ctrl + Shift + the lane number, and the next lap is timed from the crossing before', () => {
+test('A2: a lap counted by hand that is taken back: the next lap is timed from the crossing before (the engine)', () => {
   const E = require('../renderer/engine.js'),
     r = E.createRace({ type: 'race', laps: 30, entries: [{ lane: 0 }] });
   r.start(0);
@@ -30,10 +32,6 @@ test('A2: a lap counted by hand can be taken back with Ctrl + Shift + the lane n
   r.cross(0, 10100);
   assert.equal(c.laps.length, 2);
   assert.equal(Math.round(c.laps[1]), 5000, 'the next real lap is a whole lap, not the part after the mistake');
-  const race = code('renderer/race.js');
-  assert(has(race, '(ev.shiftKey ? undoHandLap : actions.call)(l);'));
-  assert(has(race, 'function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, update, undoHandLap }) {') && has(race, 'raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, update, undoHandLap });'), 'the key handler gets it (it lives in another function)');
-  assert(has(race, 'if (!c || c.done || h.n !== c.laps.length - 1) {'), 'only the latest lap of a car that is still racing');
 });
 
 test('A3: Undo DNF in the review classifies the car by its laps again, and can be done again', () => {
@@ -72,7 +70,7 @@ test('A4–A6: the race in the phone header, a quick reconnect, Saving the resul
   assert(has(web, 'liveReconnect: () => reconnectNow(true),'));
   assert(has(web, "window.addEventListener('online', () => {"));
   assert(has(view, 'el.onclick = () => api.liveReconnect();'));
-  assert(has(code('renderer/race.js'), "ui('msg').textContent = 'Saving the results…';"));
+  assert(has(code('renderer/race.js'), "L.msg = 'Saving the results…';"));
 });
 
 test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the race check', () => {
@@ -182,8 +180,5 @@ test('Race over: the Photo finish shows where every car was when the winner cros
   assert(pen.includes('<small class="t">+0.385 s</small><em>4.5 m</em>'), 'a 5 s penalty is not where the car was on the track: the time on the track counts');
   assert.equal(RO.photoFinish({ rows: [row(1, 'Sven', 0, 6, 9206, 987, { raw: 6206 }), row(2, 'Bjorn', 1, 6, 9591, 1026, { raw: 6000 })] }, { photo: { lens: [12] } }), '', 'a correction put the car that was ahead on the track behind: no photo');
   assert(RO.photoFinish({ rows: [f.rows[0], row(2, 'Ann', 1, 6, 7250, 1000)] }, { photo: { lens: [12] } }).includes('<em>a lap back</em>'), 'just over a lap: a lap back, not 1.0 laps back');
-  assert(has(code('renderer/race.js'), '!Distance.isOn(setup) && !Distance.compareOn(setup)'), 'a race by distance: the lanes drive different laps, no photo');
-  const race = code('renderer/race.js');
-  assert(has(race, "!heats && !solo && ['race', 'timed'].includes(setup.sessionType) && setup.resultBy !== 'points'"));
   assert(has(code('renderer/raceover.js'), "add('photo', 'Photo finish', photoFinish(f, o));"), 'a screen of its own, also on the second screen');
 });

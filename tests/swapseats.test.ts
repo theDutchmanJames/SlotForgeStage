@@ -12,7 +12,7 @@ test('the setting: heats only, the cars stay on their lane', () => {
   assert.equal(SS.on({ sessionType: 'heats', heatCars: 'driver' }), false);
   assert.equal(SS.on({ sessionType: 'heats' }), false, 'a heat race of before brings its own cars');
   assert.equal(SS.on({ sessionType: 'race', heatCars: 'lanes' }), false);
-  const f = require('../schema.js').racesetups.fields.find((x: { key: string }) => x.key === 'heatCars');
+  const f = require('./fixtures/lap-setup-fields.json').racesetups.fields.find((x: { key: string }) => x.key === 'heatCars');
   assert.equal(f.default, 'driver');
   assert.deepEqual(
     f.options.map((o: string[]) => o[1]),
@@ -87,17 +87,13 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
   assert(t.includes('<td>NSR Mosler</td><td>6</td><td>5.874 (James)</td><td>2</td>'));
 });
 
-test('Home, the race and the results are wired', () => {
+test('Home and the results are wired', () => {
   const home = code('renderer/landing.js');
   assert(has(home, "const seats = heats && typeof SwapSeats !== 'undefined' && SwapSeats.on(setup);"));
   assert(has(home, 'issues.push(...SwapSeats.problems(laneCarIds,')); // (audit 2026-11: with the lanes the heat plan uses)
   assert(has(home, 'laneCars: { ...(state.settings.laneCars || {}), [setupId]: next }'), 'the cars of the lanes are kept by race setup');
   assert(has(home, '...(seats ? { laneCars: laneCarIds } : {}),'), 'the race gets them');
   assert(!home.includes('allowRival'), 'no virtual rivals at all (SlotForge Stage)');
-  const race = code('renderer/race.js');
-  assert(has(race, 'eng = mk(seated(heat.entries()));'));
-  assert(has(race, 'if (laneCars) session.laneCars = SwapSeats.keep(laneCars);'));
-  assert(has(race, '...(laneCars ? { laneCars: r.laneCars } : {}),'), 'an interrupted race keeps them');
   assert(has(code('renderer/report.js'), 'SS.drivenText(session, x.participant)'));
   assert(has(code('renderer/database/results.js'), 'SwapSeats.drivenText(s, x.participant)'));
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');

@@ -13,7 +13,7 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = () => new Proxy({ innerHTML: '', style: { setProperty() {} }, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
 const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
@@ -42,11 +42,8 @@ for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelim
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: unknown) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: () => unknown, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: string) => run<{ key(e: object): unknown }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run<string>('live.phase');
 const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: Record<string, unknown>, track: unknown, r: unknown, extra: Record<string, unknown> = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const C = require(R + 'renderer/championship.js');
+const C = require(R + 'renderer/championship.js');
 const resumes: { race: { champ?: SF.ChampTag } }[] = [], removed = [];
 store.teams = [{ id: 'tm1', name: 'Foxes', drivers: ['d1', 'd2'] }, { id: 'tm2', name: 'Arrows', drivers: ['d3'] }];
 store.layouts = [{ id: 'L1', name: 'Plain', ratioW: 16, ratioH: 9, widgets: [] }];
@@ -288,25 +285,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   run('state.speed = 40'); await homeClick({ id: 'start' }); await wait(150);
   { const r = run<ChampRaceOnScreen>('state.race');
     say('Start race takes the tag along: the race that is started counts for the championship (round 1, session 3, a race at 100%)', r && r.champ && r.champ.id === 'ch1' && r.champ.round === 1 && r.champ.roundId === 'r1' && r.champ.sessionId === 'a3' && r.champ.session === 3 && r.champ.kind === 'race' && r.champ.share === 100 && r.champ.name === 'Club Cup 2026');
-    say('...on the track of the round (Big track)', r.track.id === 't4' && r.setup.id === 's-race');
-    await run('render()'); await wait(150);
-    const host = E('racehost').innerHTML;
-    say('the race screen shows the tag next to the name of the race: "Club Cup 2026 · Round 1 · Race"', host.includes('id="chtag"') && host.includes('Club Cup 2026 · Round 1 · Race') && host.includes('Club Night heat')); }
-  saved.length = 0; resumes.length = 0;
-  key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  say('while the race goes on, the snapshot for a resume carries the tag too', await (async () => { await wait(300); key('1'); await wait(100); await until(() => resumes.length > 0, 4000); return resumes.length > 0 && resumes[resumes.length - 1].race.champ && resumes[resumes.length - 1].race.champ!.sessionId === 'a3'; })());
-  for (let n = 0; n < 3; n++) for (const k of ['1', '2', '3', '4']) { key(k); await wait(60); }
-  await until(() => phase() !== 'running', 6000); await until(() => saved.length > 0, 6000); await wait(100);
-  { const s = saved[0] && saved[0][0];
-    say('the race is saved once, with the tag in the session (the championship, the round, the session, the kind and the share)', saved.length === 1 && s.champ && s.champ.id === 'ch1' && s.champ.roundId === 'r1' && s.champ.sessionId === 'a3' && s.champ.kind === 'race' && s.champ.share === 100 && s.sessionType === 'race');
-    say('...the message says that it is part of the championship', E('msg').textContent.includes('It is part of Club Cup 2026.') && E('msg').textContent.includes('See Database > Results and Records.'));
-    say('...and Home does not keep the tag: the next race is a normal race until a session is loaded again', run('state.settings.champTag') === null); }
-  // a race that does not count is saved as before
-  saved.length = 0; run("state.settings.champTag = null; state.race = null");
-  await openRace({ ...SRA }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  for (let n = 0; n < 3; n++) { key('1'); await wait(80); key('2'); await wait(80); }
-  await until(() => saved.length > 0, 8000); await wait(60);
-  say('a race without a tag is saved without one, and the message is the old one', saved.length === 1 && !('champ' in saved[0][0]) && E('msg').textContent === `Saved ${saved[0][1].length} laps. See Database > Results and Records.` && !E('racehost').innerHTML.includes('id="chtag"'));
+    say('...on the track of the round (Big track)', r.track.id === 't4' && r.setup.id === 's-race'); }
 
   // ---------- 1.78.0: the editor with a rail (board 10 in docs/ui-reference/race-systems) ----------
   { const keep = { champs: store.championships, sessions: store.sessions };

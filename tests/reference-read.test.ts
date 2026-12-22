@@ -6,7 +6,7 @@ interface RefTestPage { items: SF.RecordBase[]; next: unknown }
 const R=require('../reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-')),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
- db.data.tracks=[{id:'t',name:'Circuit',lanes:2,length:20,laneLengths:[20,21],minLap:2,targetLap:5,notes:'complete notes',picture:media,trackDesign:{artwork:media,lanes:[{points:[[0,0],[1,1]]}],tuning:{speed:1}}}];
+ db.data.tracks=[{id:'t',name:'Circuit',lanes:2,timedFt:'660',beamRoles:['stage','finish'],stagingMm:2,shutdownMm:5,notes:'complete notes',picture:media,trackDesign:{artwork:media,lanes:[{points:[[0,0],[1,1]]}],tuning:{speed:1}}}];
  db.data.slotcars=[{id:'c',brand:'Car',raceClass:'gt3',serviceInterval:100,lapsDriven:90,picture:media,extraPictures:[media]},{id:'empty'},{id:'null'}];
  db.data.teams=[{id:'team',name:'Team',drivers:['d1','d2'],raceClass:'gt3',picture:media}];
  db.data.layouts=[{id:'layout',name:'Layout',laneColors:[{bg:'#ff0000'}],widgets:[{picture:media}]}];db.data.audiosets=[{id:'audio',name:'Audio',calls:{lap:{sound:'data:audio/wav;base64,'+Buffer.alloc(100000).toString('base64')}}}];db.data.imagesets=[{id:'image',name:'Flags',kind:'flag',images:{green:media}}];db.saveNow();
@@ -20,13 +20,13 @@ test('reference pages preserve all choices and relevant metadata with JSON/SQLit
  }
  for(const reader of [repo,store]){const ids=[];let cursor=null;do{const p: RefTestPage=reader.referencePage('drivers',{cursor,limit:173});ids.push(...p.items.map(x=>x.id));cursor=p.next;}while(cursor);assert.deepEqual(ids,db.data.drivers.map((x: SF.Driver)=>x.id));}
  const refs=repo.referencePage('drivers');assert.ok(Buffer.byteLength(JSON.stringify(refs))<Buffer.byteLength(JSON.stringify(db.data.drivers))/100);
- assert.equal(store.referencePage('slotcars').items[0].brand,'Car');assert.deepEqual(store.referencePage('tracks').items[0].laneLengths,[20,21]);assert.equal(store.referencePage('drivers').items[0].raceClass,'gt3');
+ assert.equal(store.referencePage('slotcars').items[0].brand,'Car');assert.deepEqual(store.referencePage('tracks').items[0].beamRoles,['stage','finish']);assert.equal(store.referencePage('drivers').items[0].raceClass,'gt3');
 });
 test('selected details are complete and detached; stale selection, invalid entities and oversized requests fail closed',(t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);
  for(const reader of [repo,store]){
   const rev=reader.referencePage('tracks').revision,full=reader.referenceDetails('tracks',['t'],rev);assert.deepEqual(full[0],db.data.tracks[0]);assert.deepEqual(reader.referenceDetails('tracks',['gone'],rev),[null]);
-  full[0].laneLengths[0]=999;assert.equal(reader.referencePage('tracks').items[0].laneLengths[0],20);
+  full[0].beamRoles[0]=999;assert.equal(reader.referencePage('tracks').items[0].beamRoles[0],'stage');
   assert.throws(()=>reader.referencePage('sessions'),/Unsupported/);assert.throws(()=>reader.referencePage('drivers',{limit:201}),/Invalid/);assert.throws(()=>reader.referenceDetails('tracks',Array.from({length:33},(_,i)=>String(i)),rev),/Invalid/);
   assert.throws(()=>reader.referenceDetails('tracks',['t'],rev+'x'),{code:'CATALOGUE_CHANGED'});
  }

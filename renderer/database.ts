@@ -14,15 +14,6 @@ function openForm(e: string, item?: any, preset?: any) {
   );
   for (let i = fields.length - 1; i >= 0; i--) if (!fields[i].custom && retired.has(fields[i].group as string)) fields.splice(i, 1);
   if (e === 'racesetups') {
-    const f = fields.find(f => f.key === 'rulePlugin');
-    if (f) {
-      f.options = [
-        ['', 'None — built-in race rules'],
-        ...(state.rulePlugins || []).map((p: SF.DbRulePlugin) => [p.id, `${p.label} · ${p.state}`])
-      ];
-      const id = item?.rulePlugin || preset?.rulePlugin;
-      if (id && !f.options.some((x: string[]) => x[0] === id)) f.options.push([id, id + ' — unavailable']);
-    }
     // (2.3.0) the systems the club hid (Race Setup, Choose systems): their choice is left out, unless this setup uses one
     const hide = typeof setupHiddenFields === 'function' ? setupHiddenFields() : [],
       has = (k: string) => {
@@ -32,45 +23,19 @@ function openForm(e: string, item?: any, preset?: any) {
     for (let i = fields.length - 1; i >= 0; i--)
       if (!fields[i].custom && hide.includes(fields[i].key) && !has(fields[i].key)) fields.splice(i, 1);
   }
-  // a track saved before the lane length modifier shows what it always did: calculated as a loop (or what version 0.60.0's track shape said)
-  const legacyTrackCall =
-    item && item.trackCallAction === undefined
-      ? (
-          {
-            yellowred: ['yellowred', 'on', 'on'],
-            yellowredcut: ['yellowred', 'on', 'off'],
-            yellow: ['yellow', 'on', 'on'],
-            yellowcut: ['yellow', 'off', 'on'],
-            red: ['red', 'on', 'on'],
-            redcut: ['red', 'on', 'off'],
-            power: ['power', 'on', 'on'],
-            none: ['none', 'on', 'on']
-          } as Record<string, string[]>
-        )[item.trackcall || 'yellowred'] || ['yellowred', 'on', 'on']
-      : null;
   // (2.4.0 review) a copy (Duplicate) brings its own extra fields: preset.custom when there is no item
   const customStart = (item ? item.custom : preset && preset.custom) || {};
   const val = (f: SF.DbFormField) =>
     f.custom
       ? customStart[f.id]
       : item
-        ? e === 'racesetups' && legacyTrackCall && f.key === 'trackCallAction'
-          ? legacyTrackCall[0]
-          : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallYellowPower'
-            ? legacyTrackCall[1]
-            : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallRedPower'
-              ? legacyTrackCall[2]
-              : e === 'slotcars' && f.key === 'lapsSinceService'
-                ? CarStats.sinceOf(item)
-                : e === 'slotcars' && f.key === 'lapsDriven'
-                  ? CarStats.lapsDriven(item)
-                  : e === 'slotcars' && f.key === 'servicesDone'
-                    ? CarStats.servicesOf(item)
-                    : e === 'tracks' && f.key === 'laneModifier'
-                      ? Speed.modifier(item)
-                      : e === 'tracks' && f.key === 'netTurns' && item.netTurns === undefined
-                        ? f.default
-                        : item[f.key]
+        ? e === 'slotcars' && f.key === 'lapsSinceService'
+          ? CarStats.sinceOf(item)
+          : e === 'slotcars' && f.key === 'lapsDriven'
+            ? CarStats.lapsDriven(item)
+            : e === 'slotcars' && f.key === 'servicesDone'
+              ? CarStats.servicesOf(item)
+              : item[f.key]
         : preset && !f.custom && preset[f.key] !== undefined
           ? preset[f.key]
           : f.default;
@@ -123,7 +88,6 @@ function openForm(e: string, item?: any, preset?: any) {
           sessionType: val(fieldOf('sessionType'))
         })
       : null;
-  let raceMemory = startParts && startParts.kind === 'race' ? { format: startParts.format } : { format: 'one' }; // (what the race was before another kind was chosen, so Race comes back as it was)
   const places: Record<string, string[]> = {}; // the numbers of a list that is shown in boxes, by setting
   fields
     .filter(f => f.ui === 'boxes')
@@ -200,7 +164,6 @@ function openForm(e: string, item?: any, preset?: any) {
     members: () => members
   };
   let sheetUpdate: ReturnType<typeof DbSheet.wire> | null = null;
-  const rsBoxes: ReturnType<typeof DbSheet.listBoxes>[] = []; // (a race setup: the lane boxes over Distance of every lane)
   const tileName = (v: SF.SystemFormValues) =>
     e === 'racesetups'
       ? (SETUP_KIND_ICON as Record<string, string>)[v.sessionType as string] || 'racesetups'
@@ -283,18 +246,27 @@ function openForm(e: string, item?: any, preset?: any) {
     if (!box) return;
     const track = (state.refs.tracks || []).find(x => x.id === getValue('track'));
     if (!track) {
-      box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>Choose a track</b><small>The lane count and track picture will appear here.</small></p>`;
+      box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>Choose a strip</b><small>Its lanes, distance and picture will appear here.</small></p>`;
       drawTrackCards();
       return;
     }
-    const lanes = Number(track.lanes) > 0 ? `${track.lanes} ${Number(track.lanes) === 1 ? 'lane' : 'lanes'}` : 'Lane count not set';
     const pic = track.picture
       ? `<img src="${esc(track.picture)}" alt="">`
       : `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span>`;
-    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed track')}</b><small>${esc(lanes)}${track.length ? ` · ${esc(Distance.text(track.length, dUnit()))}` : ''}</small></p>`;
+    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed strip')}</b><small>${esc(stripLine(track))}</small></p>`;
     drawTrackCards();
   };
-  // (2.4.0, Setup Sheet) the tracks as cards under the choice: the picture (or a drawn oval with its lanes), the name, the lanes and the length; the
+  // (SlotForge Stage) a strip in one line: its lanes, distance and scale
+  const stripLine = (t: SF.Track) =>
+    [
+      Number(t.lanes) === 1 ? '1 lane' : '2 lanes',
+      ({ '660': '1/8 mile', '1000': '1000 ft', '1320': '1/4 mile' } as Record<string, string>)[String(t.timedFt || '660')] ||
+        `${t.customFt || '?'} ft`,
+      t.scale || ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  // (2.4.0, Setup Sheet) the strips as cards under the choice: the picture (or the strip drawn from above), the name, the lanes and the distance; the
   // chosen one is lit. A click chooses it (the list stays, for a keyboard and a screen reader).
   const drawTrackCards = () => {
     if (e !== 'racesetups') return;
@@ -305,67 +277,33 @@ function openForm(e: string, item?: any, preset?: any) {
       grid = document.createElement('div');
       grid.className = 'rs-tracks';
       grid.setAttribute('role', 'group');
-      grid.setAttribute('aria-label', 'Tracks');
+      grid.setAttribute('aria-label', 'Strips');
       row.appendChild(grid);
     }
-    const now = getValue('track'),
-      LC = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e'];
-    const oval = (n: number) =>
-      `<svg viewBox="0 0 64 40" aria-hidden="true"><rect x="3" y="3" width="58" height="34" rx="17" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="6"/>${Array.from({ length: Math.min(4, Math.max(1, Number(n) || 1)) }, (_, k) => `<rect x="${3 + k * 1.6}" y="${3 + k * 1.6}" width="${58 - k * 3.2}" height="${34 - k * 3.2}" rx="${17 - k * 1.6}" fill="none" stroke="${LC[k]}" stroke-width="1"/>`).join('')}</svg>`;
+    const now = getValue('track');
     const html = (state.refs.tracks || [])
-      .map(t => {
-        const n = Number(t.lanes) > 0 ? Number(t.lanes) : 0;
-        return `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : oval(n)}<span><b>${esc(t.name || 'Unnamed track')}</b><small>${n ? `${n} ${n === 1 ? 'lane' : 'lanes'}` : 'lanes not set'}${t.length ? ' · ' + esc(Distance.text(t.length, dUnit())) : ''}</small></span></button>`;
-      })
+      .map(
+        t =>
+          `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : DbSheet.trackSvg(t)}<span><b>${esc(t.name || 'Unnamed strip')}</b><small>${esc(stripLine(t))}</small></span></button>`
+      )
       .join('');
     if (grid.innerHTML !== html) grid.innerHTML = html;
   };
-  // (2.4.0, Setup Sheet) quick picks for the length: a few common numbers of laps and minutes beside their field
-  const drawQuickPicks = () => {
-    if (e !== 'racesetups') return;
-    [
-      ['laps', [20, 50, 100, 200]],
-      ['duration', [5, 10, 15, 30]]
-    ].forEach(([key, list]: any) => {
-      // any: a [key, numbers] pair of the list above
-      const row = dlg.querySelector(`.field[data-key="${key}"]`);
-      if (!row || typeof row.appendChild !== 'function' || !row.querySelector || row.querySelector('.rs-quick')) return;
-      const q = document.createElement('span');
-      q.className = 'rs-quick';
-      q.setAttribute('role', 'group');
-      q.setAttribute('aria-label', 'Quick picks');
-      q.innerHTML = list
-        .map((n: number) => `<button type="button" class="btn" data-quick="${n}" data-quick-key="${key}">${n}</button>`)
-        .join('');
-      row.appendChild(q);
-    });
-  };
-  const drawTrackCallSummary = () => {
-    if (e !== 'racesetups') return;
-    const box = byId('f-trackCallSummary-summary');
-    if (!box) return;
-    const action = getValue('trackCallAction') || 'yellowred';
-    const words = {
-      yellowred: 'Yellow on one press; Red on a second quick press',
-      yellow: 'Toggle the Yellow flag',
-      red: 'Toggle the Red flag',
-      power: 'Toggle track power',
-      none: 'Do nothing'
-    };
-    const power =
-      action === 'yellowred'
-        ? `Yellow power ${getValue('trackCallYellowPower') === 'off' ? 'off' : 'on'} · Red power ${getValue('trackCallRedPower') === 'off' ? 'off' : 'on'}`
-        : '';
-    box.innerHTML = `<b>${esc((words as Record<string, string>)[action] || words.yellowred)}</b>${power ? `<small>${esc(power)}</small>` : ''}`;
-  };
   // Race Setups (1.69.0): the pills and the sentence "In plain words" at the top of the form follow what is typed (the words are made in setupwords.js)
+  // (SlotForge Stage) the ticked options of a checklist
+  const checksOf = (id: string) =>
+    Array.from<HTMLInputElement>(dlg.querySelectorAll(`[data-check="${id}"]`))
+      .filter(x => x.checked)
+      .map(x => x.value);
   const formValues = () => {
     // what the form holds now, by setting
     const v: SF.SystemFormValues = {};
     fields.forEach(f => {
       if (f.custom) return;
       const el = byId('f-' + f.id);
-      if (el) v[f.key] = el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : el.value;
+      if (f.type === 'checklist') v[f.key] = checksOf(f.id);
+      else if (f.type === 'tyresets') v[f.key] = tyreRowsOf(el);
+      else if (el) v[f.key] = el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : el.value;
     });
     if (e === 'penaltysystems') {
       v.types = types;
@@ -438,8 +376,6 @@ function openForm(e: string, item?: any, preset?: any) {
   // the header (the picture of the kind, the pills, Ready to race), the sentence "In plain words" and the rail follow what is typed and chosen
   const sayDraw = () => {
     drawTrackPreview();
-    drawQuickPicks();
-    drawTrackCallSummary();
     const box = byId('rssay');
     if (!box) return;
     const v = formValues();
@@ -451,8 +387,10 @@ function openForm(e: string, item?: any, preset?: any) {
       e === 'racesetups'
         ? {
             track: (state.refs.tracks || []).find(t => t.id === v.track) || null,
-            rotation: ((state.refs.rotationsetups || []).find(r => r.id === v.rotation) || {}).name || '',
-            dist: (n: number) => Distance.text(n, dUnit())
+            profile: ((state.refs.dragprofiles || []).find(r => r.id === v.ruleProfile) || {}).name || '',
+            classes: (Array.isArray(v.classes) ? v.classes : [])
+              .map((id: unknown) => ((state.refs.raceclasses || []).find(c => c.id === id) || {}).name || '')
+              .filter(Boolean)
           }
         : {};
     const d =
@@ -497,7 +435,6 @@ function openForm(e: string, item?: any, preset?: any) {
     if (tile) tile.classList.toggle('rscar', e === 'slotcars');
     if (tile) tile.classList.toggle('ts-tile', sheet);
     if (sheetUpdate) sheetUpdate(); // (the lanes, the lane strip, the sector boxes, the callsign follow the form)
-    if (rsBoxes.length) rsBoxes.forEach(x => x());
     // (2.4.0, SlotForgeRestyle.md "Setup Sheet") a race setup in one line, with chips: ready or not, Track Call, the systems, the screens and the sound
     const sheetChips = () => {
       if (e !== 'racesetups' || typeof SetupWords.rail !== 'function') return '';
@@ -506,7 +443,7 @@ function openForm(e: string, item?: any, preset?: any) {
           `<span class="rs-chip" style="--c:${c || '#8a93a0'}"><i aria-hidden="true"></i>${esc(text)}</span>`;
       return `<div class="rs-chips">${[
         chip(d.ready.ok ? 'Ready to race' : d.ready.text, d.ready.ok ? '#3ecf8e' : '#f2b705'),
-        r.start && r.start.rail ? chip(r.start.rail.split(' · ').pop(), '#f5c518') : '',
+        r.event && r.event.rail ? chip(r.event.rail, '#f5c518') : '',
         ...String((r.rules && r.rules.rail) || '')
           .split(' · ')
           .filter(Boolean)
@@ -599,21 +536,6 @@ function openForm(e: string, item?: any, preset?: any) {
         if (manager && manager.e === e && typeof manager.act === 'function') return manager.act(act, item, item);
       }
     });
-  if (e === 'racesetups' && typeof DbSheet !== 'undefined') {
-    const lanesNow = () => {
-      const t = (state.refs.tracks || []).find(x => x.id === getValue('track'));
-      return Math.max(1, Math.min(8, Number(t && t.lanes) || 4));
-    };
-    const u = dUnit() === 'ft' ? 'ft' : 'm';
-    rsBoxes.push(
-      DbSheet.listBoxes(dlg, 'laneDistances', {
-        count: lanesNow,
-        label: (i: number) => `Lane ${i + 1}`,
-        color: (i: number) => (typeof Garage !== 'undefined' && Garage.LANES && Garage.LANES[i]) || '#888',
-        unit: u
-      })
-    );
-  }
   drawGallery();
   refreshShown();
   if (sheet) sheetStart = sheetNow(); // (2.4.0 review)
@@ -699,7 +621,18 @@ function openForm(e: string, item?: any, preset?: any) {
       if (head && typeof head.focus === 'function') head.focus({ preventScroll: true });
       return;
     }
-    // (2.4.0, Setup Sheet) a track card, and the quick picks of the length (laps, minutes)
+    // (SlotForge Stage) the tyre sets of a car: one more row, or one less
+    if (d.tyadd !== undefined) {
+      const box = byId('f-' + d.tyadd);
+      if (box) box.insertAdjacentHTML('beforeend', tyreRowHtml({}));
+      return;
+    }
+    if (d.tydel !== undefined) {
+      const row = b.closest('[data-ty-row]');
+      if (row) row.remove();
+      return;
+    }
+    // (2.4.0, Setup Sheet) a strip card
     if (d.trackpick !== undefined) {
       setValues({ track: d.trackpick });
       return;
@@ -714,9 +647,7 @@ function openForm(e: string, item?: any, preset?: any) {
     } // (a button of a segmented choice or of cards, or a switch: 1.70.0)
     if (d.kind !== undefined || d.format !== undefined) {
       // the picker of a race setup: another kind or format
-      const now = SetupWords.parts(formValues());
-      if (now.kind === 'race') raceMemory = { format: now.format };
-      setValues(SetupWords.pick(formValues(), d.kind !== undefined ? { kind: d.kind } : { format: d.format }, raceMemory));
+      setValues(SetupWords.pick(formValues(), { kind: d.kind }));
       return;
     }
     if (d.pbadd !== undefined || d.pbdrop !== undefined) {
@@ -1008,6 +939,14 @@ function openForm(e: string, item?: any, preset?: any) {
         built[f.key] = [...gal];
         continue;
       }
+      if (f.type === 'checklist') {
+        built[f.key] = checksOf(f.id);
+        continue;
+      }
+      if (f.type === 'tyresets') {
+        built[f.key] = tyreRowsOf(byId('f-' + f.id)).filter(t => t.compound || t.mounted || t.passes !== '' || t.notes);
+        continue;
+      }
       if (f.type === 'members') {
         built[f.key] = members.filter((id: string) => (state.refs[f.ref] || []).some(x => x.id === id));
         continue;
@@ -1101,19 +1040,6 @@ function openForm(e: string, item?: any, preset?: any) {
         built.lapsSinceService = 0;
         built.serviceDate = serviceReset;
         built.servicesDone = CarStats.servicesOf(item) + 1;
-      }
-    }
-    if (e === 'tracks' && built.laneModifier === 'measured') {
-      // one length for every lane
-      const list = String(built.laneLengths || '')
-          .split(',')
-          .map((x: string) => x.trim())
-          .filter((x: string, i, a) => x !== '' || i < a.length - 1),
-        n = Number(built.lanes);
-      if (list.length !== n || list.some((x: string) => !(Number(x) > 0))) {
-        byId('err').textContent =
-          `Please enter the length of every lane: ${n} numbers above 0, separated by commas (you entered ${list.filter((x: string) => Number(x) > 0).length}).`;
-        return;
       }
     }
     if (!s.title.some((k: string) => String(built[k] ?? '').length)) {

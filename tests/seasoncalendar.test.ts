@@ -106,6 +106,5 @@ test('the editor and the standings page', () => {
   assert(has(ui, "apply(Champ.fillDates(d, $('ch-fillfrom').value, $('ch-fillevery').value))"));
   assert(has(ui, "await api.update('championships', c.id, { adjustments: rec.adjustments || [] });"));
   assert(has(ui, 'not raced yet'));
-  assert(has(code('renderer/race.js'), "date: round.date ? Champ.dateText(round.date) : '',"), 'Race Over says the next round in words');
   assert(has(code('renderer/landing.js'), 'Champ.dateOf(r.date) || r.date'), 'Home reads the date');
 });

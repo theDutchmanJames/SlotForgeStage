@@ -1,0 +1,76 @@
+/* SlotForge Stage: Race Setup › Rule Profiles (renderer/ruleprofiles.ts): the Profile Cards and the profile editor window
+   (docs/previews/race-setup.html sections 4 and 5). Graphite tokens only; the section colour (teal, like the mockup) is --c-rule in styles.css. */
+.rp-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+.rp-ready{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.rp-ready select{height:30px}
+.rp-card .rshead{position:relative}
+.rp-club{border-top:3px solid var(--accent)}
+.rp-tag{margin-left:auto;align-self:flex-start;font:600 10px/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text,var(--accent));border:1px solid color-mix(in srgb,var(--accent) 60%,var(--line));border-radius:999px;padding:4px 8px}
+.rp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rp-chip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.rp-facts{display:grid;gap:6px;padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
+.rp-fact{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;font-size:12.5px}
+.rp-fact .k{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+/* the editor window */
+dialog.rp-dlg{width:min(1100px,96vw);max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+dialog.rp-dlg:not([open]){display:none}
+.rp-head{display:flex;gap:14px;align-items:flex-start;padding:18px 20px 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,#14b8a6 12%,var(--panel)),var(--panel) 55%)}
+.rp-headic{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:#14b8a6;background:color-mix(in srgb,#14b8a6 16%,var(--panel))}
+.rp-headw{flex:1;min-width:0}
+.rp-eye{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rp-name{font:italic 700 26px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;color:var(--ink);margin:2px 0 0;background:none;border:0;border-bottom:1px dashed var(--line);padding:2px 0;width:min(520px,100%)}
+.rp-name:focus{outline:none;border-bottom-color:var(--accent)}
+.rp-x{flex:none}
+.rp-body{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr);overflow:hidden}
+.rp-rail{padding:14px 12px;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:4px}
+.rp-search{height:30px;margin-bottom:8px}
+.rp-rlabel{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:10px 4px 4px}
+.rp-ri{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:7px 8px;color:var(--ink);cursor:pointer;font:inherit}
+.rp-ri:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
+.rp-riic{color:var(--muted)}
+.rp-rit{flex:1;min-width:0;font-size:13px}
+.rp-changed{font-size:10.5px;font-weight:600;color:#ff8a8e;border:1px solid color-mix(in srgb,#e5484d 50%,var(--line));border-radius:999px;padding:2px 7px}
+.rp-used{margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.rp-main{overflow:auto;padding:16px 20px 24px}
+.rp-plain{display:flex;gap:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--ink) 3%,var(--panel));margin-bottom:18px}
+.rp-plain p{margin:4px 0 0;font-size:13px;line-height:1.55}
+.rp-plainic{color:#14b8a6}
+.rp-sec{margin-bottom:22px;scroll-margin-top:8px}
+.rp-sec header{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.rp-secic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#14b8a6;background:color-mix(in srgb,#14b8a6 14%,var(--panel))}
+.rp-sec h4{margin:0;font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rp-sec header p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.rp-rows{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rp-row{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 14px;border-top:1px solid var(--line)}
+.rp-row:first-child{border-top:0}
+.rp-row.rp-dep{padding-left:32px}
+.rp-row.rp-off{opacity:.45}
+.rp-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rp-words b{font-weight:600;font-size:13.5px}
+.rp-words small{font-size:12px;color:var(--muted)}
+.rp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rp-onlyif{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:12px 4px 6px}
+.rp-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.rp-seg button{height:30px;padding:0 10px;border:0;border-left:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.rp-seg button:first-child{border-left:0}
+.rp-seg button.on{background:color-mix(in srgb,var(--ink) 14%,var(--panel));font-weight:600}
+.rp-seg button:disabled,.rp-step button:disabled,.rp-switch:disabled{cursor:default}
+.rp-step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rp-step button{width:30px;height:30px;border:0;background:none;color:var(--ink);cursor:pointer;font-size:15px}
+.rp-step input,.rp-in{width:76px;height:30px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center;font:500 13px 'SF Roboto Mono',Consolas,monospace;background:none;color:var(--ink);border-radius:0}
+.rp-in{border:1px solid var(--line);border-radius:8px}
+.rp-to,.rp-unit{font-size:12px;color:var(--muted)}
+.rp-list{width:220px;height:30px;font:500 13px 'SF Roboto Mono',Consolas,monospace}
+.rp-switch{position:relative;width:40px;height:22px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 12%,var(--panel));cursor:pointer;padding:0}
+.rp-switch i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--ink);transition:left .15s}
+.rp-switch.on{background:#3ecf8e;border-color:#3ecf8e}
+.rp-switch.on i{left:20px;background:#fff}
+.rp-foot{display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line)}
+.rp-foot .error{margin:0 auto 0 0}
+@media (max-width:900px){.rp-body{grid-template-columns:1fr}.rp-rail{display:none}.rp-row{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.rp-switch i{transition:none}}
+/* a checklist and the tyre sets in the database forms (renderer/database/fields.ts) */
+.fchecks{display:flex;flex-wrap:wrap;gap:6px}
+.ftyres{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.fty-row{display:grid;grid-template-columns:minmax(90px,1fr) 140px 80px 80px minmax(90px,1.4fr) auto;gap:6px;align-items:center}
+@media (max-width:700px){.fty-row{grid-template-columns:1fr 1fr}}

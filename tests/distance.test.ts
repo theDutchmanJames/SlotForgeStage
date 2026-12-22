@@ -1,6 +1,6 @@
 // 1.35.0: Distance Racing: a race driven for a distance. The sums (distance.js), the race engine (a lane drives the laps its length makes up), the widgets and the setup fields.
 const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Ht = require('../renderer/heats.js'), Hs = require('../renderer/homestats.js');
-const schema = require('../schema.js');
+const schema = require('./fixtures/lap-setup-fields.json'); // (SlotForge Stage: the lap race setup and track of before, until WP5)
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 /** a lane of a race by distance (distance.ts config lanes): the distance it is asked for, the laps that make it up, its length and what it drives */
 interface DistanceLane {

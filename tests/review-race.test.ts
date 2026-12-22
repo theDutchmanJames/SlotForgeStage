@@ -1,34 +1,10 @@
 'use strict';
 // 2.4.0 review: the race screen, after the race and the live views (R1-R9 of the bug review).
+// SlotForge Stage: R1, R2, R4, R7 and R8 checked the lap race window, which the drag race window replaced; they are gone.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
-const race = () => code('renderer/race.js'),
-  lv = () => code('renderer/liveview.js');
-
-test('R1: a race that is stopped while the pre-race call is said does not start its lights', () => {
-  const c = race();
-  assert(has(c, "function startCountdown() { if (!['ready', 'between'].includes(live.phase)) return;"));
-  assert(has(c, 'function endCall() { live.callRun = -1; live.calling = false; clearTimeout(live.callTimer); }'));
-  assert(has(c, 'async function finishAll() { if (mc && heats) live.classResultRows'), 'finishAll is still there');
-  assert(has(c, "if (live.calling || live.phase === 'between') Sound.stop();"));
-  assert(has(c, "endCall(); live.phase = 'finished';"), 'finishAll and discardAll end the call');
-  assert.equal((c.match(/endCall\(\);/g) || []).length >= 2, true);
-});
-
-test('R2: the race keys wait while a dialog is open', () => {
-  const c = race();
-  assert(has(c, 'const dialogOpen = ev => {'));
-  assert(has(c, "isDlg(document.querySelector('dialog[open]'))"));
-  assert(has(c, 'const isDlg = el => el instanceof HTMLDialogElement;'));
-  assert.equal((c.match(/if \(dialogOpen\(ev\)\) return;/g) || []).length, 2, 'the race keys and the full screen key');
-});
-
-test('R4: Run again takes the laps of the run that was set aside out of the bests', () => {
-  const c = race(),
-    rerun = c.slice(c.indexOf('function rerunHeat()'), c.indexOf('async function discardAll()'));
-  assert(has(rerun, "live.phase = 'between'; eng = mk(seated(heat.entries())); recomputeBests();"));
-});
+const lv = () => code('renderer/liveview.js');
 
 test('R5: the notes of the title fight are text, never markup', () => {
   global.RaceEngine = require('../renderer/engine.js');
@@ -54,14 +30,6 @@ test('R6: the second screen goes back to its page when the next heat starts', ()
     has(c, "const from = followedFrom !== null ? followedFrom : page; go('results'); followedFrom = from === 'results' ? null : from;")
   );
   assert(has(c, 'page = p; followedFrom = null;'), 'a page that is picked by hand is kept');
-});
-
-test('R7: the lane picks of a final come back to the race page when the race screen is shown in a break', () => {
-  assert(has(race(), "live.roShown = which || ''; if (which !== 'break') roPark();"));
-});
-
-test('R8: ending an event in a break stops the paddock loop', () => {
-  assert(has(race(), "if (live.calling || live.phase === 'between') Sound.stop();"));
 });
 
 test('R9: a Live Race mount that waits ends when it was unmounted meanwhile', () => {

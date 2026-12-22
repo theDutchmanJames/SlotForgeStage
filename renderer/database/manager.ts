@@ -70,10 +70,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const items = paged ? storedItems : databaseOrdered(e, storedItems);
   if (run !== subRun) return;
   state.custom[e] = custom;
-  if (e === 'racesetups') state.rulePlugins = api.pluginRuleCatalog ? await api.pluginRuleCatalog() : [];
   for (const f of s.fields)
     if (f.type === 'ref' || f.type === 'members')
       state.refs[f.ref] = typeof referenceList === 'function' && s.imageFrom !== f.key ? await referenceList(f.ref) : await api.list(f.ref);
+    else if (f.type === 'checklist' && f.optionsFrom) state.refs[f.optionsFrom] = await api.list(f.optionsFrom); // (SlotForge Stage: the classes of a setup)
   if (e === 'racesetups') state.refs.championships = await api.list('championships'); // (1.71.0: the box Used by in the form of a race setup names the championships that use it)
   if (s.used) state.refs[s.used.entity] = await api.list(s.used.entity); // (1.73.0: the box Used by in the form of a system names the race setups that choose it)
   // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, penalty systems): the delete question names
@@ -239,23 +239,27 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     e !== 'racesetups'
       ? items
       : items
-          .filter((i: SF.RaceSetup) => setupFilter === 'all' || i.sessionType === setupFilter)
+          .filter(
+            (i: SF.RaceSetup) =>
+              setupFilter === 'all' || (SETUP_FILTERS.find(f => f[0] === setupFilter)?.[2] || []).includes(String(i.sessionType))
+          )
           .sort((a: SF.RaceSetup, b: SF.RaceSetup) => setupRank(a) - setupRank(b));
   const rsCtx = (i: SF.RaceSetup) => ({
     track: (state.refs.tracks || []).find((t: SF.Track) => t.id === i.track) || null,
-    rotation: ((state.refs.rotationsetups || []).find((r: SF.RotationSetup) => r.id === i.rotation) || {}).name || '',
-    dist: (n: number) => Distance.text(n, dUnit())
+    profile: ((state.refs.dragprofiles || []).find((r: SF.RecordBase) => r.id === i.ruleProfile) || {}).name || '',
+    classes: (Array.isArray(i.classes) ? i.classes : [])
+      .map((id: string) => ((state.refs.raceclasses || []).find((c: SF.RecordBase) => c.id === id) || {}).name || '')
+      .filter(Boolean)
   });
   const rsCard = (i: any) => {
     // any: a race setup, read by its fields' keys too (SetupWords)
     const d = SetupWords.describe(i, rsCtx(i)),
       t = titleOf(e, i);
-    const penalty = i.penaltySystem ? (state.refs.penaltysystems || []).find((x: SF.RecordBase) => x.id === i.penaltySystem) : null;
     return `<article class="rscard"><div class="rsidentity" data-kind="${esc(i.sessionType)}"><div class="rshead"><span class="rstile">${Icons.svg((SETUP_KIND_ICON as Record<string, string>)[i.sessionType] || 'racesetups', { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(d.kind)}</div><div class="rsname">${esc(t)}</div></div>
       <span class="rsready${d.ready.ok ? '' : ' off'}" title="${esc(d.ready.text)}">${d.ready.ok ? 'Ready' : 'Not ready'}</span></div>
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
-      <div class="rsfacts"><div class="rslv"><span class="k">Ends</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
-      <section class="rslinked" aria-label="Rules of ${esc(t)}"><div class="rslinked-head"><strong>Rules</strong><span>${penalty ? esc(titleOf('penaltysystems', penalty)) : 'No penalty system'}</span></div></section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      <div class="rsfacts"><div class="rslv"><span class="k">Runs</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
+      <section class="rslinked" aria-label="Rules of ${esc(t)}"><div class="rslinked-head"><strong>Rule profile</strong><span>${esc(rsCtx(i).profile || 'Standard rules')}</span></div></section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
   const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as Record<string, string[]>)[e] : null;

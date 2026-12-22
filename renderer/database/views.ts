@@ -10,7 +10,8 @@ const hue = (t: string) => {
 // in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
   racesetups: ['racesetups', 'race'],
-  penaltysystems: ['penalty', 'pen']
+  penaltysystems: ['penalty', 'pen'],
+  dragprofiles: ['shield', 'rule']
 };
 const noPicture = (e: string, t: string) => {
   const l = (SETUP_LOOK as Record<string, string[]>)[e];
@@ -34,28 +35,35 @@ const columnCell = (
 // A folder is open unless the person closed it; that is remembered while the app runs (key: page + folder), also when the page is drawn again.
 // Race Setups (1.69.0): the kind that the page shows ('all' or a session type), the picture of each kind on a card, and the kinds of the row above the cards
 let setupFilter = 'all';
-const SETUP_FILTERS = [
-  ['all', 'All'],
-  ['practice', 'Practice'],
-  ['qualifying', 'Qualifying'],
-  ['race', 'Race'],
-  ['heats', 'Heats'],
-  ['solo', 'Solo']
+// (SlotForge Stage) the filters group the drag kinds: [id, label, the session types it shows]
+const SETUP_FILTERS: [string, string, string[]][] = [
+  ['all', 'All', []],
+  ['practice', 'Practice', ['testTune', 'qualifying']],
+  ['events', 'Club events', ['ladder', 'bracket', 'index', 'program']],
+  ['h2h', 'Head to head & proxy', ['koth', 'match', 'proxy']]
 ];
 // the kinds of the row "Start from a kind": the short names of the kinds, with the session type each one starts
 const SETUP_START = [
-  ['practice', 'Free practice'],
+  ['testTune', 'Test & Tune'],
   ['qualifying', 'Qualifying'],
-  ['race', 'Race'],
-  ['heats', 'Heats'],
-  ['solo', 'Solo']
+  ['ladder', 'Eliminations'],
+  ['bracket', 'Bracket'],
+  ['index', 'Index'],
+  ['koth', 'King of the Hill'],
+  ['match', 'Match race'],
+  ['proxy', 'Proxy'],
+  ['program', 'Club event']
 ];
 const SETUP_KIND_ICON = {
-  practice: 'car',
+  testTune: 'car',
   qualifying: 'timing',
-  race: 'racesetups',
-  heats: 'layers',
-  solo: 'driver'
+  ladder: 'layers',
+  bracket: 'gauge',
+  index: 'gauge',
+  koth: 'star',
+  match: 'users',
+  proxy: 'bolt',
+  program: 'racesetups'
 };
 const folderClosed = new Set();
 const folderKey = (page: string, id: string) => page + ':' + id;

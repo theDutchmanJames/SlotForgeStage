@@ -86,28 +86,22 @@ test('the button of the main menu and its drop-down', () => {
   assert(code('renderer/styles.css').includes('html #hmc-start{margin-bottom:16px}'), 'the start card keeps its gap to the cards under it');
 });
 
-test('the Setup Sheet: six kinds, the Race card is one race, Heats is a kind; the sections of the rail; Track Call and the lights together', () => {
+test('the Setup Sheet: the nine drag kinds as cards; the sections of the rail; strips as cards (SlotForge Stage)', () => {
   assert.deepEqual(
     SW.PICKER.kinds.map((k: string[]) => k[0]),
-    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo']
-  ); // (2.5.2: and Solo; SlotForge Stage: no Endurance, no Time tokens)
-  assert.deepEqual(SW.pick({ sessionType: 'heats' }, { kind: 'race' }), { sessionType: 'race' }, 'Race on a heat setup is one race now');
-  assert.equal(SW.pick({ sessionType: 'race' }, { kind: 'heats' }).sessionType, 'heats');
+    ['testTune', 'qualifying', 'ladder', 'bracket', 'index', 'koth', 'match', 'proxy', 'program']
+  );
+  assert.deepEqual(SW.pick({ sessionType: 'ladder' }, { kind: 'match' }), { sessionType: 'match' });
   const S = require('../schema.js').racesetups;
   assert.deepEqual(
     S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
-    ['race:session+length', 'rounds:rounds', 'heats:heats+scoring', 'start:lights+start+call', 'rules:rules', 'screens:screens', 'advanced:trackmate']
+    ['race:session', 'event:event', 'rules:rules', 'screens:screens']
   );
-  const groupOf = (k: string) => S.fields.find((f: SF.SchemaFieldDef) => f.key === k).group;
-  assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);
-  assert.deepEqual(['trackCallAction', 'trackCallYellowPower', 'trackCallRedPower', 'trackcallWindow'].map(groupOf), ['call', 'call', 'call', 'call']);
-  assert.deepEqual(['points', 'countBy', 'finals'].map(groupOf), ['scoring', 'scoring', 'scoring'], 'the scoring of heats is with the heats');
-  assert.equal(groupOf('pitHold'), 'rules', 'the pit hold serves a penalty: it is with the penalty system');
-  const r = SW.rail({ sessionType: 'race', name: 'Club', laps: 50, lightsMin: 1, lightsMax: 5, trackCallAction: 'yellowred' }, { track: { name: 'Club Oval' } });
-  assert.equal(r.start.rail, 'Lights 1–5 s · Track Call yellow, then red');
-  assert.match(r.race.rail, /^Race · one race · 50 laps/);
+  const r = SW.rail({ sessionType: 'match', name: 'Club', bestOf: 3 }, { track: { name: 'Clubhouse Strip' } });
+  assert.equal(r.event.rail, 'Best of 3');
+  assert.equal(r.race.rail, 'Match race');
   const db = code('renderer/database.js');
   assert(has(db, "e === 'racesetups' ? 'This race in one line' : 'In plain words'"), 'a race setup in one line, with chips');
   assert(!db.includes('On at the start'), 'no race-system switches (SlotForge Stage)');
-  assert(has(db, 'data-trackpick') && has(db, 'data-quick-key'), 'the tracks as cards, quick picks for the length');
+  assert(has(db, 'data-trackpick') && !db.includes('data-quick-key'), 'the strips as cards, no quick picks for a lap length');
 });

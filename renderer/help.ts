@@ -204,15 +204,14 @@ const Help = (() => {
         {
           id: 'setups',
           title: 'Race Setup',
-          note: 'Race setups, penalties and classes',
+          note: 'Race setups, rule profiles and classes',
           body: `
         <ul>
-          <li><b>Race Setups</b> bring together a session's track, format, end rule, systems, screens and audio. The race systems in the side list hold reusable rules; choosing one does not change the others.</li>
-          <li><b>The race</b> chooses the kind (Practice, Qualifying, Qualy Shootout, Race, Heats or Solo), the track, the length and the winner. <b>Rounds</b>: a shootout's rounds, their minutes and lanes.</li>
-          <li><b>Start and flags</b> holds the start lights (out after at least and at most), the first lap, what happens after a red flag, and Track Call in one place.</li>
-          <li><b>Race systems</b> chooses the penalty system, the classes and a plugin's race rules. <b>Pit hold</b> says how long a car stands on the sensor to serve a Drivethrough or Stop-and-Go penalty.</li>
-          <li><b>Screen and sound</b> chooses the main Timing Page/Race Screen, the Second Display and the Audio Set. <b>Timing hardware</b> holds the track power.</li>
-          <li>The side list: <b>Penalty Systems</b>; the Events: Rotation Setups and Championships; then More (Multi-Class Systems). A dot marks a system in use.</li>
+          <li><b>Race Setups</b> bring together a session's kind, strip, rule profile, classes, screens and audio. The rules of the runs live in a <b>rule profile</b>, so many setups can share one set of rules.</li>
+          <li><b>The session</b> chooses the kind: <b>Test &amp; Tune</b> (practice passes), <b>Qualifying</b> (sessions of passes), <b>Eliminations</b> (qualifying, then a heads-up ladder), <b>Bracket</b> (dial-ins, breakouts), <b>Index</b> (every car runs to its class index), <b>King of the Hill</b> (the winner stays on), <b>Match race</b> (best of N), <b>Proxy</b> (mailed-in cars, often a relay launch) or a <b>Club event</b> program (Test &amp; Tune, qualifying and eliminations in one); and the strip.</li>
+          <li><b>Event</b> holds the qualifying sessions, the field, best of, the passes of a proxy car, the dial-in rule and whether the track conditions are asked at the start of every session.</li>
+          <li><b>Rules and classes</b> chooses the rule profile (none: the standard rules) and the classes that race. <b>Screen and sound</b> chooses the race screens and the Audio Set.</li>
+          <li>The side list: <b>Rule Profiles</b>, then the systems of SlotForge Timing that stay until the lap race goes (Penalty Systems, Rotation Setups, Championships, Multi-Class).</li>
         </ul>`
         },
         {
@@ -455,6 +454,12 @@ const Help = (() => {
           <li><b>Undo</b> takes the last press back. <b>Penalty</b> gives a special penalty (it costs points).</li>
           <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Race Director, <b>Race Director view</b> brings the old folders back: <b>Adjust</b> and <b>Penalties</b>.</li>
         </ul>`
+        },
+        {
+          id: 'ruleprofiles',
+          title: 'Rule profiles',
+          note: 'The rules of a drag race: tree, staging, fouls and who wins',
+          body: `<ul><li>Make them in <b>Race Setup, Rule Profiles</b>. A race setup chooses one; a setup that chooses none races the <b>standard rules</b> (the Club default card, which you can copy but not change).</li><li><b>Start from a ready-made profile</b> (Home practice, Heads-up Pro tree, Sportsman bracket, Club index, Proxy test, Race Haven 1/24, Match race) or Copy one, then change what your club does differently.</li><li>The editor has the simple sections first (<b>Tree, Staging, Timing, Fouls, Winner &amp; ties</b>) and the rest under <b>Only if you need it</b> (<b>Lane choice &amp; byes, Power policy, Points</b>). <b>In plain words</b> says the whole profile as sentences and follows every change.</li></ul>`
         },
         {
           id: 'penaltytiers',

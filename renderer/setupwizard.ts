@@ -75,7 +75,7 @@ const SetupWizardLib = (function (root: any) {
         : {})
     };
   };
-  // the 3-lap test race: every setting at the value a new race setup starts with, a race over 3 laps on the track
+  // the test pass: every setting at the value a new race setup starts with, a Test & Tune session on the strip
   function setupRecord(schema: any, trackId: string): any {
     // any: the field lists of schema.ts (state.schema is untyped); any: a race setup record made from them (their defaults, by key)
     const fields = (schema && schema.racesetups && schema.racesetups.fields) || [],
@@ -85,10 +85,8 @@ const SetupWizardLib = (function (root: any) {
       if (f && f.key && !f.custom && f.default !== undefined) r[f.key] = Array.isArray(f.default) ? f.default.slice() : f.default;
     });
     return Object.assign(r, {
-      name: `Test race (${TEST_LAPS} laps)`,
-      sessionType: 'race',
-      raceBy: 'laps',
-      laps: TEST_LAPS,
+      name: 'Test pass',
+      sessionType: 'testTune', // (SlotForge Stage: a Test & Tune session on the strip; the guide itself is redone with WP4)
       track: trackId
     });
   }
@@ -275,7 +273,7 @@ const SetupWizardLib = (function (root: any) {
         track
           ? `<div class="wz-ticket"><div><small>Track</small><b>${esc(track.name || 'My track')}</b></div><div><small>Laps</small><b>${TEST_LAPS}</b></div><div><small>Lanes</small><b>${lanes}</b></div><div><small>Commentary</small><b>${esc(p.audio ? (p.audio.none ? 'None' : p.audio.own ? 'Your set' : p.audio.preset) : 'None')}</b></div><div><small>Drivers</small><b>${p.driverIds.length || '–'}</b></div></div>`
           : ''
-      }<p>The guide makes a race setup <b>Test race (${TEST_LAPS} laps)</b>${track ? ` on <b>${esc(track.name)}</b>` : ''} and puts ${p.driverIds.length ? 'the drivers on their lanes' : 'it on Home'}. Then press <b>Start race</b> on Home.</p>
+      }<p>The guide makes a race setup <b>Test pass</b> (Test &amp; Tune)${track ? ` on <b>${esc(track.name)}</b>` : ''} and puts ${p.driverIds.length ? 'the drivers on their lanes' : 'it on Home'}. Then press <b>Start race</b> on Home.</p>
         <p class="muted">Race setups (Race Setup tab) hold everything else: heats, penalties, classes and more. Copy the test race there to make your own.</p>
         ${p.driverIds.length && p.driverIds.some((_, i) => !p.carIds[i]) ? '<p class="muted">Every lane needs a driver and a car: on Home, choose a car for the lanes that have none yet.</p>' : ''}
         ${track ? '' : '<p class="st-off">There is no track yet (step 1), so no race can be made. Go back, or finish and set it up yourself.</p>'}

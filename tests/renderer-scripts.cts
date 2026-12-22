@@ -9,11 +9,52 @@ const order = [...fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.
 );
 // dialogs.js (the app's own confirm and alert) is loaded early by every page, so it comes first unless the list names it
 const ALWAYS = ['dialogs.js'];
-const expand = (list: string[]) => [
-  ...ALWAYS.filter(f => order.includes(f) && !list.includes(f)),
-  ...list.flatMap((f: string) => {
-    const dir = f.replace(/\.js$/, '') + '/';
-    return [...order.filter(s => s.startsWith(dir)), f];
-  })
-];
-module.exports = { order, expand };
+// the scripts a script needs on the page that a test need not name: they are put in where index.html loads them
+const NEEDS: Record<string, string[]> = {
+  // the drag race window (race.ts): its session, rules, words and timing sources
+  'race.js': [
+    'drag/units.js',
+    'drag/profile.js',
+    'drag/strip.js',
+    'drag/tree.js',
+    'drag/judge.js',
+    'drag/run.js',
+    'drag/event.js',
+    'drag/records.js',
+    'drag/sim.js',
+    'drag/slip.js',
+    'dragdata.js',
+    'drag/session.js',
+    'announcer.js',
+    'dragcalls.js',
+    'dragcontrol.js',
+    'stagelink.js',
+    'stagesim.js',
+    'devices.js',
+    'dragsources.js'
+  ]
+};
+// a needed script goes in front of the first named script that index.html loads after it (at the end when there is none)
+const withNeeds = (list: string[]) => {
+  const out = [...list];
+  for (const f of list)
+    for (const n of NEEDS[f] || []) {
+      if (out.includes(n)) continue;
+      const at = order.indexOf(n),
+        i = out.findIndex(s => order.indexOf(s) > at);
+      if (i < 0) out.push(n);
+      else out.splice(i, 0, n);
+    }
+  return out;
+};
+const expand = (named: string[]) => {
+  const list = withNeeds(named);
+  return [
+    ...ALWAYS.filter(f => order.includes(f) && !list.includes(f)),
+    ...list.flatMap((f: string) => {
+      const dir = f.replace(/\.js$/, '') + '/';
+      return [...order.filter(s => s.startsWith(dir)), f];
+    })
+  ];
+};
+module.exports = { order, expand, NEEDS };

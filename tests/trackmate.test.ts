@@ -123,7 +123,7 @@ function rig(jitter: number) {
   ok('...a stand on the sensor holds the car, driving off frees it', /e\.type==='block'\|\|e\.type==='free'\)\{[^}]*i>=0\)\{if\(e\.type==='block'\)holdCar\(i,e\.at\);elseunblockCar\(i,e\.at\);\}/.test(flatRace));
   ok('...the other hardware does not change: the keys, the Pit button and the Arduino Nano cross and block as before (no held, no crossed)', /constblockCar=i=>\{if\(live\.phase==='running'\)\{[^}]*eng\.block\(i,now\(\)\);/.test(flatRace)); }
 
-{ const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('../schema.js');
+{ const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('./fixtures/lap-setup-fields.json'); // (the lap race setup of before: the pit hold goes with the lap engine, WP5)
   ok('the Trackmate page explains the pit hold time of the race setup (a stand on the sensor serves a penalty), which is a field of the setup\'s rules', page.includes('stands on its sensor for the pit hold time of the race setup') && page.includes('serves a penalty') && sch.racesetups.fields.some((f: SF.SchemaFieldDef) => f.key === 'pitHold' && f.group === 'rules' && f.label!.startsWith('Sensor must be blocked for this long'))); }
 
 console.log(fails ? fails + ' FAILED' : 'trackmate: all PASSED'); process.exit(fails ? 1 : 0);

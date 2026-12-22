@@ -70,7 +70,6 @@ module.exports = [
   ['widgetpolish.test.js', 'plain'],
   ['widgetthemes.test.js', 'node-test'],
   ['widgetborrow.test.js', 'node-test'],
-  ['racesetuprewrite.test.js', 'plain'],
   ['chartwidgets.test.js', 'plain'],
   ['resultsview.test.js', 'plain'],
   ['help-current.test.js', 'plain'],
@@ -257,5 +256,10 @@ module.exports = [
   ['drag-run.test.js', 'node-test'],
   ['drag-judge.test.js', 'node-test'],
   ['drag-event.test.js', 'node-test'],
-  ['drag-sim.test.js', 'node-test']
+  ['drag-sim.test.js', 'node-test'],
+  ['drag-session.test.js', 'node-test'],
+  ['drag-sources.test.js', 'node-test'],
+  ['drag-control.test.js', 'node-test'],
+  ['dragdata.test.js', 'node-test'],
+  ['ruleprofiles.test.js', 'node-test']
 ];

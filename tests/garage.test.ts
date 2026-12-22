@@ -263,7 +263,7 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
   const S = require('../schema.js');
   assert.deepEqual(
     S.slotcars.rail.map((r: { id: string }) => r.id),
-    ['basics', 'technical', 'pictures', 'stats']
+    ['basics', 'technical', 'drag', 'pictures', 'stats']
   );
   assert(['color', 'retired'].every(k => S.drivers.fields.some((f: SF.SchemaFieldDef) => f.key === k)));
   assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some((f: SF.SchemaFieldDef) => f.key === k)));

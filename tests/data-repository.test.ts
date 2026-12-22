@@ -117,12 +117,12 @@ test('failed finalization leaves no session or laps and restores car counters', 
 
 test('cascade deletion and opaque widget/layout definitions remain intact', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);
-  const system = await records.add('penaltysystems', { name: 'Penalties' });
-  const setup = await records.add('racesetups', { name: 'Race', penaltySystem: system.id, sessionType: 'race' });
+  const system = await records.add('dragprofiles', { name: 'Pro tree', tree: 'pro' });
+  const setup = await records.add('racesetups', { name: 'Race', ruleProfile: system.id, sessionType: 'ladder' });
   const content = { widgets: [{ id: 'w', custom: { future: true }, style: { gradient: [1, 2, 3] } }] };
   const layout = await records.add('layouts', { name: 'Saved layout', ...content });
-  await records.remove('penaltysystems', system.id);
-  assert.equal(records.get('racesetups', setup.id).penaltySystem, '');
+  await records.remove('dragprofiles', system.id);
+  assert.equal(records.get('racesetups', setup.id).ruleProfile, '');
   const reopened = new Database(db.file);
   assert.deepEqual(reopened.getRecord('layouts', layout.id).widgets, content.widgets);
 });

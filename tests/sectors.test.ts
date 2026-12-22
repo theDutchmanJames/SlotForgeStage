@@ -7,7 +7,7 @@ global.Stats = require('../renderer/stats.js');
 (global as Record<string, unknown>).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
 (global as Record<string, unknown>).AdjustPad = require('../renderer/adjustpad.js');
 global.Distance = require('../renderer/distance.js');
-const E = RaceEngine, Ds = Distance, Review = require('../renderer/review.js'), LS = require('../renderer/liveshare.js'), schema = require('../schema.js');
+const E = RaceEngine, Ds = Distance, Review = require('../renderer/review.js'), LS = require('../renderer/liveshare.js'), schema = require('./fixtures/lap-setup-fields.json'); // (SlotForge Stage: the lap track of before, until WP5)
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const NAMES = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
 const entries = (n = 5) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: NAMES[i], carName: 'car' + i }));

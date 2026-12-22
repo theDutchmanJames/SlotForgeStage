@@ -205,7 +205,15 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     laneHue = (i: number) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
   const heats = setup?.sessionType === 'heats',
     shoot = setup?.sessionType === 'shootout'; // (2.7.1: a Qualy Shootout takes any number of drivers, in groups when they are more than the lanes)
-  const lanes = Math.max(0, Math.floor(Number(track?.lanes)) || 0);
+  // (SlotForge Stage) a drag setup: its rows are the entrants (any number; a match race has two), the strip has one or two lanes
+  const dragKind =
+      setup && typeof DragData !== 'undefined' && DragData.KINDS.some(k => k.id === setup.sessionType) ? String(setup.sessionType) : '',
+    many = heats || shoot || (!!dragKind && dragKind !== 'match');
+  const lanes = track
+    ? dragKind && typeof DragData !== 'undefined'
+      ? DragData.laneIds(track).length
+      : Math.max(0, Math.floor(Number(track.lanes)) || 0)
+    : 0;
   const known = (list: SF.RecordBase[], id?: string) => (list.some((x: SF.RecordBase) => x.id === id) ? id : '');
 
   // saved assignments for this setup, cleaned of anything that has since been deleted
@@ -240,9 +248,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const teamOf = (id?: string) => teams.find((t: SF.Team) => t.id === id) || null,
     membersOf = (t: SF.Team | null) =>
       (t && Array.isArray(t.drivers) ? t.drivers : []).map((id: string) => drivers.find((d: SF.Driver) => d.id === id)).filter(Boolean);
-  const wanted = rot ? rot.participants : heats || shoot ? Math.max(rows.length, 2) : solo ? 1 : lanes;
+  const wanted = rot ? rot.participants : many ? Math.max(rows.length, 2) : dragKind === 'match' ? 2 : solo ? 1 : lanes;
   while (rows.length < wanted) rows.push({ driverId: '', carId: '' });
-  rows = rows.slice(0, heats || shoot ? rows.length : solo ? 1 : lanes);
+  rows = rows.slice(0, many ? rows.length : dragKind === 'match' ? 2 : solo ? 1 : lanes);
 
   // the winner of the latest qualifying on this track picks their lane first
   let qual = null;
@@ -291,7 +299,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ? ''
       : ([...MultiClass.entryIssues(mc, [r], { cars, drivers, teams }), ...MultiClass.validate(mc, [mcRows[i]])][0] || '').replace(
           /^(Entry|Team) 1/,
-          (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1)
+          (many ? (byTeam ? 'Team ' : dragKind ? 'Entrant ' : 'Participant ') : dragKind ? 'Racer ' : 'Lane ') + (i + 1)
         )
   );
   const mcHtml = mc
@@ -349,14 +357,14 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     rowMsgs[i] = t;
   };
   if (setup) {
-    if (!track) issues.push('This race setup has no track. Choose one in Race Setup.');
-    const noLimit = typeof SetupWords !== 'undefined' && SetupWords.limitMissing ? SetupWords.limitMissing(rawSetup) : '';
-    if (noLimit)
-      issues.push(`This race setup has no ${noLimit}, so the race would never end by itself. Set it in Race Setup.`); // (audit 2026-11)
-    else if (!lanes) issues.push('The track has no number of lanes. Add it in the Database.');
-    const distProblem = Distance.problem(setup, track, lanes);
-    if (distProblem) issues.push(distProblem); // (1.35.0: a race by distance needs the length of the lanes)
-    const label = (i: number) => (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
+    if (!track) issues.push('This race setup has no strip. Choose one in Race Setup.');
+    else if (!lanes) issues.push('The track has no number of lanes. Add it in the Database.'); // (a lap setup only: a strip has one or two lanes)
+    if (!dragKind) {
+      const distProblem = Distance.problem(setup, track, lanes);
+      if (distProblem) issues.push(distProblem); // (1.35.0: a lap race by distance needs the length of the lanes; goes with the lap engine, WP5)
+    }
+    const label = (i: number) =>
+      (many ? (byTeam ? 'Team ' : dragKind ? 'Entrant ' : 'Participant ') : dragKind ? 'Racer ' : 'Lane ') + (i + 1);
     rotProblems.forEach(t => issues.push(t));
     if (byTeam)
       rows.forEach((r: SF.HomeLaneRow, i: number) => {
@@ -624,11 +632,13 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   // 1.58.0: the facts of the race setup as little pills under its name: the kind, how long (laps or minutes, where that is one number), the track and the number of lanes
   const lenText = !setup
     ? ''
-    : setup.sessionType === 'race' && (!setup.raceBy || setup.raceBy === 'laps') && Number(setup.laps) > 0
-      ? `${Number(setup.laps)} lap${Number(setup.laps) === 1 ? '' : 's'}`
-      : (setup.sessionType === 'qualifying' || setup.sessionType === 'timed') && Number(setup.duration) > 0
-        ? `${Number(setup.duration)} min${Distance.compareOn(setup) ? ' · by distance' : ''}`
-        : ''; // (1.64.0: a time race whose cars are ranked by distance says so)
+    : dragKind
+      ? SetupWords.describe(rawSetup, {}).limit // (SlotForge Stage: 'Q×3 · Ladder 8', 'Best of 3')
+      : setup.sessionType === 'race' && (!setup.raceBy || setup.raceBy === 'laps') && Number(setup.laps) > 0
+        ? `${Number(setup.laps)} lap${Number(setup.laps) === 1 ? '' : 's'}`
+        : (setup.sessionType === 'qualifying' || setup.sessionType === 'timed') && Number(setup.duration) > 0
+          ? `${Number(setup.duration)} min${Distance.compareOn(setup) ? ' · by distance' : ''}`
+          : ''; // (1.64.0: a time race whose cars are ranked by distance says so)
   const typeShort = typeLabel.replace(/ by laps or distance$/, ''); // ("Race by laps or distance" is "Race" here: the next pill says how long)
   const chipsHtml = [
     typeShort ? `<span class="hs-chip hs-type"><b>${esc(typeShort)}</b></span>` : '',
@@ -671,7 +681,10 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     const m = new Map();
     rows.forEach((x: SF.HomeLaneRow, k: number) => {
       if (k !== i && !x.absent && x[key] && !m.has(x[key]))
-        m.set(x[key], heats || shoot ? `${byTeam ? 'team' : 'participant'} ${k + 1}` : `on lane ${k + 1}`);
+        m.set(
+          x[key],
+          many ? `${byTeam ? 'team' : dragKind ? 'entrant' : 'participant'} ${k + 1}` : dragKind ? `racer ${k + 1}` : `on lane ${k + 1}`
+        );
     });
     return m;
   };
@@ -709,7 +722,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ready = rowOk.has(i) ? rowOk.get(i) : true, // (an away row is in no lamp, and has no message: it is never marked)
       who = solo
         ? 'Solo, starts on lane ' + (soloStart + 1)
-        : (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1) + (rot && rot.names[i] ? ' · ' + rot.names[i] : ''),
+        : (many ? (byTeam ? 'Team ' : dragKind ? 'Entrant ' : 'Participant ') : dragKind ? 'Racer ' : 'Lane ') +
+          (i + 1) +
+          (rot && rot.names[i] ? ' · ' + rot.names[i] : ''),
       li = solo ? soloStart : i; // (Solo: the number and colour of the lane the car starts on)
     const note = [
       seatNote(i),
@@ -735,9 +750,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       (rot
         ? `<label class="lane-away"><input type="checkbox" data-absent="${i}"${away(r) ? ' checked' : ''} aria-label="${byTeam ? 'Team' : 'Participant'} ${i + 1} is not here today"> Not here today</label>`
         : '') +
-      ((heats || shoot) && (rot ? rows.length > rot.participants : rows.length > 2)
-        ? `<button class="btn" data-remove="${i}">Remove</button>`
-        : '') +
+      (many && (rot ? rows.length > rot.participants : rows.length > 2) ? `<button class="btn" data-remove="${i}">Remove</button>` : '') +
       (solo && lanes > 1
         ? `<span class="hs-solostart" role="group" aria-label="The lane the car starts on"><small>Starts on</small>${Array.from({ length: lanes }, (_, l) => `<button type="button" class="btn${l === soloStart ? ' on' : ''}" data-solo-lane="${l}" aria-pressed="${l === soloStart}" style="--c:${esc(laneHue(l))}"${raceOn ? ' disabled' : ''}>${l + 1}</button>`).join('')}</span>`
         : '');
@@ -875,7 +888,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         byTeam,
         ready: (r: SF.HomeLaneRow) => (rowMsgs[rows.indexOf(r)] ? false : null)
       },
-      heats || shoot ? (byTeam ? 'team' : 'participant') : 'lane',
+      many ? (byTeam ? 'team' : dragKind ? 'entrant' : 'participant') : dragKind ? 'racer' : 'lane',
       issues.length > 0
     ),
     shown = rows.map((r: SF.HomeLaneRow, i: number) => ({ r, i })).filter(x => !x.r.absent);
@@ -885,7 +898,11 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ? `${rows.length} drivers take part on ${lanes} lanes${Shootout.groupsOf(rows.length, lanes) > 1 ? `: every round runs in ${Shootout.groupsOf(rows.length, lanes)} groups` : ''}. Pick who takes part.`
       : heats
         ? `${rows.length} ${byTeam ? 'teams' : 'participants'} race on ${lanes} lanes. ${seats ? 'No car to choose: they drive the car of the lane.' : 'Pick who takes part.'}`
-        : 'Choose a driver and a car for every lane.';
+        : many
+          ? `${rows.length} entrants on ${lanes === 1 ? 'one lane' : 'Left and Right'}. Pick who takes part: a racer and a car each.`
+          : dragKind === 'match'
+            ? 'Two racers, a car each: they swap lanes after every pass.'
+            : 'Choose a driver and a car for every lane.';
   const rowSaid = new Set(Object.values(rowMsgs)),
     otherIssues = issues.filter(x => !rowSaid.has(x) && !(champNow && champNow.bad.includes(x))); // (the list under the rows keeps what is not about one row; the championship band says its own)
   const homeMsg = state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 ? state.homeMsg : ''; // (2.4.0: what the race page says when it sends you here, for half a minute: a race whose data was deleted)
@@ -1071,8 +1088,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       }
       ${rotHtml}
       ${seats && track && lanes ? laneCarsHtml() : ''}
-      ${track && lanes ? `${heats || shoot || solo ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : heats || shoot ? (byTeam ? 'Teams' : 'Participants') : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span></div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
-      ${(heats || shoot) && track && !rot ? `<button class="btn" id="addrow">${byTeam ? 'Add team' : 'Add participant'}</button>` : ''}
+      ${track && lanes ? `${many || solo || dragKind ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : many ? (byTeam ? 'Teams' : dragKind ? 'Entrants' : 'Participants') : dragKind ? 'Racers' : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span></div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
+      ${many && track && !rot ? `<button class="btn" id="addrow">${byTeam ? 'Add team' : dragKind ? 'Add entrant' : 'Add participant'}</button>` : ''}
       ${mcHtml}${heatPlanHtml}${shootPlanHtml}
       ${raceOn ? '<p class="hint2" id="raceon">A race is running. <button class="btn" id="gorace">Go to the race</button></p>' : ''}
       ${homeMsg ? `<p class="hint2 hm-msg" role="status">${esc(homeMsg)}</p>` : ''}
@@ -1672,6 +1689,23 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       const go = rot ? here : rows;
       const launch = (fullTrack: SF.Track) => {
         if (draw !== homeDraw || state.tab !== 'home' || (typeof raceActive === 'function' && raceActive())) return;
+        if (dragKind) {
+          // (SlotForge Stage) a drag session: the setup, the strip and the entrants (a racer and a car each, with the car's class)
+          state.race = {
+            setup: rawSetup,
+            track: fullTrack,
+            rows: go
+              .filter((row: SF.HomeLaneRow) => row.driverId)
+              .map((row: SF.HomeLaneRow) => {
+                const cls = row.raceClass || (cars.find((c: SF.Slotcar) => c.id === row.carId) || {}).raceClass || '';
+                return { driverId: row.driverId || '', carId: row.carId || '', ...(cls ? { raceClass: String(cls) } : {}) };
+              }) as unknown as SF.RaceEntry[], // (an entrant has no lane: the drag race gives each pair its lanes)
+            ...(ch ? { champ: ch.tag } : {})
+          };
+          state.tab = 'race';
+          render();
+          return;
+        }
         state.race = {
           carRevision: referenceRevision('slotcars'),
           ...(referenceRevision('tracks') ? { catalogueRevision: referenceRevision('tracks') } : {}),

@@ -13,7 +13,7 @@ const D=require('../dashboard-read'),Home=require('../renderer/homestats'); requ
 const equivalent=(a: unknown,b: unknown)=>assert.deepEqual(JSON.parse(JSON.stringify(a, (k,v)=>k==='distance'&&typeof v==='number'?Math.round(v*1e6)/1e6:v)),JSON.parse(JSON.stringify(b,(k,v)=>k==='distance'&&typeof v==='number'?Math.round(v*1e6)/1e6:v)));
 const now='2026-11-03T12:00:00.000Z',media='data:image/png;base64,'+Buffer.alloc(10000,7).toString('base64');
 function fixture(t: import('node:test').TestContext,mutate: (db: DashboardDb)=>void=()=>{}){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-dashboard-')),db: DashboardDb=new Database(path.join(dir,'source.json'));
- db.data.tracks=[{id:'t',name:'Circuit',length:20,lanes:2,laneLengths:[19,21],picture:media},{id:'other',name:'Other track',length:0}];
+ db.data.tracks=[{id:'t',name:'Circuit',lanes:2,timedFt:'660',picture:media},{id:'other',name:'Other track'}];
  db.data.drivers=[{id:'d',name:'James',avatar:media},{id:'mate',name:'Mate',avatar:media},{id:'unused',name:'Unused',avatar:media}];
  db.data.slotcars=[{id:'c',model:'GT3',picture:media},{id:'unused',model:'Unused',picture:media}];
  db.data.teams=[{id:'team',name:'Team',drivers:['d','mate'],picture:media}];
@@ -62,7 +62,7 @@ test('Home index changes atomically with results, eligibility, metadata and dele
  const saved=store.command(command);assert.deepEqual(store.command(command),saved);
  db.data.sessions.push(store.get('sessions',saved.sessionId,true).value);db.data.laps.push(...store.lapsFor(saved.sessionId));check();
  const lap=store.lapsFor(saved.sessionId)[0];store.command({id:'exclude-new',type:'setLapEligibility',lapId:lap.id,expectedRevision:store.revision('laps',lap.id),flags:{noTrackRecord:true,noPersonalBest:true}});Object.assign(db.data.laps.find((x: SF.LapFields)=>x.id===lap.id),{noTrackRecord:true,noPersonalBest:true});check();
- const patch={name:'Renamed',laneModifier:'measured',laneLengths:[12.5,17.5]};store.command({id:'track-length',type:'updateRecord',entity:'tracks',recordId:'t',expectedRevision:store.revision('tracks','t'),patch});Object.assign(db.data.tracks[0],patch);check();
+ const patch={name:'Renamed',timedFt:'1320',beamRoles:['stage','finish']};store.command({id:'track-length',type:'updateRecord',entity:'tracks',recordId:'t',expectedRevision:store.revision('tracks','t'),patch});Object.assign(db.data.tracks[0],patch);check();
  store.command({id:'delete-new',type:'deleteSession',sessionId:saved.sessionId,expectedRevision:store.revision('sessions',saved.sessionId)});db.data.sessions=db.data.sessions.filter((x: SF.Session)=>x.id!==saved.sessionId);db.data.laps=db.data.laps.filter((x: SF.LapFields)=>x.sessionId!==saved.sessionId);check();
  store.close();const reopened=new WorkingStore(work);try{equivalent(reopened.homeStatistics(request()),expected(db,request()));}finally{reopened.close();}
 });

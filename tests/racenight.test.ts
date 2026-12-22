@@ -111,17 +111,15 @@ test('the setup guide shows for a fresh install until it is finished or skipped,
   assert.equal(WZ.progressOf({ setupGuide: { step: 99 } }).step, WZ.STEPS.length - 1);
 });
 
-test('the test race is a 3-lap race on the track, with every other setting as a new race setup starts', () => {
+test('the test pass is a Test & Tune session on the strip, with every other setting as a new race setup starts (SlotForge Stage)', () => {
   const r = WZ.setupRecord(SCHEMA, 't1');
-  assert.equal(r.name, 'Test race (3 laps)');
-  assert.equal(r.sessionType, 'race');
-  assert.equal(r.raceBy, 'laps');
-  assert.equal(r.laps, 3);
+  assert.equal(r.name, 'Test pass');
+  assert.equal(r.sessionType, 'testTune');
   assert.equal(r.track, 't1');
   const withDefault = SCHEMA.racesetups.fields.filter(
-    (f: { key: string; default?: unknown }) => f.key && f.default !== undefined && !['name', 'sessionType', 'raceBy', 'laps', 'track'].includes(f.key)
+    (f: { key: string; default?: unknown }) => f.key && f.default !== undefined && !['name', 'sessionType', 'track'].includes(f.key)
   );
-  assert(withDefault.length > 10);
+  assert(withDefault.length > 5);
   withDefault.forEach((f: { key: string; default?: unknown }) => assert.deepEqual(r[f.key], f.default, f.key));
 });
 

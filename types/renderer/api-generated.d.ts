@@ -8,7 +8,7 @@ declare namespace SF {
     /** asks 'plugins:displayCatalog' */
     pluginDisplayCatalog?(): Promise<any>;
     /** asks 'plugins:ruleCatalog' */
-    pluginRuleCatalog?(): Promise<any>;
+    pluginRuleCatalog(): Promise<any>;
     /** asks 'plugins:rulePrepare' */
     pluginRulePrepare?(id: any, saved: any): Promise<any>;
     /** asks 'plugins:displayRender' */

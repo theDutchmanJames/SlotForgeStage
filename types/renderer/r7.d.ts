@@ -45,6 +45,8 @@ declare namespace SF {
   /** what the words of a Database form are told beside its values (database.ts openForm sayDraw): the chosen track, the rotation's name, the distance in words */
   interface DbFormContext {
     track?: Track | null;
+    profile?: string;
+    classes?: string[];
     rotation?: string;
     dist?: (n: number) => string;
   }

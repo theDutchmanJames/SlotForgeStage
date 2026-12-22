@@ -28,7 +28,7 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.effective(race), race, 'any other setup is given back as it is');
   assert.equal(So.auto({ soloSwitch: 'auto' }), true);
   assert.equal(So.auto({}), false, 'the button is the standard');
-  const f = require('../schema.js').racesetups.fields;
+  const f = require('./fixtures/lap-setup-fields.json').racesetups.fields; // (the lap race setup of before)
   assert.deepEqual(
     f.find((x: SF.SchemaFieldDef) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
     ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo']
@@ -90,22 +90,11 @@ test('by lane and car: laps driven, the best and the average of the laps that co
   assert(h.includes('<td>NSR Mosler</td><td>1</td><td>4</td><td>9.031</td><td>9.110</td>') && h.includes('<b>James, all laps</b>'));
 });
 
-test('Home, the race, the second screen and the results are wired', () => {
+test('Home, the second screen and the results are wired', () => {
   const home = code('renderer/landing.js');
   assert(has(home, 'const solo = typeof Solo !== '));
   assert(has(home, 'data-solo-lane="${l}"'), 'the lane it starts on');
   assert(has(home, '...(solo ? { soloLane: soloStart } : {}),'));
-  const race = code('renderer/race.js');
-  assert(has(race, 'Solo.effective(Shootout.effective(RL.scoring(RL.effective(r.setup))))'));
-  assert(has(race, 'if (live.soloSwitch) return live.soloSwitch();'), 'the call button switches the lane');
-  assert(has(race, "if (k === 'tab' && live.soloSwitch) {"), 'and Tab');
-  assert(has(race, 'if (live.soloLast >= 0) eng.cars[i].started = false;'), 'a lap never runs across a switch');
-  assert(
-    has(race, 'if (live.fsView && live.fsView.relayout) live.fsView.relayout(live.soloLayout());'),
-    'the full screen view follows too'
-  );
-  assert(has(race, 'session.soloTable = Solo.table(eng.cars);'));
-  assert(has(race, 'follow: solo ? live.soloLane : null,'), 'the second screen and the phones are told the lane');
   assert(has(code('renderer/liveshare.js'), 'follow: Number.isInteger(c.follow) ? c.follow : null,'));
   assert(has(code('renderer/liveview.js'), 'if (!nodes || fresh || follow !== followBuilt) {'));
   assert(has(code('renderer/editor.js'), 'data-lanebtn="follow"'));

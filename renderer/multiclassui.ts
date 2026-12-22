@@ -1,9 +1,10 @@
 let multiEditor: SF.MultiClassEditor | null = null;
 async function renderMultiClass(box: HTMLElement) {
   manager = null;
-  const [profiles, defs, setups, cars, allDrivers] = await Promise.all(
+  const [profileList, defs, setups, cars, allDrivers] = await Promise.all(
     ['multiclasssystems', 'raceclasses', 'racesetups', 'slotcars', 'drivers'].map(e => api.list(e as SF.Entity))
   );
+  const profiles = profileList as SF.MultiClassSystem[];
   const drivers = allDrivers;
   const M = MultiClass,
     icon = (n: string) => Icons.svg(n, { size: 18 });
@@ -15,7 +16,7 @@ async function renderMultiClass(box: HTMLElement) {
       ['slotcars', 'drivers', 'teams', 'multiclasssystems'].map(e => api.list(e as SF.Entity))
     );
     const count = (rows: SF.RecordBase[]) => rows.filter(r => r.raceClass === id).length;
-    const linked = systems.filter(
+    const linked = (systems as SF.MultiClassSystem[]).filter(
       (p: SF.MultiClassSystem) =>
         (p.classes || []).some((c: { id: string }) => c.id === id) ||
         (p.driverClasses || []).some((a: { classId: string }) => a.classId === id)

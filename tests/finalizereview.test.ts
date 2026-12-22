@@ -119,17 +119,7 @@ test('Race Over and the break: the result checked, a race run again, the tags on
   assert(brk.includes('Heat 1 <em>run again</em>') && brk.includes('<s>Anna won · Bjorn +0.820 s</s>'));
 });
 
-test('the race: Run again sets the run aside and waits for it; Finalize keeps the changes; the phone cannot delete', () => {
-  const race = code('renderer/race.js');
-  assert(has(race, "if (c.op === 'rerun') return heats ? rerunHeat() : undefined;"));
-  assert(has(race, 'else Review.record(eng, c, live.rvChanges);'));
-  assert(has(race, 'function rerunHeat()'));
-  assert(has(race, 'eng = mk(seated(heat.entries()));'));
-  assert(!/function rerunHeat\(\)[\s\S]{0,1600}heat\.record\(/.test(race), 'a run that is set aside is not recorded');
-  assert(has(race, 'res.checked = {'));
-  assert(has(race, "...(h.checked ? { checked: h.checked } : {}),"));
-  assert(has(race, "cmd.type === 'review' && cmd.op !== 'discard'"));
-  assert(has(race, 'reruns: live.reruns,') && has(race, 'live.rerunAt = Number.isInteger(hs.rerunAt) ? hs.rerunAt : -1;'), 'kept in the recovery file');
+test('the changes in the Results and the Race Report; the phone cannot delete (the lap race window that made them is gone in SlotForge Stage)', () => {
   assert(has(code('renderer/database/results.js'), "Changed before saving · director's final check"));
   assert(has(code('renderer/report.js'), 'ST.checkedText(session)'));
   assert(has(code('renderer/liveview.js'), 'local: false'));

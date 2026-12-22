@@ -30,7 +30,7 @@ interface FormOfferField extends FormChoiceField {
   offer: string[];
 }
 let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const fields = schema.racesetups.fields, fld = (k: string) => fields.find((f: FormSchemaField) => f.key === k);
+const fields = require('./fixtures/lap-setup-fields.json').racesetups.fields, fld = (k: string) => fields.find((f: FormSchemaField) => f.key === k);
 const one = (k: string) => ({ ...fld(k), id: k });
 const icon = (n: string) => '<svg data-icon="' + n + '"></svg>';
 const html = (k: string, v?: string, extra?: Record<string, unknown>) => F.field(one(k), v, { label: fld(k).ask || fld(k).label, hint: fld(k).hint, icon, picker: W.PICKER, parts: W.parts({ sessionType: v }), ...(extra || {}) });
@@ -89,10 +89,12 @@ ok('every other kind of item has no such control: only the Race Setup form (1.70
   ok('the boxes of the list can be drawn again after a place is added', F.boxRows('points', ['3', '2']).includes('data-pbf="points" data-pb="1" value="2"'));
 }
 // ---- the picker ----
-{ const race = html('sessionType', 'race'), practice = html('sessionType', 'practice'), heats = html('sessionType', 'heats');
+{ const race = html('sessionType', 'race'), heats = html('sessionType', 'heats');
   // (2.4.0, Setup Sheet) cards for the kind (three to a row); the Format cards are gone (SlotForge Stage: no Endurance, no Time tokens, no swaps)
-  ok('the picker has six cards for the kind (2.5.2: and Solo), with the words of the design, and no switch for driver swaps', (race.match(/data-kind="/g) || []).length === 6 && race.includes('fu-cards fu-c3') && !race.includes('data-format="') && !race.includes('data-swaps') && ['Free practice', 'Qualifying', 'Race', 'Heats', 'Solo'].every(w => race.includes('<b>' + w + '</b>')) && !race.includes('<b>Endurance</b>') && !race.includes('<b>Time tokens</b>') && race.includes('Kind of session'));
-  ok('...the card that is chosen is on', /class="fu-card on"[^>]*data-kind="race"/.test(race) && (race.match(/fu-card on/g) || []).length === 1 && /class="fu-card on"[^>]*data-kind="heats"/.test(heats) && /class="fu-card on"[^>]*data-kind="practice"/.test(practice));
+  // (SlotForge Stage) the picker draws the kinds of SetupWords.PICKER: the nine drag kinds, whatever the field's own options are
+  ok('the picker has a card for every drag kind, with the words of the design, and no Format cards', (race.match(/data-kind="/g) || []).length === 9 && race.includes('fu-cards fu-c3') && !race.includes('data-format="') && ['Test &amp; Tune', 'Qualifying', 'Eliminations', 'Match race'].every(w => race.includes('<b>' + w + '</b>')) && race.includes('Kind of session'));
+  { const t = html('sessionType', 'koth');
+    ok('...the card that is chosen is on', /class="fu-card on"[^>]*data-kind="koth"/.test(t) && (t.match(/fu-card on/g) || []).length === 1 && /class="fu-card on"[^>]*data-kind="testTune"/.test(heats)); } // (a kind that is not a drag kind shows Test & Tune)
   ok('...and the picker is a face for the session type, which stays in the form as a hidden select with the six values (2.5.2: and Solo)', /<select id="f-sessionType" hidden/.test(race) && (race.match(/<option /g) || []).length === 6 && /<option value="race" selected>/.test(race));
 }
 // ---- after a change the buttons show what the form holds ----

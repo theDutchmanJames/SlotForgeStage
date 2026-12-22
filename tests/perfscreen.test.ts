@@ -339,12 +339,6 @@ const say = (m: string, c: unknown) => {
   if (!c) fails++;
 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: () => boolean, ms = 8000) => {
-  for (let t = 0; t < ms && !cond(); t += 25) await wait(25);
-};
-const key = (k: string) => run<{ key(e: object): void }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run<string>('live.phase');
-const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 
 (async () => {
   await wait(50);
@@ -352,19 +346,6 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
   const P = () => vm.runInContext('PerfUI', ctx);
   store.safetycarsystems = [];
   store.penaltysystems = [{ id: 'p1', name: 'Points', timeRule: 'every', everyPoints: 5, everySeconds: 5 }];
-  const setup = {
-    id: 's-pf',
-    name: 'Perf race',
-    sessionType: 'race',
-    laps: 100,
-    layout: '',
-    lightsMin: 0,
-    lightsMax: 0,
-    fuelRules: 'f1',
-    penaltySystem: 'p1',
-    endRule: 'all',
-    pitHold: 0.1
-  };
   const place = (el: FakeEl) => {
     el.isConnected = true;
     el.parentElement = { getClientRects: () => [{}] };
@@ -509,97 +490,6 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     delete api.perfStats;
   }
 
-  // ---------- the line on the race screen ----------
-  const openRace = async (extra: object = {}) => {
-    run(`state.speed=40; state.race=${JSON.stringify({ setup, track: store.tracks[1], rows: rows(1, 2), ...extra })}; state.tab='race'`);
-    await run('render()');
-  };
-  run("state.settings = { theme: 'dark' }");
-  fresh();
-  await openRace();
-  place(E('perfline'));
-  await wait(100);
-  say(
-    'the line is not there when the switch is off: nothing is watched, nothing is timed, no stop function',
-    P().watching() === 0 && run('typeof live.perfStop') === 'undefined' && P().monitor().snapshot().updateAvg === null
-  );
-  run('state.settings.perfLine = true');
-  run('live.shown()');
-  await wait(50);
-  say(
-    'switched on, the line is made when the race screen is shown again, and one thing is watched',
-    run('typeof live.perfStop') === 'function' && P().watching() === 1
-  );
-  api.perfStats = async () => ({
-    metrics: [
-      { type: 'Tab', cpu: 14.2 },
-      { type: 'GPU', cpu: 6.5 },
-      { type: 'Browser', cpu: 3.1 }
-    ],
-    lag: { max10: 14 },
-    save: { writes: 3, lastMs: 3.4 }
-  });
-  run('live.perfStop()');
-  run('live.perfStop = null');
-  run('live.shown()');
-  place(E('perfline'));
-  await wait(1400);
-  {
-    const t = E('perfline').textContent;
-    say(
-      'after a second the line says the frames a second and the CPU of the app (and the stalls of the core, and the race save)',
-      E('perfline').hidden === false &&
-        /\d+ frames\/s|measuring/.test(t) &&
-        t.includes('app CPU 24% (window 14, graphics 7, core 3)') &&
-        t.includes('core stalled up to 14 ms') &&
-        t.includes('race save 3.4 ms')
-    );
-    say(
-      '...with the time of a screen update (measured in the race screen while it is watched)',
-      P().monitor().snapshot().updateAvg !== null && /screen update [0-9.]+ ms/.test(t) && P().monitor().snapshot().updateAvg < 50
-    );
-  }
-  run('state.settings.perfLine = false');
-  run('live.shown()');
-  say(
-    'switched off again: the line is hidden and nothing is watched any more',
-    E('perfline').hidden === true && P().watching() === 0 && run('live.perfStop') === null
-  );
-  run('state.settings.perfLine = true');
-  run('live.shown()');
-  say('...and on again', P().watching() === 1);
-  fresh();
-  await openRace({ rows: rows(1, 2, 3) });
-  place(E('perfline'));
-  await wait(100);
-  say(
-    'a new race takes the old line away first (one watcher, not two) and makes its own',
-    P().watching() === 1 && run('typeof live.perfStop') === 'function'
-  );
-  say(
-    '...and the figures about the race screen are given to the report (name, widgets, lanes)',
-    P().race && P().race().name === 'Perf race' && P().race().widgets > 0 && P().race().lanes >= 2
-  );
-  run('live.perfStop()');
-  run('live.perfStop = null');
-  say('stopping the line stops the watching', P().watching() === 0);
-  say(
-    'the Performance line on the race screen is in the page of the race (hidden to begin with)',
-    fs.readFileSync(R + 'renderer/race.js', 'utf8').includes('<p id="perfline" class="muted perfline" hidden')
-  );
-  // a line that is not on the screen (the race is parked behind another tab) measures nothing
-  {
-    run('live.shown()');
-    const el = place(E('perfline'));
-    el.parentElement = { getClientRects: () => [] };
-    await wait(1200);
-    say('a line whose race screen is parked behind another tab is not watched', P().watching() === 0);
-    el.parentElement = { getClientRects: () => [{}] };
-    await wait(1200);
-    say('...and is watched again when the race screen is back', P().watching() === 1);
-    run('live.perfStop()');
-  }
-
   // ---------- the watching itself, the timers, and the edges (found by breaking the code on purpose) ----------
   api.perfStats = async () => ({ metrics: [{ type: 'Tab', cpu: 10 }], lag: { max10: 3 }, save: { writes: 1, lastMs: 2 } });
   {
@@ -727,8 +617,8 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     pn();
     const t = out.textContent;
     say(
-      'the report tells the window (its size) and the race screen that is open (the name, the widgets, the lanes)',
-      t.includes('Window: 1280 x 720') && /Race screen: Perf race, \d+ widgets, \d+ lanes/.test(t)
+      'the report tells the window (its size)',
+      t.includes('Window: 1280 x 720')
     );
   }
 
@@ -783,25 +673,6 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
       );
     }
     run('PicMemo.setLinks(true)');
-  }
-
-  {
-    run("state.settings = { theme: 'dark', perfLine: true }");
-    fresh();
-    await openRace();
-    place(E('perfline'));
-    await wait(50);
-    say('a race screen with the switch on has its line (one watcher)', P().watching() === 1);
-    const n0 = iv.size;
-    run('live.shown()');
-    run('live.shown()');
-    run('live.shown()');
-    say(
-      'showing the race screen again does not make another line: still one watcher and one timer',
-      P().watching() === 1 && iv.size === n0
-    );
-    run('live.perfStop()');
-    run('live.perfStop = null');
   }
 
   // ---------- 1.60.1: where the time goes, the marks, the worst of the race ----------
@@ -1102,124 +973,15 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     pn();
   }
 
-  // the real race screen: press Start with the line on
-  {
-    run("state.settings = { theme: 'dark', perfLine: true }");
-    fresh();
-    await openRace();
-    place(E('perfline'));
-    await wait(100);
-    const marksBefore = P().monitor().snapshot().marks.length;
-    key(' ');
-    await until(() => phase() === 'running', 3000);
-    await wait(700);
-    const s = P().monitor().snapshot(),
-      names = s.parts.map((x: { name: string }) => x.name);
-    say(
-      'a race that starts is marked, and its worst figures begin (at the start of the countdown)',
-      s.marks.filter((x: { text: string }) => x.text === 'Race started').length >= 1 && s.marks.length > marksBefore && s.race !== null && s.race.seconds >= 0
-    );
-    const KNOWN = [
-      'save point',
-      'heat list',
-      'announcer',
-      'state',
-      'widgets',
-      'pit buttons',
-      'review',
-      'lap review',
-      'lane buttons',
-      'calls',
-      'adjust pad',
-      'panels',
-      'folders',
-      'buttons',
-      'share',
-      'full screen widgets'
-    ];
-    say(
-      'the screen update tells where its time goes: the parts of an update are in the figures (the biggest twelve at most, all of them named parts of the update, the widgets and the state among them)',
-      names.length >= 8 &&
-        names.length <= 12 &&
-        names.every((n: string) => KNOWN.includes(n)) &&
-        names.includes('widgets') &&
-        names.includes('state') &&
-        new Set(names).size === names.length
-    );
-    say(
-      '...and every part is a time (not NaN, not below zero)',
-      s.parts.every((x: { avg: number }) => Number.isFinite(x.avg) && x.avg >= 0)
-    );
-    say(
-      '...the widgets are in the figures by type, with a time each, and the types are those of the page',
-      s.widgets.length > 0 &&
-        s.widgets.every((w: { avg: number; count: number }) => Number.isFinite(w.avg) && w.avg >= 0 && w.count >= 1) &&
-        s.widgets.every((w: { type: string }) => run<{ w: { type: string } }[]>('live.nodes').some((n) => n.w.type === w.type))
-    );
-    say('...and the worst figures of the race count the updates (the longest update is more than nothing)', s.race.update > 0);
-    run('state.settings.perfLine = false');
-    run('live.shown()');
-    await wait(30);
-    const p0 = P().monitor().snapshot().parts.length;
-    await wait(300);
-    say(
-      'with the line off nothing is measured any more: no new times for the parts',
-      P().monitor().snapshot().parts.length === p0 || P().watching() === 0
-    );
-    say(
-      '...but the worst figures of the race stay for the report',
-      P().monitor().snapshot().race !== null && P().monitor().snapshot().race.update > 0
-    );
-    key('s');
-    await until(() => phase() === 'finished' || phase() === 'review', 3000);
-  }
-
   // the tab and the Live Race tab are noted, and the line of the report that says so
   {
-    const app = fs.readFileSync(R + 'renderer/app.js', 'utf8'),
-      race = fs.readFileSync(R + 'renderer/race.js', 'utf8').replace(/\r\n/g, '\n');
+    const app = fs.readFileSync(R + 'renderer/app.js', 'utf8');
     say(
       'app.js notes the Live Race tab before it opens the window, and every other tab that is chosen',
       require('./source.cjs').has(
         app,
         "if (id === 'live') { if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed'); api.liveOpen(); return; }"
       ) && app.includes('PerfUI.mark(`Tab: ${id}`)')
-    );
-    say(
-      'race.js lets the performance figures start with the race (startCountdown) and times the parts of an update',
-      /function startCountdown\(\) \{\n(?:    if \(!\['ready', 'between'\]\.includes\(live\.phase\)\) return;[^\n]*\n)?    if \(!timingReady\(\)\) return;\n    if \(typeof PerfUI !== 'undefined'\) PerfUI\.raceStarted\(\);/.test(
-        race
-      ) &&
-        race.includes('PerfUI.phases()') &&
-        race.includes('PerfUI.widgetTimer()')
-    );
-    say(
-      '...and the parts are named in the order of the update (save point, heat list, announcer, state, widgets, pit buttons, review, lap review, lane buttons, calls, adjust pad, panels, folders, buttons, share)',
-      [
-        'save point',
-        'heat list',
-        'announcer',
-        'state',
-        'widgets',
-        'pit buttons',
-        'review',
-        'lap review',
-        'lane buttons',
-        'calls',
-        'adjust pad',
-        'panels',
-        'folders',
-        'buttons',
-        'share'
-      ]
-        .map(n => race.indexOf(`ph('${n}')`))
-        .every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1]))
-    );
-    say(
-      '...the full screen view is timed apart, and the widgets of the page are given the timer (the full screen ones are not)',
-      race.includes("ph('full screen widgets')") &&
-        race.includes('LiveCanvas.paint(live.nodes, S, typeof PerfUI') &&
-        race.includes('LiveCanvas.paint(live.fsView.nodes, S);')
     );
   }
 

@@ -51,7 +51,7 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: { setProperty() {} }, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set<(e: unknown) => void>(); const document: RotScrDocument = { addEventListener(t: string, f: (e: unknown) => void) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: (e: unknown) => void) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
@@ -114,7 +114,7 @@ const Rot = require(R + 'renderer/rotation.js');
   // ---------- the tab and the list ----------
   const tabs = E('setuptabs').innerHTML;
   say('Race Setup has Rotation Setups after the open Race Systems row', tabs.includes('Rotation Setups') && tabs.indexOf('data-id="setups"') < tabs.indexOf('data-id="rotation"') && tabs.indexOf('data-id="pushsave"') < tabs.indexOf('data-id="rotation"'));
-  say('the strip of the Race Setup tab (1.45.0) has the Rotation Setups button selected, five tabs in all (SlotForge Stage), and the page under it carries the brown of that sub-tab (its buttons use it)', /class="sstab ss-rot" role="tab" aria-selected="true" data-id="rotation"/.test(tabs) && (tabs.match(/role="tab"/g) || []).length === 5 && (tabs.match(/aria-selected="true"/g) || []).length === 1 && run<string>('view.innerHTML').includes('class="setuppage ss-rot"'));
+  say('the strip of the Race Setup tab (1.45.0) has the Rotation Setups button selected, six tabs in all (SlotForge Stage: with Rule Profiles), and the page under it carries the brown of that sub-tab (its buttons use it)', /class="sstab ss-rot" role="tab" aria-selected="true" data-id="rotation"/.test(tabs) && (tabs.match(/role="tab"/g) || []).length === 6 && (tabs.match(/aria-selected="true"/g) || []).length === 1 && run<string>('view.innerHTML').includes('class="setuppage ss-rot"'));
   say('...with a note that says what a rotation setup is, and that a race setup chooses one', E('setupnote').innerHTML.includes('A rotation setup is a heat plan that you make yourself') && E('setupnote').innerHTML.includes('Choose one in a race setup'));
   say('the list is empty to begin with, with a button for a new one (2.4.0: the line about the participants is in the note of the page)', html().includes('id="newrot"') && html().includes('No rotation setups yet.'));
 
@@ -509,17 +509,8 @@ const Rot = require(R + 'renderer/rotation.js');
     say('back on the list the editor\'s pointer handlers are gone', box().onpointerdown === null && box().onpointermove === null && box().onpointerup === null && box().onpointercancel === null);
     delete document.elementFromPoint; }
 
-  // ---------- the race setup form ----------
+  // (SlotForge Stage, WP1: the drag race setup form has no rotation choice; Rotation Setups go with the lap engine, WP5)
   store.rotationsetups = [rotRec()];
-  run("state.refs.rotationsetups = " + JSON.stringify(store.rotationsetups) + "; openForm('racesetups', null)"); await wait(30);
-  const form = E('dlg').innerHTML;
-    say('the race setup form has a Rotation setup choice, with the rotations and the explanation, in the Heats group (1.69.0: it was in Length and result), first, before how the heats are planned', form.includes('id="f-rotation"') && form.includes('None: plan the heats from the settings below') && form.includes('>Club night</option>') && form.includes('Race Setup &gt; Rotation Setups') && form.indexOf('data-fg="heats"') < form.indexOf('id="f-rotation"') && form.indexOf('id="f-rotation"') < form.indexOf('id="f-heatPlan"') && form.indexOf('id="f-heatPlan"') < form.indexOf('data-fg="scoring"')); // (2.4.0: Points and finals follows the Heats group)
-  const F = run<{ key: string }[]>('state.schema.racesetups.fields'), isShown = run<(f: { key: string }, get: (k: string) => unknown) => boolean>('isShown');
-  const shown = (type: string, extra: Record<string, unknown> = {}) => F.filter(f => isShown(f, (k: string) => ({ sessionType: type, heatBy: 'laps', heatPlan: 'manual', resultBy: 'laps', rotation: '', ...extra })[k])).map(f => f.key);
-  const plan = ['heatPlan', 'heats', 'heatsEach', 'heatEven', 'heatSeeding'], keep = ['heatBy', 'rotation', 'laps', 'resultBy', 'countBy', 'dropWorst', 'tieBreak', 'finals', 'breakSeconds'];
-  say('without a rotation the settings that plan the heats are asked, as before', shown('heats', { heatPlan: 'manual' }).includes('heats') && shown('heats', { heatPlan: 'perdriver' }).includes('heatsEach') && shown('heats', { heatPlan: 'roundrobin' }).includes('heatEven') && shown('heats').includes('heatPlan') && shown('heats').includes('heatSeeding') && shown('heats', { rotation: undefined }).includes('heatPlan'));
-  say('with a rotation they are not asked, and everything about the length and the result still is', plan.every(k => !shown('heats', { rotation: 'r1' }).includes(k)) && plan.every(k => !shown('heats', { rotation: 'r1', heatPlan: 'perdriver' }).includes(k)) && keep.every(k => shown('heats', { rotation: 'r1' }).includes(k)));
-  say('the choice is only for a heat-based race', shown('heats').includes('rotation') && !['race', 'timed', 'practice', 'qualifying', 'tokens'].some(t => shown(t).includes('rotation')));
 
   // ---------- the Home tab ----------
   const keepAll = { racesetups: store.racesetups, tracks: store.tracks, last: run('state.settings.lastSetupId'), asg: run('state.settings.assignments') };

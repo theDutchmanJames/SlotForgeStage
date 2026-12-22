@@ -229,7 +229,13 @@ const undoButtons = (p: string) =>
 // Every sub-tab has the colour of its folder on the race screen: Penalty yellow; Rotation (brown) has no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
 const SETUP_GROUPS: [string, string[][]][] = [
-  ['Systems', [['penalties', 'Penalty Systems', 'penalty', 'pen']]],
+  [
+    'Systems',
+    [
+      ['profiles', 'Rule Profiles', 'shield', 'rule'],
+      ['penalties', 'Penalty Systems', 'penalty', 'pen']
+    ]
+  ],
   [
     'Setups',
     [
@@ -242,10 +248,11 @@ const SETUP_GROUPS: [string, string[][]][] = [
 // (2.3.0) a club hides the systems it never uses (App setting setupHidden): their tab is gone from this strip, and their choice from the race setup form
 // when a setup does not use it. "Show N hidden" shows them for a moment; the Basic set keeps what most clubs use.
 const SETUP_FIELD = {
+  profiles: 'ruleProfile',
   penalties: 'penaltySystem',
   multiclass: 'multiClass'
 };
-const SETUP_BASIC = ['penalties', 'rotation', 'championships'];
+const SETUP_BASIC = ['profiles', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
@@ -315,9 +322,14 @@ const setupTabsHtml = (current: string, used = new Set()) => {
 // (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
 const SETUP_NOTES = {
   racesetups: [
-    'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
-    'It can use the systems in the list on the left: penalties and classes.',
-    'Pick one on the Home tab to start a race.'
+    'A race setup is one way to race: the session, the strip, the class and the rule profile in one.',
+    'A club night can be a whole program (Test & Tune, qualifying, eliminations) in one setup. The rules themselves live in a rule profile, so ten setups can share one set of rules.',
+    'Pick one on the Home tab to start a session.'
+  ],
+  profiles: [
+    'A rule profile is the rules of a race: the tree, staging, fouls and who wins, each setting with a sensible default.',
+    'The standard rules are used by a race setup that chooses no profile. Start from a ready-made profile or copy one, then change what your club does differently.',
+    'Choose one in a race setup (Rules and classes).'
   ],
   penalties: [
     'A penalty system says how penalty points turn into time and when a driver is disqualified.',
@@ -424,6 +436,10 @@ async function renderSetup() {
   setupNote(document.getElementById('setupnote'), sub);
   if (sub === 'multiclass') {
     return renderMultiClass(document.getElementById('setupmgr'));
+  }
+  if (sub === 'profiles') {
+    manager = null;
+    return RuleProfiles.render(document.getElementById('setupmgr'));
   }
   if (sub === 'rotation') {
     manager = null;

@@ -53,11 +53,7 @@ for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelim
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: () => unknown, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: string) => run<{ key(e: object): unknown }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run('live.phase');
-const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: Record<string, unknown>, track: unknown, r: unknown, extra: Record<string, unknown> = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const C = require(R + 'renderer/championship.js');
+const C = require(R + 'renderer/championship.js');
 const resumes = [], removed = [];
 store.teams = [{ id: 'tm1', name: 'Foxes', drivers: ['d1', 'd2'] }, { id: 'tm2', name: 'Arrows', drivers: ['d3'] }];
 store.layouts = [{ id: 'L1', name: 'Plain', ratioW: 16, ratioH: 9, widgets: [] }];
@@ -334,33 +330,6 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     const all = await home(), h = all.slice(all.indexOf('id="chstand"'), all.indexOf('class="hs-sub"'));
     say('with seven drivers Home still shows only who leads (2.4.0: the standings are on the Championships page)', all.includes('class="hs-clead">') && !all.includes('id="chstand"') && !h.includes('Pat6'));
     store.drivers.length = 4; put(); }
-
-  // ---------- a race that counts, on the race screen ----------
-  run("state.settings = { theme: 'dark', lastSetupId: 's-race', champId: 'ch1', assignments: { 's-race': [1, 2, 3, 4].map(i => ({ driverId: 'd' + i, carId: 'c' + i })) } }"); store.sessions = []; saved.length = 0; await home();
-  await homeClick({ id: 'champload', load: '0:0' }); await wait(120);
-  await homeChange('champpick', '0:2'); await wait(150);
-  run('state.speed = 40'); await homeClick({ id: 'start' }); await wait(150);
-  await run('render()'); await wait(150);
-  say('the race screen has a place for the points, which is hidden while the race goes on', /id="champpanel" class="card chpanelbox" hidden>/.test(E('racehost').innerHTML) && !E('champpanel').dataset.cpbox);
-  key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  for (let n = 0; n < 3; n++) for (const k of ['1', '2', '3', '4']) { key(k); await wait(60); }
-  await until(() => phase() !== 'running', 6000); await until(() => saved.length > 0, 6000); await wait(250);
-  // (2.4.0 Chequered Flag: the points of the race are on the after-race screen, awarded at once, with Undo; 2.4.0 review: this part had
-  // stopped checking anything since then, without saying so)
-  { await until(() => /Title fight/.test(E('raceover').innerHTML) && typeof (store.sessions[0] && store.sessions[0].champ && store.sessions[0].champ.awarded) === 'string', 6000);
-    const h = String(E('raceover').innerHTML);
-    const roAct = (act: string) => E('raceover').onclick({ target: { closest: () => ({ dataset: { ro: act } }) } });
-    say('when the race is saved, the after-race screen has the title fight of the championship: its name, the round and the four drivers', saved.length === 1 && h.includes('Title fight') && h.includes('Club Cup 2026') && h.includes('Round 1') && ['Alex', 'Sam', 'Kim', 'Lee'].every(n => h.includes('<b>' + n + '</b>')));
-    say('...the points follow the places (+25, +18, +15, +12), and they are in the standings at once, with Undo', ['+25', '+18', '+15', '+12'].every(x => h.includes('>' + x + '<')) && h.includes('The points of this race are in the standings') && h.includes('data-ro="champ-undo"') && typeof store.sessions[0].champ!.awarded === 'string');
-    roAct('champ-undo'); await until(() => !store.sessions[0].champ!.awarded, 3000); await wait(60);
-    say('Undo takes the points out of the standings, and the card offers Award these points', !store.sessions[0].champ!.awarded && E('raceover').innerHTML.includes('These points are not in the standings yet') && E('raceover').innerHTML.includes('data-ro="champ-award"'));
-    roAct('champ-award'); await until(() => typeof store.sessions[0].champ!.awarded === 'string', 3000); await wait(60);
-    say('...and Award these points puts them back', typeof store.sessions[0].champ!.awarded === 'string' && E('raceover').innerHTML.includes('The points of this race are in the standings')); }
-  { saved.length = 0; E('raceover').innerHTML = ''; run("state.settings.champTag = null; state.race = null");
-    await openRace({ ...SRA }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    for (let n = 0; n < 3; n++) { key('1'); await wait(80); key('2'); await wait(80); }
-    await until(() => saved.length > 0, 8000); await wait(200);
-    say('a race that does not count for a championship has no title fight', saved.length === 1 && !('champ' in saved[0][0]) && !E('raceover').innerHTML.includes('Title fight')); }
 
   summaryReached = true;
   console.log(fails ? fails + ' CHAMPIONSHIP POINTS SCREEN TESTS FAILED' : 'ALL CHAMPIONSHIP POINTS SCREEN TESTS PASSED');

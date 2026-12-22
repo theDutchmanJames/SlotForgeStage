@@ -1,7 +1,7 @@
-// database: the Track, Driver and Team editors as sheets (2.4.0, SlotForgeRestyle.md "Track Sheet", "Driver Sheet", "Team Sheet"). The form itself is the form of
-// every entity with a rail (database.js openForm, railform.js); this file gives it the words of the header and the rail, the picture in the header, and the controls
-// that sit over the fields it keeps: the lanes as tiles, the length of every lane in a lane strip, a box per sector name, the callsign in three letter boxes, the
-// record from the saved results, a More menu; and the question when a driver is deleted, and lane boxes in a race setup. Every control writes the field it covers,
+// database: the Strip, Racer and Team editors as sheets (2.4.0, SlotForgeRestyle.md "Track Sheet", "Driver Sheet", "Team Sheet"). The form itself is the form of
+// every entity with a rail (database.js openForm, railform.js); this file gives it the words of the header and the rail, the picture in the header (the strip
+// seen from above), and the controls that sit over the fields it keeps: the callsign in three letter boxes, the record from the saved results, a More menu;
+// and the question when a racer is deleted, and lane boxes in a race setup. (SlotForge Stage: the strip is the entity tracks.) Every control writes the field it covers,
 // so what is stored does not change. The pure parts are exported for the tests.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const DbSheet = (() => {
@@ -22,111 +22,88 @@ const DbSheet = (() => {
   });
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
   const num = (v?: string | number | null) => (v === '' || v === undefined || v === null ? NaN : Number(v));
-  const lanesOf = (v: { lanes?: SF.Num | null } | null | undefined) => Math.max(1, Math.min(8, Math.round(num(v && v.lanes)) || 1));
   // a length in metres as it is shown: metres with two decimals, or feet (ctx.ft)
   const lenText = (m: number, ctx: SF.SheetContext | null | undefined) =>
     !(m > 0) ? '–' : ctx && ctx.ft && SP ? `${SP.lengthTyped(m, 'ft')} ft` : `${(Math.round(m * 100) / 100).toFixed(2)} m`;
-  const diffText = (m: number, ctx: SF.SheetContext | null | undefined) => {
-    if (!m) return '–';
-    const a = Math.abs(m);
-    return (m < 0 ? '−' : '+') + (ctx && ctx.ft && SP ? `${SP.lengthTyped(a, 'ft')} ft` : `${(Math.round(a * 100) / 100).toFixed(2)} m`);
-  };
-
-  // ---- the track ----
-  // every lane: its length (metres), the difference to the longest lane, and where the length comes from
-  function laneRows(v: SF.SheetValues) {
-    const n = lanesOf(v),
-      mod = SP ? SP.modifier(v) : 'none',
-      own = SP ? SP.parseLaneLengths(v.laneLengths) : [];
-    const rows = Array.from({ length: n }, (_, i) => {
-      const len = SP ? SP.laneLength({ ...v, lanes: n }, i) : null;
-      const from =
-        mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the track length') : mod === 'bends' ? 'worked out' : 'the track length';
-      return { lane: i, len: len > 0 ? len : null, from } as any; // (diff and bar are added below) // any: a lane row: diff and bar are added below, and its length (or null) is compared as it is
-    });
-    const top = rows.reduce((m, r) => (r.len > m ? r.len : m), 0),
-      low = rows.reduce((m, r) => (r.len > 0 && (m === 0 || r.len < m) ? r.len : m), 0);
-    rows.forEach(r => {
-      r.diff = r.len > 0 && top > 0 ? r.len - top : 0;
-      r.bar = !(r.len > 0) ? 0 : top === low ? 100 : Math.round(55 + (45 * (r.len - low)) / (top - low));
-      if (mod === 'bends' && r.len === top && r.len > 0) r.from = 'the track length';
-    });
-    return { rows, mod, top, low };
+  // ---- the strip (SlotForge Stage: the entity tracks) ----
+  const DISTANCE: Record<string, string> = { '660': '1/8 mile', '1000': '1000 ft', '1320': '1/4 mile' };
+  const distText = (v: SF.SheetValues) =>
+    String(v.timedFt || '660') === 'custom'
+      ? num(v.customFt) > 0
+        ? `${num(v.customFt)} ft`
+        : 'Distance not set'
+      : DISTANCE[String(v.timedFt || '660')] || '';
+  const stripLanes = (v: SF.SheetValues) => (Math.round(num(v.lanes)) === 1 ? 1 : 2);
+  const rolesOf = (v: SF.SheetValues): string[] =>
+    (Array.isArray(v.beamRoles) ? v.beamRoles : String(v.beamRoles || '').split(',')).map((x: unknown) => String(x).trim()).filter(Boolean);
+  // the strip in real metres: the timed distance of a scale (660 scale ft at 1/24 = 8.38 m)
+  function stripMetres(v: SF.SheetValues) {
+    const t = String(v.timedFt || '660'),
+      ft = t === 'custom' ? num(v.customFt) : num(t);
+    const sc = String(v.scale || '1:24').toUpperCase() === 'HO' ? 64 : Number(String(v.scale || '1:24').replace(/^1\s*[:/]\s*/, ''));
+    return ft > 0 && sc > 0 ? (ft * 0.3048) / sc : 0;
   }
-  // the lane strip in one sentence: how much shorter the shortest lane is, and what that is over a race of 20 laps
-  function laneSay(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
-    const { rows, top, low } = laneRows(v);
-    if (!(top > 0)) return 'Give the track a length to get speeds and distances.';
-    if (rows.length < 2 || top - low < 0.005) return `Every lane is ${lenText(top, ctx)}.`;
-    const short = rows.find(r => r.len === low),
-      long = rows.find(r => r.len === top);
-    return `Lane ${short.lane + 1} is ${diffText(low - top, ctx).slice(1)} shorter than lane ${long.lane + 1}: over a 20-lap race a car in lane ${short.lane + 1} drives ${lenText((top - low) * 20, ctx)} less.`;
-  }
-  const sectorNamesOf = (v: { sectorNames?: string } | null | undefined) =>
-    String((v && v.sectorNames) || '')
-      .split(',')
-      .map(x => x.trim());
   function describeTrack(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
-    const n = lanesOf(v),
-      sec = Math.round(num(v.sectors)) || 0,
-      { top, low } = laneRows(v),
-      named = String(v.name || '').trim() !== '';
+    const n = stripLanes(v),
+      roles = rolesOf(v),
+      named = String(v.name || '').trim() !== '',
+      m = stripMetres(v);
     const pills = [
-      plural(n, 'lane', 'lanes'),
       v.scale || '',
-      top > 0 ? (top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : lenText(top, ctx)) : '',
-      sec > 1 ? plural(sec, 'sector', 'sectors') : ''
+      distText(v),
+      plural(n, 'lane', 'lanes'),
+      roles.length ? plural(roles.length, 'beam', 'beams') : 'recommended beams'
     ]
       .filter(Boolean)
       .map(text => ({ text, tone: '' }));
+    const say = named
+      ? `${distText(v)} at ${v.scale || '1:24'}: ${m > 0 ? lenText(m, ctx) + ' timed, ' : ''}${n === 1 ? 'one lane' : 'Left and Right'}, ${roles.length ? plural(roles.length, 'beam', 'beams') + ' a lane' : 'the recommended beams'}.`
+      : 'Give the strip a name, so it can be chosen in a race setup.';
     return {
       pills,
-      say: [{ t: named ? laneSay(v, ctx) : 'Give the track a name, so it can be chosen in a race setup.' }],
-      ready: !named
-        ? { ok: false, text: 'Give it a name' }
-        : top > 0
-          ? { ok: true, text: 'Ready to race' }
-          : { ok: false, text: 'Length not set' },
+      say: [{ t: say }],
+      ready: named ? { ok: true, text: 'Ready to race' } : { ok: false, text: 'Give it a name' },
       notes: {},
       strip: null
     };
   }
-  function railTrack(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
-    const n = lanesOf(v),
-      sec = Math.round(num(v.sectors)) || 0,
-      names = sectorNamesOf(v).filter(Boolean).length,
-      { top, low } = laneRows(v);
-    const timing = [
-      num(v.minLap) > 0 ? `min ${num(v.minLap)} s` : '',
-      num(v.maxLap) > 0 ? `max ${num(v.maxLap)} s` : '',
-      num(v.deslotTime) > 0 ? `deslot ${num(v.deslotTime)} s` : ''
+  function railTrack(v: SF.SheetValues) {
+    const roles = rolesOf(v),
+      own = ['posPrestage', 'posStart', 'posGuard', 'posS60', 'posS330', 'posS660', 'posS1000', 'posTrapIn', 'posFinish'].filter(k =>
+        Number.isFinite(num(v[k] as string))
+      ).length;
+    const room = [
+      num(v.stagingMm) > 0 ? `staging ${num(v.stagingMm)} mm` : '',
+      num(v.shutdownMm) > 0 ? `shutdown ${num(v.shutdownMm)} mm` : ''
     ].filter(Boolean);
     return {
-      basics: entry(`${plural(n, 'lane', 'lanes')}${v.scale ? ' · ' + v.scale : ''}`, '', String(v.name || '').trim() ? 'ok' : 'todo'),
-      length: entry(
-        !(top > 0) ? 'Not set' : top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : `${lenText(top, ctx)} every lane`,
+      basics: entry(
+        `${v.scale || '1:24'} · ${distText(v)} · ${plural(stripLanes(v), 'lane', 'lanes')}`,
         '',
-        top > 0 ? 'ok' : 'todo'
+        String(v.name || '').trim() ? 'ok' : 'todo'
       ),
-      sectors: entry(
-        sec > 1 ? `${plural(sec, 'sector', 'sectors')}${names ? ` · ${names} named` : ''}` : 'No sectors',
+      beams: entry(
+        `${roles.length ? plural(roles.length, 'beam', 'beams') : 'Recommended beams'}${own ? ` · ${own} placed by hand` : ''}`,
         '',
-        sec > 1 ? 'ok' : 'plain'
+        roles.length || own ? 'ok' : 'plain'
       ),
-      laps: entry(timing.length ? timing.join(' · ') : 'The standard', '', timing.length ? 'ok' : 'plain'),
-      extras: entry(v.picture ? 'Own picture' : 'Drawn from the design', '', v.picture || v.notes ? 'ok' : 'plain')
+      room: entry(room.length ? room.join(' · ') : 'From the scale', '', room.length ? 'ok' : 'plain'),
+      extras: entry(v.picture ? 'Own picture' : 'Drawn strip', '', v.picture || v.notes || v.surface ? 'ok' : 'plain')
     };
   }
-  // the picture in the header: the lanes as rings in their colours, the outside lane the biggest, and the line
+  // the picture in the header: the strip seen from above, Left and Right lanes in their colours, the beams as ticks
+  const STRIP_COLORS = ['#2f9fc5', '#76a747'];
   function trackSvg(v: SF.SheetValues) {
-    const n = lanesOf(v),
-      outFirst = v && v.outsideLane === 'first',
-      step = Math.min(6, 26 / n);
-    const ring = (k: number) => {
-      const lane = outFirst ? k : n - 1 - k; // (k = 0 is the outside ring)
-      return `<rect x="${(16 + k * step).toFixed(1)}" y="${(12 + k * step).toFixed(1)}" width="${(138 - 2 * k * step).toFixed(1)}" height="${(68 - 2 * k * step).toFixed(1)}" rx="${Math.max(8, 34 - k * step).toFixed(1)}" fill="none" stroke="${laneColor(lane)}" stroke-width="2.2"/>`;
+    const n = stripLanes(v),
+      roles = rolesOf(v),
+      ticks = roles.length ? roles.length : 8;
+    const lane = (k: number) =>
+      `<line x1="14" y1="${n === 1 ? 46 : 34 + k * 24}" x2="156" y2="${n === 1 ? 46 : 34 + k * 24}" stroke="${STRIP_COLORS[k]}" stroke-width="3" stroke-linecap="round"/>`;
+    const tick = (i: number) => {
+      const x = (30 + (120 * i) / Math.max(1, ticks - 1)).toFixed(1);
+      return `<line x1="${x}" y1="22" x2="${x}" y2="70" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2" opacity=".6"/>`;
     };
-    return `<svg class="ts-pic" viewBox="0 0 170 92" aria-hidden="true">${Array.from({ length: n }, (_, k) => ring(k)).join('')}<line x1="85" y1="8" x2="85" y2="${(16 + n * step + 6).toFixed(1)}" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg>`;
+    return `<svg class="ts-pic" viewBox="0 0 170 92" aria-hidden="true"><rect x="8" y="16" width="154" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/>${Array.from({ length: ticks }, (_, i) => tick(i)).join('')}${Array.from({ length: n }, (_, k) => lane(k)).join('')}</svg>`;
   }
 
   // ---- the driver and the team ----
@@ -202,7 +179,7 @@ const DbSheet = (() => {
   const describe = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
     e === 'tracks' ? describeTrack(v || {}, ctx) : e === 'drivers' ? describeDriver(v || {}, ctx) : describeTeam(v || {}, ctx);
   const rail = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
-    e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}) : railTeam(v || {}, ctx);
+    e === 'tracks' ? railTrack(v || {}) : e === 'drivers' ? railDriver(v || {}) : railTeam(v || {}, ctx);
 
   // ---- the record from the saved results ----
   // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
@@ -275,48 +252,9 @@ const DbSheet = (() => {
   }
 
   // ---- the controls over the fields ----
-  const laneTilesHtml = (n: number) =>
-    `<span class="ts-lanes" role="group" aria-label="Number of lanes">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button type="button" class="${k <= n ? 'on' : ''}${k === n ? ' last' : ''}" style="--c:${laneColor(k - 1)}" data-ts-lanes="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</span>`;
   // a row of buttons over a select (the select stays, hidden, and is what is saved)
   const segHtml = (key: string, pairs: string[][], v: string) =>
     `<span class="bs-gearsel ts-seg" role="group" data-ts-segfor="${h(key)}">${pairs.map(([k, l]: string[]) => `<button type="button" class="${k === v ? 'on' : ''}" data-ts-seg="${h(key)}" data-val="${h(k)}" aria-pressed="${k === v}">${h(l)}</button>`).join('')}</span>`;
-  // the lane strip: a row per lane with its colour, its length (a box when the lanes are measured), a bar and the difference to the longest lane
-  function stripHtml(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined, shown?: string[] | null) {
-    const { rows, mod } = laneRows(v),
-      typed = shown || [];
-    return `<div class="ts-strip">${rows
-      .map(
-        r =>
-          `<div class="ts-ln" style="--c:${laneColor(r.lane)}"><span class="n">L${r.lane + 1}</span>${
-            mod === 'measured'
-              ? `<span class="bs-unit ts-lv"><input type="number" step="any" min="0" data-ts-lane="${r.lane}" value="${h(typed[r.lane] ?? '')}" aria-label="Length of lane ${r.lane + 1}"><i>${ctx && ctx.ft ? 'ft' : 'm'}</i></span>`
-              : `<span class="v">${lenText(r.len, ctx)}<small>${h(r.from)}</small></span>`
-          }<span class="ts-bar"><i style="width:${r.bar}%"></i></span><span class="df">${r.len > 0 ? diffText(r.diff, ctx) : '–'}</span></div>`
-      )
-      .join('')}</div><p class="ts-say">${h(laneSay(v, ctx))}</p>`;
-  }
-  const SECTOR_COLORS = [
-    '#e5484d',
-    '#3b82f6',
-    '#f5c211',
-    '#3ecf8e',
-    '#a855f7',
-    '#f97316',
-    '#14b8a6',
-    '#ec4899',
-    '#e5484d',
-    '#3b82f6',
-    '#f5c211',
-    '#3ecf8e'
-  ];
-  function sectorsHtml(n: number, names: string[]) {
-    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the track a name.</p>';
-    return `<div class="ts-secbar">${Array.from({ length: n }, (_, i) => `<i style="--c:${SECTOR_COLORS[i]}"></i>`).join('')}</div><div class="ts-secs">${Array.from(
-      { length: n },
-      (_, i) =>
-        `<label class="ts-sec" style="--c:${SECTOR_COLORS[i]}"><span><i></i>Sector ${i + 1}${i === 0 ? ' · starts at the line' : ''}</span><input data-ts-sector="${i}" value="${h(names[i] || '')}" placeholder="Sector ${i + 1}"></label>`
-    ).join('')}</div>`;
-  }
   const lettersHtml = (cs: string | null | undefined) => {
     const l = String(cs || '').toUpperCase();
     return `<span class="ts-cs" role="group" aria-label="Callsign">${[0, 1, 2].map(i => `<input maxlength="1" data-ts-cs="${i}" value="${h(l[i] || '')}" aria-label="Letter ${i + 1} of the callsign">`).join('')}</span>`;
@@ -371,16 +309,9 @@ const DbSheet = (() => {
     // (the window is used again for every form: one listener, of the sheet that is open now)
     if (dlg._tsClick) dlg.removeEventListener('click', dlg._tsClick);
     dlg._tsClick = (ev: MouseEvent) => {
-      const b =
-        (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-seg],[data-ts-lanes],[data-ts-step],[data-sheet-act]');
+      const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-seg],[data-sheet-act]');
       if (!b || !dlg.contains(b) || !form || !form.isConnected) return;
       if (b.dataset.tsSeg) return setVal($('f-' + b.dataset.tsSeg), b.dataset.val);
-      if (b.dataset.tsLanes) return setVal($('f-lanes'), b.dataset.tsLanes);
-      if (b.dataset.tsStep) {
-        const inp = $('f-sectors'),
-          n = Math.max(0, Math.min(12, (Math.round(num(inp.value)) || 0) + Number(b.dataset.tsStep)));
-        return setVal(inp, n ? String(n) : '');
-      }
       if (b.dataset.sheetAct && ctx.act) {
         const d = b.closest('details');
         if (d) d.open = false;
@@ -388,100 +319,6 @@ const DbSheet = (() => {
       }
     };
     dlg.addEventListener('click', dlg._tsClick);
-    if (e === 'tracks') {
-      // the lanes as tiles
-      const lanes = $('f-lanes');
-      if (lanes) {
-        lanes.classList.add('ts-hidden');
-        const box = document.createElement('span');
-        lanes.after(box);
-        parts.push(() => (box.innerHTML = laneTilesHtml(lanesOf({ lanes: lanes.value }))));
-      }
-      seg('laneModifier', () => [
-        ['none', 'All the same length'],
-        ['bends', 'Worked out from the bends'],
-        ['measured', 'Measured: I type each one']
-      ]);
-      seg('outsideLane', () => [
-        ['last', `Lane ${lanesOf({ lanes: lanes && lanes.value })} (outside)`],
-        ['first', 'Lane 1 (outside)']
-      ]);
-      // the lane strip, after the lane fields; the list of lengths stays, hidden
-      const list = $('f-laneLengths'),
-        lf = field('laneLengths');
-      if (lf) lf.classList.add('ts-hidden');
-      const anchor = lf || field('netTurns') || field('laneModifier');
-      if (anchor) {
-        const box = document.createElement('div');
-        box.className = 'field full ts-stripfield';
-        box.innerHTML = '<span class="fu-q">Every lane</span><div data-ts-strip></div>';
-        anchor.after(box);
-        const slot = box.querySelector('[data-ts-strip]');
-        slot.addEventListener('input', (ev: Event) => {
-          const t = ev.target as HTMLInputElement;
-          if (!t.dataset || t.dataset.tsLane === undefined || !list) return;
-          ev.stopPropagation();
-          const cur = String(list.value || '')
-            .split(',')
-            .map(x => x.trim());
-          cur[Number(t.dataset.tsLane)] = t.value;
-          setVal(list, joinList(cur));
-        });
-        parts.push((): string | void => {
-          const ae = document.activeElement as HTMLElement | null,
-            typing = !!ae && slot.contains(ae) && !!ae.dataset && ae.dataset.tsLane !== undefined;
-          const v = ctx.values(),
-            shown = String((list && list.value) || '')
-              .split(',')
-              .map(x => x.trim());
-          if (!typing) return (slot.innerHTML = stripHtml(v, ctx, shown));
-          // (while a lane is typed in: only the bars, the differences and the sentence follow, the boxes stay)
-          const tmp = document.createElement('div');
-          tmp.innerHTML = stripHtml(v, ctx, shown);
-          slot.querySelectorAll('.ts-ln').forEach((row: HTMLElement, i: number) => {
-            const n = tmp.querySelectorAll('.ts-ln')[i];
-            if (!n) return;
-            row.querySelector('.ts-bar').innerHTML = n.querySelector('.ts-bar').innerHTML;
-            row.querySelector('.df').textContent = n.querySelector('.df').textContent;
-          });
-          slot.querySelector('.ts-say').textContent = tmp.querySelector('.ts-say').textContent;
-        });
-      }
-      // the sectors: − and +, and a box per name
-      const secs = $('f-sectors'),
-        names = $('f-sectorNames'),
-        nf = field('sectorNames');
-      if (secs) {
-        secs.classList.add('ts-hidden');
-        const step = document.createElement('span');
-        step.className = 'ts-step';
-        secs.after(step);
-        parts.push(() => {
-          step.innerHTML = `<button type="button" data-ts-step="-1" aria-label="One sector fewer">−</button><span>${Math.round(num(secs.value)) || 0}</span><button type="button" data-ts-step="1" aria-label="One sector more">+</button>`;
-        });
-      }
-      if (nf && names) {
-        nf.classList.add('ts-hidden');
-        const box = document.createElement('div');
-        box.className = 'field full ts-secfield';
-        nf.after(box);
-        box.addEventListener('input', ev => {
-          const t = ev.target as HTMLInputElement;
-          if (!t.dataset || t.dataset.tsSector === undefined) return;
-          ev.stopPropagation();
-          const cur = sectorNamesOf({ sectorNames: names.value });
-          cur[Number(t.dataset.tsSector)] = t.value.replace(/,/g, ' ');
-          setVal(names, joinList(cur));
-        });
-        let drawn = -1;
-        parts.push(() => {
-          const n = Math.round(num(secs && secs.value)) || 0;
-          if (n === drawn && box.innerHTML) return; // (the boxes are drawn again only when the number changes: a box keeps its cursor)
-          drawn = n;
-          box.innerHTML = sectorsHtml(n, sectorNamesOf({ sectorNames: names.value }));
-        });
-      }
-    }
     if (e === 'drivers') {
       seg('retired', () => [
         ['', 'Racing'],
@@ -673,17 +510,12 @@ const DbSheet = (() => {
 
   return {
     ENTITIES,
-    laneRows,
-    laneSay,
     describe,
     rail,
     trackSvg,
     recordOf,
     recordHtml,
     underRail,
-    laneTilesHtml,
-    stripHtml,
-    sectorsHtml,
     lettersHtml,
     towerHtml,
     joinList,

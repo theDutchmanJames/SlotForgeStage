@@ -1,16 +1,8 @@
 // One definition per kind of item. To add a field, add one line to its `fields` list;
 // forms, lists and the database file pick it up automatically (old data stays valid).
 // A field with unit: 'm' or 'mm' holds a length (kept in metres or millimetres). When the distance unit is feet and miles (1.27.0) it is typed in feet or inches; labelFt and hintFt are its words then.
-// type: text | longtext | number | date | choice | country | image | tracklength (metres, with a calculator) | gallery (extra pictures)
-// the kinds of session that are raced (Solo runs as a Free practice)
-const RACING = [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats'] }];
-// a heat-based race (extra: the other conditions that must match)
-const HEATED = (extra: object = {}) => [{ sessionType: ['heats'], ...extra }];
-// a race that is limited by a distance (1.35.0): a race or heats set to Distance (extra: the other conditions that must match)
-const DIST = (extra: object = {}) => [
-  { sessionType: ['race'], raceBy: ['distance'], ...extra },
-  { sessionType: ['heats'], heatBy: ['distance'], ...extra }
-];
+// type: text | longtext | number | date | choice | select | country | image | gallery (extra pictures) | checklist (several of the options, kept as a list;
+// optionsFrom: the records of an entity) | tyresets (the tyre sets of a car)
 // the tyres a slotcar can carry (kept from SlotForge Timing's weather system; not used by a race yet): [code, name]
 const TYRES = [
   ['H', 'Hard'],
@@ -24,45 +16,49 @@ const TYRES = [
   ['W', 'Wet']
 ];
 module.exports = {
+  // (SlotForge Stage) the drag Strip: kept as the entity `tracks`; the app says Strip everywhere. renderer/dragdata.ts (stripOf) reads it for the engine.
   tracks: {
-    label: 'Track',
-    plural: 'Tracks',
+    label: 'Strip',
+    plural: 'Strips',
     title: ['name'],
     image: 'picture',
-    card: ['lanes', 'scale', 'surface', 'targetLap'],
-    // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
+    card: ['scale', 'timedFt', 'lanes', 'surface'],
     groups: [
-      { id: 'basics', title: 'Basics', note: 'Name, number of lanes, scale and surface', open: true },
-      { id: 'length', title: 'Length and lanes', note: 'How long the track is, and how the lanes differ in length', open: true },
-      { id: 'sectors', title: 'Sectors', note: 'Parts of the track, to say where a car that did not finish was last seen' },
-      { id: 'laps', title: 'Lap timing', note: 'A reference lap time, faulty triggers and very slow laps' },
-      { id: 'extras', title: 'Picture and notes', note: 'A picture for the lists and cards, and your own notes' }
+      { id: 'basics', title: 'Basics', note: 'Name, scale, timed distance and lanes', open: true },
+      { id: 'beams', title: 'Beams', note: 'Which beams the strip has, and where they are', open: true },
+      { id: 'room', title: 'Staging and shutdown', note: 'The room before the stage beam and after the finish' },
+      { id: 'extras', title: 'Picture and notes', note: 'A picture for the lists and cards, the surface and your own notes' }
     ],
-    // (2.4.0, SlotForgeRestyle.md "Track Sheet") the form as a sheet with a rail: the track, every lane's length, the sectors, lap timing
     rail: [
-      { id: 'basics', title: 'The track', open: true, ask: 'How many lanes, and what it is built from.', icon: 'pin', groups: ['basics'] },
       {
-        id: 'length',
-        title: 'Lane lengths',
+        id: 'basics',
+        title: 'The strip',
         open: true,
-        ask: "How long is each lane? The speed and the distance use the length of the car's own lane.",
+        ask: 'The scale, how far is timed, and how many lanes.',
+        icon: 'pin',
+        groups: ['basics']
+      },
+      {
+        id: 'beams',
+        title: 'Beams',
+        open: true,
+        ask: 'Which beams does each lane have? Leave a position empty for the recommended one.',
+        icon: 'timing',
+        groups: ['beams']
+      },
+      {
+        id: 'room',
+        title: 'Staging and shutdown',
+        optional: true,
+        ask: 'The room to stage and to stop. Empty = worked out from the scale.',
         icon: 'gauge',
-        groups: ['length']
+        groups: ['room']
       },
-      {
-        id: 'sectors',
-        title: 'Sectors',
-        open: true,
-        ask: 'Where was a car last seen when the race ended? Name the parts of the track in driving order.',
-        icon: 'flag',
-        groups: ['sectors']
-      },
-      { id: 'laps', title: 'Lap timing', open: true, ask: 'What counts as a lap on this track.', icon: 'timing', groups: ['laps'] },
       {
         id: 'extras',
         title: 'Picture and notes',
         optional: true,
-        ask: 'A picture for the lists and cards, and your own notes.',
+        ask: 'A picture for the lists and cards, the surface and prep, and your own notes.',
         icon: 'layers',
         groups: ['extras']
       }
@@ -70,144 +66,120 @@ module.exports = {
     used: { entity: 'racesetups', key: 'track' },
     fields: [
       { key: 'name', group: 'basics', label: 'Name', type: 'text' },
-      { key: 'lanes', group: 'basics', label: 'Number of lanes', type: 'number', min: 1, step: 1 },
-      { key: 'scale', group: 'basics', label: 'Scale', type: 'choice', options: ['1:24', '1:32', '1:43', 'HO'], allowOther: true },
-      { key: 'surface', group: 'basics', label: 'Track Surface', type: 'text' },
       {
-        key: 'length',
-        group: 'length',
-        label: 'Track length (metres)',
-        labelFt: 'Track length (feet)',
-        unit: 'm',
-        type: 'tracklength',
-        optional: true,
-        optionalMark: false, // (2.4.0: the sheet says "Missing" when it is empty; "(optional)" beside it said the opposite)
-        hint: 'The length of every lane; with the Lane length modifier below, of the outside lane.'
+        key: 'scale',
+        group: 'basics',
+        label: 'Scale',
+        type: 'choice',
+        options: ['1:24', '1:32', '1:43', 'HO'],
+        allowOther: true,
+        default: '1:24'
       },
       {
-        key: 'laneModifier',
-        group: 'length',
-        label: 'Lane length modifier',
+        key: 'timedFt',
+        group: 'basics',
+        label: 'Timed distance',
         type: 'select',
-        default: 'none',
+        default: '660',
         options: [
-          ['none', 'None: every lane has the track length'],
-          ['bends', 'Calculated from the bends (loop, or enter the full turns)'],
-          ['measured', 'Measured: I enter the length of every lane']
+          ['660', '1/8 mile (660 scale ft)'],
+          ['1000', '1000 scale ft'],
+          ['1320', '1/4 mile (1320 scale ft)'],
+          ['custom', 'Another distance']
         ],
-        optional: true,
-        hint: "The lanes of a track are not equally long. The speed uses the length of the car's own lane."
+        hint: 'In scale feet: a 1/8-mile strip at 1/24 is 27.5 real feet (8.38 m) from the stage beam to the finish.'
       },
       {
-        key: 'outsideLane',
-        group: 'length',
-        label: 'The track length is that of',
-        type: 'select',
-        default: 'last',
+        key: 'customFt',
+        group: 'basics',
+        label: 'Timed distance (scale feet)',
+        type: 'number',
+        min: 1,
+        optional: true,
+        showIf: [{ timedFt: ['custom'] }]
+      },
+      {
+        key: 'lanes',
+        group: 'basics',
+        label: 'Lanes',
+        type: 'number',
+        min: 1,
+        max: 2,
+        step: 1,
+        default: 2,
+        hint: 'Two lanes, Left and Right; 1 for a single-lane test strip.'
+      },
+      {
+        key: 'beamRoles',
+        group: 'beams',
+        label: 'Beams on each lane',
+        type: 'checklist',
+        default: ['prestage', 'stage', 's60', 's330', 's660', 's1000', 'trapIn', 'finish'],
         options: [
-          ['last', 'The last lane (the outside lane)'],
-          ['first', 'The first lane (the outside lane)']
+          ['prestage', 'Prestage'],
+          ['stage', 'Stage'],
+          ['start', 'Start (3-beam start line)'],
+          ['guard', 'Guard'],
+          ['s60', '60 ft'],
+          ['s330', '330 ft'],
+          ['s660', '1/8 mile (on a 1/4-mile strip)'],
+          ['s1000', '1000 ft (on a 1/4-mile strip)'],
+          ['trapIn', 'Speed trap (start of the trap)'],
+          ['finish', 'Finish']
         ],
-        optional: true,
-        showIf: [{ laneModifier: ['bends'] }]
+        hint: 'A split beam past the finish is left out. Without a trap beam the speed is taken over the last timed part.'
       },
-      {
-        key: 'laneSpacing',
-        group: 'length',
-        label: 'Distance between the lanes (millimetres, centre to centre)',
-        labelFt: 'Distance between the lanes (inches, centre to centre)',
-        unit: 'mm',
+      ...[
+        ['posPrestage', 'Prestage'],
+        ['posStart', 'Start'],
+        ['posGuard', 'Guard'],
+        ['posS60', '60 ft'],
+        ['posS330', '330 ft'],
+        ['posS660', '1/8 mile'],
+        ['posS1000', '1000 ft'],
+        ['posTrapIn', 'Speed trap'],
+        ['posFinish', 'Finish']
+      ].map(([key, name]) => ({
+        key,
+        group: 'beams',
+        label: `${name} beam (mm from the stage beam)`,
         type: 'number',
-        min: 0,
-        default: 100,
+        step: 'any',
         optional: true,
-        showIf: [{ laneModifier: ['bends'] }],
-        hint: 'Each lane further in is 2 \u00d7 \u03c0 (about 6.3) times this distance shorter for every full turn of the track: 100 mm gives 0.63 m shorter per lane on a loop.',
-        hintFt:
-          'Each lane further in is 2 \u00d7 \u03c0 (about 6.3) times this distance shorter for every full turn of the track: 4 inches gives about 2 feet shorter per lane on a loop.'
-      },
+        hint:
+          key === 'posPrestage'
+            ? 'Behind the stage beam, so a negative number (for example -20). Empty = recommended.'
+            : 'Empty = the recommended place for the scale and distance.'
+      })),
       {
-        key: 'netTurns',
-        group: 'length',
-        label: 'Full turns the track makes (left bends minus right bends)',
-        type: 'number',
-        min: 0,
-        step: 1,
-        default: 1,
-        optional: true,
-        showIf: [{ laneModifier: ['bends'] }],
-        hint: 'It is the angle of the bends that counts, not how many there are: a circuit that does not cross itself is 1 turn, whatever the mix of left and right bends. 0 is a figure-eight (all lanes equally long), 2 is for instance two loops the same way round that cross over each other with a bridge.'
-      },
-      {
-        key: 'laneLengths',
-        group: 'length',
-        label: 'Length of every lane (metres), lane 1 first',
-        labelFt: 'Length of every lane (feet), lane 1 first',
-        unit: 'm',
-        type: 'numberlist',
-        default: '',
-        optional: true,
-        showIf: [{ laneModifier: ['measured'] }],
-        hint: 'One number per lane, separated by commas, with a dot for decimals: for example 15.4, 15.8, 16.2. Use this when the lanes swap sides, the spacing is not the same everywhere, or you measured them.',
-        hintFt:
-          'One number per lane, separated by commas, with a dot for decimals: for example 50.5, 51.8, 53.1. Use this when the lanes swap sides, the spacing is not the same everywhere, or you measured them.'
-      },
-      {
-        key: 'sectors',
-        group: 'sectors',
-        label: 'Number of sectors',
-        type: 'number',
-        min: 0,
-        max: 12,
-        step: 1,
-        optional: true,
-        hint: 'Sector 1 starts at the timing line, and the sectors follow in the order the cars drive them. When a race ends before every car has finished (the lead car finished, or the Race Director stopped it), the review before Finalize lets you say in which sector each car that did not finish was last seen: of two cars with the same laps, the one in the later sector ranks higher. Empty, 0 or 1 = no sectors.'
-      },
-      {
-        key: 'sectorNames',
-        group: 'sectors',
-        label: 'Names of the sectors (optional)',
-        type: 'text',
-        optional: true,
-        hint: 'One name per sector, in driving order, separated by commas: Start straight, Hairpin, Back straight. A sector without a name is called Sector 3 and so on.'
-      },
-      {
-        key: 'targetLap',
-        group: 'laps',
-        label: 'Reference lap time',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        optional: true,
-        hint: 'A typical clean lap on this track, shown as the target line of the lap charts. It never rejects, slows or otherwise changes a measured lap. Leave empty when this track has no reference yet.'
-      },
-      {
-        key: 'minLap',
-        group: 'laps',
-        label: 'Minimum lap time (seconds)',
+        key: 'stagingMm',
+        group: 'room',
+        label: 'Staging area (mm)',
         type: 'number',
         min: 0,
         optional: true,
-        hint: 'A crossing sooner than this after the last one is ignored (faulty trigger).'
+        hint: 'The room behind the stage beam. Empty = two car lengths.'
       },
       {
-        key: 'maxLap',
-        group: 'laps',
-        label: 'Maximum lap time (seconds)',
+        key: 'shutdownMm',
+        group: 'room',
+        label: 'Shutdown (mm)',
         type: 'number',
         min: 0,
         optional: true,
-        hint: 'A slower lap still counts as a lap, but not for best laps and records.'
+        hint: 'The room after the finish beam to stop the car.'
       },
       {
-        key: 'deslotTime',
-        group: 'laps',
-        label: 'Deslot time (seconds)',
+        key: 'carLengthMm',
+        group: 'room',
+        label: 'Car length (mm)',
         type: 'number',
         min: 0,
         optional: true,
-        hint: 'A lap slower than this counts as a deslot in the car statistics. Empty or 0 = no automatic deslots.'
+        hint: 'For the margin in car lengths and the speed from the finish beam. Empty = a typical car of the scale.'
       },
+      { key: 'surface', group: 'extras', label: 'Surface', type: 'text', optional: true },
+      { key: 'prep', group: 'extras', label: 'Track prep notes', type: 'longtext', optional: true },
       { key: 'picture', group: 'extras', label: 'Picture', type: 'image', optional: true },
       { key: 'notes', group: 'extras', label: 'Notes', type: 'longtext', optional: true }
     ]
@@ -239,6 +211,14 @@ module.exports = {
         groups: ['technical']
       },
       {
+        id: 'drag',
+        title: 'Dial-in and tyres',
+        open: true,
+        ask: 'The dial-in it usually runs, its class index, and the tyre sets it has.',
+        icon: 'timing',
+        groups: ['drag']
+      },
+      {
         id: 'pictures',
         title: 'Pictures',
         ask: 'The main picture, and more of the chassis and parts.',
@@ -256,6 +236,7 @@ module.exports = {
     groups: [
       { id: 'basics', title: 'Basics', note: 'Brand, manufacturer, model and scale', open: true },
       { id: 'technical', title: 'Technical details', note: 'Motor, tyres, gearing and weight', open: true },
+      { id: 'drag', title: 'Dial-in and tyres', note: 'Default dial-in, class index and tyre sets', open: true },
       { id: 'pictures', title: 'Pictures', note: 'The main picture, and more pictures of the chassis and parts' },
       {
         id: 'stats',
@@ -334,6 +315,35 @@ module.exports = {
       },
       { key: 'gearing', group: 'technical', label: 'Gearing', type: 'text' },
       { key: 'weight', group: 'technical', label: 'Weight', type: 'text' },
+      {
+        key: 'dialIn',
+        group: 'drag',
+        label: 'Default dial-in (seconds)',
+        type: 'number',
+        min: 0,
+        step: 'any',
+        optional: true,
+        placeholder: '1.1250',
+        hint: 'The ET this car is dialled in at for a bracket race, unless the racer types another one for the round.'
+      },
+      {
+        key: 'classIndex',
+        group: 'drag',
+        label: 'Class index (seconds)',
+        type: 'number',
+        min: 0,
+        step: 'any',
+        optional: true,
+        hint: 'Only when this car runs to another index than its class. Empty = the index of its Race Class.'
+      },
+      {
+        key: 'tyreSets',
+        group: 'drag',
+        label: 'Tyre sets',
+        type: 'tyresets',
+        optional: true,
+        hint: 'Each set with its compound, the day it was mounted, its passes and its simulated life. Display and advice only: tyres never change a time.'
+      },
       { key: 'picture', group: 'pictures', label: 'Main picture', type: 'image', optional: true },
       { key: 'extraPictures', group: 'pictures', label: 'More pictures (chassis, parts list…)', type: 'gallery', optional: true },
       {
@@ -383,9 +393,10 @@ module.exports = {
       }
     ]
   },
+  // (SlotForge Stage) a Racer: kept as the entity `drivers`; the app says Racer everywhere
   drivers: {
-    label: 'Driver',
-    plural: 'Drivers',
+    label: 'Racer',
+    plural: 'Racers',
     title: ['name'],
     image: 'avatar',
     card: ['nickname', 'callsign', 'flag'],
@@ -393,13 +404,13 @@ module.exports = {
     groups: [
       { id: 'basics', title: 'Basics', note: 'Name, nickname and the three-letter callsign', open: true },
       { id: 'personal', title: 'Personal details', note: 'Date of birth and country flag', open: true },
-      { id: 'avatar', title: 'Avatar', note: 'The picture on driver cards and timing screens' }
+      { id: 'avatar', title: 'Avatar', note: 'The picture on racer cards and timing screens' }
     ],
     // (2.4.0, SlotForgeRestyle.md "Driver Sheet") the form as a sheet with a rail; its record from the saved results goes on top
     rail: [
       {
         id: 'basics',
-        title: 'The driver',
+        title: 'The racer',
         open: true,
         ask: 'How the name shows on the grid and the timing screens.',
         icon: 'driver',
@@ -417,7 +428,7 @@ module.exports = {
         id: 'avatar',
         title: 'Helmet and picture',
         open: true,
-        ask: 'The picture on driver cards and timing screens.',
+        ask: 'The picture on racer cards and timing screens.',
         icon: 'layers',
         groups: ['avatar']
       }
@@ -440,7 +451,7 @@ module.exports = {
         label: 'Colour',
         type: 'color',
         optional: true,
-        hint: 'The colour of this driver on their card and helmet in the Database.'
+        hint: 'The colour of this racer on their card and helmet in the Database.'
       },
       {
         key: 'retired',
@@ -456,10 +467,10 @@ module.exports = {
       {
         key: 'raceClass',
         group: 'basics',
-        label: 'Default racing class (physical racing)',
+        label: 'Default class',
         type: 'ref',
         ref: 'raceclasses',
-        hint: 'Used by Multi-Class Systems that assign classes by driver.'
+        hint: 'The class this racer usually races in.'
       },
       { key: 'dateOfBirth', group: 'personal', label: 'Date of birth', type: 'date' },
       { key: 'flag', group: 'personal', label: 'Country flag', type: 'country' },
@@ -518,141 +529,53 @@ module.exports = {
       { key: 'picture', group: 'picture', label: 'Team picture', type: 'image' }
     ]
   },
+  // (SlotForge Stage) a race setup is one way to race: the drag session kind, the strip, the rule profile, the classes and the screens. The race window
+  // reads it through renderer/dragdata.ts (kindOf, setupOpts); the rules themselves live in the rule profile (dragprofiles).
   racesetups: {
     label: 'Race setup',
     plural: 'Race setups',
     title: ['name'],
     extra: false,
     linked: false,
-    // short list view, and grid cards that show the picture of the setup's track ('@limit' = laps or time, worked out by the screen)
-    list: ['name', 'track', 'sessionType', '@limit'],
-    card: ['sessionType', 'track', '@limit'],
+    list: ['name', 'track', 'sessionType'],
+    card: ['sessionType', 'track', 'ruleProfile'],
     imageFrom: 'track',
-    // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
     groups: [
-      { id: 'session', title: 'Session', note: 'Name, kind of session and track', open: true, bare: true },
-      { id: 'length', title: 'Length', note: 'When the race is over, and who wins', open: true },
-      { id: 'rounds', title: 'Rounds', note: 'How many rounds, how long each is, and who drives which lane', open: true },
-      { id: 'heats', title: 'Heats', note: 'Who races, how the heats are planned and when they start', open: true },
-      { id: 'scoring', title: 'Points and finals', note: 'How the heats are added up, and the finals after them', open: true },
-      { id: 'lights', title: 'Start lights', note: 'All five on, then out after a random wait between these two times', open: true },
-      {
-        id: 'start',
-        title: 'The first lap and a red flag',
-        note: 'What the first lap counts as, and what happens when the race is stopped',
-        open: true
-      },
-      { id: 'call', title: 'Track Call', note: 'What happens when a driver presses the call button, and the track power then', open: true },
-      { id: 'rules', title: 'Race systems', note: 'Penalties, classes and plugin rules' },
-      { id: 'screens', title: 'Screen and sound', note: 'Timing Page layouts and the Audio Set' },
-      { id: 'trackmate', title: 'Timing hardware', note: 'Track power at the start; Track Call is set in Start and flags' }
+      { id: 'session', title: 'Session', note: 'Name, kind of session and strip', open: true, bare: true },
+      { id: 'event', title: 'Event', note: 'Qualifying, the field and the eliminations', open: true },
+      { id: 'rules', title: 'Rules and classes', note: 'The rule profile and the classes that race', open: true },
+      { id: 'screens', title: 'Screen and sound', note: 'Race screen layouts and the Audio Set' }
     ],
-    // The form of a race setup has a rail (1.71.0, renderer/railform.js): the sections that the person sees, in this order. A section is made of one or more of the groups above. ask: what the section answers, shown while it is open; icon: the picture on its row; open: open when the form opens;
-    // optional: it is listed under "Only if you need it". Nothing here changes where a setting is stored: a setting still says which group it is in.
     rail: [
       {
         id: 'race',
-        title: 'The race',
-        ask: 'What kind of race, where, and how long?',
+        title: 'The session',
+        ask: 'What kind of session, and on which strip?',
         icon: 'racesetups',
         open: true,
-        groups: ['session', 'length']
+        groups: ['session']
       },
       {
-        id: 'rounds',
-        title: 'Rounds',
-        ask: 'How many rounds, how long is each, and who drives which lane?',
+        id: 'event',
+        title: 'Event',
+        ask: 'How many qualifying sessions, how big a field, best of how many?',
         icon: 'layers',
         open: true,
-        groups: ['rounds']
-      },
-      {
-        id: 'heats',
-        title: 'Heats',
-        ask: 'Who races together, and how are the heats added up?',
-        icon: 'layers',
-        open: true,
-        groups: ['heats', 'scoring']
-      },
-      {
-        id: 'start',
-        title: 'Start and flags',
-        ask: 'How does the race start, and what do a red flag and Track Call do?',
-        icon: 'board',
-        open: true,
-        groups: ['lights', 'start', 'call']
+        groups: ['event']
       },
       {
         id: 'rules',
-        title: 'Race systems',
-        ask: 'Which penalties, classes and plugin rules does this race use?',
+        title: 'Rules and classes',
+        ask: 'Which rule profile, and which classes race?',
         icon: 'shield',
+        open: true,
         groups: ['rules']
       },
-      { id: 'screens', title: 'Screen and sound', ask: 'What do the race screens show and say?', icon: 'screen', groups: ['screens'] },
-      {
-        id: 'advanced',
-        title: 'Timing hardware',
-        ask: 'Track power at the start.',
-        icon: 'sliders',
-        optional: true,
-        groups: ['trackmate']
-      }
+      { id: 'screens', title: 'Screen and sound', ask: 'What do the race screens show and say?', icon: 'screen', groups: ['screens'] }
     ],
     // showIf: the field is shown when ANY listed condition matches (each condition: all its keys match).
     fields: [
       { key: 'name', group: 'session', label: 'Name', type: 'text', placeholder: 'Name this race setup' },
-      // (2.7.1) Qualy Shootout: qualifying in rounds (renderer/heats/shootout.ts)
-      {
-        key: 'shootRounds',
-        group: 'rounds',
-        label: 'Minutes of each round',
-        ui: 'boxes',
-        boxWord: 'round',
-        type: 'numberlist',
-        default: '5, 5, 3',
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: "One box for each round, the first round first: 5, 5, 3 is three rounds, the last one of three minutes. Use + and - to add or take away a round (up to 10). Each round is a timed qualifying: a car finishes the lap it is on when the time is up. Each driver's fastest lap of all rounds counts."
-      },
-      {
-        key: 'shootLanes',
-        group: 'rounds',
-        label: 'Lanes',
-        ui: 'seg',
-        type: 'select',
-        default: 'rotate',
-        options: [
-          ['keep', 'Every driver keeps a lane'],
-          ['rotate', 'Lanes rotate every round']
-        ],
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'Rotate: every round the drivers move one lane on, so on 2 lanes every driver drives each lane equally often with 2, 4 or 6 rounds. With more drivers than lanes, every round runs in groups (6 drivers on 2 lanes: 3 groups a round).'
-      },
-      {
-        key: 'shootBreak',
-        group: 'rounds',
-        label: 'Break between rounds (seconds)',
-        type: 'number',
-        default: 120,
-        min: 0,
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'After a round the race screen shows the next round, its lanes and the times so far, and counts down. 0 is no break timer: the next round waits until you press Start. Start (or Space) always starts the next round at once.'
-      },
-      {
-        key: 'shootBreakAuto',
-        group: 'rounds',
-        label: 'The start lights begin by themselves when the break is over',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'no',
-        options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
-        ],
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'Off: you press Start for the next round. Only used when there is a break (above).'
-      },
       {
         key: 'sessionType',
         group: 'session',
@@ -660,693 +583,152 @@ module.exports = {
         ask: 'Kind of session',
         ui: 'kind',
         type: 'select',
-        default: 'race',
+        default: 'testTune',
         options: [
-          ['practice', 'Free practice'],
+          ['testTune', 'Test & Tune'],
           ['qualifying', 'Qualifying'],
-          ['shootout', 'Qualy Shootout'],
-          ['race', 'Race'],
-          ['heats', 'Heat-based race'],
-          ['solo', 'Solo']
+          ['ladder', 'Eliminations ladder'],
+          ['bracket', 'Bracket'],
+          ['index', 'Index'],
+          ['koth', 'King of the Hill'],
+          ['match', 'Match race'],
+          ['proxy', 'Proxy'],
+          ['program', 'Club event program']
         ],
-        hint: 'Each kind shows only its own settings. Heats are races too, raced in heats.'
+        hint: 'Each kind shows only its own settings.'
       },
       {
         key: 'track',
         group: 'session',
-        label: 'Track',
+        label: 'Strip',
         type: 'ref',
         ref: 'tracks',
         featured: true,
-        hint: 'Its lanes are the lanes of the race.'
+        hint: 'Its lanes and beams are the ones of the session.'
       },
       {
-        key: 'soloSwitch',
-        group: 'session',
-        label: 'Which lane the car is on',
-        ui: 'seg',
-        type: 'select',
-        default: 'button',
+        key: 'programSteps',
+        group: 'event',
+        label: 'The program, in this order',
+        type: 'checklist',
+        default: ['testTune', 'qualifying', 'ladder'],
         options: [
-          ['button', 'Switch lane button'],
-          ['auto', 'By itself']
+          ['testTune', 'Test & Tune'],
+          ['qualifying', 'Qualifying'],
+          ['ladder', 'Eliminations ladder'],
+          ['bracket', 'Bracket']
         ],
-        showIf: [{ sessionType: ['solo'] }],
-        hint: 'Solo: one driver and one car, on any lane. Switch lane button: you press it when you move the car (the Track Call button, Tab, or Switch lane on the race page). By itself: the lane whose sensor sees the car (the button still works). A lap never runs across a switch: the first crossing on the new lane starts a new lap.'
+        showIf: [{ sessionType: ['program'] }],
+        hint: 'One eliminations step at most (a ladder or a bracket); it comes last.'
       },
       {
-        key: 'rotation',
-        group: 'heats',
-        label: 'Rotation setup',
-        type: 'ref',
-        ref: 'rotationsetups',
-        blank: 'None: plan the heats from the settings below',
-        showIf: HEATED(),
-        hint: 'A heat plan that you made yourself in Race Setup > Rotation Setups: which participant races in which heat and in which lane. With one chosen, the settings that plan the heats (up to "Who races together") are not used. Everything about how the result is counted still is.'
-      },
-      {
-        key: 'participants',
-        group: 'heats',
-        label: 'The heats are raced by',
-        ui: 'seg',
-        type: 'select',
-        default: 'drivers',
-        options: [
-          ['drivers', 'Drivers'],
-          ['teams', 'Teams']
-        ],
-        showIf: [{ sessionType: ['heats'], rotation: [''] }],
-        hint: 'Teams are made under Database > Teams. On Home you choose a team and a car for every team, and the drivers of a team take turns, one driver in every heat. With a rotation setup the rotation says whether the participants are drivers or teams.'
-      },
-      {
-        key: 'heatCars',
-        group: 'heats',
-        label: 'The cars',
-        ui: 'cards',
-        type: 'select',
-        default: 'driver',
-        options: [
-          ['driver', 'Every driver brings a car', 'Each driver races their own car, on every lane.'],
-          [
-            'lanes',
-            'Swap Seats',
-            'Each lane has its own car, and it stays there. The drivers move from lane to lane, so they drive every car.'
-          ]
-        ],
-        showIf: [{ sessionType: ['heats'] }],
-        hint: 'Swap Seats: you choose the car of every lane on Home, and the drivers have no car of their own. With "Every lane once" every driver drives every car once. Not with a Multi-Class System or virtual rivals.'
-      },
-      {
-        key: 'teamDriver',
-        group: 'heats',
-        label: 'Which driver of a team drives a heat',
-        ui: 'seg',
-        type: 'select',
-        default: 'order',
-        options: [
-          ['order', 'In turn'],
-          ['random', 'By lot'],
-          ['chosen', 'I choose']
-        ],
-        showIf: HEATED(),
-        hint: 'In turn follows the order of the team in the database. By lot picks the driver who drove the fewest heats. I choose lets you pick before every heat (the next one in turn is suggested). Only used when the participants are teams.'
-      },
-      {
-        key: 'heatPlan',
-        group: 'heats',
-        label: 'How the heats are planned',
-        ui: 'cards',
-        type: 'select',
-        default: 'manual',
-        options: [
-          ['manual', 'A number I choose', 'You set how many heats there are.'],
-          ['perdriver', 'Same for every driver', 'You set how many heats each driver races.'],
-          ['roundrobin', 'Everyone meets everyone', 'Round robin: every pair of drivers races together.'],
-          ['rotation', 'Every lane once', 'Every driver races once in every lane.']
-        ],
-        showIf: HEATED({ rotation: [''] }),
-        hint: 'The plan is shown on the Home tab before you start, and that is the plan that is raced.'
-      },
-      {
-        key: 'heats',
-        group: 'heats',
-        label: 'Number of heats',
+        key: 'qualifySessions',
+        group: 'event',
+        label: 'Qualifying sessions',
         type: 'number',
-        default: 3,
-        showIf: HEATED({ rotation: [''], heatPlan: ['manual'] }),
-        hint: 'The drivers are spread over the heats, so every driver races about the same number of heats: if the heats do not divide evenly over the drivers, some drivers race one heat more (the Home tab shows who).'
-      },
-      {
-        key: 'heatsEach',
-        group: 'heats',
-        label: 'Heats per driver',
-        type: 'number',
-        default: 3,
-        min: 1,
-        showIf: HEATED({ rotation: [''], heatPlan: ['perdriver'] }),
-        hint: 'Every driver races exactly this many heats. The number of heats follows: with 7 drivers on 4 lanes and 3 heats each there are 6 heats (21 places), some of them with one car fewer.'
-      },
-      {
-        key: 'heatEven',
-        group: 'heats',
-        label: 'Give everyone the same number of heats',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'no',
-        options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
-        ],
-        showIf: HEATED({ rotation: [''], heatPlan: ['roundrobin'] }),
-        hint: 'Off: the fewest heats that make every pair meet. A round robin often gives some drivers one heat more than others, and the overall result adds the heats up. On adds a few heats until everyone has raced as many as the busiest driver.'
-      },
-      {
-        key: 'heatSeeding',
-        group: 'heats',
-        label: 'Who races together',
-        ui: 'seg',
-        full: true,
-        type: 'select',
-        default: 'random',
-        options: [
-          ['random', 'Shuffled'],
-          ['mixed', 'Mixed fast and slow'],
-          ['speed', 'Fastest together, best heat last']
-        ],
-        showIf: HEATED({ rotation: [''], heatPlan: ['manual', 'perdriver'] }),
-        hint: 'Mixed fast and slow and Fastest together use the latest qualifying on this track (Home tells you when there is none: then the drivers are shuffled). Drivers who did not take part come last. Round robin and lane rotation always shuffle.'
-      },
-      {
-        key: 'breakSeconds',
-        group: 'heats',
-        label: 'Break between heats (seconds)',
-        type: 'number',
-        default: 0,
         min: 0,
-        showIf: HEATED(),
-        hint: 'After a heat the race waits this long before the next heat can start, and counts down on the race screen (the Race Info widget and the phone page show "next heat in 1:30"). 0 is no break timer: the race just waits until you press Start, as before. Start (or Space) always starts the next heat at once, also during the break.'
+        max: 10,
+        step: 1,
+        default: 2,
+        showIf: [{ sessionType: ['qualifying', 'ladder', 'bracket', 'index', 'program'] }],
+        hint: 'Every entrant runs once a session; the lanes swap every session. 0 = no qualifying (the ladder follows the entry order).'
       },
       {
-        key: 'breakAuto',
-        group: 'heats',
-        label: 'The start lights begin by themselves when the break is over',
+        key: 'fieldSize',
+        group: 'event',
+        label: 'Field',
+        type: 'select',
+        default: 'auto',
+        options: [
+          ['auto', 'Everyone who entered (up to 32)'],
+          ['4', '4 cars'],
+          ['8', '8 cars'],
+          ['16', '16 cars'],
+          ['32', '32 cars']
+        ],
+        showIf: [{ sessionType: ['qualifying', 'ladder', 'bracket', 'index', 'program'] }],
+        hint: 'The best qualifiers race the ladder; the last place in the field is the bump spot when more entered.'
+      },
+      {
+        key: 'dialsBy',
+        group: 'event',
+        label: 'Dial-ins',
+        type: 'select',
+        default: 'racer',
+        options: [
+          ['racer', 'The racer types one every round'],
+          ['car', "The car's default dial-in"]
+        ],
+        showIf: [{ sessionType: ['bracket', 'program'] }]
+      },
+      {
+        key: 'bestOf',
+        group: 'event',
+        label: 'Best of',
+        type: 'number',
+        min: 1,
+        max: 15,
+        step: 2,
+        default: 3,
+        showIf: [{ sessionType: ['match'] }],
+        hint: 'An odd number of passes; the lanes swap after every pass.'
+      },
+      {
+        key: 'proxyRuns',
+        group: 'event',
+        label: 'Passes per car',
+        type: 'number',
+        min: 1,
+        max: 20,
+        step: 1,
+        default: 2,
+        showIf: [{ sessionType: ['proxy'] }],
+        hint: 'The best ET of its passes counts.'
+      },
+      {
+        key: 'askConditions',
+        group: 'event',
+        label: 'Track conditions',
+        ask: 'Ask for the track conditions at the start of every session',
         ui: 'switch',
         on: 'yes',
         type: 'select',
-        default: 'no',
+        default: 'yes',
         options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
+          ['yes', 'Yes'],
+          ['no', 'No']
         ],
-        showIf: HEATED(),
-        hint: 'Off: you press Start for the next heat. Only used when there is a break (above). On runs the same start as pressing Start: the pre-race call (if the race has an audio set) and the lights. Stop still ends the race.'
+        hint: 'Track and air temperature, humidity and track prep, typed in and saved with every pass.'
       },
       {
-        key: 'raceBy',
-        group: 'length',
-        label: 'The race is over after',
-        ui: 'seg',
-        type: 'select',
-        default: 'laps',
-        options: [
-          ['laps', 'Laps'],
-          ['time', 'Time'],
-          ['distance', 'Distance']
-        ],
-        showIf: [{ sessionType: ['race'] }],
-        hint: 'Time: every car finishes on its next crossing of the line after the time is up (that lap still counts), and the most laps wins (with equal laps, the lowest total time). Distance needs the lane lengths of the track (Database > Tracks): a car in a shorter lane drives more laps.'
+        key: 'ruleProfile',
+        group: 'rules',
+        label: 'Rule profile',
+        type: 'ref',
+        ref: 'dragprofiles',
+        blank: 'Standard rules',
+        hint: 'The tree, staging, fouls and who wins. Make profiles in Race Setup › Rule Profiles.'
       },
       {
-        key: 'heatBy',
-        group: 'length',
-        label: 'Each heat is over after',
-        ui: 'seg',
-        type: 'select',
-        default: 'laps',
-        options: [
-          ['laps', 'Laps'],
-          ['time', 'Time'],
-          ['distance', 'Distance']
-        ],
-        showIf: HEATED(),
-        hint: 'Time: every heat runs for the same time. Distance needs the lane lengths of the track (Database > Tracks): a car in a shorter lane drives more laps.'
-      },
-      {
-        key: 'laps',
-        group: 'length',
-        label: 'Number of laps',
-        type: 'number',
-        default: 10,
-        showIf: [{ sessionType: ['race'], raceBy: ['laps', ''] }, ...HEATED({ heatBy: ['laps'] })]
-      },
-      {
-        key: 'distance',
-        group: 'length',
-        label: 'Distance of the race (metres)',
-        labelFt: 'Distance of the race (feet)',
-        unit: 'm',
-        type: 'number',
-        default: 100,
-        min: 1,
-        showIf: DIST(),
-        hint: 'What every car drives (in a heat race: every heat). The laps follow from the length of the lane: a lane of 10 m drives 10 laps for 100 m. The race ends for a car at the line it crosses after it has driven the distance.'
-      },
-      {
-        key: 'distanceMode',
-        group: 'length',
-        label: 'The lanes drive',
-        type: 'select',
-        default: 'same',
-        showIf: DIST(),
-        options: [
-          ['same', 'The same distance (a shorter lane drives more laps)'],
-          ['laps', 'The same number of laps (from the distance and the track length)'],
-          ['manual', 'A distance I set for each lane']
-        ],
-        hint: 'The same distance: the fairest, because the lanes of a track are never exactly as long. The same number of laps: every lane drives the laps that the distance takes on a lane of the track length, so a longer lane drives a little further. A distance for each lane: you type them below.'
-      },
-      {
-        key: 'laneDistances',
-        group: 'length',
-        label: 'Distance of every lane (metres), lane 1 first',
-        labelFt: 'Distance of every lane (feet), lane 1 first',
-        unit: 'm',
-        type: 'numberlist',
-        default: '',
+        key: 'classes',
+        group: 'rules',
+        label: 'Classes that race',
+        type: 'checklist',
+        optionsFrom: 'raceclasses',
+        default: [],
         optional: true,
-        showIf: DIST({ distanceMode: ['manual'] }),
-        hint: 'For instance 100, 105, 110. A lane without a distance here drives the distance of the race above.'
+        hint: 'Empty = every class.'
       },
-      {
-        key: 'distanceRound',
-        group: 'length',
-        label: 'A distance that is not a whole number of laps',
-        type: 'select',
-        default: 'up',
-        showIf: DIST(),
-        options: [
-          ['up', 'Drive on to the line after it (at least the distance)'],
-          ['nearest', 'Round to the nearest lap (a little more or less than the distance)']
-        ],
-        hint: 'A car is only seen when it crosses the line, so it drives whole laps. At least the distance: 100 m on a lane of 10.5 m is 10 laps (105 m). The nearest lap: 9.52 laps is 10 laps, and 9.4 laps is 9.'
-      },
-      {
-        key: 'distanceMax',
-        group: 'length',
-        label: 'The race may take at most (minutes, 0 = no limit)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: DIST(),
-        hint: 'A safety net: when the time is up every car finishes at its next crossing of the line, and the cars are ranked by the distance they have driven. 0 means the race lasts until the distance is driven.'
-      },
-      {
-        key: 'duration',
-        group: 'length',
-        label: 'Duration (minutes)',
-        type: 'number',
-        default: 5,
-        showIf: [{ sessionType: ['qualifying'] }, { sessionType: ['race'], raceBy: ['time'] }, ...HEATED({ heatBy: ['time'] })]
-      },
-      {
-        key: 'compareBy',
-        group: 'length',
-        label: 'Cars are compared by',
-        ui: 'seg',
-        type: 'select',
-        default: 'laps',
-        options: [
-          ['laps', 'Laps'],
-          ['distance', 'Distance']
-        ],
-        showIf: [{ sessionType: ['race'], raceBy: ['time'] }, ...HEATED({ heatBy: ['time'] })],
-        hint: 'Laps: the car with the most laps wins. Distance: the car that drove the furthest wins (laps times the length of the lane, so every lane needs a length in the Database), which is fair when the lanes differ. With the same laps or distance, the shortest time wins.'
-      },
-      {
-        key: 'endRule',
-        group: 'length',
-        label: 'The race ends',
-        ui: 'seg',
-        full: true,
-        type: 'select',
-        default: 'all',
-        options: [
-          ['all', 'When every car has finished'],
-          ['leader', 'When the leader has finished']
-        ],
-        showIf: [{ sessionType: ['race'], raceBy: ['laps', 'distance', ''] }, ...HEATED({ heatBy: ['laps', 'distance'] })]
-      },
-      {
-        key: 'resultBy',
-        group: 'scoring',
-        label: 'The overall winner is',
-        ui: 'cards',
-        offer: ['points', 'laps', 'time'],
-        type: 'select',
-        default: 'laps',
-        options: [
-          ['laps', 'Most laps', 'The total laps over the heats that count.'],
-          ['points', 'Most points', 'Points for the position in every heat.'],
-          ['time', 'Lowest total time', 'The shortest time over the heats that count (for the laps or the distance of the heats).']
-        ],
-        showIf: HEATED({ heatBy: ['laps', 'distance', ''] }),
-        hint: 'Lowest total time is for the laps or the distance of the heats (the winner of a heat is the first to finish); a heat that is not finished ranks below the finished ones, by laps. Most laps is not for heats by distance: choose total time or points. How the heats are added up, and what decides a tie, is set below.'
-      },
-      {
-        key: 'resultByTime',
-        group: 'scoring',
-        label: 'The overall winner is',
-        ui: 'cards',
-        offer: ['points', 'lapstime', 'laps'],
-        type: 'select',
-        default: 'lapstime',
-        options: [
-          [
-            'lapstime',
-            'Most laps, then total time',
-            'The most laps (or the furthest distance) over the heats; with equal laps, the lowest total time.'
-          ],
-          ['laps', 'Most laps', 'Only the laps count. A tie is decided by the setting below.'],
-          ['points', 'Most points', 'Points for the position in every heat.']
-        ],
-        showIf: HEATED({ heatBy: ['time'] }),
-        hint: 'Heats of a set time. The driver with the most laps (or the furthest distance) over the heats wins, and only when those are equal does the lowest total time decide. Most points: every heat gives points for the position. A tie in Most laps is decided by the setting A tie is decided by. How the heats are added up is set below.'
-      },
-      {
-        key: 'unfinished',
-        group: 'scoring',
-        label: 'A heat that is not finished',
-        type: 'select',
-        default: 'below',
-        options: [
-          ['below', 'The driver ranks below the drivers who finished (by laps)'],
-          ['estimate', 'The finish time is estimated from the average lap of the driver']
-        ],
-        showIf: HEATED({ heatBy: ['laps'], resultBy: ['time'] }),
-        hint: 'A heat can end before every car has finished its laps (the race ends when the lead car finishes, or you stop it). Ranks below: a driver who did not finish every heat that counts is ranked after those who did, by laps. Estimated: the time the driver still needed is the laps that were left at their own average lap, and that estimated time counts like any other (it is marked as an estimate). A car without a lap, that ran out of fuel or that is disqualified has no estimate and ranks below.'
-      },
-      {
-        key: 'points',
-        group: 'scoring',
-        label: 'Points per position',
-        ui: 'boxes',
-        type: 'numberlist',
-        default: '10, 8, 6, 5, 4, 3, 2, 1',
-        showIf: [
-          ...HEATED({ heatBy: ['laps', 'distance', ''], resultBy: ['points'] }),
-          ...HEATED({ heatBy: ['time'], resultByTime: ['points'] })
-        ],
-        hint: 'One box for each position, 1st first. For example 10, 8, 6 gives the winner of a heat 10 points, the second 8 and the third 6. Positions further down get nothing. Use + and - to add or take away a position.'
-      },
-      {
-        key: 'fastestBonus',
-        group: 'scoring',
-        label: 'Bonus points for the fastest lap of a heat',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [
-          ...HEATED({ heatBy: ['laps', 'distance', ''], resultBy: ['points'] }),
-          ...HEATED({ heatBy: ['time'], resultByTime: ['points'] })
-        ],
-        hint: 'The driver with the fastest lap of a heat gets these extra points in that heat (0 is no bonus). The bonus is part of the points of the heat, so it also counts when you drop the worst heat or count only the best heats.'
-      },
-      {
-        key: 'countBy',
-        group: 'scoring',
-        label: 'How the heats are added up',
-        ui: 'seg',
-        type: 'select',
-        default: 'total',
-        options: [
-          ['total', 'Total'],
-          ['average', 'Average'],
-          ['best', 'Best heats']
-        ],
-        showIf: HEATED(),
-        hint: 'Total: a driver who races a heat more has an advantage. Average is fair when drivers race a different number of heats (the Home tab shows when they do). Best heats: every driver counts the best few of their heats (you choose how many below), so a bad heat does not matter.'
-      },
-      {
-        key: 'bestHeats',
-        group: 'scoring',
-        label: 'Heats that count',
-        type: 'number',
-        default: 2,
-        min: 1,
-        showIf: HEATED({ countBy: ['best'] }),
-        hint: 'The best heats of every driver that count: the best by laps (or by points, for a result by points). A driver who raced fewer heats than this has them all counted, which is less than the others.'
-      },
-      {
-        key: 'dropWorst',
-        group: 'scoring',
-        label: 'Drop the worst heat',
-        ask: 'Drop the worst heat of every driver',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'no',
-        options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
-        ],
-        showIf: HEATED(),
-        hint: 'Off: every heat counts. On takes away the worst heat of every driver who raced at least two heats, before the rest is counted. A worse heat is one with fewer laps (or fewer points). It is fairest when everybody races the same number of heats.'
-      },
-      {
-        key: 'tieBreak',
-        group: 'scoring',
-        label: 'A tie is decided by',
-        type: 'select',
-        default: 'default',
-        options: [
-          ['default', 'The other measure (laps or points), then the fastest lap'],
-          ['bestlap', 'The fastest lap first'],
-          ['wins', 'The most heat wins first'],
-          ['time', 'The lowest total time first']
-        ],
-        showIf: HEATED(),
-        hint: 'Drivers with the same result are put in this order. The lowest total time is the time of the heats that count, which is only fair for drivers who drove the same number of laps. If they are still equal, the other things follow in the order of the standard.'
-      },
-      {
-        key: 'finals',
-        group: 'scoring',
-        label: 'Finals after the heats',
-        ui: 'seg',
-        type: 'select',
-        default: 'none',
-        options: [
-          ['none', 'None'],
-          ['a', 'A final'],
-          ['ab', 'A and B final']
-        ],
-        showIf: HEATED(),
-        hint: 'None: the heats are the race. After the last heat the best drivers race a final, with as many drivers as the track has lanes. A B final is the next group and is raced before the A final. The best-placed driver chooses a lane first. Who is in a final is only known after the heats, so the Home tab shows a note and no names.'
-      },
-      {
-        key: 'finalMode',
-        group: 'scoring',
-        label: 'What the finals decide',
-        type: 'select',
-        default: 'places',
-        options: [
-          ['places', 'The finals decide the final places: the heat result only decides who is in which final'],
-          ['added', 'The result of the final is added to the heat result']
-        ],
-        showIf: HEATED({ finals: ['a', 'ab'] }),
-        hint: 'The first: the final A decides places 1 to 4 (or as many as the track has lanes), the B final the places after them, the others follow in the order of the heats. The second: what a driver scores in the final (laps, or points from the same list as a heat) is added to the result of the heats. It is not averaged and never dropped. In both cases the drivers of the A final stay above the drivers of the B final.'
-      },
-      {
-        key: 'finalLaps',
-        group: 'scoring',
-        label: 'Laps in a final (0 = as many as a heat)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: HEATED({ heatBy: ['laps'], finals: ['a', 'ab'] }),
-        hint: 'Every final has this many laps. 0 is the same number of laps as a heat.'
-      },
-      {
-        key: 'finalDuration',
-        group: 'scoring',
-        label: 'Duration of a final in minutes (0 = as long as a heat)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: HEATED({ heatBy: ['time'], finals: ['a', 'ab'] }),
-        hint: 'Every final runs this long. 0 is the same time as a heat.'
-      },
-      {
-        key: 'finalDistance',
-        group: 'scoring',
-        label: 'Distance of a final (metres, 0 = the same as a heat)',
-        labelFt: 'Distance of a final (feet, 0 = the same as a heat)',
-        unit: 'm',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: HEATED({ heatBy: ['distance'], finals: ['a', 'ab'] }),
-        hint: 'Every final drives this distance, in the way the lanes drive it in a heat. 0 is the same distance as a heat.'
-      },
-      {
-        key: 'lightsMin',
-        group: 'lights',
-        label: 'Out after at least (seconds)',
-        type: 'number',
-        default: 1,
-        showIf: RACING,
-        hint: 'After the start the lights follow the flags: green, yellow, red.'
-      },
-      {
-        key: 'lightsMax',
-        group: 'lights',
-        label: 'Out after at most (seconds)',
-        type: 'number',
-        default: 5,
-        showIf: RACING,
-        hint: 'A new random wait between the two, every start.'
-      },
-      {
-        key: 'redFlagSeconds',
-        group: 'start',
-        label: 'Time added per car after a red flag (seconds)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        max: 3600,
-        showIf: RACING,
-        hint: 'Always on: a lap interrupted by Red still counts for race distance and order, but is automatically invalid and cannot count as a Personal Best or Track Record. Set an optional number of seconds to add to every active car’s result when Red is called. Measured lap times and the race-duration clock stay unchanged. 0 adds no time.'
-      },
-      {
-        key: 'restartAfterRed',
-        group: 'start',
-        label: 'After a red flag',
-        type: 'select',
-        default: 'countdown',
-        options: [
-          ['resume', 'Start immediately'],
-          ['countdown', 'Countdown Timer']
-        ],
-        showIf: RACING
-      },
-      {
-        key: 'firstLap',
-        group: 'start',
-        label: 'The first lap',
-        type: 'select',
-        default: 'skip',
-        options: [
-          ['skip', 'Formation Lap — starts timing only'],
-          ['count', 'First Trigger counts as a lap']
-        ],
-        showIf: RACING
-      },
-      {
-        key: 'pitHold',
-        group: 'rules',
-        label: 'Sensor must be blocked for this long to start a pit stop (seconds)',
-        type: 'number',
-        default: 2,
-        min: 0,
-        showIf: RACING,
-        hint: 'A car serves a Drivethrough or Stop-and-Go penalty by standing on the sensor. This prevents a passing car from being mistaken for a pit stop.'
-      },
-      {
-        key: 'trackCallAction',
-        group: 'call',
-        label: 'When a driver presses the call button',
-        type: 'select',
-        default: 'yellowred',
-        options: [
-          ['yellowred', 'Yellow, then Red'],
-          ['yellow', 'Yellow flag'],
-          ['red', 'Red flag'],
-          ['power', 'Track power'],
-          ['none', 'Disabled']
-        ],
-        hint: 'This applies to the Trackmate and Arduino Track Call buttons, and the central call of a SlotForge Mega, Nano or Uno. Yellow, then Red uses a second press within the window below.'
-      },
-      {
-        key: 'trackCallYellowPower',
-        group: 'call',
-        label: 'Track power during Yellow',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        options: [
-          ['on', 'On'],
-          ['off', 'Off']
-        ],
-        showIf: [{ trackCallAction: ['yellow', 'yellowred'] }]
-      },
-      {
-        key: 'trackCallRedPower',
-        group: 'call',
-        label: 'Track power during Red',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        options: [
-          ['on', 'On'],
-          ['off', 'Off']
-        ],
-        showIf: [{ trackCallAction: ['red', 'yellowred'] }]
-      },
-      {
-        key: 'trackcallWindow',
-        group: 'call',
-        label: 'Yellow then Red — second-press window (seconds)',
-        type: 'number',
-        default: 3,
-        min: 0.1,
-        showIf: [{ trackCallAction: ['yellowred'] }]
-      },
-      {
-        key: 'penaltySystem',
-        group: 'rules',
-        label: 'Penalty System',
-        type: 'ref',
-        ref: 'penaltysystems',
-        blank: 'No penalties',
-        tone: 'penalty',
-        showIf: RACING
-      },
-      {
-        key: 'multiClass',
-        group: 'rules',
-        label: 'Multi-Class System',
-        type: 'ref',
-        ref: 'multiclasssystems',
-        blank: 'Off — one overall classification',
-        showIf: RACING,
-        hint: 'Separate class positions and points alongside the overall race. Assign each entry on Home. Locked while racing.'
-      },
-      {
-        key: 'rulePlugin',
-        group: 'rules',
-        showIf: RACING,
-        label: 'Plugin race rules',
-        type: 'select',
-        default: '',
-        options: [['', 'None — built-in race rules']],
-        hint: 'Optional installed rule plugin. Configure and start it in App Settings → Plugins. Its lap-time consequences and competition-point bonus are frozen before racing. These rules cannot be switched during a race.'
-      },
-      { key: 'layout', group: 'screens', label: 'Timing Page/Race Screen — Main', type: 'ref', ref: 'layouts', blank: 'Default layout' },
+      { key: 'layout', group: 'screens', label: 'Race screen — Main', type: 'ref', ref: 'layouts', blank: 'Default layout' },
       {
         key: 'layout2',
         group: 'screens',
-        label: 'Timing Page/Race Screen — Second Display',
+        label: 'Race screen — Second display',
         type: 'ref',
         ref: 'layouts',
         blank: 'Same as main screen'
       },
-      { key: 'audioSet', group: 'screens', label: 'Audio Set (announcements)', type: 'ref', ref: 'audiosets', blank: 'No audio' },
-      {
-        key: 'startPower',
-        group: 'trackmate',
-        label: 'Track power when a race starts (Trackmate relay)',
-        ask: 'The track has power while the start lights count down',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        options: [
-          ['on', 'On'],
-          ['off', 'Off']
-        ],
-        hint: 'Off: the power comes on when the lights go out.'
-      },
-      {
-        key: 'trackCallSummary',
-        group: 'trackmate',
-        label: 'Track Call Button',
-        type: 'trackcallsummary',
-        transient: true,
-        hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate and the SlotForge boards.'
-      }
-      // (retired in 1.1.0 with the old SlotForge Nano / Uno sketch: the 'box' group is not in the form; these keys stay so saved setups keep their values)
+      { key: 'audioSet', group: 'screens', label: 'Audio Set (announcements)', type: 'ref', ref: 'audiosets', blank: 'No audio' }
     ]
   },
   // Penalty systems: penalty points unlock consequences. Chosen per race setup.
@@ -1471,6 +853,29 @@ module.exports = {
       { key: 'name', label: 'Class name', type: 'text' },
       { key: 'color', label: 'Class colour', type: 'color', default: '#63b9db' },
       {
+        key: 'indexEt',
+        label: 'Class index (seconds)',
+        type: 'number',
+        min: 0,
+        step: 'any',
+        optional: true,
+        placeholder: '1.1500',
+        hint: 'The ET every car of the class runs to in index racing (its dial-in); running under it is a breakout. Empty = no index.'
+      },
+      {
+        key: 'dialRule',
+        label: 'Dial-in rule',
+        type: 'select',
+        default: '',
+        options: [
+          ['', 'Any dial-in'],
+          ['atIndex', 'At the class index'],
+          ['notUnder', 'Not quicker than the class index']
+        ],
+        optional: true,
+        hint: 'What a racer of this class may dial in for a bracket race (shown as advice; the race director checks it).'
+      },
+      {
         key: 'icon',
         label: 'Class icon',
         type: 'select',
@@ -1510,6 +915,12 @@ module.exports = {
     ]
   },
   // Saved by the app itself while racing; never edited through forms.
+  // (SlotForge Stage) rule profiles: every rule of a run and an event (Drag.Profile keys, renderer/drag/profile.ts), made in Race Setup › Rule Profiles
+  // (renderer/ruleprofiles.ts) and chosen by a race setup (ruleProfile). Read with DragData.profileOf.
+  dragprofiles: { label: 'Rule profile', plural: 'Rule profiles', title: ['name'], internal: true, fields: [] },
+  // (SlotForge Stage) a drag event: { name, date, setupId, kind, stripId, profileId, program, entries, qualifying, ladder, koth, match, results,
+  // status, sessionIds }, written by the race window (mostly plain JSON from DragEvents); its pages come with the event pages of Race Setup.
+  dragevents: { label: 'Event', plural: 'Events', title: ['name'], internal: true, fields: [] },
   sessions: { label: 'Session', plural: 'Sessions', title: ['setupName'], internal: true, fields: [] },
   laps: { label: 'Lap', plural: 'Laps', title: ['lapNumber'], internal: true, fields: [] }
 };

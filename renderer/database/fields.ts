@@ -78,6 +78,20 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
     case 'gallery':
       inp = `<div id="gal-box" class="gallery"></div><input id="${id}" type="file" accept="image/*" multiple data-gallery="1"><p class="muted">Up to ${GALLERY_MAX} extra pictures. A screenshot of a parts list is fine.</p>`;
       break;
+    case 'checklist': {
+      // (SlotForge Stage) several of the options, kept as a list: the beams of a strip, the steps of a program, the classes of a setup
+      const opts: string[][] = f.optionsFrom
+        ? (state.refs[f.optionsFrom] || []).map((r: SF.RecordBase) => [r.id, titleOf(f.optionsFrom!, r)])
+        : (f.options as string[][]) || [];
+      const on = new Set(checkList(v));
+      inp = opts.length
+        ? `<div id="${id}" class="fchecks" role="group" aria-label="${esc(ffl(f))}">${opts.map(([k, l]) => `<label class="vschip"><input type="checkbox" data-check="${esc(f.id)}" value="${esc(k)}"${on.has(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>`
+        : `<div id="${id}" class="fchecks"><span class="muted">None yet.</span></div>`;
+      break;
+    }
+    case 'tyresets':
+      inp = `<div id="${id}" class="ftyres" data-tyresets="${esc(f.id)}">${(Array.isArray(v) ? v : []).map((t: SF.FormDraftRow) => tyreRowHtml(t)).join('')}</div><button type="button" class="btn" data-tyadd="${esc(f.id)}">Add a tyre set</button>`;
+      break;
     case 'image':
       inp = `<div class="imgrow"><img id="${id}-img" class="thumb" ${v ? `src="${esc(v)}"` : 'hidden'} alt=""><input id="${id}" type="file" accept="image/*"><button type="button" class="btn" data-clear="${f.id}">Remove</button></div>`;
       break;
@@ -94,15 +108,48 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
   }
   const wide =
     (f.full ? ' full' : '') +
-    (['longtext', 'gallery', 'tracklength', 'image', 'penaltytypes', 'penaltyrules', 'members', 'cartracks', 'trackcallsummary'].includes(
-      f.type
-    )
+    ([
+      'longtext',
+      'gallery',
+      'tracklength',
+      'image',
+      'penaltytypes',
+      'penaltyrules',
+      'members',
+      'cartracks',
+      'trackcallsummary',
+      'checklist',
+      'tyresets'
+    ].includes(f.type)
       ? ' full'
       : '') +
     (['penaltytypes', 'penaltyrules'].includes(f.type) ? ' listfield' : '') +
     (f.tone ? ` rs-system-field rs-system-${esc(f.tone)}` : ''); // (listfield: a table of rows that has a section of its own; in the rail form the section says what it is, so its name is not repeated, 1.73.0)
   return `<div class="field${wide}" data-key="${f.id}">${lab}${inp}${fh(f) ? `<span class="muted hint">${esc(fh(f))}</span>` : ''}${f.reset ? '<span class="muted hint svc-note" id="svc-note"></span>' : ''}</div>`;
 }
+
+// (SlotForge Stage) a checklist's value as a list: an array, or the text of one ('a, b')
+const checkList = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x: unknown) => String(x ?? '').trim()).filter(Boolean);
+// (SlotForge Stage) one tyre set of a car as a row of the form: compound, the day it was mounted, passes, simulated life and notes
+const tyreRowHtml = (t: SF.FormDraftRow = {}) =>
+  `<div class="fty-row" data-ty-row data-id="${esc(t.id || '')}"><input data-ty="compound" placeholder="Compound" aria-label="Compound" value="${esc(t.compound ?? '')}"><input data-ty="mounted" type="date" aria-label="Mounted" value="${esc(t.mounted ?? '')}"><input data-ty="passes" type="number" min="0" step="1" aria-label="Passes" placeholder="Passes" value="${esc(t.passes ?? '')}"><input data-ty="life" type="number" min="0" max="100" step="1" aria-label="Simulated life (%)" placeholder="Life %" value="${esc(t.life ?? '')}"><input data-ty="notes" placeholder="Notes" aria-label="Notes" value="${esc(t.notes ?? '')}"><button type="button" class="btn" data-tydel aria-label="Remove this tyre set">Remove</button></div>`;
+// the tyre sets as the form holds them now
+const tyreRowsOf = (box: Element | null) =>
+  box
+    ? Array.from(box.querySelectorAll('[data-ty-row]')).map((row, i) => {
+        const val = (k: string) => String((row.querySelector(`[data-ty="${k}"]`) as HTMLInputElement | null)?.value ?? '').trim();
+        const n = (k: string) => (val(k) === '' ? '' : Number(val(k)));
+        return {
+          id: (row as HTMLElement).dataset.id || 'set' + Date.now().toString(36) + i,
+          compound: val('compound'),
+          mounted: val('mounted'),
+          passes: n('passes'),
+          life: n('life'),
+          notes: val('notes')
+        };
+      })
+    : [];
 
 // A field with showIf is shown when any one of its conditions matches the current form values.
 const isShown = (f: { showIf?: Record<string, unknown[]>[] }, get: SF.FormGet) =>

@@ -86,6 +86,7 @@ const HelpViewLib = (function (root: any) {
     ['database/results', 'recordbook', 'Open Results and Records'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
+    ['setup/profiles', 'ruleprofiles', 'Open Rule Profiles'],
     ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],
     ['setup/rotation', 'rotation', 'Open Rotation Setups'],
     ['setup/championships', 'championships', 'Open Championships'],

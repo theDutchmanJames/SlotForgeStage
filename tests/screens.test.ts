@@ -42,7 +42,7 @@ const mk = (): SF.ScreenTestElement =>
   new Proxy(
     {
       innerHTML: '',
-      style: {},
+      style: { setProperty() {} },
       dataset: {},
       hidden: false,
       value: '',
@@ -261,6 +261,10 @@ ctx.removeEventListener = (t: string, f: FakeListener) => {
 const errors = [];
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
+  'drag/units.js',
+  'drag/profile.js',
+  'drag/strip.js',
+  'dragdata.js',
   'racelimit.js',
   'multiclass.js',
   'engine.js',
@@ -320,6 +324,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'racereport.js',
   'report.js',
   'setupwords.js',
+  'ruleprofiles.js',
   'systemwords.js',
   'formui.js',
   'railform.js',
@@ -424,109 +429,20 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   run("openForm('tracks', null)");
   await new Promise(r => setTimeout(r, 20));
-  say(
-    'the track form only accepts whole numbers of lanes from 1 up, and other numbers stay free',
-    E('dlg').innerHTML.includes('id="f-lanes" type="number" step="1" min="1"') &&
-      E('dlg').innerHTML.includes('id="f-minLap" type="number" step="any" min="0"')
-  );
   {
-    const f = E('dlg').innerHTML,
-      at = (k: string) => f.indexOf('data-key="' + k + '"');
+    // (SlotForge Stage) the strip form: scale, timed distance, lanes (1 or 2), the beams it has, and their places only if you need them
+    const f = E('dlg').innerHTML;
     say(
-      'the track form has a Lane length modifier choice (None, Calculated from the bends, Measured), after the track length',
-      f.includes('id="f-laneModifier"') &&
-        ['None: every lane has the track length', 'Calculated from the bends', 'Measured: I enter the length of every lane'].every(t =>
-          f.includes(t)
-        ) &&
-        at('length') < at('laneModifier') &&
-        at('laneModifier') < at('outsideLane') &&
-        at('outsideLane') < at('laneSpacing') &&
-        at('laneSpacing') < at('netTurns') &&
-        at('netTurns') < at('laneLengths') &&
-        /value="none" selected/.test(f)
+      'the strip form: one or two lanes, the timed distance, a box per beam role and a place per beam; no lap fields',
+      f.includes('id="f-lanes" type="number" step="1" min="1"') &&
+        f.includes('id="f-timedFt"') &&
+        f.includes('1/8 mile (660 scale ft)') &&
+        f.includes('data-check="beamRoles" value="trapIn" checked') &&
+        f.includes('id="f-posS60"') &&
+        !f.includes('id="f-laneModifier"') &&
+        !f.includes('id="f-minLap"') &&
+        !f.includes('id="f-sectors"')
     );
-    say(
-      '...the lane spacing hint says what the 6.3 means: the distance shorter, not 6.3 times shorter',
-      f.includes(
-        '2 \u00d7 \u03c0 (about 6.3) times this distance shorter for every full turn of the track: 100 mm gives 0.63 m shorter per lane on a loop'
-      ) && !f.includes('about 6.3 times this distance shorter: 100 mm gives 0.63 m per lane')
-    );
-    say(
-      '...the full turns field says that the angle counts, not the number of bends',
-      /id="f-netTurns" type="number" step="1" min="0"/.test(f) && f.includes('not how many there are') && f.includes('0 is a figure-eight')
-    );
-    say(
-      '...and a list for the measured length of every lane',
-      f.includes('id="f-laneLengths"') &&
-        f.includes('Length of every lane (metres), lane 1 first') &&
-        f.includes('for example 15.4, 15.8, 16.2')
-    );
-    const shown = (key: string, mod: string) => run(`isShown(state.schema.tracks.fields.find(f=>f.key==='${key}'), k=>({laneModifier:'${mod}'})[k])`);
-    say(
-      'which fields show: with None nothing more; Calculated shows the outside lane, spacing and full turns; Measured shows the list',
-      ['outsideLane', 'laneSpacing', 'netTurns', 'laneLengths'].every(k => !shown(k, 'none')) &&
-        ['outsideLane', 'laneSpacing', 'netTurns'].every(k => shown(k, 'bends')) &&
-        !shown('laneLengths', 'bends') &&
-        ['outsideLane', 'laneSpacing', 'netTurns'].every(k => !shown(k, 'measured')) &&
-        shown('laneLengths', 'measured')
-    );
-    run("openForm('tracks', {id:'old1', name:'Old oval', lanes:2, length:10, laneSpacing:100})");
-    await new Promise(r => setTimeout(r, 20));
-    const o: string = E('dlg').innerHTML;
-    say(
-      'a track saved before the modifier opens as Calculated with 1 turn (it was a loop), so saving it again changes nothing',
-      /<option value="bends" selected>/.test(o) && !/<option value="none" selected>/.test(o) && /id="f-netTurns"[^>]*value="1"/.test(o)
-    );
-    run("openForm('tracks', {id:'old2', name:'Old eight', lanes:2, length:10, trackShape:'figure8'})");
-    await new Promise(r => setTimeout(r, 20));
-    say("a track saved with 0.60.0's figure-eight shape opens as None", /<option value="none" selected>/.test(E('dlg').innerHTML));
-    run("openForm('tracks', {id:'old3', name:'Pick', lanes:3, length:16, laneModifier:'measured', laneLengths:'15.4, 15.8, 16.2'})");
-    await new Promise(r => setTimeout(r, 20));
-    say(
-      'a track with measured lengths opens as Measured, with its list',
-      /<option value="measured" selected>/.test(E('dlg').innerHTML) && E('dlg').innerHTML.includes('value="15.4, 15.8, 16.2"')
-    );
-    // saving: the number of measured lengths has to match the lanes
-    const prevAdd = api.add,
-      prevUpd = api.update,
-      got: EdSaved[] = [];
-    api.update = async (en: string, id: string, d: Record<string, unknown>) => {
-      got.push([en, id, d]);
-      return {};
-    };
-    const stand = ['f-name', 'f-lanes', 'f-laneModifier', 'f-length', 'f-laneLengths'],
-      keepVals = stand.map(id => document.getElementById(id).value);
-    {
-      const set = (id: string, v: string) => {
-        document.getElementById(id).value = v;
-      };
-      set('f-name', 'Pick');
-      set('f-lanes', '3');
-      set('f-laneModifier', 'measured');
-      set('f-length', '16');
-    } // (the stand-in for the window does not read the form's own values)
-    document.getElementById('f-laneLengths').value = '15.4, 15.8';
-    await document.getElementById('frm').onsubmit({ preventDefault() {} });
-    say(
-      'Measured with too few lengths is refused with a clear message, nothing is saved',
-      document.getElementById('err').textContent.includes('3 numbers above 0') &&
-        document.getElementById('err').textContent.includes('you entered 2') &&
-        got.length === 0
-    );
-    document.getElementById('f-laneLengths').value = '15.4, 15.8, x';
-    await document.getElementById('frm').onsubmit({ preventDefault() {} });
-    say('...a length that is not a number is refused too', got.length === 0 && document.getElementById('err').textContent.length > 0);
-    document.getElementById('f-laneLengths').value = '15.4, 15.8, 16.2';
-    await document.getElementById('frm').onsubmit({ preventDefault() {} });
-    say(
-      '...with one length per lane it is saved',
-      got.length === 1 && got[0][2].laneModifier === 'measured' && got[0][2].laneLengths === '15.4, 15.8, 16.2' && got[0][2].lanes === 3
-    );
-    api.update = prevUpd;
-    api.add = prevAdd;
-    stand.forEach((id, i) => {
-      document.getElementById(id).value = keepVals[i];
-    });
   }
   // 1.30.0: the Statistics folder of a slotcar: Service Interval, Laps Driven, Laps Since Last Interval with Reset, Last Serviced and the Mileage
   {
@@ -2869,24 +2785,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   interface BSchemaField extends SF.SchemaFieldDef {
     optional?: boolean;
   }
-  /** a kind of record as schema.js describes it (state.schema.<kind>): its fields, and the groups and rail sections of its form */
-  interface BSchemaKind extends SF.SchemaKindDef {
-    fields: BSchemaField[];
-    groups: SF.SchemaGroupDef[];
-    rail: SF.SchemaRailDef[];
-  }
-  /** what the rail of a race setup form asks of the stand-in section it scrolls to (scrollIntoView's options) */
-  interface BScrollOptions {
-    block?: string;
-    behavior?: string;
-  }
-  /** a stand-in section or row of the race setup form (the dialog's querySelector below): the page shows, hides, opens and scrolls to it */
-  interface BFormPart {
-    hidden: boolean;
-    open?: boolean;
-    scrollIntoView?: (o: BScrollOptions) => void;
-    querySelector?: () => null;
-  }
   /** the Only if conditions of a sentence of a call in the Audio Settings editor (audEd.draft.calls.<id>.lines[n].only) */
   interface BAudioOnly {
     driver?: string;
@@ -5165,7 +5063,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'a chosen file is described before anything is added',
     E('settingsbox').innerHTML.includes('my.json') &&
-      E('settingsbox').innerHTML.includes('2 tracks') &&
+      E('settingsbox').innerHTML.includes('2 strips') &&
       E('settingsbox').innerHTML.includes('1 layout') &&
       E('settingsbox').innerHTML.includes('id="tr-apply"')
   );
@@ -5173,7 +5071,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 30));
   say(
     'adding applies the import and says what was added',
-    xfer.some(x => x[0] === 'apply') && E('settingsbox').innerHTML.includes('Added 1 layout, 2 tracks')
+    xfer.some(x => x[0] === 'apply') && E('settingsbox').innerHTML.includes('Added 1 layout, 2 strips')
   );
   importResult = { ok: false, error: 'This is not an export file from this app.' };
   await E('tr-open').onclick();
@@ -5223,7 +5121,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'a chosen backup is described and a warning says everything is replaced',
     E('settingsbox').innerHTML.includes('b.json') &&
-      E('settingsbox').innerHTML.includes('2 tracks') &&
+      E('settingsbox').innerHTML.includes('2 strips') &&
       E('settingsbox').innerHTML.includes('30 laps') &&
       E('settingsbox').innerHTML.includes('replaces everything') &&
       E('settingsbox').innerHTML.includes('id="bk-apply"')
@@ -5414,7 +5312,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   await E('subview').onclick({ target: { closest: () => ({ dataset: { edit: 'd1' } }) } });
   await new Promise(r => setTimeout(r, 20));
-  say('Edit on a card opens the form', E('dlg').innerHTML.includes('Edit driver') && E('dlg').innerHTML.includes('Alex'));
+  say('Edit on a card opens the form', E('dlg').innerHTML.includes('Edit racer') && E('dlg').innerHTML.includes('Alex'));
   run("state.sub='tracks'");
   await run('render()');
   run("openForm('tracks', null)");
@@ -5471,7 +5369,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('dlg').innerHTML = '';
     await E('subview').onclick(click({ button: { dataset: { edit: 't1' } } }));
     await wait();
-    say('the Edit button of a row still opens the form, not the card', dh().includes('Edit track') && !dh().includes('vcard'));
+    say('the Edit button of a row still opens the form, not the card', dh().includes('Edit strip') && !dh().includes('vcard'));
     E('dlg').innerHTML = '';
     let focused = null as { preventScroll?: boolean } | null;
     E('vcclose').focus = (o?: { preventScroll?: boolean }) => {
@@ -5493,15 +5391,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       '...with every field that is filled in, with its label',
-      dh().includes('<dt>Number of lanes</dt><dd>2</dd>') &&
-        dh().includes('<dt>Scale</dt><dd>1:32</dd>') &&
-        dh().includes('<dt>Track length (metres)</dt><dd>12 m</dd>')
+      dh().includes('<dt>Lanes</dt><dd>2</dd>') && dh().includes('<dt>Scale</dt><dd>1:32</dd>')
     );
     say(
       '...a name is the title already, so it is not repeated; fields without a value are left out',
-      !dh().includes('<dt>Name</dt>') && !dh().includes('<dt>Track Surface</dt>') && !dh().includes('<dt>Minimum lap time')
+      !dh().includes('<dt>Name</dt>') && !dh().includes('<dt>Surface</dt>') && !dh().includes('<dt>Shutdown (mm)')
     );
-    say('...a field that the form would hide (it depends on another choice) is left out', !dh().includes('The track length is that of'));
+    say('...a field that the form would hide (it depends on another choice) is left out', !dh().includes('Timed distance (scale feet)'));
     say(
       '...a long note shows in full with its lines, on a row of its own',
       dh().includes('<div class="wide"><dt>Notes</dt><dd>Line one<br>Line two</dd></div>')
@@ -5525,7 +5421,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await wait();
     say(
       'Edit opens the form of this track',
-      dh().includes('Edit track') && dh().includes('<form') && !dh().includes('vcard') && E('dlg').onclick !== undefined
+      dh().includes('Edit strip') && dh().includes('<form') && !dh().includes('vcard') && E('dlg').onclick !== undefined
     );
     say('...in the dialog that is open already (showModal on an open dialog is an error)', shown === 0);
     E('dlg').open = false;
@@ -5534,17 +5430,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('...while a form that is opened from the list does open the dialog', shown === 1 && dh().includes('<form'));
     delete E('dlg').open;
     delete E('dlg').showModal;
-    // a track saved before the lane length modifier existed shows what it always did (a loop), not an empty field
-    store.tracks.push({ id: 't2', name: 'Old track', lanes: 2 });
-    await run('render()');
-    E('dlg').innerHTML = '';
-    await E('subview').onclick(row('t2'));
-    await wait();
-    say(
-      '...the card of a track saved before the lane length modifier says so too (calculated from the bends, as a loop)',
-      dh().includes('<dt>Lane length modifier</dt><dd>Calculated from the bends')
-    );
-    store.tracks.pop();
     E('dlg').innerHTML = '';
     run("state.sub='tracks'");
     await run('render()');
@@ -5926,933 +5811,70 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       !E('setupmgr').innerHTML.includes('dbfolder') &&
       !E('setupmgr').innerHTML.includes('data-folderall')
   );
-  await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vlist', dataset: {} }) } });
-  await new Promise(r => setTimeout(r, 20));
-  const sl = E('setupmgr').innerHTML;
-  say(
-    'race setup list is short: name, track, session type, laps or time',
-    sl.includes('<th>Name</th>') &&
-      sl.includes('<th>Laps / time</th>') &&
-      sl.includes('<th>Session type</th>') &&
-      sl.includes('10 laps') &&
-      !sl.includes('Timing page layout') &&
-      !sl.includes('<th>Number of laps</th>') &&
-      sl.includes('<table') &&
-      !sl.includes('dbfolder')
-  );
-  const gridSaveStart = calls.length;
-  await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vgrid', dataset: {} }) } });
-  await new Promise(r => setTimeout(r, 20));
-  const sg = E('setupmgr').innerHTML;
-  // Other controls can finish a delayed settings save after this click. Verify
-  // this view's save and retained state, not whichever unrelated patch was last.
-  await api.setSettings({ dbView: 'list' });
-  say(
-    'race setup cards remember their own choice',
-    calls.slice(gridSaveStart).some(c => c[0] === 'settings' && c[1].setupView === 'grid') && run('state.settings.setupView') === 'grid'
-  );
-  say(
-    'race setup cards show the name, the kind, the pills (format, limit, track and lanes), and what Ends and Wins say, in words',
-    sg.includes('class="rscards"') &&
-      sg.includes('class="rscard"') &&
-      sg.includes('Friday') &&
-      sg.includes('<div class="rseye">Race</div>') &&
-      sg.includes('<span class="rspill">10 laps</span>') &&
-      sg.includes('Living room') &&
-      sg.includes('<span class="k">Ends</span><span>After 10 laps, when every car has finished.</span>') &&
-      sg.includes('<span class="k">Wins</span><span>The first car to finish the 10 laps wins.</span>') &&
-      sg.includes('data-edit=') &&
-      sg.includes('data-del=')
-  );
-  say(
-    '...a card has no track picture (the design has none), and a pill that says whether the setup is ready (a track is chosen; 2.4.0: Ready in words)',
-    !sg.includes('base64,AAAA') && /class="rsready"[^>]*>Ready</.test(sg)
-  );
-  say(
-    '...and under the cards, Start from a kind, with a button for each kind',
-    sg.includes('Start from a kind') &&
-      ['practice', 'qualifying', 'race', 'heats', 'solo'].every(k => sg.includes('data-rskind="' + k + '"')) &&
-      !/data-rskind="(endurance|tokens)"/.test(sg)
-  );
-  say(
-    'the row of kinds filters: All, Practice, Qualifying, Race, Heats, Solo (no Endurance, no Time tokens)',
-    ['all', 'practice', 'qualifying', 'race', 'heats', 'solo'].every(k => sg.includes('data-rsf="' + k + '"')) &&
-      !/data-rsf="(endurance|tokens)"/.test(sg) &&
-      /class="btn on" data-rsf="all"/.test(sg)
-  );
-  await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'heats' } }) } });
-  await new Promise(r => setTimeout(r, 20));
-  say(
-    '...a kind shows only the setups of that kind, and says so when there are none',
-    !E('setupmgr').innerHTML.includes('Friday') &&
-      /class="btn on" data-rsf="heats"/.test(E('setupmgr').innerHTML) &&
-      E('setupmgr').innerHTML.includes('Start from a kind')
-  );
-  await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'race' } }) } });
-  await new Promise(r => setTimeout(r, 20));
-  say('...and Race shows the race again', E('setupmgr').innerHTML.includes('Friday'));
-  await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'all' } }) } });
-  await new Promise(r => setTimeout(r, 20));
-  await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rskind: 'heats' } }) } });
-  await new Promise(r => setTimeout(r, 20));
-  say(
-    'Start from a kind opens a new race setup with that kind already chosen (and the sentence says so)',
-    E('dlg').innerHTML.includes('New race setup') &&
-      /<option value="heats" selected>/.test(E('dlg').innerHTML) &&
-      E('dlg').innerHTML.includes('id="rssay"')
-  );
-  run("openForm('racesetups', null)");
-  say(
-    '...while a new race setup without a kind starts as a race, as before',
-    /<option value="race" selected>/.test(E('dlg').innerHTML) && !/<option value="heats" selected>/.test(E('dlg').innerHTML)
-  );
   {
-    // 1.69.0: the form of a race setup says in words what it is: the pills and the sentence follow what is typed
-    run("openForm('racesetups', null, { sessionType: 'race' })");
-    const g = (id: string) => document.getElementById(id),
-      box = () => ['rspills', 'rsready', 'rssay'].map(i => g(i).innerHTML).join(''),
-      typed = (id: string, v: string) => {
-        g(id).value = v;
-        E('dlg').oninput({ target: { id, dataset: {}, className: '' } });
-      };
-    say(
-      'the form has the pills and "Ready to race" in its header, and "In plain words" above the sections (1.71.0: the header and the sentence stay in view while the sections scroll)',
-      E('dlg').innerHTML.indexOf('id="rspills"') < E('dlg').innerHTML.indexOf('<div class="rsbody">') &&
-        E('dlg').innerHTML.indexOf('id="rsready"') < E('dlg').innerHTML.indexOf('<div class="rsbody">') &&
-        E('dlg').innerHTML.indexOf('id="rssay"') > E('dlg').innerHTML.indexOf('<div class="rsmain">') &&
-        E('dlg').innerHTML.indexOf('id="rssay"') < E('dlg').innerHTML.indexOf('<details class="fgroup rssec"') &&
-        box().includes('This race in one line')
-    ); // (2.4.0, Setup Sheet: a race setup says itself in one line)
-    say(
-      '...with nothing typed it says "Choose a track" and is a race without a limit',
-      box().includes('Choose a track') && !box().includes('Ready to race') && box().includes('<span class="rspill red">Race</span>')
-    );
-    g('f-sessionType').value = 'race';
-    g('f-raceBy').value = 'laps';
-    g('f-endRule').value = 'all';
-    g('f-track').value = 't1';
-    typed('f-laps', '12');
-    say(
-      '...typing the laps and choosing a track changes the sentence at once: 12 laps, Living room, 2 lanes, Ready to race',
-      box().includes('12 laps') &&
-        box().includes('Living room') &&
-        box().includes('2 lanes') &&
-        box().includes('Ready to race') &&
-        box().includes('<b>race</b> of <b>12 laps</b> on <b>Living room</b>') &&
-        box().includes('The first car to finish the 12 laps wins.')
-    );
-    typed('f-laps', '1');
-    say('...one lap is one lap', box().includes('<b>1 lap</b>') && box().includes('The first car to finish the lap wins.'));
-    g('f-raceBy').value = 'time';
-    g('f-duration').value = '8';
-    E('dlg').onchange({ target: { id: 'f-raceBy', dataset: {}, type: 'select-one' } });
-    say(
-      '...a choice (the race is over after: Time) changes it too, through the same refresh that shows and hides the settings',
-      box().includes('<b>8 minutes</b>') && box().includes('The car with the most laps wins; with equal laps, the shortest total time.')
-    );
-    g('f-sessionType').value = 'heats';
-    g('f-heatBy').value = 'laps';
-    g('f-laps').value = '6';
-    g('f-heats').value = '4';
-    g('f-heatPlan').value = 'manual';
-    g('f-resultBy').value = 'points';
-    g('f-participants').value = 'drivers';
-    E('dlg').onchange({ target: { id: 'f-sessionType', dataset: {}, type: 'select-one' } });
-    say(
-      '...a heat-based race says its heats, its points and who wins, and the pill says 4 heats of 6 laps',
-      box().includes('4 heats of 6 laps') &&
-        box().includes('There are 4 heats') &&
-        box().includes('The driver with the most points over the heats wins.')
-    );
-    run("state.refs.rotationsetups = [{ id: 'rot1', name: 'Club night' }]");
-    g('f-rotation').value = 'rot1';
-    typed('f-name', 'w');
-    say(
-      '...a heat race with a rotation setup names the rotation in the sentence (the name comes from the rotation setups)',
-      box().includes('The heats follow the rotation setup <b>Club night</b>.')
-    );
-    g('f-rotation').value = '';
-    run('state.refs.rotationsetups = []');
-    g('f-track').value = '';
-    typed('f-name', 'x');
-    say('...and a setup with no track is not ready any more', box().includes('Choose a track') && !box().includes('Ready to race'));
-    say(
-      '...the words are escaped (a track called with a tag in its name cannot add markup to the form)',
-      (() => {
-        run("state.refs.tracks = [{ id: 'tx', name: '<img src=x>', lanes: 2 }]");
-        g('f-track').value = 'tx';
-        typed('f-name', 'y');
-        const ok = !box().includes('<img') && box().includes('&lt;img');
-        run('state.refs.tracks = ' + JSON.stringify(store.tracks));
-        return ok;
-      })()
-    );
-    [
-      'f-sessionType',
-      'f-raceBy',
-      'f-endRule',
-      'f-track',
-      'f-laps',
-      'f-duration',
-      'f-heatBy',
-      'f-heats',
-      'f-heatPlan',
-      'f-resultBy',
-      'f-participants',
-      'f-name'
-    ].forEach(id => {
-      delete els[id];
-    }); // (the stand-in elements start again for the tests that follow)
-    run("openForm('slotcars', null)");
-    say(
-      '2.4.0: a slot car form is a Build Sheet: the car in one line',
-      E('dlg').innerHTML.includes('id="rssay"') && E('dlg').innerHTML.includes('class="rsrail"')
-    );
-    run("openForm('racesetups', null)");
-    say(
-      '...and a race setup that is opened for Edit shows its words from the start (laps and track come from the setup)',
-      (() => {
-        run(`openForm('racesetups', ${JSON.stringify(store.racesetups[0])})`);
-        return true;
-      })() && g('rssay').innerHTML.includes('This race in one line')
-    );
-  }
-  {
-    // 1.71.0: the rail follows the form: a note and a dot for every section, a section with nothing to show is not in the rail, a row goes to its section, Used by
-    const g = (id: string) => document.getElementById(id),
-      typed = (id: string, v: string) => {
-        g(id).value = v;
-        E('dlg').oninput({ target: { id, dataset: {}, className: '' } });
-      },
-      changed = (id: string, v: string) => {
-        g(id).value = v;
-        E('dlg').onchange({ target: { id, dataset: {}, type: 'select-one' } });
-      };
-    const dot = (id: string) => g('rs-dot-' + id).className,
-      note = (id: string) => g('rs-note-' + id).textContent,
-      rowNote = (id: string) => g('rs-row-' + id).textContent,
-      off = (id: string) => g('rs-rail-' + id).hidden;
-    const IDS = ['race', 'heats', 'start', 'rules', 'screens', 'advanced']; // (2.4.0, Setup Sheet: The race holds the session and its length, Start and flags the lights, the start and Track Call)
-    const marks: Record<string, boolean> = {},
-      scrolled: string[] = [],
-      opts: BScrollOptions[] = [],
-      reg: Record<string, BFormPart> = {}; // (the rows of the rail that are marked, the sections that were scrolled to)
-    IDS.forEach(id => {
-      g('rs-rail-' + id).classList = {
-        add() {},
-        remove() {},
-        toggle: (c: string, f: boolean) => {
-          if (c === 'on') marks[id] = !!f;
-        }
-      };
-    });
-    E('dlg').querySelector = (sel: string) =>
-      /^\[data-fg="(\w+)"\]$/.test(sel) && !IDS.includes(/"(\w+)"/.exec(sel)![1])
-        ? null
-        : reg[sel] ||
-          (reg[sel] = {
-            hidden: false,
-            open: false,
-            scrollIntoView: (o: BScrollOptions) => {
-              scrolled.push(sel);
-              opts.push(o);
-            },
-            querySelector: () => null
-          }); // (a section that does not exist is not found)
-    run(
-      "state.refs.championships = [{ id: 'c1', name: 'Club night', rounds: [{ sessions: [{ setup: 'r1' }, { setup: 'zz' }] }] }, { id: 'c2', name: 'Other cup', rounds: [{ sessions: [{ setup: 'zz' }] }] }, { id: 'c3', name: '', rounds: [{ sessions: [{ setup: 'r1' }] }] }]"
-    );
-    run("delete formOpen.racesetups; openForm('racesetups', null, { sessionType: 'race' })");
-    g('f-sessionType').value = 'race';
-    g('f-raceBy').value = 'laps';
-    g('f-endRule').value = 'all';
-    g('f-track').value = 't1';
-    typed('f-laps', '10');
-    typed('f-name', 'Sprint');
-    say(
-      'the rail has a note and a dot for every section that follow the form: a named race of 10 laps on a track is green in The race (it says Set), and the rest is an open ring',
-      dot('race') === 'rsdot ok' &&
-        note('race') === 'Race · one race · 10 laps · first to finish wins' &&
-        g('rs-dot-race').textContent === 'Set' &&
-        ['rules', 'screens', 'advanced'].every(id => dot(id) === 'rsdot off' && g('rs-dot-' + id).textContent === '') &&
-        note('rules') === 'No systems' &&
-        g('rs-state-race').textContent === 'Filled in or changed' &&
-        g('rs-dot-race').title === 'Filled in or changed'
-    );
-    say(
-      '...the line of a closed section is longer than its note (the track)',
-      rowNote('race') === 'Race, one race, on Living room; 10 laps, first to finish wins'
-    );
-    typed('f-name', '');
-    say(
-      '...a missing name turns The race amber (it says Missing), and typing it turns it green again',
-      dot('race') === 'rsdot todo' && g('rs-dot-race').textContent === 'Missing' && (typed('f-name', 'Sprint'), dot('race') === 'rsdot ok')
-    );
-    typed('f-laps', '');
-    say(
-      '...a race without laps turns The race amber (the note says to set the laps)',
-      dot('race') === 'rsdot todo' && note('race') === 'Race · one race · Set the laps · first to finish wins'
-    );
-    typed('f-laps', '10');
-    say(
-      'a section that has nothing to show now is not in the rail: a race has no Heats, and the other rows stay',
-      off('heats') === true &&
-        off('race') === false &&
-        off('start') === false &&
-        off('advanced') === false &&
-        g('rs-optional').hidden === false
-    );
-    say(
-      '...and in the form itself they are hidden too',
-      reg['[data-fg="heats"]'] &&
-        reg['[data-fg="heats"]'].hidden === true &&
-        reg['[data-fg="race"]'].hidden === false
-    );
-    changed('f-sessionType', 'heats');
-    g('f-heatBy').value = 'laps';
-    g('f-heatPlan').value = 'manual';
-    typed('f-heats', '4');
-    changed('f-heatPlan', 'manual');
-    say(
-      '...a race in heats brings the Heats row back, and the section in the form (green with the number of heats)',
-      off('heats') === false &&
-        reg['[data-fg="heats"]'].hidden === false &&
-        dot('heats') === 'rsdot ok' &&
-        note('heats').startsWith('4 heats · shuffled · ') &&
-        note('race') === 'Race · heats'
-    );
-    changed('f-sessionType', 'race');
-    typed('f-startPower', 'off');
-    say(
-      'Advanced turns green when a part of it is changed from the standard, and says which',
-      dot('advanced') === 'rsdot ok' && note('advanced') === 'Timing hardware' && rowNote('advanced').includes('Changed: timing hardware.')
-    );
-    typed('f-startPower', 'on');
-    changed('f-sessionType', 'race');
-    typed('f-startPower', 'on');
-    // a row of the rail
-    run("openForm('racesetups', null, { sessionType: 'race' })");
-    IDS.forEach(id => {
-      g('rs-rail-' + id).classList = {
-        add() {},
-        remove() {},
-        toggle: (c: string, f: boolean) => {
-          if (c === 'on') marks[id] = !!f;
-        }
-      };
-    });
-    g('f-sessionType').value = 'race';
-    typed('f-name', 'a');
-    scrolled.length = 0;
-    Object.keys(marks).forEach(k => delete marks[k]);
-    E('dlg').onclick({ target: { closest: () => ({ dataset: { rail: 'start' } }) } });
-    say(
-      'a click on a row of the rail opens that section, goes to it, marks the row (and only that one), and the form remembers that it is open',
-      reg['[data-fg="start"]'].open === true &&
-        scrolled.join() === '[data-fg="start"]' &&
-        marks.start === true &&
-        IDS.filter(id => id !== 'start').every(id => marks[id] === false) &&
-        run("formOpen.racesetups.has('start')") === true
-    );
-    E('dlg').onclick({ target: { closest: () => ({ dataset: { rail: 'rules' } }) } });
-    say(
-      '...the next click marks the next row, and the first is not marked any more',
-      marks.rules === true &&
-        marks.start === false &&
-        reg['[data-fg="rules"]'].open === true &&
-        scrolled.join() === '[data-fg="start"],[data-fg="rules"]'
-    );
-    E('dlg').onclick({ target: { closest: () => ({ dataset: { rail: 'nonsense' } }) } });
-    say('...a row that has no section (it cannot happen, but) does nothing', marks.rules === true && scrolled.length === 2);
-    say(
-      '...it scrolls to the top of the section, smoothly',
-      opts.length === 2 && opts.every(o => o.block === 'start' && o.behavior === 'smooth')
-    );
-    run('globalThis.matchMedia = q => ({ matches: true })');
-    E('dlg').onclick({ target: { closest: () => ({ dataset: { rail: 'screens' } }) } });
-    run('delete globalThis.matchMedia');
-    say(
-      '...and without motion when the person asked for less motion on their computer',
-      opts.length === 3 && opts[2].behavior === 'auto' && reg['[data-fg="screens"]'].open === true
-    );
-    {
-      // a section that is opened by its own header becomes the one that the rail points at, but not the ones that were open already
-      const tog: { dataset: { fg: string }; open: boolean; ontoggle?: () => void }[] = ['race', 'start', 'screens'].map(id => ({ dataset: { fg: id }, open: false }));
-      E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? tog : []);
-      run("delete formOpen.racesetups; openForm('racesetups', null, { sessionType: 'race' })");
-      IDS.forEach(id => {
-        g('rs-rail-' + id).classList = {
-          add() {},
-          remove() {},
-          toggle: (c: string, f: boolean) => {
-            if (c === 'on') marks[id] = !!f;
-          }
-        };
-      });
-      g('f-sessionType').value = 'race';
-      tog[0].open = true;
-      tog[0].ontoggle!();
-      tog[1].open = true;
-      tog[1].ontoggle!(); // (The race and Start and flags start open: the first toggle events of a form that has just been drawn)
-      say(
-        'a section that was open already does not take the mark (the events of a form that has just been drawn)',
-        marks.race === true && marks.start !== true
-      );
-      tog[2].open = true;
-      tog[2].ontoggle!();
-      say(
-        '...a section that you open yourself takes it (the rail follows what you are looking at)',
-        marks.screens === true && marks.race === false && run("formOpen.racesetups.has('screens')") === true
-      );
-      tog[2].open = false;
-      tog[2].ontoggle!();
-      say('...and closing a section makes the form forget that it was open', run("formOpen.racesetups.has('screens')") === false);
-      delete E('dlg').querySelectorAll;
-    }
-    // Used by
-    run("openForm('racesetups', store_r1)".replace('store_r1', JSON.stringify(store.racesetups[0])));
-    const h1 = E('dlg').innerHTML;
-    say(
-      'Used by lists the championships that have this setup in a round, by name (a championship with no name is "(unnamed)"), and not the others',
-      h1.includes('id="rs-used"') && h1.includes('Club night') && h1.includes('(unnamed)') && !h1.includes('Other cup')
-    );
-    run("openForm('racesetups', null)");
-    say('...a new setup has no such box', !E('dlg').innerHTML.includes('rs-used'));
-    run('state.refs.championships = []');
-    run(`openForm('racesetups', ${JSON.stringify(store.racesetups[0])})`);
-    say('...with no championship that uses it, it says so', E('dlg').innerHTML.includes('No championship uses it yet'));
-    run('delete state.refs.championships');
-    run(`openForm('racesetups', ${JSON.stringify(store.racesetups[0])})`);
-    say('...and when the championships are not known, there is no box (and no error)', !E('dlg').innerHTML.includes('rs-used'));
-    IDS.concat(['optional']).forEach(id => {
-      delete els['rs-rail-' + id];
-      delete els['rs-dot-' + id];
-    });
-    [
-      'f-sessionType',
-      'f-raceBy',
-      'f-endRule',
-      'f-track',
-      'f-laps',
-      'f-heatBy',
-      'f-heatPlan',
-      'f-heats',
-      'f-name',
-      'f-yellowTarget'
-    ].forEach(id => {
-      delete els[id];
-    });
-    delete E('dlg').querySelector;
-    run("openForm('tracks', null)");
-    say(
-      '2.4.0: a track is a sheet now (Track Sheet): it has the rail of a race setup and no Open all and Close all',
-      E('dlg').innerHTML.includes('rsrail') &&
-        !E('dlg').innerHTML.includes('data-fgall="1"') &&
-        E('dlg').innerHTML.includes('<details class="fgroup rssec" data-fg=')
-    );
-  }
-  {
-    // 1.70.0: the form of a race setup has a picker (Kind, Format, Swaps), switches, rows of buttons, cards and boxes: a face for the settings that are stored as before
-    const g = (id: string) => document.getElementById(id),
-      click = (d: Record<string, string>) => E('dlg').onclick({ target: { closest: () => ({ dataset: d }) } }),
-      words = () => g('rssay').innerHTML;
-    const reg: Record<string, BFormPart> = {};
-    E('dlg').querySelector = (sel: string) => reg[sel] || (reg[sel] = { hidden: false });
-    const fill = () =>
-      run<BSchemaField[]>('state.schema.racesetups.fields').forEach(f => {
-        g('f-' + f.key).value = f.default === undefined ? '' : String(f.default);
-      }); // (the stand-in elements do not read their value from the page: what a real form holds at the start is put in here)
-    run("openForm('racesetups', null)");
-    fill();
-    const h = E('dlg').innerHTML;
-    say(
-      'the form has no Session type dropdown any more: Kind of session (six cards, 2.4.0: Heats is a card, the Format cards are gone; no Endurance, Time tokens or driver swaps any more) takes its place, and the dropdown is still there, hidden (it holds the value)',
-      h.includes('Kind of session') &&
-        ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo'].every(k => h.includes('data-kind="' + k + '"')) &&
-        !/data-kind="(endurance|tokens)"/.test(h) &&
-        !h.includes('data-format="') &&
-        !h.includes('data-swaps="1"') &&
-        /<select id="f-sessionType" hidden/.test(h) &&
-        !h.includes('for="f-sessionType"') &&
-        !/>Session type</.test(h)
-    );
-    say(
-      '...a short choice is a row of buttons (the race is over after), a yes or no question is a switch (drop the worst heat), a choice with a line is cards (how the heats are planned), and the points are boxes',
-      h.includes('data-pick="raceBy" data-val="time"') &&
-        /role="switch"[^>]*data-pick="dropWorst"/.test(h) &&
-        h.includes('data-pick="heatPlan" data-val="roundrobin"') &&
-        h.includes('data-pbf="points" data-pb="0" value="10"') &&
-        h.includes('id="f-points" type="text" hidden')
-    );
-    say(
-      '...and every setting of the form is still in it, once, as a field with its own id (including plugin race rules)',
-      run<BSchemaField[]>('state.schema.racesetups.fields')
-        .filter(f => f.type !== 'trackcallsummary' && f.group !== 'box')
-        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 62
-    ); // (2.4.0: + the Balance of Power and Time Token profiles; 2.5.0: + The cars, Swap Seats; 2.5.2: + Which lane the car is on, Solo; Stage clean-up: the fields of the removed systems are gone)
-    g('f-sessionType').value = 'race';
-    g('f-raceBy').value = 'time';
-    g('f-heatBy').value = 'laps';
-    g('f-track').value = 't1';
-    click({ kind: 'practice' });
-    say('a click on Free practice stores practice and says so in words', g('f-sessionType').value === 'practice' && words().includes('free practice'));
-    click({ kind: 'race' });
-    say('...and a click on Race brings the race back as it was (one race)', g('f-sessionType').value === 'race' && g('f-raceBy').value === 'time');
-    click({ kind: 'heats' });
-    say(
-      'Heats stores heats, and the race is over after the same unit (time) for the heats: the setting of the heats takes the answer of the race',
-      g('f-sessionType').value === 'heats' &&
-        g('f-heatBy').value === 'time' &&
-        words().includes('race in heats') &&
-        reg['[data-key="heats"]'].hidden === false &&
-        reg['[data-fg="heats"]'].hidden === false
-    );
-    click({ kind: 'race' });
-    say(
-      '...and the Race card makes it one race again (the unit goes back to the race)',
-      g('f-sessionType').value === 'race' && g('f-raceBy').value === 'time' && reg['[data-key="duration"]'].hidden === false
-    );
-    click({ kind: 'heats' });
-    const hs = g('f-sessionType').value;
-    click({ kind: 'heats' });
-    const hs2 = g('f-sessionType').value;
-    click({ kind: 'qualifying' });
-    const q = g('f-sessionType').value;
-    click({ kind: 'heats' });
-    say(
-      'the Heats card again keeps heats; another kind and back to Heats is heats (2.4.0: each card is its own kind)',
-      hs === 'heats' && hs2 === 'heats' && q === 'qualifying' && g('f-sessionType').value === 'heats'
-    );
-    click({ kind: 'race' });
-    click({ pick: 'raceBy', val: 'distance' });
-    say(
-      'a button of a row sets the setting and shows what belongs to it: Distance shows the distance and hides the duration',
-      g('f-raceBy').value === 'distance' &&
-        reg['[data-key="distance"]'].hidden === false &&
-        reg['[data-key="duration"]'].hidden === true &&
-        words().includes('m')
-    );
-    click({ pick: 'raceBy', val: 'laps' });
-    say(
-      '...and Laps shows the laps and the rule for the end of the race',
-      g('f-raceBy').value === 'laps' && reg['[data-key="laps"]'].hidden === false && reg['[data-key="endRule"]'].hidden === false
-    );
-    click({ kind: 'heats' });
-    g('f-sessionType').value = 'heats';
-    click({ pick: 'dropWorst', on: 'yes', off: 'no' });
-    const d1 = g('f-dropWorst').value;
-    click({ pick: 'dropWorst', on: 'yes', off: 'no' });
-    say(
-      'a switch turns the setting on (yes) and off (no) with each click, and the words of the heats say that the worst heat is dropped',
-      d1 === 'yes' && g('f-dropWorst').value === 'no'
-    );
-    g('f-dropWorst').value = 'no';
-    click({ pick: 'dropWorst', on: 'yes', off: 'no' });
-    say('...the words say it: "The worst heat of every driver is dropped"', words().includes('The worst heat of every driver is dropped.'));
-    click({ pick: 'dropWorst', on: 'yes', off: 'no' });
-    click({ pick: 'heatPlan', val: 'perdriver' });
-    say(
-      'a card sets the setting and shows what belongs to it: "Same for every driver" asks for the heats per driver and no longer for the number of heats',
-      g('f-heatPlan').value === 'perdriver' &&
-        reg['[data-key="heatsEach"]'].hidden === false &&
-        reg['[data-key="heats"]'].hidden === true &&
-        reg['[data-key="heatEven"]'].hidden === true
-    );
-    click({ pick: 'heatPlan', val: 'roundrobin' });
-    say(
-      '...and a round robin offers the switch for the same number of heats for everyone',
-      reg['[data-key="heatEven"]'].hidden === false && reg['[data-key="heatsEach"]'].hidden === true
-    );
-    g('f-heatBy').value = 'laps';
-    g('f-resultBy').value = 'points';
-    E('dlg').onchange({ target: { id: 'f-resultBy', dataset: {}, type: 'select-one' } });
-    say(
-      'the points are shown for a result by points and hidden for the other results',
-      reg['[data-key="points"]'].hidden === false &&
-        (click({ pick: 'resultBy', val: 'laps' }), (reg['[data-key="points"]'].hidden as boolean) === true) &&
-        (click({ pick: 'resultBy', val: 'points' }), reg['[data-key="points"]'].hidden === false)
-    );
-    const box = (i: number, v: string) => E('dlg').oninput({ target: { id: '', dataset: { pbf: 'points', pb: String(i) }, value: v, className: '' } });
-    say(
-      'a box of the points changes the list that is kept as text, and the words of the heats follow it',
-      g('f-points').value === '10, 8, 6, 5, 4, 3, 2, 1' &&
-        (box(1, '9'), g('f-points').value === '10, 9, 6, 5, 4, 3, 2, 1') &&
-        words().includes('(10, 9, 6, 5)')
-    );
-    click({ pbadd: 'points' });
-    say(
-      '...a place is added (counting on down from the last one)',
-      g('f-points').value === '10, 9, 6, 5, 4, 3, 2, 1, 0' &&
-        g('pb-points').innerHTML.includes('data-pb="8"') &&
-        g('pb-points').innerHTML.includes('<small>9th</small>')
-    );
-    click({ pbdrop: 'points' });
-    click({ pbdrop: 'points' });
-    say(
-      '...and taken away, from the last',
-      g('f-points').value === '10, 9, 6, 5, 4, 3, 2' && !g('pb-points').innerHTML.includes('data-pb="7"')
-    );
-    for (let i = 0; i < 12; i++) click({ pbdrop: 'points' });
-    say('...never the last place that is left', g('f-points').value === '10' && g('pb-drop-points').disabled === true);
-    for (let i = 0; i < 20; i++) click({ pbadd: 'points' });
-    say('...and not more than twelve are added', (g('f-points').value as string).split(',').length === 12 && g('pb-add-points').disabled === true);
-    // saving: the same values as before are stored
-    E('dlg').querySelector = () => mk();
-    run("openForm('racesetups', null)");
-    fill();
-    calls.length = 0;
-    g('f-name').value = 'Both';
-    g('f-track').value = 't1';
-    click({ kind: 'heats' });
-    click({ pick: 'heatBy', val: 'time' });
-    g('f-duration').value = '7';
-    click({ pick: 'resultByTime', val: 'points' });
-    click({ pick: 'countBy', val: 'best' });
-    click({ pick: 'finals', val: 'ab' });
-    await g('frm').onsubmit({ preventDefault() {} });
+    // (SlotForge Stage, WP1) the race setups of drag racing: the kinds as filters and cards, the words of a card, the form's kind picker and its words
+    const keep = store.racesetups;
+    store.racesetups = [
+      { id: 'r1', name: 'Friday', sessionType: 'ladder', track: 't1', qualifySessions: 3, fieldSize: '8', layout: '', layout2: '' },
+      { id: 'r2', name: 'Tuesday', sessionType: 'testTune', track: 't1' }
+    ];
+    await run('render()');
+    await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vlist', dataset: {} }) } });
     await new Promise(r => setTimeout(r, 20));
-    {
-      const sv = (calls.find(c => c[0] === 'add' && c[1] === 'racesetups') || [])[2] || {};
-      say(
-        'saving stores the same settings as before: a race of heats, heats by time, the result by points, the best heats, an A and B final, no beeps',
-        sv.sessionType === 'heats' &&
-          sv.enduranceBy === undefined &&
-          sv.heatBy === 'time' &&
-          sv.duration === 7 &&
-          sv.resultByTime === 'points' &&
-          sv.countBy === 'best' &&
-          sv.finals === 'ab' &&
-          sv.boxBeeps === undefined && // (1.1.0: the retired SlotForge box's settings are not in the form)
-          sv.name === 'Both' &&
-          sv.track === 't1'
-      );
-      say(
-        '...with the points as text, as always, and a setting that was not touched as it was (the defaults)',
-        sv.points === '10, 8, 6, 5, 4, 3, 2, 1' &&
-          sv.dropWorst === 'no' &&
-          sv.heatPlan === 'manual' &&
-          sv.bop === undefined &&
-          sv.startPower === 'on' &&
-          sv.raceBy === 'laps' &&
-          sv.endRule === 'all'
-      );
-    }
-    // a points box that is empty is not a number: the form says so, as it did for the text
-    run("openForm('racesetups', null)");
-    fill();
-    calls.length = 0;
-    g('f-name').value = 'Empty';
-    click({ kind: 'race' });
-    click({ kind: 'heats' });
-    click({ pick: 'resultBy', val: 'points' });
-    box(2, '');
-    await g('frm').onsubmit({ preventDefault() {} });
+    const sl = E('setupmgr').innerHTML;
+    say(
+      'race setup list is short: name, strip, session type',
+      sl.includes('<th>Name</th>') && sl.includes('<th>Strip</th>') && sl.includes('<th>Session type</th>') && sl.includes('Eliminations ladder') && !sl.includes('Laps / time')
+    );
+    await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vgrid', dataset: {} }) } });
+    await new Promise(r => setTimeout(r, 20));
+    const sg = E('setupmgr').innerHTML;
+    say(
+      'race setup cards show the kind, the pills (event size, strip) and what Runs and Wins say, in words',
+      sg.includes('<div class="rseye">Eliminations ladder</div>') &&
+        sg.includes('<span class="rspill">Q×3 · Ladder 8</span>') &&
+        sg.includes('Living room') &&
+        sg.includes('<span class="k">Runs</span><span>3 qualifying sessions, then a heads-up ladder of a field of 8.</span>') &&
+        sg.includes('<span class="k">Wins</span><span>The last racer standing: the winner of every pair goes on.</span>') &&
+        sg.includes('<strong>Rule profile</strong><span>Standard rules</span>')
+    );
+    say(
+      '...Start from a kind has a button for every drag kind, and the filters group them',
+      ['testTune', 'qualifying', 'ladder', 'bracket', 'index', 'koth', 'match', 'proxy', 'program'].every(k => sg.includes('data-rskind="' + k + '"')) &&
+        ['all', 'practice', 'events', 'h2h'].every(k => sg.includes('data-rsf="' + k + '"')) &&
+        !/data-rskind="(race|heats|solo|shootout)"/.test(sg)
+    );
+    await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'practice' } }) } });
     await new Promise(r => setTimeout(r, 20));
     say(
-      'a points box left empty is not saved: the form asks for numbers, as it did for the list as text',
-      !calls.some(c => c[0] === 'add') && /Please enter numbers separated by commas/.test(g('err').textContent)
+      '...a filter shows only its kinds (Practice: Test & Tune and qualifying)',
+      E('setupmgr').innerHTML.includes('Tuesday') && !E('setupmgr').innerHTML.includes('Friday')
     );
-    // an old setup opens as it was
-    run(
-      `openForm('racesetups', ${JSON.stringify({ id: 'o1', name: 'Old', sessionType: 'heats', heatBy: 'distance', track: 't1', points: '6, 4, 2', dropWorst: 'yes', bop: 'on' })})`
-    );
-    const o = E('dlg').innerHTML;
+    await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'all' } }) } });
+    await new Promise(r => setTimeout(r, 20));
+    await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rskind: 'match' } }) } });
+    await new Promise(r => setTimeout(r, 20));
+    const m = E('dlg').innerHTML;
     say(
-      'a setup that was made before opens as it was: a race of heats shows the Heats card, and its points, its switches and its distance are as saved (an old Balance of Power value has no switch)',
-      /class="fu-card on"[^>]*data-kind="heats"/.test(o) &&
-        (o.match(/class="fu-card on"[^>]*data-kind=/g) || []).length === 1 &&
-        !o.includes('data-swaps') &&
-        o.includes('data-pb="2" value="2"') &&
-        !o.includes('data-pb="3"') &&
-        /class="fu-sw on"[^>]*data-pick="dropWorst"/.test(o) &&
-        !o.includes('data-pick="bop"') &&
-        /class="fu-b on"[^>]*data-val="distance"/.test(o) &&
-        /<option value="heats" selected>/.test(o)
+      'Start from a kind opens a new race setup with that kind chosen: nine kind cards, the strip, best of, the rule profile; no lap settings',
+      m.includes('New race setup') &&
+        /<option value="match" selected>/.test(m) &&
+        ['testTune', 'qualifying', 'ladder', 'bracket', 'index', 'koth', 'match', 'proxy', 'program'].every(k => m.includes('data-kind="' + k + '"')) &&
+        m.includes('id="f-track"') &&
+        m.includes('id="f-bestOf"') &&
+        m.includes('id="f-ruleProfile"') &&
+        m.includes('data-check="programSteps"') &&
+        !m.includes('id="f-laps"') &&
+        !m.includes('id="f-heats"') &&
+        !m.includes('id="f-penaltySystem"')
     );
-    run(`openForm('racesetups', ${JSON.stringify({ id: 'o2', name: 'Older', sessionType: 'race', track: 't1', laps: 5 })})`);
-    const o2 = E('dlg').innerHTML;
-    say(
-      '...and a setup from before some settings existed shows the first choice of those, as the dropdown did (Laps for the race is over after, every car for the end of the race, the switches off)',
-      /class="fu-b on"[^>]*data-pick="raceBy" data-val="laps"/.test(o2) &&
-        /class="fu-b on"[^>]*data-pick="endRule" data-val="all"/.test(o2) &&
-        !/class="fu-sw on"[^>]*data-pick="dropWorst"/.test(o2) &&
-        /class="fu-card on"[^>]*data-pick="heatPlan" data-val="manual"/.test(o2)
-    );
-    say(
-      'a setup that has no points yet shows the standard ones in the boxes (10, 8, 6, 5, 4, 3, 2, 1) and holds them, as the race counts them, so saving it does not ask for numbers',
-      o2.includes('data-pb="7" value="1"') &&
-        !o2.includes('data-pb="8"') &&
-        /<input id="f-points" type="text" hidden[^>]*value="10, 8, 6, 5, 4, 3, 2, 1">/.test(o2)
-    );
-    [
-      'f-sessionType',
-      'f-raceBy',
-      'f-endRule',
-      'f-track',
-      'f-laps',
-      'f-duration',
-      'f-heatBy',
-      'f-heats',
-      'f-heatPlan',
-      'f-resultBy',
-      'f-resultByTime',
-      'f-participants',
-      'f-name',
-      'f-points',
-      'f-dropWorst',
-      'f-enduranceBy',
-      'f-countBy',
-      'f-finals',
-      'f-boxBeeps',
-      'f-err',
-      'err',
-      'fu-race',
-      'pb-points',
-      'pb-add-points',
-      'pb-drop-points',
-      'f-distance',
-      'f-bop',
-      'f-startPower'
-    ].forEach(id => {
-      delete els[id];
-    });
-    E('dlg').querySelector = () => mk();
-  }
-  await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vlist', dataset: {} }) } });
-  await new Promise(r => setTimeout(r, 20));
-  say('...and back to the list', E('setupmgr').innerHTML.includes('<table'));
-  // ---- the Race Setup form: the settings in collapsible groups ----
-  {
-    const sch = run<BSchemaKind>('state.schema.racesetups'),
-      parts = (h: string) => h.split('<details class="fgroup rssec"').slice(1),
-      openForm_ = () => run("openForm('racesetups', null)");
-    run('delete formOpen.racesetups');
-    openForm_();
-    const f = E('dlg').innerHTML,
-      ps = parts(f);
-    say(
-      'the Race Setup form has its settings in 11 groups that make 7 sections, in this order: The race, Rounds, Heats, Start and flags, Race systems, Screen and sound, Timing hardware (2.4.0, Setup Sheet; the Driver swaps and Pits and service sections went with the removed systems)',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,rounds,heats,start,rules,screens,advanced' &&
-        sch.groups.length === 11 &&
-        sch.rail.map(r => r.id).join() === 'race,rounds,heats,start,rules,screens,advanced' &&
-        sch.rail.flatMap(r => r.groups).join() === 'session,length,rounds,heats,scoring,lights,start,call,rules,screens,trackmate'
-    );
-    say(
-      'Start and flags owns the lights, the start and Track Calls; the pit hold (which serves a penalty) is in Race systems',
-      ['lightsMin', 'lightsMax'].every(k => sch.fields.find(f => f.key === k)!.group === 'lights') &&
-        ['restartAfterRed', 'firstLap', 'redFlagSeconds'].every(k => sch.fields.find(f => f.key === k)!.group === 'start') &&
-        sch.fields.find(f => f.key === 'trackCallAction')!.group === 'call' &&
-        sch.fields.find(f => f.key === 'pitHold')!.group === 'rules' &&
-        !sch.fields.some(f => ['yellowTarget', 'padPoints', 'lightsAfter', 'disabledSystems', 'serviceStop', 'bop', 'fuel', 'weather'].includes(f.key))
-    );
-    {
-      const groupOf = (k: string) => {
-        const m = [...f.slice(0, f.indexOf('data-key="' + k + '"')).matchAll(/data-fg="(\w+)"/g)];
-        return m.length ? m[m.length - 1][1] : '';
-      }; // (the group a setting is drawn in: the last group opened before it)
-      say(
-        'every setting is in its own group, once, and nowhere else (the name is in the header, above the sections)',
-        sch.fields.length === 62 &&
-          sch.fields.filter(k => k.group !== 'box').every(
-            k =>
-              (f.match(new RegExp('data-key="' + k.key + '"', 'g')) || []).length === 1 &&
-              (k.type === 'trackcallsummary' || (f.match(new RegExp('id="f-' + k.key + '"', 'g')) || []).length === 1) &&
-              (k.key === 'name'
-                ? f.indexOf('data-key="name"') < f.indexOf('<div class="rsbody">') && groupOf('name') === ''
-                : groupOf(k.key) === k.group)
-          )
-      );
-      say(
-        '1.1.0: the settings of the retired SlotForge box are not in the schema nor in the form',
-        sch.fields.filter(k => k.group === 'box').length === 0 && !sch.groups.some(x => x.id === 'box') && !f.includes('data-key="boxBeeps"')
-      );
-    }
-    say(
-      'each section has a header with its title and a line that says what it answers, and the parts of Advanced have their own title and line (1.71.0)',
-      sch.rail.every(r => f.includes('<strong>' + run<(s: string) => string>('esc')(r.title) + '</strong>') && f.includes(run<(s: string) => string>('esc')(r.ask))) &&
-        ['trackmate'].every(id => {
-          const g = sch.groups.find(x => x.id === id)!;
-          return f.includes('<h4 class="rssubt">' + g.title + '</h4>') && f.includes(g.note);
-        }) &&
-        f.includes('<summary><span class="rsic">')
-    );
-    say(
-      'Session, Heats and Ends and winner are open, the others closed (the Heats section is hidden until the session is a heat-based race)',
-      ps.map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0)).join('') === '1111000'
-    );
-    say(
-      'the form has a rail instead of Open all and Close all: a row for every section (This setup), Advanced under Only if you need it, and a click on a row goes to its section',
-      !f.includes('data-fgall') &&
-        f.includes('<nav class="rsrail"') &&
-        f.includes('This setup') &&
-        ['race', 'heats', 'start', 'rules', 'screens', 'advanced'].every(
-          id =>
-            f.includes('data-rail="' + id + '"') &&
-            f.includes('id="rs-rail-' + id + '"') &&
-            f.includes('id="rs-note-' + id + '"') &&
-            f.includes('id="rs-dot-' + id + '"') &&
-            f.includes('id="rs-row-' + id + '"')
-        ) &&
-        f.indexOf('Only if you need it') < f.indexOf('data-rail="advanced"') &&
-        f.indexOf('data-rail="screens"') < f.indexOf('Only if you need it') &&
-        f.includes('class="fgrid"')
-    );
-    say(
-      'the buttons of the form are in a bar below the sections (Save and Cancel stay in view), and the bar says that everything else keeps its default',
-      f.indexOf('type="submit"') > f.lastIndexOf('</details>') &&
-        f.includes('id="cancel"') &&
-        f.includes('<footer class="rsfoot">') &&
-        f.includes('Everything else keeps its default.') &&
-        f.includes('>Save race setup</button>')
-    );
-    run(
-      "state.schema.zzz={label:'Thing',plural:'Things',title:['name'],extra:false,fields:[{key:'name',label:'Name',type:'text'},{key:'size',label:'Size',type:'number'}]}"
-    );
-    say(
-      'a form without groups is as it was (one flat list)',
-      (run("openForm('zzz', null)"),
-      !E('dlg').innerHTML.includes('fgroup') &&
-        E('dlg').innerHTML.includes('<div class="formgrid">') &&
-        !E('dlg').innerHTML.includes('data-fgall') &&
-        E('dlg').innerHTML.includes('id="f-size"'))
-    );
-    run('delete state.schema.zzz');
-    run("state.schema.racesetups.fields.push({ key: 'zzz', label: 'Something extra', type: 'text' })");
-    openForm_();
-    {
-      const ex = parts(E('dlg').innerHTML),
-        last = ex[ex.length - 1];
-      say(
-        'a setting that is in no group is not lost: it goes into a last section, More, which the rail lists under Only if you need it',
-        ex.length === 8 &&
-          /^ data-fg="_more"/.test(last) &&
-          last.includes('data-key="zzz"') &&
-          last.includes('<strong>More</strong>') &&
-          ex.slice(0, 7).every(x => !x.includes('data-key="zzz"')) &&
-          E('dlg').innerHTML.indexOf('data-rail="_more"') > E('dlg').innerHTML.indexOf('Only if you need it')
-      );
-    }
-    run('state.schema.racesetups.fields.pop()');
-    openForm_();
-    say(
-      '...and without such a setting there is no More section',
-      parts(E('dlg').innerHTML).length === 7 && !E('dlg').innerHTML.includes('data-rail="_more"')
-    );
-    // opening and closing is remembered for the next time the form is opened
-    const mine: { dataset: { fg: string }; open: boolean; hidden: boolean; ontoggle?: () => void }[] = ['race', 'rounds', 'heats', 'start', 'rules', 'screens', 'advanced'].map(id => ({
-      dataset: { fg: id },
-      open: id === 'race' || id === 'rounds' || id === 'heats' || id === 'start',
-      hidden: false
-    }));
-    E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? mine : []);
-    openForm_();
-    mine[4].open = true;
-    mine[4].ontoggle!();
-    mine[0].open = false;
-    mine[0].ontoggle!();
-    openForm_();
-    const f2 = parts(E('dlg').innerHTML)
-      .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
-      .join('');
-    say('a section you opened stays open the next time the form opens, and one you closed stays closed', f2 === '0111100');
-    run('delete formOpen.racesetups');
-    openForm_();
-    say(
-      'another kind of form does not share it (and the memory is per kind of item)',
-      !('zzz' in run<object>('formOpen')) &&
-        parts(E('dlg').innerHTML)
-          .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
-          .join('') === '1111000'
-    );
-    // a group with nothing to show is hidden: Ends and winner in a free practice
-    const reg: Record<string, BFormPart> = {};
-    E('dlg').querySelector = (sel: string) => reg[sel] || (reg[sel] = { hidden: false });
-    openForm_();
-    const setv = (id: string, v: string) => {
-      document.getElementById(id).value = v;
-    };
-    setv('f-sessionType', 'practice');
-    setv('f-heatBy', 'laps');
-    setv('f-heatPlan', 'manual');
-    setv('f-resultBy', 'laps');
-    setv('f-trackcall', 'yellowred');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'practice' } });
-    say(
-      'The race and Start and flags remain visible in practice (the kind, the starts and Track Calls), and the pit hold in Race systems',
-      reg['[data-fg="race"]'].hidden === false &&
-        reg['[data-fg="start"]'].hidden === false &&
-        reg['[data-key="laps"]'].hidden === true &&
-        reg['[data-key="pitHold"]'].hidden === false &&
-        reg['[data-fg="rules"]'].hidden === false
-    );
-    setv('f-sessionType', 'race');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'race' } });
-    say(
-      '...a race by laps shows it again',
-      reg['[data-fg="race"]'].hidden === false && reg['[data-key="laps"]'].hidden === false && reg['[data-key="duration"]'].hidden === true
-    );
-    setv('f-raceBy', 'time');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-raceBy', dataset: {}, type: 'select-one', value: 'time' } });
-    say(
-      '...and so does a race limited by a time (1.62.0), with the duration instead of the laps, and without the rule about the lead car',
-      reg['[data-fg="race"]'].hidden === false &&
-        reg['[data-key="duration"]'].hidden === false &&
-        reg['[data-key="laps"]'].hidden === true &&
-        reg['[data-key="endRule"]'].hidden === true
-    );
-    setv('f-sessionType', 'solo');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'solo' } });
-    say(
-      'Solo keeps Advanced hardware controls and has no retired yellow fields',
-      reg['[data-fg="advanced"]'].hidden === false && !sch.fields.some(f => ['yellowTarget', 'yellowPoints'].includes(f.key))
-    );
-    setv('f-sessionType', 'race');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'race' } });
-    {
-      const g = sch.groups.find(x => x.id === 'rules')!,
-        inside = sch.fields.filter(f => f.group === 'rules').map(f => f.key);
-      say(
-        'Race systems contains the penalty system, the classes and the plugin rules, and the pit hold that serves a penalty (the removed systems are gone)',
-        g.title === 'Race systems' &&
-          ['penaltySystem', 'pitHold', 'multiClass', 'rulePlugin'].every(k => inside.includes(k)) &&
-          !['damageSystem', 'fuelRules', 'bop', 'weather', 'safetyCar', 'pushSave'].some(k => inside.includes(k)) &&
-          sch.fields.find(f => f.key === 'pitHold')!.group === 'rules'
-      );
-    }
-    setv('f-sessionType', 'timed');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'timed' } });
-    E('dlg').querySelector = () => mk();
-    E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
-    // the first field gets the cursor, not the Open all button
-    ctx.__focus = [];
-    E('f-name').focus = () => {
-      ctx.__focus.push('name');
-    };
-    openForm_();
-    say('the first field gets the cursor when the form opens', ctx.__focus.join() === 'name');
-    delete E('f-name').focus;
-    // saving reads the settings in closed groups too
-    run('delete formOpen.racesetups');
-    openForm_();
-    setv('f-name', 'Grouped');
-    setv('f-sessionType', 'race');
-    setv('f-lightsMin', '2');
-    setv('f-lightsMax', '4');
-    setv('f-trackCallAction', 'yellow');
-    setv('f-yellowTarget', '15');
-    setv('f-yellowPoints', '2');
-    const nb = calls.length;
-    await E('frm').onsubmit({ preventDefault() {} });
-    const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'racesetups');
-    say(
-      'settings in closed groups are saved with the rest',
-      saved && saved[2].name === 'Grouped' && saved[2].lightsMin === 2 && saved[2].lightsMax === 4 && saved[2].trackCallAction === 'yellow'
-    );
-    say(
-      'retired yellow target and points are not written by the current form',
-      saved && !('yellowTarget' in saved[2]) && !('yellowPoints' in saved[2])
-    );
-    run('delete formOpen.racesetups');
+    run("openForm('racesetups', null)");
+    say('...a new race setup without a kind starts as Test & Tune', /<option value="testTune" selected>/.test(E('dlg').innerHTML));
+    store.racesetups = keep;
+    await run('render()');
+    await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vlist', dataset: {} }) } });
+    await new Promise(r => setTimeout(r, 20));
+    say('...and back to the list', E('setupmgr').innerHTML.includes('<table'));
   }
   // ---- the Track form: the same groups ----
   /** a kind of record as state.schema holds it (schema.ts), as the form tests below read it: its name, its fields, its groups and (for a sheet) its rail */
@@ -6903,43 +5925,40 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const f = E('dlg').innerHTML,
       ps = parts(f);
     say(
-      'the Track form has its fields in groups, in this order: basics, length and lanes, sectors, lap time limits, picture and notes',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,length,sectors,laps,extras' && sch.groups.length === 5
+      'the Strip form has its fields in groups, in this order: basics, beams, staging and shutdown, picture and notes (SlotForge Stage)',
+      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,beams,room,extras' && sch.groups.length === 4
     );
     say(
-      'the fields are grouped as designed: Basics (name, lanes, scale, surface), Length and lanes (the length and everything about the lane lengths), Lap time limits, Picture and notes',
+      'the fields are grouped as designed: Basics (scale, distance, lanes), Beams (the roles and a place per beam), Staging and shutdown, Picture and notes',
       sch.fields.map(f => f.group + ':' + f.key).join() ===
-        'basics:name,basics:lanes,basics:scale,basics:surface,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
+        'basics:name,basics:scale,basics:timedFt,basics:customFt,basics:lanes,beams:beamRoles,beams:posPrestage,beams:posStart,beams:posGuard,beams:posS60,beams:posS330,beams:posS660,beams:posS1000,beams:posTrapIn,beams:posFinish,room:stagingMm,room:shutdownMm,room:carLengthMm,extras:surface,extras:prep,extras:picture,extras:notes'
     );
     say(
-      'every field is in its own group, once, and nowhere else (the 17 fields of a track; 2.4.0: the name is in the header of the sheet)',
-      sch.fields.length === 18 &&
+      'every field is in its own group, once, and nowhere else (the 21 fields of a strip; 2.4.0: the name is in the header of the sheet)',
+      sch.fields.length === 22 &&
         sch.fields.every(k => {
           if (k.key === 'name')
             return (f.match(/id="f-name"/g) || []).length === 1 && f.indexOf('id="f-name"') < f.indexOf('class="rsbody"');
           return (
             ps.filter(x => x.includes('data-key="' + k.key + '"')).length === 1 &&
             /data-fg="(\w+)"/.exec(ps.find(x => x.includes('data-key="' + k.key + '"'))!)![1] === k.group &&
-            (f.match(new RegExp('id="f-' + k.key + '"', 'g')) || []).length === 1
+            (f.match(new RegExp('id="f-' + k.key + '"', 'g')) || []).length === 1 &&
+            true
           );
         })
     );
     say(
-      'each section has its title and the question it answers (2.4.0, Track Sheet: The track, Lane lengths, Sectors, Lap timing, Picture and notes)',
+      'each section has its title and the question it answers (The strip, Beams, Staging and shutdown, Picture and notes)',
       sch.rail!.every(r => f.includes('<strong>' + run<FormEsc>('esc')(r.title) + '</strong>') && f.includes(run<FormEsc>('esc')(r.ask))) &&
-        sch.rail!.map(r => r.title).join('|') === 'The track|Lane lengths|Sectors|Lap timing|Picture and notes' &&
-        sch.groups.map(g => g.title).join('|') === 'Basics|Length and lanes|Sectors|Lap timing|Picture and notes'
+        sch.rail!.map(r => r.title).join('|') === 'The strip|Beams|Staging and shutdown|Picture and notes' &&
+        sch.groups.map(g => g.title).join('|') === 'Basics|Beams|Staging and shutdown|Picture and notes'
     );
-    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '11111');
+    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '1111');
     say(
       'the buttons of the form are outside the sections, and there is no Open all / Close all',
       f.indexOf('type="submit"') > f.lastIndexOf('</details>') && !f.includes('data-fgall') && f.includes('class="rsrail"')
     );
-    say(
-      'the surface is with the other basics now (it was the last but two)',
-      f.indexOf('data-key="surface"') > f.indexOf('data-key="scale"') && f.indexOf('data-key="surface"') < f.indexOf('data-key="length"')
-    );
-    // the lane fields still come and go with the Lane length modifier, inside their group, which stays
+    // the custom distance comes and goes with the timed distance
     const reg: Record<string, FormRegEl> = {};
     E('dlg').querySelector = (sel: string) => reg[sel] || (reg[sel] = { hidden: false });
     openForm_();
@@ -6947,33 +5966,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         document.getElementById(id).value = v;
       },
       pick = (v: string) => {
-        setv('f-laneModifier', v);
-        E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-laneModifier', dataset: {}, type: 'select-one', value: v } });
+        setv('f-timedFt', v);
+        E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-timedFt', dataset: {}, type: 'select-one', value: v } });
       };
-    const lanes = ['outsideLane', 'laneSpacing', 'netTurns', 'laneLengths'],
-      hid = (k: string) => reg['[data-key="' + k + '"]'].hidden;
-    pick('none');
-    say(
-      'with None the lane fields are hidden, and the group that holds them is not',
-      lanes.every(k => hid(k) === true) && reg['[data-fg="length"]'].hidden === false
-    );
-    pick('bends');
-    say(
-      'Calculated from the bends shows the outside lane, the spacing and the full turns',
-      hid('outsideLane') === false && hid('laneSpacing') === false && hid('netTurns') === false && hid('laneLengths') === true
-    );
-    pick('measured');
-    say(
-      'Measured shows the list of lane lengths',
-      hid('laneLengths') === false && hid('laneSpacing') === true && reg['[data-fg="length"]'].hidden === false
-    );
-    say(
-      'no group of the track form is ever hidden',
-      ['basics', 'length', 'sectors', 'laps', 'extras'].every(
-        g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false
-      )
-    );
-    pick('none'); // (the stand-in for the window keeps the value of a field, so put it back)
+    pick('660');
+    say('a strip of 1/8 mile has no box for its own distance', reg['[data-key="customFt"]'].hidden === true);
+    pick('custom');
+    say('...Another distance shows it', reg['[data-key="customFt"]'].hidden === false && reg['[data-fg="basics"]'].hidden === false);
+    pick('660');
     E('dlg').querySelector = () => mk();
     E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
     // the first field gets the cursor
@@ -6985,9 +5985,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('the first field gets the cursor when the form opens', ctx.__focus.join() === 'name');
     delete E('f-name').focus;
     // opening a group is remembered, for tracks only
-    const mine: FormFakeGroup[] = ['basics', 'length', 'sectors', 'laps', 'extras'].map(id => ({
+    const mine: FormFakeGroup[] = ['basics', 'beams', 'room', 'extras'].map(id => ({
       dataset: { fg: id },
-      open: id === 'basics' || id === 'length',
+      open: id === 'basics' || id === 'beams',
       hidden: false
     }));
     E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? mine : []);
@@ -6996,20 +5996,21 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     mine[3].open = true;
     mine[3].ontoggle!();
     openForm_();
-    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '11111');
+    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '1111');
+    store.tracks.forEach(t => delete t.length); // (a strip has no track length: the tests below count on no lap speed, as the old track form left it)
     run("openForm('racesetups', null)");
     say(
       '...but it is not the memory of the Race Setup form',
-      openState(E('dlg').innerHTML) === '110000' || run('Array.from(formOpen.racesetups).join()') === 'race,rounds,heats,start'
+      run('Array.from(formOpen.racesetups).join()') === 'race,event,rules'
     );
     // saving reads the fields in closed groups too
     run('delete formOpen.tracks');
     E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
     openForm_();
-    setv('f-name', 'Grouped track');
-    setv('f-lanes', '4');
-    setv('f-minLap', '2');
-    setv('f-maxLap', '40');
+    setv('f-name', 'Grouped strip');
+    setv('f-lanes', '2');
+    setv('f-stagingMm', '200');
+    setv('f-shutdownMm', '4000');
     setv('f-notes', 'Fast');
     const nb = calls.length;
     await E('frm').onsubmit({ preventDefault() {} });
@@ -7017,10 +6018,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'fields in closed groups are saved with the rest',
       saved &&
-        saved[2].name === 'Grouped track' &&
-        saved[2].lanes === 4 &&
-        Number(saved[2].minLap) === 2 &&
-        Number(saved[2].maxLap) === 40 &&
+        saved[2].name === 'Grouped strip' &&
+        saved[2].lanes === 2 &&
+        Number(saved[2].stagingMm) === 200 &&
+        Number(saved[2].shutdownMm) === 4000 &&
         saved[2].notes === 'Fast'
     );
     run('delete formOpen.tracks');
@@ -7044,7 +6045,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           ['name', 'nickname', 'callsign', 'color', 'retired', 'raceClass']
         ],
         ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag']],
-        ['avatar', 'Avatar', 'The picture on driver cards and timing screens', 1, ['avatar']]
+        ['avatar', 'Avatar', 'The picture on racer cards and timing screens', 1, ['avatar']]
       ], // (2.4.0, Driver Sheet: a sheet shows every section)
       slotcars: [
         [
@@ -7061,6 +6062,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           1,
           ['motor', 'tyres', 'tyreCompound', 'damageFactor', 'failureFactor', 'gearing', 'weight']
         ],
+        ['drag', 'Dial-in and tyres', 'Default dial-in, class index and tyre sets', 1, ['dialIn', 'classIndex', 'tyreSets']],
         ['pictures', 'Pictures', 'The main picture, and more pictures of the chassis and parts', 0, ['picture', 'extraPictures']],
         [
           'stats',
@@ -7210,9 +6212,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       openF('slotcars', null);
       say(
         'what is open in one kind of form is not copied to another (opening the Avatar group does not change the slot car form)',
-        openState(E('dlg').innerHTML) === '1100' &&
+        openState(E('dlg').innerHTML) === '11100' &&
           run('Array.from(formOpen.drivers).join()') === 'basics,personal,avatar' &&
-          run('Array.from(formOpen.slotcars).join()') === 'basics,technical'
+          run('Array.from(formOpen.slotcars).join()') === 'basics,technical,drag'
       );
     }
     // the driver form: the avatar (a picture with its frame) sits in its group
@@ -7258,7 +6260,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
         'name,nickname,callsign,color,retired,raceClass,dateOfBirth,flag,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
-          'raceClass,brand,manufacturer,model,number,colour,availability,scale,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
+          'raceClass,brand,manufacturer,model,number,colour,availability,scale,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,dialIn,classIndex,tyreSets,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
     // Points now use a consequence table; named penalties remain separately editable.
     openF('penaltysystems', null);
@@ -7511,8 +6513,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the Extra fields dialog asks for the group of a new field: the groups of the form in the order of the form, then More',
       nw &&
-        nw.map(o => o.t).join() === 'Basics,Technical details,Pictures,Statistics,More' &&
-        nw.map(o => o.v).join() === 'basics,technical,pictures,stats,' &&
+        nw.map(o => o.t).join() === 'Basics,Technical details,Dial-in and tyres,Pictures,Statistics,More' &&
+        nw.map(o => o.v).join() === 'basics,technical,drag,pictures,stats,' &&
         dlgHtml.includes('for="xg">Group in the form')
     );
     say(
@@ -7535,7 +6537,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           .join() === '' &&
         own('x1')!
           .map(o => o.t)
-          .join() === 'Basics,Technical details,Pictures,Statistics,More'
+          .join() === 'Basics,Technical details,Dial-in and tyres,Pictures,Statistics,More'
     );
     say(
       '...a field without a group, and a field whose group is not on the form (any more), show More',
@@ -7564,8 +6566,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...the others are in More: with no group, with no group any more, and a field that is in More',
       ['x2', 'x3', 'x4'].every(k => more.includes('data-key="' + k + '"') && !tech.includes('data-key="' + k + '"')) &&
-        parts(f).length === 5 &&
-        parts(f)[4].startsWith(' data-fg="_more"')
+        parts(f).length === 6 &&
+        parts(f)[5].startsWith(' data-fg="_more"')
     );
     say(
       '...and no other group has an extra field',
@@ -7651,7 +6653,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and tracks theirs',
       options(E('dlg').innerHTML, '<select id="xg"')!
         .map(o => o.t)
-        .join() === 'Basics,Length and lanes,Sectors,Lap timing,Picture and notes,More'
+        .join() === 'Basics,Beams,Staging and shutdown,Picture and notes,More'
     );
 
     // changing the group of a field that is there
@@ -8216,10 +7218,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     labelFt?: string;
     hintFt?: string;
   }
-  /** a race setup field these tests look up by its key: each has a hint, and the ones whose list they read are pick-lists */
-  type DPickField = DSchemaField & { hint: string; options: string[][] };
-  /** a track field that holds a length (schema.js: its unit, and its label and hint for feet) */
-  type DLengthField = DSchemaField & { unit: string; labelFt: string; hintFt: string };
   /** the page's isShown (database/fields.ts): whether a field of a form shows, by the values of the form */
   type DIsShown = (f: DSchemaField, get: (key: string) => unknown) => boolean;
   /** a card of the Home grid (homegrid.ts gridOf, read back as JSON): its corner, its size and its options (the card in opt.card) */
@@ -8539,8 +7537,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       '...the list shows every field to start, as it always did',
-      th(h).join() ===
-        'Name,Number of lanes,Scale,Track Surface,Track length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
+      th(h).join() === run<string>("state.schema.tracks.fields.map(f => f.label).join()") + ',' && th(h).includes('Beams on each lane')
     );
     const click = (el: SF.ScreenTestElement, attrs: Record<string, string>) => el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });
     await click(sv, { viewbar: 'mgr:tracks' });
@@ -8548,18 +7545,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the button opens a bar with a check box for every column of the list, all checked',
       h.includes('class="viewbar"') &&
-        h.includes('<legend>Columns in the track list</legend>') &&
+        h.includes('<legend>Columns in the strip list</legend>') &&
         h.includes('data-vs="tracks/list" data-key="surface" checked') &&
         h.includes('data-vs="tracks/list" data-key="notes" checked') &&
         h.includes('turn columns'.replace('turn', 'Turn'))
     );
     const tick = (vs: string, key: string, on: boolean) => sv.onchange({ target: { dataset: { vs, key }, checked: on } });
-    await tick('tracks/list', 'laneModifier', false);
+    await tick('tracks/list', 'timedFt', false);
     await tick('tracks/list', 'picture', false);
-    await tick('tracks/list', 'laneSpacing', false);
+    await tick('tracks/list', 'beamRoles', false);
     say(
       'columns can be turned off: they leave the list and stay in the form',
-      !th(sv.innerHTML).includes('Lane length modifier') &&
+      !th(sv.innerHTML).includes('Timed distance') &&
         !th(sv.innerHTML).includes('Picture') &&
         th(sv.innerHTML).includes('Notes') &&
         th(sv.innerHTML).length === th(h).length - 3
@@ -8567,7 +7564,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...and the choice is kept for the List view of Tracks',
       JSON.stringify(run('state.settings.viewSettings')) ===
-        '{"tracks":{"list":{"laneModifier":false,"picture":false,"laneSpacing":false}}}'
+        '{"tracks":{"list":{"timedFt":false,"picture":false,"beamRoles":false}}}'
     );
     // the grid has its own rows
     await click(sv, {}); // (a click on nothing that is a button we know)
@@ -8575,35 +7572,36 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     h = sv.innerHTML;
     say(
-      'the Grid view has View settings of its own: the rows of the cards are lanes, scale and surface to start',
+      'the Grid view has View settings of its own: the rows of the cards are scale, distance, lanes and surface to start',
       h.includes('class="cards"') &&
-        h.includes('<legend>Rows on the track cards</legend>') &&
+        h.includes('<legend>Rows on the strip cards</legend>') &&
         h.includes('data-vs="tracks/grid" data-key="lanes" checked') &&
         h.includes('data-vs="tracks/grid" data-key="surface" checked') &&
-        h.includes('data-vs="tracks/grid" data-key="length">') &&
+        h.includes('data-vs="tracks/grid" data-key="notes">') &&
         !h.includes('data-key="name"') &&
         !h.includes('data-key="picture"') &&
-        h.includes('Number of lanes') &&
+        h.includes('Lanes') &&
         h.includes('Wood') &&
-        !h.includes('<span class="muted">Track length')
+        !h.includes('<span class="muted">Notes')
     );
-    await tick('tracks/grid', 'length', true);
+    await tick('tracks/grid', 'notes', true);
     await tick('tracks/grid', 'scale', false);
     h = sv.innerHTML;
     say(
       '...rows can be turned on and off',
-      h.includes('<span class="muted">Track length (metres)</span> 12 m') &&
+      h.includes('<span class="muted">Notes</span> Fast') &&
         !h.includes('<span class="muted">Scale</span>') &&
         h.includes('Wood') &&
-        JSON.stringify(run('state.settings.viewSettings.tracks.grid')) === '{"length":true,"scale":false}'
+        JSON.stringify(run('state.settings.viewSettings.tracks.grid')) === '{"notes":true,"scale":false}'
     );
     say(
       '...and the List choices are not touched',
-      JSON.stringify(run('state.settings.viewSettings.tracks.list')) === '{"laneModifier":false,"picture":false,"laneSpacing":false}'
+      JSON.stringify(run('state.settings.viewSettings.tracks.list')) === '{"timedFt":false,"picture":false,"beamRoles":false}'
     );
     await tick('tracks/grid', 'lanes', false);
     await tick('tracks/grid', 'surface', false);
-    await tick('tracks/grid', 'length', false);
+    await tick('tracks/grid', 'timedFt', false);
+    await tick('tracks/grid', 'notes', false);
     say(
       'the last row of a card cannot be turned off',
       /data-vs="tracks\/grid" data-key="\w+" checked disabled/.test(sv.innerHTML) &&
@@ -8624,7 +7622,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     h = sv.innerHTML;
     say(
       'Drivers has it too: the card has nickname, callsign and flag to start (Date of birth can be turned on)',
-      h.includes('<legend>Rows on the driver cards</legend>') &&
+      h.includes('<legend>Rows on the racer cards</legend>') &&
         h.includes('data-vs="drivers/grid" data-key="callsign" checked') &&
         h.includes('data-vs="drivers/grid" data-key="dateOfBirth">') &&
         h.includes('ALX') &&
@@ -9002,220 +8000,23 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run('folderClosed.clear()');
   }
   {
-    // the race setup form (the Time Token Session is gone)
+    // (SlotForge Stage) the race setup form: each drag kind shows its own settings
     const F = run<DSchemaField[]>('state.schema.racesetups.fields'),
       isShown = run<DIsShown>('isShown');
-    const shown = (type: string, extra: Record<string, string> = {}) =>
-      F.filter((f) =>
-        isShown(f, (k: string) => ({ sessionType: type, heatBy: 'laps', heatPlan: 'manual', resultBy: 'laps', trackcall: 'yellowred', ...extra })[k])
-      ).map((f) => f.key);
-    const race = shown('race');
+    const shown = (type: string) => F.filter(f => isShown(f, (k: string) => ({ sessionType: type })[k])).map(f => f.key);
     say(
-      'Session type has no Time Token Session or Endurance Race, and says that each kind shows only its own settings (2.4.0: the shorter hint)',
-      !/tokens:|endurance:/.test(run<string>("state.schema.racesetups.fields.find(f=>f.key==='sessionType').options.map(o=>o.join(':')).join()")) &&
-        /Each kind shows only its own settings/.test(run("state.schema.racesetups.fields.find(f=>f.key==='sessionType').hint"))
+      'every kind asks for the strip, the rule profile and the screens; the event settings only where they belong',
+      ['testTune', 'ladder', 'match', 'proxy', 'program'].every(k => ['track', 'ruleProfile', 'layout', 'audioSet'].every(x => shown(k).includes(x))) &&
+        shown('ladder').includes('qualifySessions') &&
+        shown('ladder').includes('fieldSize') &&
+        !shown('ladder').includes('bestOf') &&
+        shown('match').includes('bestOf') &&
+        !shown('match').includes('qualifySessions') &&
+        shown('bracket').includes('dialsBy') &&
+        shown('proxy').includes('proxyRuns') &&
+        shown('program').includes('programSteps') &&
+        !shown('testTune').includes('qualifySessions')
     );
-    say(
-      '...a race still asks for all of them',
-      [
-        'lightsMin',
-        'lightsMax',
-        'trackCallAction',
-        'restartAfterRed',
-        'firstLap',
-        'penaltySystem',
-        'pitHold',
-        'laps',
-        'endRule'
-      ].every(k => race.includes(k)) && !race.includes('heatBy')
-    );
-    say(
-      '...so do the other kinds of session (practice, qualifying, a race limited by a time, heats)',
-      [shown('practice'), shown('qualifying'), shown('race', { raceBy: 'time' }), shown('heats')].every(
-        l => l.includes('lightsMin') && l.includes('penaltySystem')
-      ) &&
-        shown('race', { raceBy: 'time' }).includes('duration') &&
-        !shown('race', { raceBy: 'time' }).includes('laps') &&
-        !shown('race', { raceBy: 'time' }).includes('endRule') &&
-        shown('race', { raceBy: 'laps' }).includes('endRule')
-    );
-    {
-      const hs = (plan: string, extra?: Record<string, string>) => shown('heats', { heatPlan: plan, ...extra }),
-        has = (list: string[], ...keys: string[]) => keys.every(k => list.includes(k));
-      say(
-        '0.93.0: the heat plans are I choose, same number of heats, round robin and lane rotation',
-        run("state.schema.racesetups.fields.find(f=>f.key==='heatPlan').options.map(o=>o[0]).join()") ===
-          'manual,perdriver,roundrobin,rotation'
-      );
-      say(
-        '...\"I choose\" asks how many heats and who races together; not the heats for every driver, nor the same number for everyone',
-        has(hs('manual'), 'heats', 'heatSeeding') && !has(hs('manual'), 'heatsEach') && !has(hs('manual'), 'heatEven')
-      );
-      say(
-        '...\"same number of heats\" asks the heats for every driver and who races together',
-        has(hs('perdriver'), 'heatsEach', 'heatSeeding') && !has(hs('perdriver'), 'heats') && !has(hs('perdriver'), 'heatEven')
-      );
-      say(
-        '...round robin asks only whether everyone gets the same number of heats',
-        has(hs('roundrobin'), 'heatEven') &&
-          !has(hs('roundrobin'), 'heats') &&
-          !has(hs('roundrobin'), 'heatsEach') &&
-          !has(hs('roundrobin'), 'heatSeeding')
-      );
-      say(
-        '...lane rotation asks nothing more (the plan follows from the track)',
-        !has(hs('rotation'), 'heats') &&
-          !has(hs('rotation'), 'heatsEach') &&
-          !has(hs('rotation'), 'heatEven') &&
-          !has(hs('rotation'), 'heatSeeding') &&
-          has(hs('rotation'), 'heatBy', 'heatPlan', 'resultBy')
-      );
-      say(
-        '...none of them shows for a race that is not a heat race',
-        ['heats', 'heatsEach', 'heatEven', 'heatSeeding'].every(k => !shown('race').includes(k))
-      );
-      const fld = (k: string) => run<DPickField>(`state.schema.racesetups.fields.find(f=>f.key==='${k}')`);
-      say(
-        'the new settings start as before: no seeding, no equalising, 3 heats for every driver',
-        fld('heatEven').default === 'no' &&
-          fld('heatSeeding').default === 'random' &&
-          fld('heatsEach').default === 3 &&
-          fld('heatPlan').default === 'manual' &&
-          fld('heatEven')
-            .options.map((o) => o[0])
-            .join() === 'no,yes' &&
-          fld('heatSeeding')
-            .options.map((o) => o[0])
-            .join() === 'random,mixed,speed'
-      );
-      say(
-        '...every one explains itself',
-        ['heatPlan', 'heats', 'heatsEach', 'heatEven', 'heatSeeding'].every(k => fld(k).hint.length > 60)
-      );
-    }
-    {
-      const hs = (extra: Record<string, string>) => shown('heats', extra),
-        has = (list: string[], ...keys: string[]) => keys.every(k => list.includes(k)),
-        fld = (k: string) => run<DPickField>(`state.schema.racesetups.fields.find(f=>f.key==='${k}')`);
-      say(
-        '0.94.0: a heat race asks how the heats are added up, whether to drop the worst heat and what decides a tie',
-        has(hs({}), 'countBy', 'dropWorst', 'tieBreak') && has(hs({ resultBy: 'points' }), 'countBy', 'dropWorst', 'tieBreak')
-      );
-      say(
-        '...\"heats that count\" only when only the best heats count',
-        has(hs({ countBy: 'best' }), 'bestHeats') &&
-          !has(hs({ countBy: 'total' }), 'bestHeats') &&
-          !has(hs({ countBy: 'average' }), 'bestHeats') &&
-          !has(hs({}), 'bestHeats')
-      );
-      say(
-        '...the bonus for the fastest lap only when the result is counted by points',
-        has(hs({ resultBy: 'points' }), 'fastestBonus') && !has(hs({ resultBy: 'laps' }), 'fastestBonus')
-      );
-      say(
-        '...none of them shows for a race that is not a heat race',
-        ['countBy', 'bestHeats', 'dropWorst', 'fastestBonus', 'tieBreak'].every(
-          k => !shown('race').includes(k) && !shown('race', { countBy: 'best', resultBy: 'points' }).includes(k)
-        )
-      );
-      say(
-        'the new settings start as before: all heats added up, nothing dropped, no bonus, the standard tie-breaker, 2 best heats',
-        fld('countBy').default === 'total' &&
-          fld('dropWorst').default === 'no' &&
-          fld('fastestBonus').default === 0 &&
-          fld('tieBreak').default === 'default' &&
-          fld('bestHeats').default === 2
-      );
-      say(
-        '...and offer what the Help names',
-        fld('countBy')
-          .options.map((o) => o[0])
-          .join() === 'total,average,best' &&
-          fld('dropWorst')
-            .options.map((o) => o[0])
-            .join() === 'no,yes' &&
-          fld('tieBreak')
-            .options.map((o) => o[0])
-            .join() === 'default,bestlap,wins,time'
-      );
-      say(
-        '...every one explains itself',
-        ['countBy', 'bestHeats', 'dropWorst', 'fastestBonus', 'tieBreak'].every(k => fld(k).hint.length > 60)
-      );
-    }
-    {
-      const hs = (extra: Record<string, string>) => shown('heats', extra),
-        fld = (k: string) => run<DPickField>(`state.schema.racesetups.fields.find(f=>f.key==='${k}')`);
-      say(
-        '0.95.0: a heat race asks for a break between heats and what happens when it is over; no other kind of session does',
-        ['breakSeconds', 'breakAuto'].every(
-          k =>
-            hs({}).includes(k) &&
-            hs({ resultBy: 'points', heatPlan: 'rotation' }).includes(k) &&
-            !shown('race').includes(k) &&
-            !shown('practice').includes(k) &&
-            !shown('tokens').includes(k)
-        )
-      );
-      say(
-        '...no break and waiting for Start is the standard, as before',
-        fld('breakSeconds').default === 0 &&
-          fld('breakSeconds').min === 0 &&
-          fld('breakAuto').default === 'no' &&
-          fld('breakAuto')
-            .options.map((o) => o[0])
-            .join() === 'no,yes' &&
-          fld('breakSeconds').group === 'heats' &&
-          fld('breakAuto').group === 'heats'
-      );
-      say('...and both explain themselves', fld('breakSeconds').hint.length > 60 && fld('breakAuto').hint.length > 60);
-    }
-    {
-      const hs = (extra: Record<string, string>) => shown('heats', extra),
-        fld = (k: string) => run<DPickField>(`state.schema.racesetups.fields.find(f=>f.key==='${k}')`);
-      say(
-        '0.96.0: a heat race asks whether there are finals; no other kind of session does',
-        hs({}).includes('finals') &&
-          !shown('race').includes('finals') &&
-          !shown('practice').includes('finals') &&
-          !shown('tokens').includes('finals')
-      );
-      say(
-        '...what the finals decide and the length of a final only when there are finals',
-        !hs({}).includes('finalMode') &&
-          !hs({ finals: 'none' }).includes('finalMode') &&
-          hs({ finals: 'a' }).includes('finalMode') &&
-          hs({ finals: 'ab' }).includes('finalMode') &&
-          !hs({}).includes('finalLaps') &&
-          !hs({ finals: 'none', heatBy: 'laps' }).includes('finalLaps')
-      );
-      say(
-        '...the length in laps for a race by laps, in minutes for a race by time',
-        hs({ finals: 'a', heatBy: 'laps' }).includes('finalLaps') &&
-          !hs({ finals: 'a', heatBy: 'laps' }).includes('finalDuration') &&
-          hs({ finals: 'ab', heatBy: 'time' }).includes('finalDuration') &&
-          !hs({ finals: 'ab', heatBy: 'time' }).includes('finalLaps')
-      );
-      say(
-        '...the standard is no finals, the finals decide the places, and a final is as long as a heat (0)',
-        fld('finals').default === 'none' &&
-          fld('finalMode').default === 'places' &&
-          fld('finalLaps').default === 0 &&
-          fld('finalDuration').default === 0 &&
-          fld('finalLaps').min === 0 &&
-          fld('finalDuration').min === 0
-      );
-      say(
-        '...and offer what the Help names',
-        fld('finals')
-          .options.map((o) => o[0])
-          .join() === 'none,a,ab' &&
-          fld('finalMode')
-            .options.map((o) => o[0])
-            .join() === 'places,added' &&
-          ['finals', 'finalMode', 'finalLaps', 'finalDuration'].every(k => fld(k).group === 'scoring' && fld(k).hint.length > 40)
-      );
-    } // (2.4.0: in Points and finals)
   }
   {
     // starting a race from the Home tab needs drivers and cars (the Time Token Session, which did not, is gone)
@@ -9227,12 +8028,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     };
     store.tracks = [{ id: 't1', name: 'Living room', lanes: 2 }];
     run("state.settings.assignments = {}; state.tab = 'home'");
-    store.racesetups = [{ id: 'k2', name: 'Friday', sessionType: 'race', track: 't1', laps: 5 }];
+    store.racesetups = [{ id: 'k2', name: 'Friday', sessionType: 'match', track: 't1' }];
     run("state.settings.lastSetupId = 'k2'");
     await run('render()');
     say(
-      'a normal race still needs a driver and a car on every lane',
-      E('view').innerHTML.includes('needs a driver and a car') && E('view').innerHTML.includes('>Start race<')
+      'a match race still needs a racer and a car for both racers',
+      E('view').innerHTML.includes('Racer 1 needs a driver and a car') && E('view').innerHTML.includes('>Start race<')
     );
     Object.assign(store, { racesetups: keep.racesetups, tracks: keep.tracks });
     run(`state.settings.lastSetupId = ${JSON.stringify(keep.last || '')}; state.settings.assignments = ${JSON.stringify(keep.asg || {})}`);
@@ -9991,7 +8792,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           `(p => Object.keys(p).forEach(k => { if (p[k] === null) delete state.settings[k]; else state.settings[k] = p[k]; }))(${JSON.stringify(patch)})`
         );
         run(
-          "state.race = null; state.tab = 'home'; if (typeof live !== 'undefined' && live) { try { live.leave && live.leave(); } catch (x) {} }"
+          "state.race = null; state.tab = 'home'; if (typeof live !== 'undefined' && live) { try { live.leave && live.leave(); } catch (x) {} live.alive = false; }"
         );
         await home();
         await E('view').onclick({ target: { closest: () => ({ id: 'start', dataset: {} }) } });
@@ -11000,11 +9801,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const keepSetups = store.racesetups,
       keepTracks = store.tracks;
     store.racesetups = [
-      { id: 'r1', name: 'Friday', sessionType: 'race', track: 't1', laps: 10 },
-      { id: 'r2', name: 'Sprint', sessionType: 'race', track: 't1', laps: 5 },
-      { id: 'r3', name: 'Warm up', sessionType: 'practice', track: 't1' },
+      { id: 'r1', name: 'Friday', sessionType: 'ladder', track: 't1', qualifySessions: 2 },
+      { id: 'r2', name: 'Sprint', sessionType: 'ladder', track: 't1', qualifySessions: 1 },
+      { id: 'r3', name: 'Warm up', sessionType: 'testTune', track: 't1' },
       { id: 'r4', name: 'Old style', sessionType: 'enduro', track: 't1', laps: 3 },
-      { id: 'r5', name: 'Night heats', sessionType: 'heats', track: 't1', heatBy: 'laps', laps: 8, heats: 3, resultBy: 'points' }
+      { id: 'r5', name: 'Grudge', sessionType: 'match', track: 't1', bestOf: 5 }
     ];
     run("setupFilter = 'all'");
     run("state.settings.setupView = 'grid'");
@@ -11018,13 +9819,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await wait20();
     };
     say(
-      'Race Setups has one card per setup, practice before races, stable order within a kind, and a kind heading',
+      'Race Setups has one card per setup, Test & Tune before eliminations, stable order within a kind, and a kind heading',
       !sm().includes('dbfolder') &&
         cardsOf() === 5 &&
         sm().indexOf('Warm up') < sm().indexOf('Friday') &&
         sm().indexOf('Friday') < sm().indexOf('Sprint') &&
-        sm().indexOf('Sprint') < sm().indexOf('Night heats') &&
-        sm().includes('<div class="rseye">Free practice</div>')
+        sm().indexOf('Sprint') < sm().indexOf('Grudge') &&
+        sm().includes('<div class="rseye">Test &amp; Tune</div>')
     );
     say(
       '...a setup of a session type that is not in the list is still there (under All), so that none is lost',
@@ -11035,50 +9836,39 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       !sm().includes('data-folderall') && !sm().includes('Open all') && !sm().includes('Close all')
     );
     say(
-      '...every card has the picture of its kind on its tile: the car for a practice, the flag for a race (and for a kind the page does not know), the layers for heats',
+      '...every card has the picture of its kind on its tile: the car for Test & Tune, the layers for a ladder, the flag for a kind the page does not know',
       (() => {
         const part = (n: string) =>
             sm()
               .split('<article class="rscard">')
-              .find((x) => x.includes(n)) || '',
+              .find(x => x.includes(n)) || '',
           has = (n: string, icon: string) => part(n).includes(run(`Icons.PATHS['${icon}']`));
-        return (
-          has('Warm up', 'car') &&
-          has('Friday', 'racesetups') &&
-          has('Old style', 'racesetups') &&
-          has('Night heats', 'layers') &&
-          !has('Night heats', 'racesetups') &&
-          !has('Warm up', 'racesetups')
-        );
+        return has('Warm up', 'car') && has('Friday', 'layers') && has('Old style', 'racesetups') && has('Grudge', 'users') && !has('Warm up', 'layers');
       })()
     );
-    await pick('race');
+    await pick('events');
     say(
-      'the kind Race shows the two races only',
-      cardsOf() === 2 &&
-        sm().includes('Friday') &&
-        sm().includes('Sprint') &&
-        !sm().includes('Warm up') &&
-        !sm().includes('Old style') &&
-        !sm().includes('Night heats')
+      'Club events shows the two ladders only',
+      cardsOf() === 2 && sm().includes('Friday') && sm().includes('Sprint') && !sm().includes('Warm up') && !sm().includes('Grudge')
     );
-    await pick('heats');
+    await pick('h2h');
     say(
-      '...Heats shows the heat race, with its two lines in words and a pill for the heats',
+      '...Head to head shows the match race, with its two lines in words and a pill for best of',
       cardsOf() === 1 &&
-        sm().includes('Night heats') &&
-        sm().includes('<span class="rspill red">Heats</span>') &&
-        sm().includes('<span class="rspill">3 heats of 8 laps</span>') &&
-        sm().includes('Each heat is over after 8 laps. 3 heats in all.') &&
-        sm().includes('The driver with the most points over the heats wins.')
+        sm().includes('Grudge') &&
+        sm().includes('<span class="rspill">Best of 5</span>') &&
+        sm().includes('Two racers, best of 5, swapping lanes after every pass.') &&
+        sm().includes('The first to 3 wins.')
     );
-    await pick('qualifying');
+    store.racesetups = store.racesetups.filter(x => x.sessionType !== 'match');
+    await run('render()');
+    await pick('h2h');
     say(
-      '...a kind without setups says so, and Start from a kind is still there',
-      cardsOf() === 0 && sm().includes('Nothing under Qualifying yet. Start one below.') && sm().includes('Start from a kind')
+      '...a filter without setups says so, and Start from a kind is still there',
+      cardsOf() === 0 && sm().includes('Nothing under Head to head &amp; proxy yet. Start one below.') && sm().includes('Start from a kind')
     );
     await pick('all');
-    say('...All shows every setup again', cardsOf() === 5);
+    say('...All shows every setup again', cardsOf() === 4);
     say(
       'the list shows the same filter, as a table without folders (and with the session type as a column)',
       (await E('setupmgr').onclick({ target: { closest: () => ({ id: 'vlist', dataset: {} }) } }), await wait20(), true) &&
@@ -11088,10 +9878,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         sm().includes('Old style')
     );
     await pick('practice');
-    say(
-      '...and Practice in the list shows the practice only',
-      sm().includes('Warm up') && !sm().includes('Friday') && sm().includes('<table')
-    );
+    say('...and Practice in the list shows Test & Tune only', sm().includes('Warm up') && !sm().includes('Friday') && sm().includes('<table'));
     await pick('all');
     store.racesetups = [];
     run("state.tab='setup'");
@@ -11243,8 +10030,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   run("state.refs.fuelrules=[{id:'fr1',name:'Std'}]; openForm('racesetups', null)");
   say(
-    'the setup form has the pit hold time (it serves a penalty) and no fuel settings or Fuel rules choice',
-    E('dlg').innerHTML.includes('id="f-pitHold"') && !E('dlg').innerHTML.includes('id="f-fuelRules"') && !E('dlg').innerHTML.includes('id="f-fuelTank"')
+    'the setup form has no fuel settings or Fuel rules choice (and no pit hold: SlotForge Stage)',
+    !E('dlg').innerHTML.includes('id="f-pitHold"') && !E('dlg').innerHTML.includes('id="f-fuelRules"') && !E('dlg').innerHTML.includes('id="f-fuelTank"')
   );
   run("state.setupSub='setups'");
   run("document.getElementById('dlg').close && 0");
@@ -11394,242 +10181,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('setupbox').innerHTML.includes('<span class="ltag">Built in</span>')
   );
   // ---- batch G: track length calculator and car picture gallery ----
-  run("state.tab='database'; state.sub='tracks'");
-  await run('render()');
-  run("openForm('tracks', null)");
-  const tf = E('dlg').innerHTML;
-  say(
-    'track form: length in metres with a calculator button',
-    tf.includes('id="f-length"') && tf.includes('metres') && tf.includes('data-calcopen="1"') && tf.includes('data-calcuse="1"')
-  );
+  // (SlotForge Stage: a strip has no track length, so the length calculator and the track form in feet are gone)
   const click = (dataset: Record<string, string>) => E('dlg').onclick({ target: { closest: () => ({ dataset }) } });
-  click({ calcopen: '1' });
-  E('dlg').oninput({ target: { classList: {}, dataset: { i: '0' }, className: 'calc-count', value: '65' } });
-  say('calculator: 65 pieces x 200 mm = 13 m', E('calc-total').textContent === '13 m');
-  click({ calcadd: '1' });
-  E('dlg').oninput({ target: { classList: {}, dataset: { i: '1' }, className: 'calc-count', value: '10' } });
-  E('dlg').oninput({ target: { classList: {}, dataset: { i: '1' }, className: 'calc-mm', value: '350' } });
-  say('calculator: a second kind of piece adds to the total', E('calc-total').textContent === '16.5 m');
-  click({ calcdel: '1' });
-  say('calculator: removing a row takes it off the total', E('calc-total').textContent === '13 m');
-  click({ calcuse: '1' });
-  say('"Use this length" fills the length box', E('f-length').value === 13);
-  document.getElementById('f-name').value = 'Big track';
-  document.getElementById('f-lanes').value = '4';
-  let n0 = calls.length;
-  await E('frm').onsubmit({ preventDefault() {} });
-  let addT = calls.slice(n0).find(c => c[0] === 'add' && c[1] === 'tracks');
-  say(
-    'the track is saved with its length in metres and the pieces behind it',
-    addT && addT[2].length === 13 && JSON.stringify(addT[2].lengthPieces) === '[{"count":65,"mm":200}]'
-  );
-  run("openForm('tracks', null)");
-  click({ calcopen: '1' });
-  document.getElementById('f-name').value = 'Manual';
-  document.getElementById('f-length').value = '9.5';
-  E('dlg').oninput({ target: { classList: {}, dataset: { i: '0' }, className: 'calc-count', value: '65' } });
-  n0 = calls.length;
-  await E('frm').onsubmit({ preventDefault() {} });
-  addT = calls.slice(n0).find(c => c[0] === 'add' && c[1] === 'tracks');
-  say(
-    'a length typed by hand that differs from the calculator keeps no pieces',
-    addT && addT[2].length === 9.5 && addT[2].lengthPieces.length === 0
-  );
-  run(`openForm('tracks', ${JSON.stringify({ id: 'tx', name: 'Old', length: '12,5 m' })})`);
-  say('an older text length is read as metres', E('f-length') && E('dlg').innerHTML.includes('value="12.5"'));
-  run("document.getElementById('dlg').close()");
-
-  // ---- 1.27.0: the track form in feet and inches (what is kept stays in metres and millimetres) ----
-  {
-    const trk = {
-      id: 'ft1',
-      name: 'Basement',
-      lanes: 3,
-      length: 12.35,
-      laneModifier: 'measured',
-      laneLengths: '11.55, 12.08,12.5',
-      laneSpacing: 100,
-      lengthPieces: [{ count: 50, mm: 247 }]
-    }; // (numbers that do not come back when they go through feet and back: 11.55 m is 37.89 ft is 11.549 m, 100 mm is 3.94 in is 100.08 mm)
-    const sch = run<DSchemaField[]>('state.schema.tracks.fields'),
-      fld = (k: string) => sch.find((f) => f.key === k) as DLengthField;
-    store.tracks.push(JSON.parse(JSON.stringify(trk))); // (the form of an old track saves with update: the stand-in for the database needs the track)
-    const saved = (n: number) => {
-      const c = calls.slice(n).find(c => c[1] === 'tracks' && (c[0] === 'add' || c[0] === 'update'));
-      return c ? (c[0] === 'add' ? c[2] : c[3]) : null;
-    };
-    say(
-      '1.27.0: the schema marks the three fields that hold a length (the track length and the lane lengths in metres, the lane spacing in millimetres), each with its words for feet and inches',
-      fld('length').unit === 'm' &&
-        fld('laneLengths').unit === 'm' &&
-        fld('laneSpacing').unit === 'mm' &&
-        fld('length').labelFt === 'Track length (feet)' &&
-        fld('laneLengths').labelFt === 'Length of every lane (feet), lane 1 first' &&
-        /inches, centre to centre/.test(fld('laneSpacing').labelFt) &&
-        /50\.5, 51\.8, 53\.1/.test(fld('laneLengths').hintFt) &&
-        /4 inches/.test(fld('laneSpacing').hintFt) &&
-        sch.filter((f) => f.unit).length === 3
-    );
-    run("openForm('tracks', " + JSON.stringify(trk) + ')');
-    await new Promise(r => setTimeout(r, 20));
-    const fm = E('dlg').innerHTML;
-    say(
-      'in metres the form is as it was: metres in the labels, the saved numbers, nothing to convert back',
-      fm.includes('Track length (metres)') &&
-        fm.includes('value="12.35"') &&
-        fm.includes('value="11.55, 12.08,12.5"') &&
-        fm.includes('value="100"') &&
-        !fm.includes('data-du') &&
-        !fm.includes('data-shown') &&
-        fm.includes('> <span>metres</span>') &&
-        fm.includes('Length of one piece in millimetres') &&
-        fm.includes('<strong id="calc-total">12.35 m</strong>')
-    );
-    run("document.getElementById('dlg').close()");
-    run("state.settings.distanceUnit='ft'");
-    run("openForm('tracks', " + JSON.stringify(trk) + ')');
-    await new Promise(r => setTimeout(r, 20));
-    const ff = E('dlg').innerHTML;
-    say(
-      'with feet and miles the form asks for feet: the labels say feet and inches, and the numbers shown are the saved metres in feet (12.35 m is 40.52 ft, 100 mm is 3.94 in)',
-      ff.includes('Track length (feet)') &&
-        !ff.includes('Track length (metres)') &&
-        ff.includes('Length of every lane (feet), lane 1 first') &&
-        ff.includes('Distance between the lanes (inches, centre to centre)') &&
-        !ff.includes('millimetres, centre') &&
-        ff.includes('<span>feet</span>') &&
-        !ff.includes('<span>metres</span>')
-    );
-    say(
-      '...the numbers: the length 40.52, the lanes 37.89, 39.63, 41.01 and the spacing 3.94, each with the text that is shown and the exact saved number behind it',
-      /id="f-length"[^>]*value="40.52" data-du="ft" data-shown="40.52" data-keep="12.35"/.test(ff) &&
-        /id="f-laneLengths"[^>]*value="37.89, 39.63, 41.01" data-du="ft" data-shown="37.89, 39.63, 41.01" data-keep="11.55, 12.08,12.5"/.test(
-          ff
-        ) &&
-        /id="f-laneSpacing"[^>]*value="3.94" data-du="ft" data-shown="3.94" data-keep="100"/.test(ff)
-    );
-    say(
-      '...the hints talk feet too, the calculator takes inches (247 mm is 9.72 in) and its total is in feet (12.35 m is 40.5 ft)',
-      ff.includes('50.5, 51.8, 53.1') &&
-        !ff.includes('for example 15.4, 15.8, 16.2') &&
-        ff.includes('4 inches gives about 2 feet shorter') &&
-        ff.includes('Length of one piece in inches') &&
-        /class="calc-mm"[^>]*value="9.72"/.test(ff) &&
-        /<\/strong>|> in <button/.test(ff) &&
-        ff.includes('<strong id="calc-total">40.5 ft</strong>')
-    );
-    const setf = () => {
-      const el = (k: string) => document.getElementById('f-' + k),
-        at = (k: string, shown: string, keep: string) => {
-          el(k).dataset = { du: 'ft', shown, keep };
-        };
-      el('name').value = 'Basement';
-      el('lanes').value = '3';
-      el('laneModifier').value = 'measured';
-      el('length').value = '40.52';
-      at('length', '40.52', '12.35');
-      el('laneLengths').value = '37.89, 39.63, 41.01';
-      at('laneLengths', '37.89, 39.63, 41.01', '11.55, 12.08,12.5');
-      el('laneSpacing').value = '3.94';
-      at('laneSpacing', '3.94', '100');
-    };
-    setf();
-    let n1 = calls.length;
-    await E('frm').onsubmit({ preventDefault() {} });
-    const g = saved(n1);
-    say(
-      'saving without touching a number gives back exactly what was saved (12.35, "11.55, 12.08,12.5" as it was written, 100, the pieces): the feet that are shown are rounded, the metres must not drift',
-      g &&
-        g.length === 12.35 &&
-        g.laneLengths === '11.55, 12.08,12.5' &&
-        g.laneSpacing === 100 &&
-        JSON.stringify(g.lengthPieces) === '[{"count":50,"mm":247}]'
-    );
-    run("openForm('tracks', " + JSON.stringify(trk) + ')');
-    await new Promise(r => setTimeout(r, 20));
-    setf();
-    document.getElementById('f-length').value = '50';
-    document.getElementById('f-laneLengths').value = '37.89, 40, 41.01';
-    document.getElementById('f-laneSpacing').value = '4';
-    n1 = calls.length;
-    await E('frm').onsubmit({ preventDefault() {} });
-    const g2 = saved(n1);
-    say(
-      'a number that is changed is typed in feet and kept in metres: 50 ft is 15.24 m, 4 in is 101.6 mm, and of the lanes only the one that was changed (40 ft is 12.192 m): the others stay exactly as saved',
-      g2 && g2.length === 15.24 && g2.laneLengths === '11.55, 12.192, 12.5' && g2.laneSpacing === 101.6
-    );
-    say('...the pieces do not add up to the new length any more, so none are kept', g2 && JSON.stringify(g2.lengthPieces) === '[]');
-    run("openForm('tracks', " + JSON.stringify({ ...trk, lengthPieces: [] }) + ')');
-    await new Promise(r => setTimeout(r, 20));
-    setf();
-    click({ calcopen: '1' });
-    E('dlg').oninput({ target: { classList: {}, dataset: { i: '0' }, className: 'calc-count', value: '60' } });
-    E('dlg').oninput({ target: { classList: {}, dataset: { i: '0' }, className: 'calc-mm', value: '8' } });
-    say(
-      'the calculator in inches: 60 pieces of 8 in (203.2 mm) are 12.192 m, and the total says 40 ft',
-      E('calc-total').textContent === '40 ft'
-    );
-    click({ calcadd: '1' });
-    say(
-      '...a new row starts with the length of the one above it (8 in), and the total does not change',
-      E('calc-total').textContent === '40 ft' && (E('calc-rows').innerHTML.match(/class="calc-mm"[^>]*value="8"/g) || []).length === 2
-    );
-    click({ calcdel: '1' });
-    click({ calcuse: '1' });
-    say(
-      '"Use this length" fills the length box in feet (40) and remembers the exact metres',
-      E('f-length').value === 40 &&
-        E('f-length').dataset.shown === '40' &&
-        E('f-length').dataset.keep === '12.192' &&
-        E('f-length').dataset.du === 'ft'
-    );
-    n1 = calls.length;
-    await E('frm').onsubmit({ preventDefault() {} });
-    const g3 = saved(n1);
-    say(
-      '...and the track is saved with 12.192 m and the pieces behind it (60 x 203.2 mm), as they add up exactly',
-      g3 && g3.length === 12.192 && JSON.stringify(g3.lengthPieces) === '[{"count":60,"mm":203.2}]'
-    );
-    say(
-      'a length that is not a number in the list of lanes is still refused when it is typed in feet',
-      await (async () => {
-        run("openForm('tracks', " + JSON.stringify(trk) + ')');
-        await new Promise(r => setTimeout(r, 20));
-        setf();
-        document.getElementById('f-laneLengths').value = '37.73, x, 41.01';
-        const n2 = calls.length;
-        await E('frm').onsubmit({ preventDefault() {} });
-        return !calls.slice(n2).some(c => c[1] === 'tracks') && /numbers separated by commas/.test(E('err').textContent);
-      })()
-    );
-    run("document.getElementById('dlg').close()");
-    const C = (f: Record<string, string>, v: unknown) => run('cell(' + JSON.stringify(f) + ', ' + JSON.stringify(v) + ')');
-    say(
-      'in lists and cards a length is written in feet: the track length 39.4 ft, the lanes 37.73, 39.37, the spacing 3.94; an old text length stays as it was typed',
-      C({ type: 'tracklength' }, 12) === '39.4 ft' &&
-        C({ type: 'numberlist', unit: 'm' }, '11.5, 12') === '37.73, 39.37' &&
-        C({ type: 'number', unit: 'mm' }, 100) === '3.94' &&
-        C({ type: 'tracklength' }, '12,5 m') === '12,5 m' &&
-        C({ type: 'number' }, 100) === '100' &&
-        C({ type: 'tracklength' }, '') === ''
-    );
-    say(
-      '...and the column headers and card rows use the words for feet (the label of the field in feet)',
-      run("fl({ label: 'Track length (metres)', labelFt: 'Track length (feet)' })") === 'Track length (feet)' &&
-        run("fl({ label: 'Name' })") === 'Name'
-    );
-    run('delete state.settings.distanceUnit');
-    store.tracks = store.tracks.filter((t) => t.id !== 'ft1');
-    say(
-      'back in metres everything is as it was (12 m, the metres in the labels)',
-      C({ type: 'tracklength' }, 12) === '12 m' &&
-        C({ type: 'numberlist', unit: 'm' }, '11.5, 12') === '11.5, 12' &&
-        C({ type: 'number', unit: 'mm' }, 100) === '100' &&
-        run("fl({ label: 'Track length (metres)', labelFt: 'Track length (feet)' })") === 'Track length (metres)' &&
-        run("fh({ hint: 'a', hintFt: 'b' })") === 'a'
-    );
-  }
-
   const carItem = {
     id: 'cx',
     brand: 'NSR',
@@ -11658,7 +10211,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   click({ galdel: '2' });
   click({ galmain: '0' });
   document.getElementById('f-brand').value = 'NSR';
-  n0 = calls.length;
+  const n0 = calls.length;
   await E('frm').onsubmit({ preventDefault() {} });
   const upC = calls.slice(n0).find(c => c[0] === 'update' && c[1] === 'slotcars' && c[2] === 'cx');
   say(
@@ -11690,10 +10243,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.settings.dbView='list'");
   await run('render()');
   say('list shows the number of extra pictures', E('subview').innerHTML.includes('2 more'));
-  Object.assign(store, { tracks: [{ id: 't9', name: 'Big', lanes: 4, length: 13 }] });
-  run("state.sub='tracks'");
-  await run('render()');
-  say('track list shows the length in metres', E('subview').innerHTML.includes('13 m'));
+  Object.assign(store, { tracks: [{ id: 't9', name: 'Big', lanes: 2 }] }); // (the tests below run with this strip in the database)
   await openEditor();
   run("editorAdd('speed')");
   say(

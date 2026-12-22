@@ -31,19 +31,23 @@ const FindIndexLib = (function (root: any) {
     return Number.isNaN(d.getTime()) ? '' : FMT.month.format(d);
   };
   const SESSION_KIND = {
-    practice: 'Free practice',
+    testTune: 'Test & Tune',
     qualifying: 'Qualifying',
-    race: 'Race',
-    timed: 'Timed race',
-    heats: 'Heat-based race'
+    ladder: 'Eliminations ladder',
+    bracket: 'Bracket',
+    index: 'Index',
+    koth: 'King of the Hill',
+    match: 'Match race',
+    proxy: 'Proxy',
+    program: 'Club event program'
   };
 
   // the filter chips, in their order; the kinds that are not a chip of their own count under All only
   const KINDS = [
     ['all', 'All'],
-    ['driver', 'Drivers'],
+    ['driver', 'Racers'],
     ['car', 'Cars'],
-    ['track', 'Tracks'],
+    ['track', 'Strips'],
     ['team', 'Teams'],
     ['race', 'Races'],
     ['setup', 'Race setups'],
@@ -57,9 +61,9 @@ const FindIndexLib = (function (root: any) {
   // the groups of the list, in their order (under All)
   const GROUPS = [
     ['do', 'Do'],
-    ['driver', 'Drivers'],
+    ['driver', 'Racers'],
     ['car', 'Cars'],
-    ['track', 'Tracks'],
+    ['track', 'Strips'],
     ['team', 'Teams'],
     ['race', 'Races'],
     ['setup', 'Race setups'],
@@ -120,7 +124,6 @@ const FindIndexLib = (function (root: any) {
     // any: the lists of records by kind (and the systems, Help, pages and actions), read loosely
     const items: SF.FindItem[] = [];
     const titleOf = (e: string, x: { name?: string }) => (ctx.titleOf ? ctx.titleOf(e, x) : x.name) || '';
-    const unit = ctx.unit || 'm';
     const list = (k: string) => (Array.isArray(D[k]) ? D[k].filter(x => x && x.id) : []);
     const sessions = list('sessions')
       .slice()
@@ -172,7 +175,7 @@ const FindIndexLib = (function (root: any) {
         sub: [team ? 'Team ' + team.name : '', s.races ? plural(s.races, 'race') : 'no races yet', s.best ? 'best ' + lap(s.best.best) : '']
           .filter(Boolean)
           .join(' · '),
-        w: 'Driver',
+        w: 'Racer',
         words: [d.nickname, d.callsign, team && team.name],
         rec: d,
         facts: [
@@ -181,7 +184,7 @@ const FindIndexLib = (function (root: any) {
           ['Best lap', s.best ? lap(s.best.best) : '–', 'p'],
           ['Team', team ? team.name : '–']
         ],
-        kicker: ['Driver', s.last ? 'last raced ' + dayText(s.last) : ''].filter(Boolean).join(' · ')
+        kicker: ['Racer', s.last ? 'last raced ' + dayText(s.last) : ''].filter(Boolean).join(' · ')
       });
     });
     list('slotcars').forEach(c => {
@@ -213,34 +216,22 @@ const FindIndexLib = (function (root: any) {
     });
     list('tracks').forEach(t => {
       const s = per.track.get(t.id) || { races: 0 };
-      // the lane lengths (metres; ctx.lengths: as the track sheet works them out), shown in the unit of the app
-      const lens = (ctx.lengths ? ctx.lengths(t) : String(t.laneLengths || '').split(/[,;]/))
-        .map((x: any) => parseFloat(x)) // any: a lane length: a number (ctx.lengths) or text (the track's field), read by parseFloat
-        .filter((x: number) => x > 0)
-        .concat(!ctx.lengths && !String(t.laneLengths || '').trim() && Number(t.length) > 0 ? [Number(t.length)] : []);
-      const u = (x: number) => String(Math.round((unit === 'ft' ? x * 3.28084 : x) * 10) / 10);
-      const len = lens.length
-        ? u(Math.min(...lens)) === u(Math.max(...lens))
-          ? `${u(Math.min(...lens))} ${unit}`
-          : `${u(Math.min(...lens))}–${u(Math.max(...lens))} ${unit}`
-        : '';
+      const dist =
+        ({ '660': '1/8 mile', '1000': '1000 ft', '1320': '1/4 mile' } as Record<string, string>)[String(t.timedFt || '660')] || '';
       add({
         kind: 'track',
         id: t.id,
         e: 'tracks',
         t: t.name,
-        sub: [plural(Number(t.lanes) || 0, 'lane'), len, s.best ? `best ${lap(s.best.best)} ${s.best.driverName || ''}`.trim() : '']
-          .filter(Boolean)
-          .join(' · '),
-        w: 'Track',
+        sub: [plural(Number(t.lanes) === 1 ? 1 : 2, 'lane'), dist, t.scale || ''].filter(Boolean).join(' · '),
+        w: 'Strip',
         rec: t,
         facts: [
-          ['Lanes', Number(t.lanes) || '–'],
-          ['Length', len || '–'],
-          ['Best lap', s.best ? lap(s.best.best) : '–', 'p'],
-          ['By', s.best ? s.best.driverName || '–' : '–']
+          ['Lanes', Number(t.lanes) === 1 ? 1 : 2],
+          ['Distance', dist || '–'],
+          ['Scale', t.scale || '–']
         ],
-        kicker: ['Track', s.races ? 'raced on ' + plural(s.races, 'time') : 'not raced on yet'].join(' · ')
+        kicker: ['Strip', s.races ? 'raced on ' + plural(s.races, 'time') : 'not raced on yet'].join(' · ')
       });
     });
     list('teams').forEach(t => {
@@ -273,18 +264,12 @@ const FindIndexLib = (function (root: any) {
         id: su.id,
         e: 'racesetups',
         t: su.name,
-        sub: [
-          (SESSION_KIND as Record<string, string>)[su.ofType || su.sessionType] || '',
-          su.laps ? plural(Number(su.laps), 'lap') : '',
-          track
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        sub: [(SESSION_KIND as Record<string, string>)[su.ofType || su.sessionType] || '', track].filter(Boolean).join(' · '),
         w: 'Race setup',
         rec: su,
         facts: [
           ['Kind', (SESSION_KIND as Record<string, string>)[su.ofType || su.sessionType] || '–'],
-          ['Track', track || '–']
+          ['Strip', track || '–']
         ],
         kicker: 'Race setup'
       });

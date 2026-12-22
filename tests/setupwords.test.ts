@@ -1,167 +1,114 @@
-// A race setup in words (1.69.0, renderer/setupwords.js): the pills, the sentence "In plain words" and the two lines of a card (Ends, Wins).
-// The sentences have to say what the engine does, so the win rules are also run through the race engine here: a sentence that says "the first car to finish wins" is only
-// right when the engine ranks the first car to finish first, even if another car has the faster best lap.
-/** A part of the sentence "In plain words" (SetupWords.describe().say): its text, and whether it is bold. */
-interface SwTestSayPart { t: string; b: boolean }
-/** A pill of a setup (SetupWords.describe().pills and cardPills). */
-interface SwTestPill { text: string; tone: string }
-const W = require('../renderer/setupwords.js'), E = require('../renderer/engine.js'), Ds = require('../renderer/distance.js');
-let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+// A race setup in words (renderer/setupwords.js; SlotForge Stage: the drag session kinds): the kind, the pills, the sentence "In plain words", the two
+// lines of a card (Runs, Wins), the kind picker and the notes and dots of the form's rail.
+let fails = 0;
+const ok = (name: string, cond: boolean) => {
+  console.log((cond ? 'ok   ' : 'FAIL ') + name);
+  if (!cond) fails++;
+};
+const W = require('../renderer/setupwords.js');
+const strip = { name: 'Clubhouse Strip', lanes: 2, timedFt: '660' };
+const d = (s: Record<string, unknown>, ctx: Record<string, unknown> = { track: strip }) => W.describe(s, ctx);
 
-const living = { name: 'Living room', lanes: 4 };
-const d = (s: Record<string, unknown>, ctx?: Record<string, unknown>) => W.describe(s, ctx === undefined ? { track: living } : ctx);
-const say = (s: Record<string, unknown>, ctx?: Record<string, unknown>) => W.plain(d(s, ctx).say);
-
-// ---- the kinds ----
-ok('the kind of a setup is its small heading: a heat-based race is a race; the retired Endurance Race and Time Token Session read as a race (SlotForge Stage)', W.kindOf({ sessionType: 'practice' }) === 'Free practice' && W.kindOf({ sessionType: 'qualifying' }) === 'Qualifying'
-  && W.kindOf({ sessionType: 'race' }) === 'Race' && W.kindOf({ sessionType: 'heats' }) === 'Race' && W.kindOf({ sessionType: 'endurance' }) === 'Race' && W.kindOf({ sessionType: 'tokens' }) === 'Race');
-ok('...a setup with no kind, an odd kind, or nothing at all is a race (as the form starts)', W.kindOf({}) === 'Race' && W.kindOf({ sessionType: 'enduro' }) === 'Race' && W.kindOf(null) === 'Race' && W.kindOf(undefined) === 'Race');
-ok('the six session types of the form are the six kinds of the words, in the order of the form', W.KINDS.map((k: string[]) => k[0]).join() === 'practice,qualifying,shootout,race,heats,solo' && require('../schema.js').racesetups.fields.find((f: SF.SchemaPickFieldDef) => f.key === 'sessionType').options.map((o: string[]) => o[0]).join() === W.KINDS.map((k: string[]) => k[0]).join());
-
-// ---- one race: how it ends and who wins ----
-{ const r = d({ sessionType: 'race', raceBy: 'laps', laps: 10, endRule: 'all' });
-  ok('a race of laps: it ends after the laps, when every car has finished, and the first car to finish wins', r.ends === 'After 10 laps, when every car has finished.' && r.wins === 'The first car to finish the 10 laps wins.');
-  ok('...the sentence names the kind, the limit and the track, in that order, and the limit and the track are bold', W.plain(r.say) === 'A race of 10 laps on Living room. It ends when every car has finished. The first car to finish the 10 laps wins.'
-    && r.say.filter((p: SwTestSayPart) => p.b).map((p: SwTestSayPart) => p.t).join('|') === 'race|10 laps|Living room');
-  ok('...the pills: Race, One race, 10 laps, Living room, 4 lanes; and the card has the same without the kind (its heading) and with the track and its lanes in one pill', r.pills.map((p: SwTestPill) => p.text).join('|') === 'Race|One race|10 laps|Living room|4 lanes'
-    && r.cardPills.map((p: SwTestPill) => p.text).join('|') === 'One race|10 laps|Living room, 4 lanes' && r.pills[0].tone === 'red' && r.pills[1].tone === 'red' && r.pills[2].tone === '');
-  ok('...ready to race with a track', r.ready.ok === true && r.ready.text === 'Ready to race' && r.kind === 'Race' && r.format === 'One race' && r.limit === '10 laps' && r.place === 'Living room, 4 lanes'); }
-ok('the race ends when the leader has finished, when the setup says so', d({ sessionType: 'race', raceBy: 'laps', laps: 10, endRule: 'leader' }).ends === 'After 10 laps, when the leader has finished.' && /It ends when the leader has finished\./.test(say({ sessionType: 'race', raceBy: 'laps', laps: 10, endRule: 'leader' })));
-ok('one lap is "1 lap", and "the lap" in the sentence', d({ sessionType: 'race', raceBy: 'laps', laps: 1 }).limit === '1 lap' && /The first car to finish the lap wins\./.test(say({ sessionType: 'race', raceBy: 'laps', laps: 1 })));
-{ const r = d({ sessionType: 'race', raceBy: 'time', duration: 10 });
-  ok('a race of time: it ends after the minutes, every car finishes on its next crossing of the line, and the most laps wins, then the shortest total time', r.ends === 'After 10 minutes. Every car finishes on its next crossing of the line.' && r.wins === 'The car with the most laps wins; with equal laps, the shortest total time.' && r.limit === '10 minutes'); }
-ok('...compared by distance, the furthest car wins (laps times the length of its lane), then the shortest total time', d({ sessionType: 'race', raceBy: 'time', duration: 5, compareBy: 'distance' }).wins === 'The car that drove the furthest wins (laps times the length of its lane); with equal distance, the shortest total time.');
-ok('...and a leftover compare setting does nothing for a race of laps', d({ sessionType: 'race', raceBy: 'laps', laps: 5, compareBy: 'distance' }).wins === 'The first car to finish the 5 laps wins.');
-{ const r = d({ sessionType: 'race', raceBy: 'distance', distance: 100 }, { track: living, dist: (n: number) => n + ' m' });
-  ok('a race of distance: the limit is the distance as the person reads it, and the first car to drive it wins', r.limit === '100 m' && r.wins === 'The first car to drive the distance wins.' && /^After 100 m\. Every car drives the same distance\./.test(r.ends)); }
-ok('...in feet when the unit says so (the words use the distance the screen gives them)', d({ sessionType: 'race', raceBy: 'distance', distance: 30.48 }, { track: living, dist: (n: number) => Ds.text(n, 'ft') }).limit === '100 ft');
-ok('...the distance modes: the same distance (a shorter lane drives more laps), the same laps, or a distance per lane', /a car in a shorter lane drives more laps/.test(say({ sessionType: 'race', raceBy: 'distance', distance: 100 })) && /Every lane drives the same number of laps\./.test(say({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'laps' }))
-  && /Every lane drives the distance you set for it\./.test(say({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'manual' })));
-ok('...the longest a distance race may last is said when it is set, and not when it is not', /It lasts 20 minutes at most\./.test(say({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMax: 20 })) && !/at most/.test(say({ sessionType: 'race', raceBy: 'distance', distance: 100 })));
-
-// ---- the words follow the engine ----
-{ const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
-  // a race of 3 laps: Kim finishes first, although Alex has the fastest lap and Sam is in front on the road until the last lap
-  const lapsRace = E.createRace({ type: 'race', laps: 3, endRule: 'all', entries: people }); lapsRace.start(0);
-  [[0, 4000], [0, 9000], [0, 14500]].forEach(([i, t]) => lapsRace.cross(i, t)); // Alex: 4.0, 5.0, 5.5 (fastest lap 4.0 s), finishes at 14.5 s
-  [[1, 5000], [1, 10000], [1, 15500]].forEach(([i, t]) => lapsRace.cross(i, t)); // Sam finishes at 15.5 s
-  [[2, 4800], [2, 9400], [2, 14000]].forEach(([i, t]) => lapsRace.cross(i, t)); // Kim finishes first, at 14.0 s
-  ok('a race of laps: the engine ranks the first car to finish first, as the sentence says (Kim, then Alex, then Sam), whoever has the fastest lap', lapsRace.standings().map((r: SF.RaceStanding) => r.car.driverName).join() === 'Kim,Alex,Sam' && /^The first car to finish/.test(d({ sessionType: 'race', raceBy: 'laps', laps: 3 }).wins));
-  // a race of time: the most laps wins, then the shortest total time
-  const timed = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries: people }); timed.start(0);
-  for (let n = 1; n <= 4; n++) timed.cross(0, n * 5000); for (let n = 1; n <= 5; n++) timed.cross(1, n * 4000); for (let n = 1; n <= 5; n++) timed.cross(2, n * 4100);
-  ok('a race of time: the engine ranks the car with the most laps first, and with equal laps the shortest total time (Sam, Kim, Alex), as the sentence says', timed.standings().map((r: SF.RaceStanding) => r.car.driverName).join() === 'Sam,Kim,Alex' && /most laps wins; with equal laps, the shortest total time/.test(d({ sessionType: 'race', raceBy: 'time', duration: 1 }).wins));
-  // a race of distance: the first car to drive the distance wins
-  const lens = { lanes: 3, laneModifier: 'measured', laneLengths: '10, 10.25, 10.5', length: 10.25 };
-  const dist = E.createRace({ type: 'race', laps: 0, endRule: 'all', entries: people, distance: Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 52 }, lens, 3) }); dist.start(0);
-  for (let n = 1; n <= 6; n++) [5000, 5200, 5500].forEach((m, i) => { if (!dist.cars[i].done) dist.cross(i, Math.round(n * m)); });
-  ok('a race of distance: the engine ranks the car that drove the distance first (Kim, 5 laps of 10.5 m, at 27.5 s), as the sentence says', dist.standings()[0].car.driverName === 'Kim' && d({ sessionType: 'race', raceBy: 'distance', distance: 52 }).wins === 'The first car to drive the distance wins.'); }
-
-// ---- heats ----
-{ const h = { sessionType: 'heats', heatBy: 'laps', laps: 8, heats: 3, heatPlan: 'manual', resultBy: 'points' }, r = d(h);
-  ok('a heat race: each heat is over after its laps, the number of heats is said, and the most points win', r.ends === 'Each heat is over after 8 laps. 3 heats in all.' && r.wins === 'The driver with the most points over the heats wins.' && r.format === 'Heats' && r.limit === '8 laps');
-  ok('...the pills say 3 heats of 8 laps, and the sentence says how it is planned, how a heat scores, and how the heats are added up',
-    r.pills.map((p: SwTestPill) => p.text).join('|') === 'Race|Heats|3 heats of 8 laps|Living room|4 lanes' && /^A race in heats on Living room\. There are 3 heats and the drivers are spread over them\./.test(W.plain(r.say)) && /A heat scores points by position \(10, 8, 6, 5\)\./.test(W.plain(r.say)) && /All heats are added up\./.test(W.plain(r.say)));
-  ok('...with a time, laps, or a distance for the heats: "per heat" (no number of heats in the pill when the rotation or a plan decides)', d({ ...h, heatPlan: 'roundrobin' }).pills[2].text === '8 laps per heat' && d({ ...h, rotation: 'rot1' }, { track: living, rotation: 'Club night' }).pills[2].text === '8 laps per heat'
-    && d({ ...h, heatBy: 'time', duration: 4 }).pills[2].text === '3 heats of 4 minutes' && d({ ...h, heatBy: 'time', duration: 4 }).ends === 'Each heat is over after 4 minutes. 3 heats in all.'); }
-ok('...the overall winner follows the setup: points, laps, or the lowest total time (and for heats of a time the most laps, then the lowest total time)', /most points/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'points' }).wins) && /most laps over the heats/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'laps' }).wins)
-  && /lowest total time over the heats/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'time' }).wins) && /most laps over the heats wins; with equal laps, the lowest total time/.test(d({ sessionType: 'heats', heatBy: 'time', duration: 3 }).wins)
-  && /most points/.test(d({ sessionType: 'heats', heatBy: 'time', duration: 3, resultByTime: 'points' }).wins) && /furthest distance/.test(d({ sessionType: 'heats', heatBy: 'time', duration: 3, compareBy: 'distance' }).wins));
-ok('...the other setting of the result does not count: a setting for heats of a time is ignored for heats of laps, and the other way round', /most laps/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'laps', resultByTime: 'points' }).wins) && !/points/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'laps', resultByTime: 'points' }).wins)
-  && /most points/.test(d({ sessionType: 'heats', heatBy: 'time', duration: 3, resultBy: 'laps', resultByTime: 'points' }).wins));
-ok('...the plans: Same for every driver, Everyone meets everyone (and the extra heats for an equal number), and Every lane once', /Every driver races 3 heats\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, heatPlan: 'perdriver', heatsEach: 3 })) && /Every driver meets every other driver \(round robin\)\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, heatPlan: 'roundrobin' }))
-  && /Heats are added until everyone has raced as many as the busiest driver\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, heatPlan: 'roundrobin', heatEven: 'yes' })) && /Every driver races once in every lane\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, heatPlan: 'rotation' })));
-ok('...a rotation setup plans the heats, and the sentence names it (or says "you chose" when it is not found)', /The heats follow the rotation setup Club night\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, rotation: 'r1' }, { track: living, rotation: 'Club night' })) && /The heats follow the rotation setup you chose\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, rotation: 'r1' })));
-ok('...teams: the teams race and the drivers of a team take turns; the winner is a team', /The teams race, and the drivers of a team take turns\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, participants: 'teams' })) && d({ sessionType: 'heats', heatBy: 'laps', laps: 5, participants: 'teams', resultBy: 'points' }).wins === 'The team with the most points over the heats wins.');
-ok('...how the heats are added up: the average, the best heats, the worst heat dropped, a bonus for the fastest lap, a break, and the finals', /The average per heat counts\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, countBy: 'average' })) && /Only the best 2 heats of every driver count\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, countBy: 'best', bestHeats: 2 }))
-  && /worst heat/.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, dropWorst: 'yes' })) && /The fastest lap of a heat gets 1 extra point\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'points', fastestBonus: 1 })) && /There is a break of 90 seconds between heats\./.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, breakSeconds: 90 }))
-  && /start lights begin by themselves/.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, breakSeconds: 90, breakAuto: 'yes' })) && /then race a final/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, finals: 'a' }).wins) && /an A final, and the next ones a B final/.test(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, finals: 'ab' }).wins));
-ok('...points as typed: the first four of a longer list, and the standard list when none is typed', /\(10, 8, 6, 5\)/.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'points' })) && /\(25, 18, 15, 12\)/.test(say({ sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'points', points: '25, 18, 15, 12, 10, 8' })));
-
-// ---- the other kinds ----
-ok('free practice: it runs until you stop it, and the cars are ranked by their fastest lap; no format and no limit pill', d({ sessionType: 'practice' }).ends === 'Runs until you stop it.' && d({ sessionType: 'practice' }).wins === 'Ranked by the fastest lap.' && d({ sessionType: 'practice' }).pills.map((p: SwTestPill) => p.text).join('|') === 'Free practice|Living room|4 lanes'
-  && say({ sessionType: 'practice' }) === 'A free practice session on Living room. Everyone drives and the cars are ranked by their fastest lap. It runs until you stop it.');
-ok('qualifying: it ends after its minutes and ranks by the fastest lap', d({ sessionType: 'qualifying', duration: 5 }).ends === 'After 5 minutes.' && d({ sessionType: 'qualifying', duration: 5 }).wins === 'Ranked by the fastest lap.' && d({ sessionType: 'qualifying', duration: 5 }).pills.map((p: SwTestPill) => p.text).join('|') === 'Qualifying|5 minutes|Living room|4 lanes'
-  && say({ sessionType: 'qualifying', duration: 5 }) === 'A qualifying session of 5 minutes on Living room. The cars are ranked by their fastest lap.' && d({ sessionType: 'qualifying' }).ends === 'After a time you set.');
-
-// ---- no track, nothing typed, and text as it comes from the form ----
-{ const r = d({ sessionType: 'race', raceBy: 'laps', laps: 5 }, { track: null });
-  ok('no track: "Choose a track" instead of "Ready to race", no track and no lane pill, and the sentence has no place', r.ready.ok === false && r.ready.text === 'Choose a track' && r.pills.map((p: SwTestPill) => p.text).join('|') === 'Race|One race|5 laps' && !/ on /.test(W.plain(r.say)) && r.place === ''); }
-ok('...a track with no name or no lanes gives what it has (a track with no lanes is a track)', d({ sessionType: 'race', raceBy: 'laps', laps: 5 }, { track: { name: 'Garage' } }).pills.map((p: SwTestPill) => p.text).join('|') === 'Race|One race|5 laps|Garage' && d({ sessionType: 'race', raceBy: 'laps', laps: 5 }, { track: { name: '', lanes: 4 } }).ready.ok === false && d({ sessionType: 'race', raceBy: 'laps', laps: 5 }, { track: { name: 'Garage', lanes: 1 } }).place === 'Garage, 1 lane');
-ok('nothing typed yet: no limit pill, and the sentence still reads (no "of ")', d({ sessionType: 'race', raceBy: 'laps', laps: '' }).limit === '' && W.plain(d({ sessionType: 'race', raceBy: 'laps', laps: '' }).say).startsWith('A race on Living room.') && d({ sessionType: 'race', raceBy: 'time', duration: '' }).pills.map((p: SwTestPill) => p.text).join('|') === 'Race|One race|Living room|4 lanes'
-  && d({ sessionType: 'race', raceBy: 'laps', laps: 0 }).limit === '' && d({ sessionType: 'race', raceBy: 'laps', laps: -3 }).limit === '' && d({ sessionType: 'race', raceBy: 'laps', laps: 'abc' }).limit === '');
-ok('the form holds text: "10", "7,5" (a decimal comma), and spaces all work; the words never change what they are given', d({ sessionType: 'race', raceBy: 'laps', laps: '10' }).limit === '10 laps' && d({ sessionType: 'race', raceBy: 'time', duration: '7,5' }).limit === '7.5 minutes' && d({ sessionType: 'race', raceBy: 'laps', laps: ' 12 ' }).limit === '12 laps'
-  && (() => { const s = Object.freeze({ sessionType: 'race', raceBy: 'laps', laps: '10' }); try { d(s); return true; } catch (x) { return false; } })());
-ok('a setup with nothing in it, null, or undefined gives a race with words and no crash (the form starts like that)', ['', null, undefined, {}].every(s => { try { const r = W.describe(s === '' ? {} : s, {}); return r.kind === 'Race' && Array.isArray(r.say) && r.say.length > 0 && typeof r.ends === 'string' && typeof r.wins === 'string' && r.ready.ok === false; } catch (x) { return false; } })
-  && (() => { try { W.describe(); return true; } catch (x) { return false; } })());
-ok('the sentence parts are text only (a track name with a tag in it is data, for the screen to escape): the words do not add any markup of their own', W.describe({ sessionType: 'race', raceBy: 'laps', laps: 5 }, { track: { name: '<b>x</b>', lanes: 2 } }).say.every((p: SwTestSayPart) => typeof p.t === 'string' && typeof p.b === 'boolean') && !/</.test(W.plain(d({ sessionType: 'heats', heatBy: 'laps', laps: 5, participants: 'teams', finals: 'ab', breakSeconds: 30 }).say)));
-ok('plain() joins the parts into the sentence', W.plain([{ t: 'A ', b: false }, { t: 'race', b: true }, { t: '.', b: false }]) === 'A race.' && W.plain([]) === '');
-
-// ---- the real setups of the app ----
-{ const sch = require('../schema.js').racesetups, defaults = {};
-  sch.fields.forEach((f: SF.SchemaPickFieldDef) => { if (f.default !== undefined) (defaults as Record<string, unknown>)[f.key] = f.default; });
-  ok('every kind with the defaults of the form gives a sentence, two lines for a card and no empty pill (nothing says "undefined" or "NaN")', W.KINDS.every(([id]: string[]) => { const r = W.describe({ ...defaults, sessionType: id }, { track: living }); const all = [W.plain(r.say), r.ends, r.wins, ...r.pills.map((p: SwTestPill) => p.text), ...r.cardPills.map((p: SwTestPill) => p.text)].join('|'); return r.say.length > 0 && r.ends && r.wins && r.pills.every((p: SwTestPill) => p.text.trim()) && !/undefined|NaN|null|\[object/.test(all); }));
-  ok('...also for every way to limit a race and a heat', ['laps', 'time', 'distance'].every(by => ['race', 'heats'].every(t => { const r = W.describe({ ...defaults, sessionType: t, raceBy: by, heatBy: by, laps: 5, duration: 5, distance: 100 }, { track: living }); return !/undefined|NaN|null/.test(W.plain(r.say) + r.ends + r.wins) && r.limit; })));
-  ok('...and the setup words never say that the race ends by "lead car" (the setting now says the leader)', !/lead car/.test(JSON.stringify(W.describe({ ...defaults, sessionType: 'race', endRule: 'leader' }, { track: living })))); }
-
-// ---- the picker (1.70.0): Kind and Format are read from and written as the same settings as before ----
+ok(
+  'the nine kinds of the form are the nine kinds of the words, in the order of the form',
+  W.KINDS.map((k: string[]) => k[0]).join() ===
+    require('../schema.js')
+      .racesetups.fields.find((f: { key: string }) => f.key === 'sessionType')
+      .options.map((o: string[]) => o[0])
+      .join() && W.KINDS.length === 9
+);
+ok(
+  'a setup with no kind, an odd kind or nothing at all is Test & Tune',
+  [{}, { sessionType: 'race' }, null, undefined].every(s => W.kindOf(s) === 'Test & Tune')
+);
 {
-  const P = W.parts, K = W.pick;
-  ok('the answers are read from a setup: a practice and a qualifying have only a kind; a race is one race or heats', JSON.stringify(P({ sessionType: 'practice' })) === '{"kind":"practice","format":""}' && P({ sessionType: 'qualifying' }).kind === 'qualifying'
-    && JSON.stringify(P({ sessionType: 'race' })) === '{"kind":"race","format":"one"}' && JSON.stringify(P({ sessionType: 'heats' })) === '{"kind":"race","format":"heats"}');
-  ok('...a setup with no kind, an odd kind, a retired kind or nothing at all is one race, as the form starts', P({}).kind === 'race' && P(null).kind === 'race' && P({ sessionType: 'enduro' }).kind === 'race' && JSON.stringify(P({ sessionType: 'endurance' })) === '{"kind":"race","format":"one"}' && P({ sessionType: 'tokens' }).kind === 'race');
-  ok('every session type is read as one set of answers and written back as itself (nothing to migrate)', ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo'].every(t => {
-    const s = { sessionType: t }, p = P(s), back = K(s, p.kind === 'race' ? { format: p.format } : { kind: p.kind });
-    return back.sessionType === t; }));
-  ok('a race in heats is stored as heats, and one race as a race', K({ sessionType: 'race' }, { format: 'heats' }).sessionType === 'heats' && K({ sessionType: 'heats' }, { format: 'one' }).sessionType === 'race');
-  ok('"over after" goes along: laps, time or distance of a race goes to the heats and back, each in its own setting', K({ sessionType: 'race', raceBy: 'time' }, { format: 'heats' }).heatBy === 'time' && K({ sessionType: 'heats', heatBy: 'distance' }, { format: 'one' }).raceBy === 'distance');
-  ok('...and nothing else changes: a setting that is not part of the answer is not in what is written (the laps, the track, the points stay)', Object.keys(K({ sessionType: 'race', raceBy: 'laps', laps: 12, track: 't1' }, { format: 'heats' })).sort().join() === 'heatBy,sessionType'
-    && Object.keys(K({ sessionType: 'practice' }, { kind: 'race' })).join() === 'sessionType');
-  ok('another kind is only a kind (no other setting is written); the Race card is one race and the Heats card heats', K({ sessionType: 'heats' }, { kind: 'practice' }).sessionType === 'practice' && Object.keys(K({ sessionType: 'heats' }, { kind: 'solo' })).join() === 'sessionType'
-    && JSON.stringify(K({ sessionType: 'practice' }, { kind: 'race' }, { format: 'heats' })) === '{"sessionType":"race"}' && K({ sessionType: 'qualifying' }, { kind: 'heats' }).sessionType === 'heats');
-  ok('the same card pressed again changes nothing that matters: Heats on a heat setup stays heats; Race on a heat setup is one race', K({ sessionType: 'heats' }, { kind: 'heats' }).sessionType === 'heats' && K({ sessionType: 'heats' }, { kind: 'race' }).sessionType === 'race');
-  ok('the words of the picker are the ones of the design: six kinds; each has a picture', W.PICKER.kinds.map((k: string[]) => k[1]).join() === 'Free practice,Qualifying,Qualy Shootout,Race,Heats,Solo' && W.PICKER.swaps === undefined
-    && [...W.PICKER.kinds.map((k: string[]) => k[0]), ...W.PICKER.formats.map((k: string[]) => k[0])].every(k => W.PICKER.icons[k]) && W.PICKER.kinds.map((k: string[]) => k[0]).join() === 'practice,qualifying,shootout,race,heats,solo');
+  const r = d({ sessionType: 'ladder', qualifySessions: 3, fieldSize: '8' }, { track: strip, profile: 'Pro tree', classes: ['Pro Stock'] });
+  ok(
+    'an eliminations ladder: its limit, the strip, the profile in the pills',
+    r.pills.map((p: { text: string }) => p.text).join('|') === 'Eliminations ladder|Q×3 · Ladder 8|Clubhouse Strip, 1/8 mile|Pro tree' &&
+      r.pills[0].tone === 'red'
+  );
+  ok(
+    '...the card: Runs and Wins in words',
+    r.ends === '3 qualifying sessions, then a heads-up ladder of a field of 8.' &&
+      r.wins === 'The last racer standing: the winner of every pair goes on.'
+  );
+  ok(
+    '...the sentence names the kind, the strip, the profile and the classes (bold where it matters)',
+    W.plain(r.say).startsWith(
+      'An Eliminations ladder on Clubhouse Strip with the rule profile Pro tree for Pro Stock. 3 qualifying sessions'
+    ) &&
+      r.say
+        .filter((p: { b: boolean }) => p.b)
+        .map((p: { t: string }) => p.t)
+        .join('|') === 'Eliminations ladder|Clubhouse Strip|Pro tree'
+  );
+  ok(
+    '...ready with a strip',
+    r.ready.ok === true &&
+      r.ready.text === 'Ready to race' &&
+      r.cardPills.map((p: { text: string }) => p.text).join('|') === 'Q×3 · Ladder 8|Clubhouse Strip, 1/8 mile|Pro Stock'
+  );
 }
-
-// ---- the rail (1.71.0): a note and a dot for every section of the form ----
-{ const R = (s: Record<string, unknown>, ctx?: Record<string, unknown>) => W.rail(s, Object.assign({ track: living, defaults: {} }, ctx || {}));
-  const ids = 'session,heats,rounds,length,rules,service,screens,advanced,race,start'; // (2.7.1: rounds, the Qualy Shootout) // (2.4.0: the old keys, and race and start for the sections of the Setup Sheet)
-  const railIds = require('../schema.js').racesetups.rail.map((x: SF.SchemaRailDef) => x.id);
-  const race = { name: 'Sprint', sessionType: 'race', raceBy: 'laps', laps: 10 };
-  ok('the rail has a note, a line for the closed section and a dot for every section of the form (The race, Heats, Start and flags, ...), and nothing else', Object.keys(R(race)).join() === ids && railIds.every((k: string) => k in R(race))
-    && Object.values<SF.RailNoteTest>(R(race)).every(i => typeof i.rail === 'string' && typeof i.row === 'string' && ['ok', 'todo', 'plain'].includes(i.state)));
-  ok('...it also works for nothing at all (a form that is just opening): no error, and the same sections', Object.keys(W.rail()).join() === ids && Object.keys(W.rail(null, null)).join() === ids && Object.keys(W.rail({}, {})).join() === ids);
-  { const r = R(race);
-    ok('a race of 10 laps with a name and a track: Session and Ends and winner are green; the notes say what is there', r.session.state === 'ok' && r.session.rail === 'Race · one race' && r.session.row === 'Race, one race, on Living room'
-      && r.length.state === 'ok' && r.length.rail === '10 laps · first to finish wins' && r.length.row === '10 laps, first to finish wins');
-    ok('...the sections that are not used are plain (an open ring) and have no note of their own: Heats is empty for one race', r.heats.state === 'plain' && r.heats.rail === '' && r.heats.row === '' && r.rounds.state === 'plain' && r.rounds.rail === '');
-    ok('Rules, Screens and Advanced describe their current defaults; Start and flags says the Track Call, The race the kind and the length', r.start.rail === 'Track Call yellow, then red' && r.start.state === 'plain' && r.race.rail === 'Race · one race · 10 laps · first to finish wins' && r.rules.rail === 'No systems' && r.rules.state === 'plain' && r.screens.rail === 'Default layout · no audio' && r.advanced.state === 'plain' && r.advanced.rail === 'Timing hardware' && r.advanced.row === 'Timing hardware. Nothing changed.'); }
-  ok('Session is amber (something is missing) without a name and without a track, and green with both', R({ sessionType: 'race', raceBy: 'laps', laps: 10 }).session.state === 'todo' && R(race, { track: null }).session.state === 'todo' && R(race, { track: null }).session.row === 'Race, one race, no track chosen'
-    && R({ name: '   ', sessionType: 'race' }).session.state === 'todo' && R(race).session.state === 'ok');
-  ok('...a practice and a qualifying are named by their kind, and have a track too', R({ name: 'a', sessionType: 'practice' }).session.rail === 'Free practice' && R({ name: 'a', sessionType: 'qualifying' }).session.row === 'Qualifying, on Living room'
-    && R({ name: 'a', sessionType: 'practice' }).length.state === 'plain' && R({ name: 'a', sessionType: 'practice' }).length.rail === 'No limit');
-  ok('Ends and winner is amber when a race has no limit yet, and the note says which one to set', R({ name: 'a', sessionType: 'race', raceBy: 'laps' }).length.state === 'todo' && R({ name: 'a', sessionType: 'race', raceBy: 'laps' }).length.rail === 'Set the laps · first to finish wins'
-    && R({ name: 'a', sessionType: 'race', raceBy: 'time' }).length.rail === 'Set the time · most laps wins' && R({ name: 'a', sessionType: 'race', raceBy: 'time' }).length.row === 'No limit set yet, most laps wins' && R({ name: 'a', sessionType: 'qualifying' }).length.state === 'todo');
-  ok('...a race of time says who wins as the engine does: most laps, or the furthest car when compared by distance', R({ name: 'a', sessionType: 'race', raceBy: 'time', duration: 5 }).length.rail === '5 minutes · most laps wins' && R({ name: 'a', sessionType: 'race', raceBy: 'time', duration: 5, compareBy: 'distance' }).length.rail === '5 minutes · furthest wins');
-  { const h = R({ name: 'a', sessionType: 'heats', heatPlan: 'manual', heatBy: 'laps', laps: 5 }), h4 = R({ name: 'a', sessionType: 'heats', heatPlan: 'manual', heats: 4, heatBy: 'laps', laps: 5 });
-    // (2.4.0: the Heats section holds how the heats are added up too: its note ends with the result, and a heat without a limit is amber)
-    const L = { heatBy: 'laps', laps: 5 };
-    ok('Heats: amber while the number of heats is missing, then green with the plan, the seeding and the result in the note', h.heats.state === 'todo' && h.heats.rail === 'Number of heats · shuffled · Most laps' && h4.heats.state === 'ok' && h4.heats.rail === '4 heats · shuffled · Most laps' && h4.heats.row === '4 heats, shuffled; 5 laps per heat, most laps' && h4.session.rail === 'Race · heats' && h4.race.rail === 'Race · heats');
-    ok('...a plan per driver needs the heats of each driver, and every driver the same is fine; round robin and every lane once need nothing', R({ name: 'a', sessionType: 'heats', heatPlan: 'perdriver', ...L }).heats.state === 'todo' && R({ name: 'a', sessionType: 'heats', heatPlan: 'perdriver', heatsEach: 3, ...L }).heats.rail === '3 each · shuffled · Most laps'
-      && R({ name: 'a', sessionType: 'heats', heatPlan: 'roundrobin', ...L }).heats.state === 'ok' && R({ name: 'a', sessionType: 'heats', heatPlan: 'roundrobin', ...L }).heats.rail === 'Round robin · Most laps' && R({ name: 'a', sessionType: 'heats', heatPlan: 'rotation', ...L }).heats.rail === 'Every lane once · Most laps');
-    ok('...the heats of a race that follows a rotation say the rotation, and do not ask for a number', R({ name: 'a', sessionType: 'heats', rotation: 'r1', ...L }, { rotation: 'Lane swap' }).heats.rail === 'Rotation: Lane swap · Most laps' && R({ name: 'a', sessionType: 'heats', rotation: 'r1', ...L }, { rotation: 'Lane swap' }).heats.state === 'ok');
-    ok('...and Ends and winner of heats says the result, how the heats count and the limit of one heat', h4.length.rail === 'Most laps' && h4.length.row === '5 laps per heat, most laps' && h4.length.state === 'ok'
-      && R({ name: 'a', sessionType: 'heats', heats: 3, heatBy: 'laps', laps: 5, resultBy: 'points', countBy: 'best', bestHeats: 2, dropWorst: 'yes' }).length.rail === 'Most points · best 2 count · worst heat dropped'); }
-  ok('Race Settings reports the start-light timing alongside the race limit', R({ sessionType: 'race', laps: 10, lightsMin: 2, lightsMax: 5 }).length.rail === '10 laps · first to finish wins · lights 2–5 s' && R({ sessionType: 'race', laps: 10, lightsMin: 3, lightsMax: 3 }).length.row.endsWith('lights out after 3 seconds'));
-  ok('empty start timing fields do not produce a bogus duration in Race Settings', !R({ lightsMin: '', lightsMax: '  ', sessionType: 'race', laps: 10 }).length.rail.includes('lights'));
-  { const r = R({ penaltySystem: 'p1', damageSystem: 'd1', fuelRules: '', bop: 'on', pitHold: '3' }, { defaults: { pitHold: '1' } });
-    ok('Rules lists the penalty system (a retired system left in a setup counts for nothing); the pit hold that serves a penalty is its own note', r.rules.rail === 'Penalty' && r.rules.state === 'ok' && r.rules.row === 'Penalty system' && r.service.state === 'ok' && r.service.rail === 'Pit hold 3 s' && r.service.row === 'A car stands 3 seconds on the sensor to serve a penalty');
-    ok('...no penalty system is no system, a system that is hidden now counts for nothing, and the default pit hold is plain', R({ bop: 'on' }).rules.rail === 'No systems' && R({ penaltySystem: 'p1' }, { shown: (k: string) => k !== 'penaltySystem' }).rules.state === 'plain' && R({ pitHold: '1' }, { defaults: { pitHold: '1' } }).rules.state === 'plain' && R({ pitHold: '1' }, { defaults: { pitHold: '1' } }).service.state === 'plain'); }
-  ok('Screens and sound: the layouts and the audio set that are chosen, else the default layout and no audio', R({ layout: 'big', audioSet: 'a' }).screens.rail === 'Main screen · Audio' && R({ layout2: 'x' }).screens.rail === 'Second screen' && R({ layout: 'big', layout2: 'x', audioSet: 'a' }).screens.row === 'Main screen layout, second screen layout, audio set'
-    && R({ layout: 'big' }).screens.state === 'ok' && R({}).screens.state === 'plain' && R({ layout: 'big' }, { shown: (k: string) => k !== 'layout' }).screens.state === 'plain');
-  ok('Advanced ignores retired yellow-flag and pad values, but marks changed hardware options', R({ yellowTarget: 'x', padPoints: '1' }).advanced.rail === 'Timing hardware' && R({ yellowTarget: 'x', padPoints: '1' }).advanced.state === 'plain' && R({ startPower: 'on' }, { defaults: { startPower: 'off' } }).advanced.state === 'ok' && R({ boxPit: 'on' }, { defaults: { boxPit: 'off' } }).advanced.state === 'plain');
-  ok('the rail only reads the values: what it is given is not changed, and the same values give the same notes', (() => { const s = { name: 'a', sessionType: 'race', laps: 5, layout: 'big' }, before = JSON.stringify(s), c = { track: living, defaults: { lightsMin: '2' } }; const a = JSON.stringify(W.rail(s, c)); return JSON.stringify(s) === before && JSON.stringify(W.rail(s, c)) === a; })());
-  ok('the notes have no raw numbers from other places: no "undefined", "null" or "NaN" in any note, for any kind of setup', ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo', 'endurance', 'tokens'].every(k => Object.values<SF.RailNoteTest>(R({ sessionType: k })).every(i => !/undefined|null|NaN|\[object/.test(i.rail + i.row)))); }
-
-if (fails) { console.log(fails + ' FAILED'); process.exit(1); } else console.log('ALL SETUP WORDS TESTS PASSED');
+ok(
+  'no strip: "Choose a strip", no strip pill, the standard rules',
+  (r => !r.ready.ok && r.ready.text === 'Choose a strip' && r.pills.length === 3 && r.pills[2].text === 'Standard rules')(
+    d({ sessionType: 'testTune' }, {})
+  )
+);
+ok(
+  'a match race: best of (made odd) and the wins needed',
+  (r => r.limit === 'Best of 5' && r.wins === 'The first to 3 wins.')(d({ sessionType: 'match', bestOf: '4' }))
+);
+ok(
+  'a bracket with the car dial-ins and no qualifying',
+  d({ sessionType: 'bracket', qualifySessions: 0, dialsBy: 'car' }).ends ===
+    'A bracket ladder of everyone who entered; each car runs its default dial-in.'
+);
+ok('a proxy: passes per car', d({ sessionType: 'proxy', proxyRuns: 3 }).limit === '3 passes a car');
+ok(
+  'a club event program lists its steps, the eliminations last',
+  (r => r.limit === 'T&T · Q×2 · Bracket' && r.ends === 'Test & Tune, then 2 qualifying sessions, then a bracket ladder.')(
+    d({ sessionType: 'program', programSteps: ['bracket', 'testTune', 'qualifying'] })
+  )
+);
+ok(
+  'the words are given text and never change what they get',
+  (() => {
+    const s = { sessionType: 'qualifying', qualifySessions: '2' },
+      before = JSON.stringify(s);
+    return d(s).limit === '2 qualifying sessions' && JSON.stringify(s) === before;
+  })()
+);
+ok(
+  'the picker: nine kind cards, each with a picture; parts and pick store the kind only',
+  W.PICKER.kinds.length === 9 &&
+    W.PICKER.kinds.every((k: string[]) => W.PICKER.icons[k[0]]) &&
+    W.parts({ sessionType: 'koth' }).kind === 'koth' &&
+    JSON.stringify(W.pick({ sessionType: 'koth', track: 't' }, { kind: 'match' })) === '{"sessionType":"match"}' &&
+    W.pick({}, { kind: 'race' }).sessionType === 'testTune'
+);
+{
+  const r = W.rail(
+    { sessionType: 'ladder', name: 'Club', qualifySessions: 3 },
+    { track: strip, profile: 'Pro tree', defaults: { qualifySessions: 2 } }
+  );
+  ok(
+    'the rail: a note and a dot for The session, Event, Rules and classes, Screen and sound',
+    Object.keys(r).join() === 'race,event,rules,screens' &&
+      r.race.state === 'ok' &&
+      r.race.rail === 'Eliminations ladder' &&
+      r.event.state === 'ok' &&
+      r.rules.rail === 'Pro tree' &&
+      r.screens.state === 'plain'
+  );
+  ok(
+    '...a setup without a name or strip is amber in The session; nothing at all works too',
+    W.rail({ sessionType: 'match' }, {}).race.state === 'todo' && Object.keys(W.rail(null, null)).length === 4
+  );
+}
+if (fails) {
+  console.log(fails + ' FAILED');
+  process.exit(1);
+}
+console.log('setupwords: all passed');

@@ -394,18 +394,6 @@ const MainBar = (() => {
     const ctxOf = (D: { sessions?: SF.ChampSavedSession[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
       titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
       unit: typeof Speed !== 'undefined' && Speed.distUnitOf ? Speed.distUnitOf(state.settings) : 'm',
-      lengths:
-        typeof DbSheet !== 'undefined' && DbSheet.laneRows
-          ? (t: SF.Track) => {
-              try {
-                return DbSheet.laneRows(t)
-                  .rows.map(r => r.len)
-                  .filter(Boolean);
-              } catch {
-                return [];
-              }
-            }
-          : null,
       champ: (c: unknown) => {
         if (typeof Champ === 'undefined') return {};
         try {

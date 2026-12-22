@@ -1,0 +1,166 @@
+/* SlotForge Stage: the drag race window (docs/previews/race-control.html). The bar keeps Timing's Race Control shape (styles.css .rc-bar); the drag
+   bar adds a lamp pair per lane and puts the key caps on their own row. Lane colours mark lanes only: L #2f9fc5, R #76a747. */
+.dr-window{display:grid;gap:12px}
+html .rc-bar.dr-bar{position:sticky;top:61px;z-index:30}
+html .rc-bar.dr-bar .rc-in.dr-in{grid-template-columns:minmax(260px,1fr) auto auto;gap:12px 18px;padding:12px 16px}
+html .rc-bar.dr-bar .rc-flag.chq{background:repeating-conic-gradient(#f4f1e8 0 25%,#15181d 0 50%) 0 0/6px 6px}
+html .rc-bar.dr-bar .rc-clock{min-width:128px;padding:0 4px 0 18px;border-right:0}
+html .rc-bar.dr-bar .rc-clock b{font-size:34px}
+html .rc-bar.dr-bar .rc-ctl.dr-ctl{grid-column:1/-1;flex-wrap:wrap}
+html .rc-bar.dr-bar .rc-ctl .btn{height:44px;min-width:84px}
+html .rc-bar.dr-bar .rc-ctl .btn.rc-redf{background:transparent}
+html .rc-bar.dr-bar .rc-ctl .btn.rc-stop{min-width:64px}
+html .rc-bar.dr-bar .dr-pills{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;align-items:center}
+html .rc-bar.dr-bar .rc-pill.on i{background:#3ecf8e}
+html .rc-bar.dr-bar .rc-pill.warn{border-color:color-mix(in srgb,#e5484d 55%,var(--line));color:var(--accent-text,#ff8a8e)}
+html .rc-bar.dr-bar .rc-pill.warn i{background:#e5484d}
+html .rc-bar.dr-bar .rc-pill.sim{border-color:color-mix(in srgb,#f2b705 60%,var(--line));color:var(--ink)}
+html .rc-bar.dr-bar .rc-pill.sim i{background:#f2b705}
+html .rc-bar.dr-bar .rc-k{color:color-mix(in srgb,var(--rc) 80%,var(--ink))}
+html[data-theme="light"] .rc-bar.dr-bar .rc-k{color:color-mix(in srgb,var(--rc) 55%,#000)}
+html .rc-bar.dr-bar .rc-dot{margin-top:20px;align-self:flex-start;box-shadow:0 0 0 5px color-mix(in srgb,var(--rc) 25%,transparent)}
+html .rc-bar.dr-bar .rc-dot::after{display:none}
+html .rc-bar.dr-bar .rc-state{align-items:flex-start}
+html .rc-bar.dr-bar .rc-msg{margin-top:4px;font-size:12.5px;color:var(--ink)}
+.dr-window .rc-lanes{display:grid;gap:6px}
+.dr-window .rc-ln{display:grid;grid-template-columns:auto auto auto minmax(0,140px) 38px;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));box-shadow:inset 3px 0 0 var(--lc);font-size:12.5px}
+.dr-window .rc-ln .lt,.dr-window .lc-h .lt,.dr-window .np2 .lt{display:grid;place-items:center;border-radius:6px;background:var(--lc);color:#0d1216;font:italic 700 15px 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.dr-window .rc-ln .lt{width:22px;height:22px;margin-left:6px}
+.dr-window .rc-ln .lp{display:flex;align-items:center;gap:4px;font:600 9.5px 'Segoe UI',sans-serif;letter-spacing:.1em;color:var(--muted)}
+.dr-window :is(.rc-ln .lp,.lamps) i{width:11px;height:11px;border-radius:50%;background:color-mix(in srgb,#ffe28a 10%,#1b1f25);box-shadow:inset 0 1px 2px rgba(0,0,0,.6);display:inline-block}
+html[data-theme="light"] .dr-window :is(.rc-ln .lp,.lamps) i{background:#d9d6cf}
+.dr-window :is(.rc-ln .lp,.lamps) i.on{background:radial-gradient(circle at 38% 32%,#fffbe8,#ffe28a 50%,#c9a23a);box-shadow:0 0 6px #ffe28a}
+.dr-window .rc-ln .lp i.am{background:#ffb000;box-shadow:0 0 6px #ffb000}
+.dr-window .rc-ln .lp i.gr{background:#2bd94a;box-shadow:0 0 6px #2bd94a}
+.dr-window .rc-ln .lp i.rd{background:#ff2d2d;box-shadow:0 0 6px #ff2d2d}
+.dr-window .rc-ln b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-window .rc-ln .win{padding:1px 6px;border-radius:5px;background:#ffe28a;color:#3a2c00;font:800 9.5px 'Segoe UI',sans-serif;letter-spacing:.1em;text-align:center}
+.dr-window .rc-ln .rl{padding:1px 6px;border-radius:5px;background:#e5484d;color:#fff;font:800 9.5px 'Segoe UI',sans-serif;letter-spacing:.1em;text-align:center}
+@media (max-width:1100px){html .rc-bar.dr-bar .rc-in.dr-in{grid-template-columns:minmax(0,1fr) auto}.dr-window .rc-lanes{grid-column:1/-1;grid-template-columns:1fr 1fr;order:3}html .rc-bar.dr-bar .rc-ctl.dr-ctl{order:4}}
+/* the desk */
+.dr-body{position:relative}
+.dr-window .rdeck{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+.dr-window .dr-main{display:grid;gap:12px;min-width:0}
+.dr-window .dr-side{display:grid;gap:10px;align-content:start}
+.dr-window .dr-tools{position:relative;justify-self:end}
+.dr-window .dr-tools>summary{list-style:none;cursor:pointer}
+.dr-window .dr-tools>summary::-webkit-details-marker{display:none}
+.dr-window .dr-tools .rc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:280px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.dr-window .dr-tl{display:grid;gap:8px}
+.dr-window .dr-tl .btn{justify-content:flex-start;width:100%}
+.dr-window .dr-tl p{margin:0;font-size:12px}
+.dr-window .dr-src{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.dr-window select,.dr-window input[type="text"]{height:30px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;padding:0 8px}
+@media (max-width:1280px){.dr-window .rdeck{grid-template-columns:minmax(0,1fr)}.dr-window [data-dr-part="col"] .rd-col{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.dr-window [data-dr-part="col"] .rd-col{grid-template-columns:1fr}}
+.dr-window .rd-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.dr-window .lc{border:1px solid var(--line);border-top:3px solid var(--lc);border-radius:10px;background:var(--panel);padding:12px 14px;display:grid;gap:10px;min-width:0}
+.dr-window .lc-h{display:flex;align-items:center;gap:10px;min-width:0}
+.dr-window .lc-h .lt{flex:none;width:34px;height:34px;border-radius:8px;font-size:22px}
+.dr-window .lc-h b{display:block;font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.dr-window .lc-h small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-window .lc-h>span:nth-child(2){flex:1;min-width:0}
+.dr-window .lc-h .st{margin-left:auto;display:flex;gap:5px;flex:none}
+.dr-window .chipx{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.dr-window .chipx.wnr{background:#ffe28a;color:#3a2c00}
+.dr-window .chipx.hs{background:color-mix(in srgb,#b57aff 22%,transparent);color:#c79bff}
+html[data-theme="light"] .dr-window .chipx.hs{color:#7a3fd1}
+.dr-window .chipx.q{border:1px solid var(--line);color:var(--muted)}
+.dr-window .lc-btns{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:6px}
+.dr-window .lc-btns .btn{height:44px;display:flex;flex-direction:column;justify-content:center;gap:2px;line-height:1.1;font-size:12.5px;padding:0 6px}
+.dr-window .lc-btns .btn small{display:flex;gap:4px;align-items:center;font-size:10.5px;color:var(--muted)}
+.dr-window .lc-btns .btn kbd,.dr-window .rd-keys kbd,.dr-window .fz-f kbd{height:16px;min-width:16px;font-size:9.5px;padding:0 4px;background:transparent}
+.dr-window .lc-btns .fin{background:color-mix(in srgb,var(--lc) 22%,var(--panel));border-color:color-mix(in srgb,var(--lc) 60%,var(--line));font-weight:600}
+.dr-window .lc-btns .foul svg{color:#ff6b6b}
+html[data-theme="light"] .dr-window .lc-btns .foul svg{color:#c42b2b}
+.dr-window .lc-btns .foul span{display:flex;align-items:center;gap:5px}
+.dr-window .lc-btns .btn:disabled,.dr-window .dr-more .btn:disabled{opacity:.4}
+.dr-window .dr-more{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dr-window .dr-more .btn{height:30px;font-size:12.5px}
+.dr-window .dr-dial{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12.5px;color:var(--muted)}
+.dr-window .dr-dial input{width:90px;font-family:'SF Roboto Mono',Consolas,monospace;text-align:right}
+.dr-window .rd-facts{display:grid}
+.dr-window .rd-fr{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:36px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}
+.dr-window .rd-fr:last-child{border-bottom:0}
+.dr-window .rd-fr>i{font:600 10px 'Segoe UI',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-style:normal}
+.dr-window .rd-fr .muted{font-size:12px}
+.dr-window .mono{font-family:'SF Roboto Mono',Consolas,monospace;font-size:13.5px}
+.dr-window .mini{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.dr-window .mini span{padding:3px 6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font:500 12.5px 'SF Roboto Mono',monospace;text-align:right}
+.dr-window .mini span small{display:block;font:600 9px 'Segoe UI',sans-serif;letter-spacing:.1em;color:var(--muted);text-align:left}
+.dr-window .mini span.best{color:#c79bff}
+html[data-theme="light"] .dr-window .mini span.best{color:#7a3fd1}
+.dr-window .lamps{display:flex;gap:10px;align-items:center}
+.dr-window .lamps span{display:flex;align-items:center;gap:4px;font:600 10px 'Segoe UI',sans-serif;letter-spacing:.1em;color:var(--muted)}
+.dr-window .dr-man{display:flex;gap:8px;flex-wrap:wrap}
+.dr-window .dr-man label{display:flex;align-items:center;gap:4px;font:600 10px 'Segoe UI',sans-serif;letter-spacing:.1em;color:var(--muted)}
+.dr-window .dr-man input{width:72px;font-family:'SF Roboto Mono',Consolas,monospace;text-align:right}
+/* the race column */
+.dr-window .rd-col{display:grid;gap:10px;align-content:start}
+.dr-window .rd-box{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px;min-width:0}
+.dr-window .rd-box>h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:italic 700 15px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.dr-window .rd-box>h4 .btn{margin-left:auto;height:28px}
+.dr-window .rd-box p{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.dr-window .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:12.5px}
+.dr-window .kv span:nth-child(odd){color:var(--muted)}
+.dr-window .lad{display:grid;gap:2px}
+.dr-window .lad div{display:flex;align-items:center;gap:6px;padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));white-space:nowrap;overflow:hidden;font-size:12.5px}
+.dr-window .lad div.w{font-weight:600}
+.dr-window .lad div.l{color:var(--muted)}
+.dr-window .lad div.now{background:color-mix(in srgb,var(--accent) 14%,var(--panel));box-shadow:inset 0 0 0 1px var(--accent)}
+.dr-window .lad div i{width:4px;height:13px;border-radius:2px;background:var(--lc);flex:none}
+.dr-window .lad div em{margin-left:auto;font:500 11px 'SF Roboto Mono',monospace;color:var(--muted)}
+.dr-window .lad small{font:600 9.5px 'Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:4px 0 1px}
+.dr-window .np2{display:grid;gap:5px}
+.dr-window .np2>div{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:center}
+.dr-window .np2 small{font:600 9.5px 'Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dr-window .np2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-window .np2 .lt{display:inline-grid;width:16px;height:16px;border-radius:4px;font-size:11px;margin-right:4px;vertical-align:-2px}
+.dr-window .log{display:grid;gap:4px;font-size:12.5px}
+.dr-window .log div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
+.dr-window .log em{font:500 11.5px 'SF Roboto Mono',monospace;color:var(--muted);font-style:normal}
+.dr-window .dr-cond{display:grid;gap:6px;margin-top:6px}
+.dr-window .dr-cond label{display:grid;grid-template-columns:70px minmax(0,1fr) 24px;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.dr-window .rd-keys{display:flex;flex-wrap:wrap;gap:6px 16px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bg) 45%,var(--panel));font-size:12px;color:var(--muted)}
+.dr-window .rd-keys>span{display:inline-flex;align-items:center;gap:5px}
+.dr-window .rd-tabs{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.dr-window .rd-tb{display:flex;gap:2px;padding:4px 4px 0;background:color-mix(in srgb,var(--bg) 50%,var(--panel));border-bottom:1px solid var(--line)}
+.dr-window .rd-tb button{padding:7px 14px;font-size:12.5px;color:var(--muted);border:0;border-radius:8px 8px 0 0;background:none;cursor:pointer}
+.dr-window .rd-tb button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
+.dr-window table.dr-runs{width:100%;border-collapse:collapse}
+.dr-window table.dr-runs th{padding:7px 10px;font:600 10px 'Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:right;border-bottom:1px solid var(--line)}
+.dr-window table.dr-runs td{padding:6px 10px;font:500 13px 'SF Roboto Mono',monospace;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.dr-window table.dr-runs :is(th,td):first-child{text-align:left}
+.dr-window table.dr-runs td.nm{font:400 12.5px 'Segoe UI',sans-serif;color:var(--ink);text-align:left;box-shadow:inset 3px 0 0 var(--lc,transparent);padding-left:10px}
+.dr-window table.dr-runs td:last-child{color:var(--muted);font-family:'Segoe UI',sans-serif}
+.dr-window table.dr-runs td.rl{color:#ff6b6b}
+html[data-theme="light"] .dr-window table.dr-runs td.rl{color:#c42b2b}
+/* the pair review (Finalize) */
+.dr-window .fz{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.dr-window .fz-h{padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+.dr-window .fz-h h3{margin:2px 0 4px;font:italic 700 28px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.dr-window .fz-h p{margin:0;color:var(--muted);font-size:13.5px;max-width:80ch}
+.dr-window .fz-h .rc-race{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dr-window .fz-b{padding:16px 20px;display:grid;gap:14px}
+.dr-window .fz-lanes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:900px){.dr-window .fz-lanes{grid-template-columns:1fr}}
+.dr-window .fz-l{border:1px solid var(--line);border-top:3px solid var(--lc);border-radius:10px;padding:12px 14px;display:grid;gap:10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+.dr-window .fz-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.dr-window .fz-row>span:first-child{color:var(--muted)}
+.dr-window .fz-row select{max-width:260px}
+.dr-window .fz-row select.chg{border-color:color-mix(in srgb,#f2b705 60%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,#f2b705 22%,transparent)}
+.dr-window .fz-win{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:13px;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.dr-window .fz-win>span:first-child{color:var(--muted)}
+.dr-window .dr-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.dr-window .dr-seg button{height:28px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+.dr-window .dr-seg button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.dr-window .rf-changes{border:1px solid color-mix(in srgb,#f2b705 45%,var(--line));border-radius:14px;background:color-mix(in srgb,#f2b705 6%,var(--panel));padding:12px 16px;display:grid;gap:8px}
+.dr-window .rf-changes h4{margin:0;display:flex;align-items:center;gap:10px;font:italic 700 18px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.dr-window .rf-changes h4 span{font:600 12px 'Segoe UI',sans-serif;text-transform:none;color:color-mix(in srgb,#f2b705 70%,var(--ink))}
+html[data-theme="light"] .dr-window .rf-changes h4 span{color:#8a6400}
+.dr-window .rf-ch{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--panel);font-size:13px}
+.dr-window .rf-ch .k{padding:1px 8px;border-radius:999px;border:1px solid var(--line);font:600 11px 'SF Roboto Mono',monospace}
+.dr-window .rf-mv{font:600 12px 'SF Roboto Mono',monospace;color:var(--muted);white-space:nowrap}
+.dr-window .fz-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.dr-window .fz-f .muted{font-size:12.5px}
+.dr-window .fz-f .r{margin-left:auto;display:flex;gap:8px}

@@ -12,14 +12,14 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json');
 const db = new Database(file);
 {
-  const pen = db.add('penaltysystems', { name: 'Club penalties' }),
-    setup = db.add('racesetups', { name: 'Friday', penaltySystem: pen.id }),
+  const pen = db.add('dragprofiles', { name: 'Club rules' }),
+    setup = db.add('racesetups', { name: 'Friday', ruleProfile: pen.id }),
     other = db.add('racesetups', { name: 'Practice' });
-  db.remove('penaltysystems', pen.id);
+  db.remove('dragprofiles', pen.id);
   ok(
-    'deleting a penalty system clears it from the setups (and leaves the others alone)',
-    db.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).penaltySystem === '' &&
-      db.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).penaltySystem === undefined
+    'deleting a rule profile clears it from the setups (and leaves the others alone) (SlotForge Stage)',
+    db.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).ruleProfile === '' &&
+      db.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).ruleProfile === undefined
   );
 }
 db.add('penaltysystems', { name: 'P' });
@@ -148,8 +148,8 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
     ) && d.addCustomField('slotcars', { label: 'Other', type: 'text', group: 'length' }).group === ''
   );
   ok(
-    'each form has its own groups ("length" is a group of tracks, not of slot cars)',
-    d.addCustomField('tracks', { label: 'Banking', type: 'text', group: 'length' }).group === 'length' &&
+    'each form has its own groups ("beams" is a group of strips, not of slot cars)',
+    d.addCustomField('tracks', { label: 'Banking', type: 'text', group: 'beams' }).group === 'beams' &&
       d.addCustomField('drivers', { label: 'Club', type: 'text', group: 'personal' }).group === 'personal'
   );
   const moved = d.setCustomFieldGroup('slotcars', plain.id, 'pictures');
@@ -219,10 +219,8 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok('...and changed', new Database(f).list('rotationsetups')[0].name === 'Friday');
   w.remove('rotationsetups', rot.id);
   ok(
-    'deleting a rotation setup clears it from the race setups that use it (and leaves the others alone)',
-    w.list('rotationsetups').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).rotation === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).rotation === 'x'
+    'deleting a rotation setup removes it (a drag race setup chooses none any more: its old value stays as it was, SlotForge Stage)',
+    w.list('rotationsetups').length === 0 && !!w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id) && !!w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id)
   );
 }
 // 1.30.0: the statistics of a slotcar: Laps Driven and Laps Since Last Interval are counted when a session is saved, and follow when laps are removed

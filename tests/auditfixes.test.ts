@@ -84,9 +84,7 @@ test('importing races that are already here skips them, so the same file twice d
 test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   const So = require('../renderer/engine/solo.js');
   assert.equal(So.effective({ sessionType: 'solo', penaltySystem: 'p', multiClass: 'm' }).multiClass, '', 'no race systems in Solo');
-  assert(has(code('renderer/database/views.js'), "['solo', 'Solo']"), 'the Solo filter on Race Setups');
-  assert(has(code('renderer/database/views.js'), "solo: 'driver'"), 'and its picture');
-  assert(has(code('renderer/setupwords.js'), "solo: 'Solo', race: 'Race' }[p.kind]"), 'the note on the side list');
+  // (SlotForge Stage, WP1: the race setups are drag kinds now; Solo is no setup kind any more)
   assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
   assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
   assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
