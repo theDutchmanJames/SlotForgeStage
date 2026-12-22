@@ -161,3 +161,19 @@ sensors and the oXigen placeholder.
   media-reads-electron / widget-options-probe (picture sets of the removed kinds fuel, tyres, weather, conditions). Review or drop them with
   the rest of the Timing-specific QA tools.
 - **Timing hardware chosen before** as `ds`, `parallel` or `serlines` now reads as "None" (`Hardware.timingChosen`).
+
+## PAUSED 2026-12-22: resume here
+
+The build was paused for an app update. Checkpoint commit 9632915 ("WIP: WP1+2 ...") holds the work in progress, which is **unverified**: not yet built, typechecked, linted or tested.
+
+To resume WP1+2 (data model + race window, Drag/UI-SPEC.md):
+1. Run `npm run build`, `npm run typecheck`, `npm run lint` and `npm test`, then fix whatever fails.
+2. The race window must match Drag/docs/previews/race-control.html. User feedback on the current window:
+   - The "Event over" state is a dead end: every button is disabled. Add Show results, Back to Race Setup and New session. Check the other end and idle states (aborted, after Undo, no event) for the same problem.
+   - Lanes should be two equal columns, each with its lane tile and its desk directly underneath. Right now the blocks are scattered and a desk floats in the middle.
+   - "Saved N passes" is shown twice in the bar.
+   - The top-right corner is cluttered: mini PRE/STAGE strips, a lone "—" and a loose Tools button.
+   - The key-cap row repeats the bar buttons.
+   - The Runs table shows a rerun as a duplicate "r1s1" row. Label it as a rerun.
+3. Electron smoke test: an 8-entrant eliminations event on stagesim, with a red light and a rerun. Take screenshots at 1600×1000 and 1280×800 in the idle, staging, running, result, red light and event-over states. The smoke must close its windows when it is done.
+4. After that: WP3, WP4, then WP5.
