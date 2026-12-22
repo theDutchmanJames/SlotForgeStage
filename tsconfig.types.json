@@ -1,0 +1,13 @@
+{
+  "//": "The shared types themselves (types/**/*.d.ts), checked strictly, with the checks in types/check that use them (a line marked @ts-expect-error must fail).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "skipLibCheck": false,
+    "strict": true,
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["types/shared/**/*.d.ts", "types/renderer/**/*.d.ts", "types/check/**/*.ts", "vendor/slotforge-library/*.d.cts"]
+}

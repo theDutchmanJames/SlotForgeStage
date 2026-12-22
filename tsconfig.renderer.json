@@ -1,0 +1,12 @@
+{
+  "//": "The renderer: the scripts of renderer/index.html, one global scope (a file without import or export is a script, as in the page). The phones and the second screen load the same page.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["renderer/**/*.js", "renderer/**/*.ts", "types/renderer/**/*.d.ts", "types/shared/**/*.d.ts"],
+  "exclude": ["renderer/shared-thumbnail-worker.*", "renderer/fonts/**", "renderer/assets/**", "renderer/avatars/**"]
+}

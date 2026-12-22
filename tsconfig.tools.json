@@ -1,0 +1,13 @@
+{
+  "//": "The tests and tools (phase 5 of docs/typescript-plan.md): CommonJS files Node runs as they are (it strips the types itself), each a module of its own. A test that loads the app's files gets them through tools/ts-sources.cts; what it requires is typed any.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "moduleDetection": "force",
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["tests/**/*.ts", "tests/**/*.cts", "tools/**/*.ts", "tools/**/*.cts", "types/tools/**/*.d.ts", "types/shared/**/*.d.ts"],
+  "exclude": ["tests/fixtures/**", "tools/fixtures/**"]
+}

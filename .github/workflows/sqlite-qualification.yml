@@ -1,0 +1,48 @@
+name: SQLite qualification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/sqlite-qualification]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Full regression suite, including storage and Paddock
+        run: |
+          mkdir -p ../outputs/sqlite-conversion
+          npm test 2>&1 | tee ../outputs/sqlite-conversion/regressions.log
+      - name: Bounded synthetic volume and native backup checks
+        run: node tools/node-ts.cts tools/qa/sqlite-volume.cts
+      - name: Collect small evidence files
+        if: always()
+        run: node tools/ci/sqlite-evidence.cts
+      - name: Save evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-${{ matrix.os }}
+          path: .tmp-test/sqlite-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7

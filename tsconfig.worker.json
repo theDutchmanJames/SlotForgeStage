@@ -1,0 +1,11 @@
+{
+  "//": "The worker of the renderer that makes the car pictures (renderer/shared-thumbnail-worker): a Web Worker, not the page.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["ES2023", "WebWorker"],
+    "types": []
+  },
+  "include": ["renderer/shared-thumbnail-worker.js", "renderer/shared-thumbnail-worker.ts", "types/shared/**/*.d.ts"]
+}

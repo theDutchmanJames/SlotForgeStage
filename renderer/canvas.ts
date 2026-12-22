@@ -1,0 +1,325 @@
+// Live timing canvas. The returned node array also owns update/resize/dispose.
+// Existing callers can keep using paint(nodes); all presentation uses WidgetView.
+const LiveCanvas = (() => {
+  const mounted = new WeakMap();
+  const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const lap = () => (typeof LapHighlights !== 'undefined' ? LapHighlights : require!('./laphighlights.js'));
+  const view = () => (typeof WidgetView !== 'undefined' ? WidgetView : require!('./widgetview.js'));
+  function fail(n: any, error: any) {
+    // any: a mounted widget node (WidgetView.mount) that keeps its own drawing state; any: a thrown error (its message is read)
+    if (n.disposed) return;
+    const message = String(error?.message || error);
+    if (n.error !== message) console.error('A widget could not be drawn (' + n.w?.type + '):', error);
+    n.error = message;
+    n.retryAt = clock() + 1000;
+    n.el.classList?.add('widget-error');
+    if (n.el.setAttribute) n.el.setAttribute('data-widget-error', 'Widget unavailable — retrying');
+  }
+  function protect(n: any, fn: () => void) {
+    // any: a mounted widget node
+    if (n.disposed || (n.error && clock() < n.retryAt)) return;
+    try {
+      fn();
+      // (speed) only a widget that had an error loses its mark: removing a class that is not there writes the attribute all the same, for every
+      // widget in every update
+      if (n.error || n.el.classList?.contains?.('widget-error')) {
+        n.el.classList?.remove('widget-error');
+        n.el.removeAttribute?.('data-widget-error');
+      }
+      n.error = null;
+      n.retryAt = 0;
+    } catch (error) {
+      fail(n, error);
+    }
+  }
+  // (2.10.2, speed) a widget's new content goes in without replacing what is still the same: when it has the same elements as what is on the
+  // page (a lap list with a new lap time, a fuel strip that went down, a sector box that changed colour), only the text and attributes that
+  // changed are written. Every element that is inserted makes the browser check the page's :has() rules from the top of the page down, which
+  // restyled some 300 elements, about 5 ms, for each widget that changed: at a lap crossing, many at once.
+  // Anything of another shape is written whole, as before.
+  // (the Race Control banner and the Fastest Lap widget play their wipe when a new message comes in: theirs is always written whole, also as a
+  // part of a Widget Studio widget)
+  const REPLAY = new Set(['rcbanner', 'fastlap']);
+  let parser: HTMLTemplateElement | null | undefined;
+  function setHtml(el: any, html: string, keep = true) {
+    // any: the value element of a widget (a plain stand-in in the tests)
+    if (parser === undefined) {
+      const t = typeof document !== 'undefined' && document.createElement ? document.createElement('template') : null;
+      parser = t && (t as HTMLTemplateElement).content?.childNodes ? (t as HTMLTemplateElement) : null; // (a real template only: not a stand-in page)
+    }
+    if (!keep || !parser || !el.firstChild || !el.childNodes || typeof el.replaceChildren !== 'function') {
+      el.innerHTML = html;
+      return;
+    }
+    parser.innerHTML = html;
+    const next = parser.content;
+    if (sameShape(el, next)) patch(el, next);
+    else el.innerHTML = html;
+    parser.innerHTML = '';
+  }
+  function sameShape(a: Node, b: Node): boolean {
+    const x = a.childNodes,
+      y = b.childNodes;
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) {
+      const p = x[i],
+        q = y[i];
+      if (p.nodeType !== q.nodeType) return false;
+      if (p.nodeType === 1) {
+        const e = p as Element,
+          f = q as Element;
+        if (e.namespaceURI !== f.namespaceURI || e.tagName !== f.tagName || !sameShape(e, f)) return false;
+      } else if (p.nodeType !== 3) return false; // (comments and the like: written whole)
+    }
+    return true;
+  }
+  function patch(a: Node, b: Node) {
+    const x = a.childNodes,
+      y = b.childNodes;
+    for (let i = 0; i < x.length; i++) {
+      const p = x[i],
+        q = y[i];
+      if (p.nodeType === 3) {
+        if ((p as Text).data !== (q as Text).data) (p as Text).data = (q as Text).data;
+        continue;
+      }
+      const e = p as Element,
+        f = q as Element;
+      // (what the fit added to an element, such as its own size, goes, as it would with a new element: the fit that follows sets it again)
+      for (const at of [...e.attributes]) if (!f.hasAttribute(at.name)) e.removeAttribute(at.name);
+      for (const at of f.attributes) if (e.getAttribute(at.name) !== at.value) e.setAttribute(at.name, at.value);
+      patch(e, q);
+    }
+  }
+  function fitValue(n: any, out = n?.out || {}, tm?: any) {
+    // any: a mounted widget node; any: the paint timer (its optional note is called later, in a closure)
+    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined }); // any: what the fit reports, passed on to the timer
+  }
+  function schedule(n: any) {
+    // any: a mounted widget node
+    if (n.disposed || n.raf != null || typeof requestAnimationFrame === 'undefined') return;
+    n.raf = requestAnimationFrame(() => {
+      n.raf = null;
+      n.chartSize = null; // (2.4.0 review, speed: the race chart measures its box again after a resize, not on every frame)
+      if (!n.disposed && n.el.isConnected)
+        protect(n, () => {
+          fitValue(n);
+          if (view().kind(n.w) === 'delta' && typeof PerfUI !== 'undefined') PerfUI.deltaNote?.(n.w.type, { why: 'resize' });
+        });
+    });
+  }
+  function dispose(nodes: any) {
+    // any: the mounted nodes of a canvas (an array that also keeps disposed, update ...)
+    if (!nodes || nodes.disposed) return;
+    nodes.disposed = true;
+    for (const n of nodes) {
+      n.disposed = true;
+      lap().dispose(n);
+      n.observer?.disconnect();
+      if (n.raf != null && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(n.raf);
+      n.raf = null;
+    }
+  }
+  function build(canvas: any, layout: any, lanes: number, o: any = {}) {
+    // any: the canvas element (it keeps its mounted nodes); any: the layout, as WidgetView.mount takes it; any: the options passed on to WidgetView.mount
+    dispose(mounted.get(canvas));
+    const nodes: any[] = []; // any: mounted widget nodes (WidgetView.mount)
+    mounted.set(canvas, nodes);
+    canvas.innerHTML = '';
+    canvas.style.aspectRatio = `${layout.ratioW} / ${layout.ratioH}`;
+    canvas.style.width = `min(100%, calc((100vh - ${o.maxH ?? 190}px) * ${layout.ratioW / layout.ratioH}))`;
+    const back = Backdrop.node(layout);
+    if (back) canvas.appendChild(back);
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.canvas(canvas, layout);
+    for (const w of layout.widgets) {
+      const d = Widgets.def(w.type);
+      if (!d || (d.perLane && w.lane >= lanes) || (d.button && !o.onButton)) continue;
+      const n = view().mount(canvas, w, layout, o);
+      nodes.push(n);
+      // (2.10.2) the layers of the lap flash, made with the widget, before anything is measured (see LapHighlights.prepare)
+      if (Number.isInteger(w.lane) && w.lane >= 0) lap().prepare?.(n.el, w, n.layout || layout);
+      // One observer per frame, shared by every adapter; callbacks never size
+      // synchronously inside ResizeObserver delivery.
+      if (typeof ResizeObserver !== 'undefined') {
+        n.observer = new ResizeObserver(() => schedule(n));
+        n.observer.observe(n.el);
+      }
+    }
+    Object.defineProperties(nodes, {
+      update: { value: (S: any, tm: SF.PaintTimer | null | undefined) => paint(nodes, S, tm) }, // any: the live race state (Timing's frame, untyped)
+      resize: { value: () => nodes.forEach(n => schedule(n)) },
+      dispose: { value: () => dispose(nodes) }
+    });
+    if (o.imageSets && Widgets.prepareLights) Widgets.prepareLights(layout, o.imageSets);
+    return nodes;
+  }
+  // (audit 2026-11, speed) drawNode writes; what it returns measures and fits. paint() writes every widget first and fits them all after, so the
+  // page is laid out once for the fitting, not once per widget. The theme is read once per paint.
+  function drawNode(n: any, S: any, tm: SF.PaintTimer | null | undefined, theme: string | null | undefined) {
+    // any: a mounted widget node; any: the live race state (Timing's frame, untyped)
+    const t0 = tm ? tm.now() : 0,
+      L = n.last;
+    const inputKey = n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
+    const out =
+      inputKey != null && inputKey === n.inputKey && n.out
+        ? n.out
+        : Timing.content(
+            n.w.type === 'racechart'
+              ? { ...n.w, chartSize: n.chartSize || (n.chartSize = { width: n.val.clientWidth, height: n.val.clientHeight }) }
+              : n.w,
+            S
+          );
+    const themeKey = theme !== undefined ? theme : Frame.themeKey?.() || '';
+    const contentChanged = !L || L[0] !== out.html;
+    const appearanceChanged =
+      !L || L[1] !== out.color || L[2] !== out.bg || n.themeKey !== themeKey || L[4] !== JSON.stringify(out.designRule);
+    const disabledChanged = !L || L[3] !== out.disabled;
+    if (out.chartTrack && typeof ChartWidgets !== 'undefined') ChartWidgets.updateTrack(n, out, S);
+    if (!contentChanged) view().updateComponents?.(n, out);
+    if (!contentChanged && !appearanceChanged && !disabledChanged && !n.error) {
+      lap().update(n, S);
+      if (tm) tm.add(n.w.type, tm.now() - t0, 0, 0);
+      return;
+    }
+    const t1 = tm ? tm.now() : 0;
+    if (contentChanged) {
+      setHtml(n.val, out.html, !REPLAY.has(n.w.type) && !/data-wt-k="(?:rcbanner|fastlap)"/.test(out.html));
+      if (out.chartTrack && typeof ChartWidgets !== 'undefined') {
+        n.chartTrackFrame = null;
+        ChartWidgets.updateTrack(n, out, S);
+      }
+    }
+    if (out.button) n.val.disabled = !!out.disabled;
+    if (appearanceChanged || n.error) {
+      n.el.style.color = out.color || n.base.color || 'var(--ink)';
+      // (a colour of the race state, such as the clock's flag colour: a theme's gradient text stands back for it)
+      if (out.color && out.color !== 'var(--ink)')
+        n.el.setAttribute?.('data-wt-tint', '1'); // (not the plain ink of a clock before the start)
+      else n.el.removeAttribute?.('data-wt-tint');
+      Object.assign(n.el.style, Frame.style(out.bg || n.base.bg, n.w, 'var(--line)', n.layout, Widgets.U));
+      n.el.style.setProperty?.('--wf', String(Frame.solidity(n.w, n.layout)));
+    }
+    const t2 = tm ? tm.now() : 0;
+    const wasError = !!n.error; // (protect() clears it before the fit runs)
+    return () => {
+      const t3 = tm ? tm.now() : 0;
+      finishNode(n, S, tm, { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError });
+      if (tm) tm.add(n.w.type, t1 - t0, t2 - t1, tm.now() - t3);
+    };
+  }
+  function finishNode(
+    n: any, // any: a mounted widget node
+    S: any, // any: the live race state
+    tm: SF.PaintTimer | null | undefined,
+    { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any // any: what drawNode worked out (Timing.content's output and the last drawing)
+  ) {
+    // Colours/control state do not rebuild SVG, images or compound child nodes.
+    // (2.4.0 review, speed) a running lap timer: only digits changed in plain text whose font has equal-width digits, so the last fit still holds
+    // and the forced layouts of a new fit are skipped. A resize or a font that loaded still fits again.
+    const digitsOnly =
+      contentChanged &&
+      !appearanceChanged &&
+      !wasError &&
+      L &&
+      n.val._sfDigitsFit != null &&
+      n.val._sfDigitsFit === Frame.fontEpoch?.() &&
+      view().kind(n.w) === 'text' &&
+      !/[<&]/.test(out.html) &&
+      !/[<&]/.test(L[0]) &&
+      out.html.length === L[0].length &&
+      out.html.replace(/\d/g, '0') === L[0].replace(/\d/g, '0');
+    if ((contentChanged || appearanceChanged || wasError) && !digitsOnly) fitValue(n, out, tm);
+    else if (digitsOnly) view().updateComponents?.(n, out);
+    // Only a fully successful update becomes the unchanged-output baseline.
+    lap().update(n, S);
+    n.last = [out.html, out.color, out.bg, out.disabled, JSON.stringify(out.designRule)];
+    n.out = out;
+    n.inputKey = inputKey;
+    n.themeKey = themeKey;
+  }
+  // (2026-12) a font loads when it is first used (a widget theme's: Titillium Web, Courier Prime): every canvas then draws and fits its
+  // widgets again on its next paint, also the ones whose value did not change (a flag, a header), so none keeps a size measured before
+  let fontLoads = 0;
+  if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => fontLoads++);
+  function paint(nodes: any, S: any, tm?: SF.PaintTimer | null) {
+    // any: the mounted nodes of a canvas; any: the live race state (Timing's frame, untyped)
+    if (!nodes || nodes.disposed) return;
+    if (nodes._sfFonts !== fontLoads) {
+      if (nodes._sfFonts !== undefined)
+        nodes.forEach?.((n: { last: unknown; inputKey?: unknown }) => ((n.last = null), (n.inputKey = undefined)));
+      nodes._sfFonts = fontLoads;
+    }
+    const frame = Timing.beginFrame ? Timing.beginFrame(S) : S,
+      theme = Frame.themeKey?.() || '',
+      fits: [unknown, () => void][] = [];
+    nodes.forEach((n: any) =>
+      // any: a mounted widget node
+      protect(n, () => {
+        const fit = drawNode(n, frame, tm, theme);
+        if (fit) fits.push([n, fit]);
+      })
+    );
+    fits.forEach(([n, fit]) => protect(n, fit));
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.decorate(nodes, frame); // (the leader's place and the fastest lap, for a widget theme)
+    nodes.forEach((n: { el: HTMLElement; w: SF.Widget }) => Frame.readable?.(n.el, n.w)); // (on the background those marks give)
+  }
+  // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
+  // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.
+  // o.onClose runs once, when the view is closed (by the button, Esc or close()). Returns { nodes, root, close }: paint the nodes like those of build().
+  function fullView(layout: SF.WidgetLayout, lanes: number, o: { onClose?: () => void } = {}) {
+    const root = document.createElement('div'),
+      canvas = document.createElement('div'),
+      bar = document.createElement('div'),
+      exit = document.createElement('button');
+    root.className = 'fullview';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', 'Timing page, full screen');
+    canvas.className = 'canvas live';
+    bar.className = 'fv-bar';
+    exit.className = 'btn';
+    exit.type = 'button';
+    exit.textContent = 'Exit full screen';
+    bar.appendChild(exit);
+    root.appendChild(canvas);
+    root.appendChild(bar);
+    document.body.appendChild(root);
+    document.body.classList?.add('fv-open'); // (styles.css: the page under it is not painted)
+    const view: { nodes: ReturnType<typeof build>; root: HTMLElement; close: () => void; relayout?: (l: SF.WidgetLayout) => void } = {
+      nodes: build(canvas, Widgets.withoutControls(layout, lanes).layout, lanes, { maxH: 0 }),
+      root,
+      close
+    };
+    // (2.5.2) the same page with another layout, without leaving full screen (Solo: the followed lane changed)
+    view.relayout = (l: SF.WidgetLayout) => {
+      if (!closed) view.nodes = build(canvas, Widgets.withoutControls(l, lanes).layout, lanes, { maxH: 0 });
+    };
+    let timer: ReturnType<typeof setTimeout> | null = null,
+      closed = false;
+    const show = () => {
+      root.classList.add('show');
+      clearTimeout(timer as ReturnType<typeof setTimeout>); // (null too: it clears nothing)
+      timer = setTimeout(() => root.classList.remove('show'), 2500);
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') close();
+    };
+    function close() {
+      if (closed) return;
+      closed = true;
+      dispose(view.nodes);
+      clearTimeout(timer as ReturnType<typeof setTimeout>); // (null too: it clears nothing)
+      document.removeEventListener('keydown', onKey);
+      if (root.parentNode) root.parentNode.removeChild(root);
+      if (!document.querySelector?.('body>.fullview')) document.body.classList?.remove('fv-open');
+      if (o.onClose) o.onClose();
+    }
+    root.onpointermove = show;
+    root.onpointerdown = show;
+    exit.onclick = close;
+    document.addEventListener('keydown', onKey);
+    show();
+    return view;
+  }
+  return { build, paint, fullView, fitValue, dispose, setHtml };
+})();
+if (typeof module !== 'undefined') module.exports = LiveCanvas;

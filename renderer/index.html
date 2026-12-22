@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SlotForge Timing</title>
+<link rel="stylesheet" href="../node_modules/flag-icons/css/flag-icons.min.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="helpview.css">
+<link rel="stylesheet" href="contentpacks.css">
+<link rel="stylesheet" href="plugins.css">
+<link rel="stylesheet" href="plugindisplay.css">
+<link rel="stylesheet" href="resources.css">
+<link rel="stylesheet" href="allinone.css">
+<link rel="stylesheet" href="pitwidgets.css">
+<link rel="stylesheet" href="widgetsettings.css">
+<link rel="stylesheet" href="widgetthemes.css">
+<link rel="stylesheet" href="widgetborrow.css">
+<link rel="stylesheet" href="raceoverthemes.css">
+<link rel="stylesheet" href="raceclock.css">
+<link rel="stylesheet" href="parallel.css">
+<link rel="stylesheet" href="charts.css">
+<link rel="stylesheet" href="trackdesign.css">
+<link rel="stylesheet" href="paddock.css">
+<link rel="stylesheet" href="audiostudio.css">
+<link rel="stylesheet" href="widgetstudio.css">
+<link rel="stylesheet" href="widgetfonts.css">
+<link rel="stylesheet" href="tabstyle.css">
+<link rel="stylesheet" href="settingspage.css">
+<link rel="stylesheet" href="update-window.css">
+<link rel="stylesheet" href="statistics.css">
+<link rel="stylesheet" href="megaui.css">
+</head>
+<body class="app-shell">
+<header>
+  <div class="app-identity">
+    <img class="app-identity-icon" src="assets/brand/timing-icon.png" width="42" height="42" alt="" draggable="false">
+    <div class="app-identity-copy"><h1>SlotForge Timing</h1><small class="app-slogan">EVERY LAP COUNTS</small></div>
+  </div>
+  <nav id="tabs" role="tablist" aria-label="Main"></nav>
+</header>
+<main id="view"></main>
+<main id="racehost" class="parked" aria-label="Race"></main>
+<footer id="app-footer" aria-label="SlotForge" hidden>
+  <img class="app-brand-logo brand-light-ink" src="assets/brand/slotforge-wordmark-dark.svg" width="621" height="90" alt="SlotForge App Collection" draggable="false">
+  <img class="app-brand-logo brand-dark-ink" src="assets/brand/slotforge-wordmark-light.svg" width="621" height="90" alt="SlotForge App Collection" draggable="false">
+  <p id="app-credits" class="rules-credit" hidden></p>
+</footer>
+<dialog id="dlg"></dialog>
+<script src="webapi.js"></script>
+<script src="quiet.js"></script>
+<script src="listnum.js"></script>
+<script src="dialogs.js"></script>
+<script src="sensortest.js"></script>
+<script src="hwdesk.js"></script>
+<script src="hwdeskview.js"></script>
+<script src="dssim.js"></script>
+<script src="hwdetect.js"></script>
+<script src="setupwizard.js"></script>
+<script src="settingsindex.js"></script>
+<script src="bop.js"></script>
+<script src="weather.js"></script>
+<script src="tyretemperature.js"></script>
+<script src="tyrewear.js"></script>
+<script src="safetycar.js"></script>
+<script src="pushsave.js"></script>
+<script src="racelimit.js"></script>
+<script src="endurance.js"></script>
+<script src="failures.js"></script>
+<script src="damage.js"></script>
+<script src="pithold.js"></script>
+<script src="racesystems.js"></script>
+<script src="pitsensors.js"></script>
+<script src="pitholdui.js"></script>
+<script src="resources.js"></script>
+<script src="resourceui.js"></script>
+<script src="multiclass.js"></script>
+<script src="multiclassui.js"></script>
+<script src="virtualrival.js"></script>
+<script src="ruleplugin.js"></script>
+<script src="engine/basics.js"></script>
+<script src="engine/heats.js"></script>
+<script src="engine/solo.js"></script>
+<script src="engine.js"></script>
+<script src="heats/swapseats.js"></script>
+<script src="heats/shootout.js"></script>
+<script src="heats.js"></script>
+<script src="rotation.js"></script>
+<script src="championship.js"></script>
+<script src="champpoints.js"></script>
+<script src="tokens.js"></script>
+<script src="speed.js"></script>
+<script src="season.js"></script>
+<script src="distance.js"></script>
+<script src="stats.js"></script>
+<script src="homestats.js"></script>
+<script src="carstats.js"></script>
+<script src="driverprogress.js"></script>
+<script src="viewset.js"></script>
+<script src="picture.js"></script>
+<script src="uiscale.js"></script>
+<script src="depth.js"></script>
+<script src="theme.js"></script>
+<script src="banner.js"></script>
+<script src="icons.js"></script>
+<script src="emptycard.js"></script>
+<script src="carmakers.js"></script>
+<script src="delta.js"></script>
+<script src="avatars.js"></script>
+<script src="picmemo.js"></script>
+<script src="weatherwidgets.js"></script>
+<script src="tyrewidgets.js"></script>
+<script src="pacewidgets.js"></script>
+<script src="boardorder.js"></script>
+<script src="strategywidgets.js"></script>
+<script src="pitwidgets.js"></script>
+<script src="sectors.js"></script>
+<script src="allinone.js"></script>
+<script src="widgetcards.js"></script>
+<script src="trackbuilder/geometry.js"></script>
+<script src="trackbuilder/table-shape.js"></script>
+<script src="trackbuilder/elevation.js"></script>
+<script src="trackbuilder/routed-spline.js"></script>
+<script src="trackbuilder/routed.js"></script>
+<script src="trackbuilder/freeform.js"></script>
+<script src="trackbuilder/core.js"></script>
+<script src="trackbuilder/integration.js"></script>
+<script src="trackdesign.js"></script>
+<script src="chartextras.js"></script>
+<script src="chartwidgets.js"></script>
+<script src="plugindisplay.js"></script>
+<script src="widgets.js"></script>
+<script src="widgetfree.js"></script>
+<script src="widgetcompose.js"></script>
+<script src="widgetfonts.js"></script>
+<script src="frame.js"></script>
+<script src="widgetthemes.js"></script>
+<script src="widgetdesign.js"></script>
+<script src="laphighlights.js"></script>
+<script src="widgetview.js"></script>
+<script src="widgetsettings.js"></script>
+<script src="widgetpanel.js"></script>
+<script src="backdrop.js"></script>
+<script src="audiocalls.js"></script>
+<script src="announcer.js"></script>
+<script src="sound.js"></script>
+<script src="timing.js"></script>
+<script src="rows.js"></script>
+<script src="richtext.js"></script>
+<script src="canvas.js"></script>
+<script src="liveshare.js"></script>
+<script src="widgetpreview.js"></script>
+<script src="layoutcheck.js"></script>
+<script src="adjustpad.js"></script>
+<script src="adjustui.js"></script>
+<script src="lanecards.js"></script>
+<script src="racedeck.js"></script>
+<script src="dirfolder.js"></script>
+<script src="penaltyui.js"></script>
+<script src="review.js"></script>
+<script src="resultsview.js"></script>
+<script src="livegrid.js"></script>
+<script src="homegrid.js"></script>
+<script src="drivergrid.js"></script>
+<script src="homecards.js"></script>
+<script src="liveview.js"></script>
+<script src="racereport.js"></script>
+<script src="raceover.js"></script>
+<script src="racecontrol.js"></script>
+<script src="racecheck.js"></script>
+<script src="report.js"></script>
+<script src="setupwords.js"></script>
+<script src="systemwords.js"></script>
+<script src="formui.js"></script>
+<script src="railform.js"></script>
+<script src="temperatureeditor.js"></script>
+<script src="trackdesignui.js"></script>
+<script src="database/basics.js"></script>
+<script src="database/views.js"></script>
+<script src="database/catalogue.js"></script>
+<script src="garage.js"></script>
+<script src="database/garageactions.js"></script>
+<script src="database/manager.js"></script>
+<script src="database/sheets.js"></script>
+<script src="database/tables.js"></script>
+<script src="database/fields.js"></script>
+<script src="database/viewer.js"></script>
+<script src="database/carstats.js"></script>
+<script src="recordbook.js"></script>
+<script src="clubstats.js"></script>
+<script src="database/results.js"></script>
+<script src="database/recordbookview.js"></script>
+<script src="database/statisticsview.js"></script>
+<script src="database.js"></script>
+<script src="paddockspecs.js"></script>
+<script src="cataloguethumbnails.js"></script>
+<script src="shared-thumbnails.js"></script>
+<script src="paddocklocalui.js"></script>
+<script src="paddockcollection.js"></script>
+<script src="paddockui.js"></script>
+<script src="pitlane.js"></script>
+<script src="pitlaneview.js"></script>
+<script src="paddockshared.js"></script>
+<script src="paddockhistory.js"></script>
+<script src="originalhistory.js"></script>
+<script src="paddockhistorical.js"></script>
+<script src="paddockbrowser.js"></script>
+<script src="paddockrace.js"></script>
+<script src="update-ui.js"></script>
+<script src="landing.js"></script>
+<script src="perf.js"></script>
+<script src="perfui.js"></script>
+<script src="race.js"></script>
+<script src="undo.js"></script>
+<script src="editorcanvas.js"></script>
+<script src="editordata.js"></script>
+<script src="editor.js"></script>
+<script src="layouttry.js"></script>
+<script src="charteditor.js"></script>
+<script src="tokenui.js"></script>
+<script src="bopui.js"></script>
+<script src="profiles.js"></script>
+<script src="enduranceui.js"></script>
+<script src="damageui.js"></script>
+<script src="weatherui.js"></script>
+<script src="tyreui.js"></script>
+<script src="pushsaveui.js"></script>
+<script src="rotationwords.js"></script>
+<script src="championshipwords.js"></script>
+<script src="rotationdrag.js"></script>
+<script src="rotationui.js"></script>
+<script src="virtualrivalui.js"></script>
+<script src="championshipui.js"></script>
+<script src="audiobooth.js"></script>
+<script src="audiostudio.js"></script>
+<script src="audioboothview.js"></script>
+<script src="audioedit.js"></script>
+<script src="widgetlinks.js"></script>
+<script src="widgetbuilder.js"></script>
+<script src="widgetstudio.js"></script>
+<script src="widgetworkshop.js"></script>
+<script src="hardware.js"></script>
+<script src="trackmate.js"></script>
+<script src="tmmonitor.js"></script>
+<script src="hardwareui.js"></script>
+<script src="settingspage.js"></script>
+<script src="settingssheet.js"></script>
+<script src="systemsheet.js"></script>
+<script src="gridslot.js"></script>
+<script src="findindex.js"></script>
+<script src="mainbar.js"></script>
+<script src="generalpage.js"></script>
+<script src="settingsoverview.js"></script>
+<script src="zipfile.js"></script>
+<script src="trackmatesim.js"></script>
+<script src="megalink.js"></script>
+<script src="megasim.js"></script>
+<script src="megarace.js"></script>
+<script src="megasketch.js"></script>
+<script src="megaui.js"></script>
+<script src="parallel.js"></script>
+<script src="mainclock.js"></script>
+<script src="parallelclient.js"></script>
+<script src="parallelrace.js"></script>
+<script src="parallelpage.js"></script>
+<script src="parallelui.js"></script>
+<script src="digitalinputs.js"></script>
+<script src="timingplugin.js"></script>
+<script src="timingpluginclient.js"></script>
+<script src="timingpluginui.js"></script>
+<script src="dsprotocol.js"></script>
+<script src="dstiming.js"></script>
+<script src="dsui.js"></script>
+<script src="serlines.js"></script>
+<script src="serlinessim.js"></script>
+<script src="serlinesui.js"></script>
+<script src="transferui.js"></script>
+<script src="themeui.js"></script>
+<script src="padui.js"></script>
+<script src="helpview.js"></script>
+<script src="help.js"></script>
+<script src="helpdesk.js"></script>
+<script src="calcbench.js"></script>
+<script src="calculationsui.js"></script>
+<script src="packsui.js"></script>
+<script src="pluginsui.js"></script>
+<script src="plugindisplayclient.js"></script>
+<script src="pluginpages.js"></script>
+  <script src="sharedlibrary.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

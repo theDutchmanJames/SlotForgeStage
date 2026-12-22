@@ -1,0 +1,33 @@
+node_modules/
+dist/
+# the app as it runs, made by npm run build (tools/build.cts) from the .js and .ts files
+/app/
+*.log
+.DS_Store
+Thumbs.db
+.npm-cache/
+.electron-cache/
+.tmp-test/
+work/
+
+# Local handoffs, audit reports and design references are not release source.
+/START-HERE-LAPTOP.txt
+/docs/*.md
+!/docs/BUILDING-FROM-SOURCE.md
+!/docs/DESKTOP-RELEASES.md
+!/docs/content-packs.md
+!/docs/PADDOCK-INTEGRATION.md
+!/docs/PARALLEL-PORT.md
+!/docs/PLUGIN-DISPLAYS.md
+!/docs/PLUGIN-RULES.md
+!/docs/PLUGIN-RUNTIME.md
+!/docs/PLUGIN-TIMING.md
+!/docs/SERVICE-STOP.md
+!/docs/TRACK-BUILDER-INTEGRATION.md
+!/docs/TYRE-TEMPERATURE.md
+!/docs/WIDGET-COMPOSER.md
+!/docs/WIDGET-FONTS.md
+/docs/ui-reference/
+/vendor/slotforge-library/merge-contract/*.md
+/vendor/slotforge-library/merge-contract/*-results.json
+/vendor/slotforge-library/merge-contract/audit-evidence.json

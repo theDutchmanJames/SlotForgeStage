@@ -1,0 +1,13 @@
+{
+  "//": "The main process: the CommonJS files of the project root, with Node 24 (Electron 45); the types of the shared car library will sit beside it as vendor/slotforge-library/*.d.cts (phase 1). skipLibCheck is on for this project only: Electron's own electron.d.ts names DOM types (MessagePort, VideoFrame) that the main process leaves out on purpose (it has no DOM); every other project checks its declaration files.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "moduleDetection": "legacy",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["*.js", "*.ts", "*.cjs", "*.cts", "renderer/**/*.cts", "integration/**/*.js", "integration/**/*.cjs", "integration/**/*.ts", "integration/**/*.cts", "types/main/**/*.d.ts", "types/shared/**/*.d.ts", "types/check-main/**/*.ts"]
+}

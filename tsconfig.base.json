@@ -1,0 +1,20 @@
+{
+  "//": "TypeScript (phase 0 of docs/typescript-plan.md): the settings every project shares. Nothing is emitted: tools/build.cts strips the types and keeps every line where it is.",
+  "compilerOptions": {
+    "target": "ES2023",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": false,
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noErrorTruncation": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

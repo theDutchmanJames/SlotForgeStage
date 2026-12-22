@@ -1,0 +1,185 @@
+{
+  "name": "slotforge-timing",
+  "desktopName": "slotforge-timing.desktop",
+  "version": "2.12.2",
+  "description": "Slot car lap timer and lap counter for Windows, macOS and Linux",
+  "author": {
+    "name": "theDutchmanJames",
+    "url": "https://github.com/theDutchmanJames"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/theDutchmanJames/SlotForgeTiming",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theDutchmanJames/SlotForgeTiming.git"
+  },
+  "bugs": {
+    "url": "https://github.com/theDutchmanJames/SlotForgeTiming/issues"
+  },
+  "main": "main.js",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test:paddock:activation": "node tools/node-ts.cts --test tests/paddock-activation.test.js tests/installed-history-adapter.test.js tests/paddock-rich-delivery.test.js tests/paddock-historical-approval.test.js",
+    "test:paddock:history": "node tools/node-ts.cts --test tests/paddock-historical-review.test.js tests/paddock-historical-approval.test.js tests/paddock-rich-history.test.js tests/paddock-rich-mapper.test.js tests/paddock-rich-delivery.test.js tests/paddock-history.test.js tests/paddock-history-sync.test.js tests/paddock-history-write.test.js tests/paddock-history-endpoints.test.js",
+    "test:paddock:joint:ui": "node tools/node-ts.cts tools/qa/run-joint-history.cts",
+    "test:paddock:shared": "node tools/node-ts.cts --test tests/paddock-shared.test.js tests/paddock-shared-startup.test.js",
+    "test:paddock:shared:startup": "node tools/node-ts.cts tools/qa/paddock-shared-startup.cts",
+    "test:paddock:local": "node tools/node-ts.cts --test tests/paddock-local.test.js tests/paddock-local-events.test.js tests/paddock-local-host.test.js",
+    "test:storage": "node tools/node-ts.cts --test tests/data-repository.test.js tests/sqlite-migration.test.js tests/sqlite-media.test.js tests/sqlite-working.test.js tests/sqlite-adapters.test.js tests/catalogue-read.test.js tests/catalogue-thumbnails.test.js tests/qa-completion.test.js tests/startup-feedback.test.js tests/editor-save-retry.test.js tests/sqlite-refinement-repairs.test.js tests/sqlite-hardening.test.js tests/orderly-shutdown.test.js tests/layout-editor-read.test.js tests/media-set-read.test.js tests/setup-history-read.test.js tests/history-read.test.js tests/reference-read.test.js tests/dashboard-read.test.js tests/season-read.test.js tests/integration-storage.test.js tests/paddock-storage.test.js tests/bulk-storage.test.js tests/storage-lifecycle.test.js tests/compatibility-read.test.js tests/sqlite-app.test.js tests/sqlite-activation.test.js tests/storage-rollout.test.js tests/sqlite-resilience.test.js",
+    "test:sqlite": "node tools/node-ts.cts --test tests/sqlite-migration.test.js tests/sqlite-media.test.js tests/sqlite-working.test.js tests/sqlite-adapters.test.js tests/catalogue-read.test.js tests/catalogue-thumbnails.test.js tests/qa-completion.test.js tests/startup-feedback.test.js tests/editor-save-retry.test.js tests/sqlite-refinement-repairs.test.js tests/sqlite-hardening.test.js tests/orderly-shutdown.test.js tests/layout-editor-read.test.js tests/media-set-read.test.js tests/setup-history-read.test.js tests/history-read.test.js tests/reference-read.test.js tests/dashboard-read.test.js tests/season-read.test.js tests/integration-storage.test.js tests/paddock-storage.test.js tests/bulk-storage.test.js tests/storage-lifecycle.test.js tests/compatibility-read.test.js tests/sqlite-app.test.js tests/sqlite-activation.test.js tests/storage-rollout.test.js tests/sqlite-resilience.test.js",
+    "test:ds:ui": "node tools/node-ts.cts tools/qa/run-ds-timing.cts",
+    "test:hardware-update:ui": "node tools/node-ts.cts tools/qa/run-hardware-update.cts",
+    "test:ds": "node tools/node-ts.cts --test tests/dsprotocol.test.js tests/dstiming.test.js tests/dscapture.test.js && node tools/node-ts.cts tests/hardware.test.js",
+    "test:plugins:display": "node tools/node-ts.cts tests/plugindisplay.test.js && node tools/node-ts.cts tests/plugindisplayclient.test.js",
+    "test:plugins:display:electron": "node tools/node-ts.cts --electron tools/qa/plugin-display-electron.cts",
+    "test:comparison-rows:electron": "node tools/node-ts.cts tools/qa/run-comparison-rows.cts",
+    "test:database-actions": "node tools/node-ts.cts tests/databaseactions.test.js",
+    "test:database-actions:electron": "node tools/node-ts.cts --electron tools/qa/database-actions-electron.cts",
+    "test:strategy-widgets": "node tools/node-ts.cts tests/strategywidgets.test.js",
+    "test:fuel-styles": "node tools/node-ts.cts tests/fuelstyles.test.js",
+    "test:lap-highlights": "node tools/node-ts.cts tests/laphighlights.test.js",
+    "test:lap-highlights:electron": "node tools/node-ts.cts --electron tools/qa/lap-highlights-electron.cts",
+    "test:widget-design": "node tools/node-ts.cts tests/widgetdesign.test.js",
+    "test:paddock": "node tools/node-ts.cts --test tests/paddock.test.js tests/paddock-audit.test.js tests/paddock-discovery.test.js tests/paddock-catalogue.test.js tests/paddock-performance.test.js tests/paddock-scalable.test.js tests/paddock-historical-review.test.js tests/paddock-historical-approval.test.js tests/paddock-rich-history.test.js tests/paddock-rich-mapper.test.js tests/paddock-rich-delivery.test.js tests/paddock-history.test.js tests/paddock-history-sync.test.js tests/paddock-history-write.test.js tests/paddock-history-endpoints.test.js tests/paddock-result-context.test.js tests/paddock-specs.test.js",
+    "megatest": "node tools/node-ts.cts tools/megahost/run.cts",
+    "start": "node tools/build.cts && electron app",
+    "build": "node tools/build.cts",
+    "typecheck": "node tools/typecheck.cts",
+    "predist": "node tools/build.cts",
+    "predist:linux": "node tools/build.cts",
+    "predist:mac": "node tools/build.cts",
+    "dist": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "dist:mac": "electron-builder --mac",
+    "test": "node tools/run-tests.cts",
+    "lint": "eslint --quiet .",
+    "format": "node tools/format.cts",
+    "parallel:build": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-parallel.ps1",
+    "test:results": "node tools/node-ts.cts tests/resultsview.test.js",
+    "test:racesetuprewrite": "node tools/node-ts.cts tests/racesetuprewrite.test.js",
+    "test:fuel-rewrite": "node tools/node-ts.cts tests/fuelrewrite.test.js",
+    "test:penalty-rewrite": "node tools/node-ts.cts tests/penaltyrewrite.test.js",
+    "test:safety-rewrite": "node tools/node-ts.cts tests/safetyrewrite.test.js",
+    "test:calculations": "node tools/node-ts.cts tests/calculations.test.js",
+    "test:widget-polish": "node tools/node-ts.cts tests/widgetpolish.test.js",
+    "test:lane-style:electron": "node tools/node-ts.cts --electron tools/qa/lane-styles-electron.cts",
+    "test:charts": "node tools/node-ts.cts tests/chartwidgets.test.js",
+    "test:charts:electron": "node tools/node-ts.cts --electron tools/qa/chart-editor-electron.cts",
+    "test:audit-repairs": "node tools/node-ts.cts tests/auditrepairs.test.js && node tools/node-ts.cts tests/customtyres.test.js && node tools/node-ts.cts tests/penaltyrewrite.test.js",
+    "test:custom-tyres:electron": "node tools/node-ts.cts --electron tools/qa/custom-tyres-electron.cts",
+    "test:widget-audit:electron": "node tools/node-ts.cts --electron tools/qa/widget-audit-electron.cts",
+    "test:release:electron": "node tools/node-ts.cts --electron tools/qa/lane-styles-electron.cts && node tools/node-ts.cts --electron tools/qa/widget-audit-electron.cts && node tools/node-ts.cts --electron tools/qa/custom-tyres-electron.cts && node tools/node-ts.cts --electron tools/qa/chart-editor-electron.cts && node tools/node-ts.cts --electron tools/qa/results-followup-electron.cts",
+    "test:pit-control": "node tools/node-ts.cts tests/pitwidgets.test.js",
+    "test:all-in-one": "node tools/node-ts.cts tests/allinone.test.js",
+    "test:audio": "node tools/node-ts.cts tests/audioredesign.test.js && node tools/node-ts.cts tests/audio.test.js && node tools/node-ts.cts tests/ambient.test.js && node tools/node-ts.cts tests/tyrecalls.test.js && node tools/node-ts.cts tests/voicereport.test.js",
+    "test:audio:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
+    "test:audio-navigation:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
+    "test:widget-composer": "node tools/node-ts.cts tests/widgetcompose.test.js",
+    "test:virtual-rival": "node tools/node-ts.cts tests/virtualrival.test.js",
+    "test:multiclass": "node tools/node-ts.cts tests/multiclass.test.js",
+    "test:resources": "node tools/node-ts.cts tests/resources.test.js",
+    "test:temperature": "node tools/node-ts.cts tests/tyretemperature.test.js",
+    "test:systems-audit": "node tools/node-ts.cts tests/systemsaudit.test.js",
+    "test:interfaces:electron": "node tools/node-ts.cts --electron tools/qa/interface-pages-electron.cts",
+    "test:tyre-styles": "node tools/node-ts.cts tests/tyrestyles.test.js",
+    "test:tyre-repairs:electron": "node tools/node-ts.cts --electron tools/qa/tyre-repairs-electron.cts",
+    "test:tyre-styles:electron": "node tools/node-ts.cts --electron tools/qa/tyre-styles-electron.cts",
+    "test:help-view": "node tools/node-ts.cts tests/helpview.test.js",
+    "test:plugins:rules": "node tools/node-ts.cts tests/pluginrules.test.js",
+    "test:plugins:rules:electron": "node tools/node-ts.cts --electron tools/qa/plugin-rules-electron.cts",
+    "test:track-design": "node tools/node-ts.cts tests/trackdesign.test.js",
+    "test:paddock:catalogue:electron": "node tools/node-ts.cts --electron tools/qa/paddock-catalogue-electron.cts",
+    "test:circuit": "node tools/node-ts.cts --test tests/circuit.test.js",
+    "test:circuit:electron": "node tools/node-ts.cts --electron tools/qa/circuit-electron.cts",
+    "test:shared-thumbnails": "node tools/node-ts.cts --test tests/shared-thumbnails.test.js tests/shared-thumbnail-ui.test.js tests/shared-thumbnail-lifecycle.test.js"
+  },
+  "build": {
+    "appId": "io.github.thedutchmanjames.slotforgetiming",
+    "productName": "SlotForge Timing",
+    "copyright": "Copyright © 2026 theDutchmanJames",
+    "files": [
+      "package.json",
+      "*.js",
+      "update-check.cjs",
+      "LICENSE",
+      "build/icon.png",
+      "vendor/**",
+      "integration/timing-legacy/**",
+      "renderer/**",
+      "node_modules/flag-icons/**",
+      "native/parallel/**",
+      "!vendor/slotforge-library/merge-contract/**",
+      "!vendor/slotforge-library/**/*.md"
+    ],
+    "directories": {
+      "app": "app",
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "SlotForgeTiming-${version}-Setup-${arch}.${ext}"
+    },
+    "portable": {
+      "splashImage": "build/startup-splash.bmp",
+      "artifactName": "SlotForgeTiming-${version}-Portable-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "build/icons",
+      "syncDesktopName": true,
+      "synopsis": "Slot car lap timer and lap counter",
+      "maintainer": "James <thedutchmanjames@gmail.com>",
+      "artifactName": "SlotForgeTiming-${version}-linux-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "artifactName": "SlotForgeTiming-${version}-mac-${arch}.${ext}"
+    },
+    "asarUnpack": [
+      "native/parallel/*.exe"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "prettier": "3.9.10",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "flag-icons": "^7.6.0"
+  }
+}
