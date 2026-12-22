@@ -362,4 +362,9 @@ module.exports = [
   ['auditfixes.test.js', 'node-test'],
   ['qol.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
+  ['drag-basics.test.js', 'node-test'],
+  ['drag-run.test.js', 'node-test'],
+  ['drag-judge.test.js', 'node-test'],
+  ['drag-event.test.js', 'node-test'],
+  ['drag-sim.test.js', 'node-test'],
 ];
