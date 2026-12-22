@@ -10,7 +10,7 @@ declare namespace SF {
     /** asks 'plugins:ruleCatalog' */
     pluginRuleCatalog(): Promise<any>;
     /** asks 'plugins:rulePrepare' */
-    pluginRulePrepare?(id: any, saved: any): Promise<any>;
+    pluginRulePrepare(id: any, saved: any): Promise<any>;
     /** asks 'plugins:displayRender' */
     pluginDisplayRender?(snapshot: any, requests: any): Promise<any>;
     /** asks 'plugins:displayTool' */
@@ -95,11 +95,11 @@ declare namespace SF {
     /** asks 'db:home-sessions' */
     homeSessions?(options: any): Promise<any>;
     /** asks 'db:race-season' */
-    raceSeason?(options: any): Promise<any>;
+    raceSeason(options: any): Promise<any>;
     /** asks 'db:race-charts' */
-    raceCharts?(ids: any): Promise<any>;
+    raceCharts(ids: any): Promise<any>;
     /** asks 'db:race-inputs' */
-    raceInputs?(options: any): Promise<any>;
+    raceInputs(options: any): Promise<any>;
     /** asks 'db:editor-read' */
     editorRead?(kind: any, entity: any, value: any): Promise<any>;
     /** asks 'db:reference-page' */
@@ -111,9 +111,11 @@ declare namespace SF {
     /** asks 'db:history-session' */
     historySession(pool: any, id: any, options: any): Promise<any>;
     /** asks 'db:car-statistics' */
-    carStatistics?(id: any): Promise<any>;
+    carStatistics(id: any): Promise<any>;
     /** asks 'db:driver-progress' */
-    driverProgress?(id: any): Promise<any>;
+    driverProgress(id: any): Promise<any>;
+    /** asks 'db:drag-passes' */
+    dragPasses(query: any): Promise<any>;
     /** asks 'db:catalogue' */
     catalogue?(entity: any, options: any): Promise<any>;
     /** asks 'db:catalogue-picture' */
@@ -212,9 +214,9 @@ declare namespace SF {
     /** asks 'diagnostics:save' */
     diagnosticsSave(): Promise<any>;
     /** sends 'live:static' */
-    liveStatic?(s: any): void;
+    liveStatic(s: any): void;
     /** sends 'live:push' */
-    livePush?(d: any): void;
+    livePush(d: any): void;
     /** sends 'live:command' */
     liveCommand(c: any): void;
     onCommand(f: any): any;
@@ -223,19 +225,19 @@ declare namespace SF {
     /** asks 'race:awake' */
     raceAwake?(on: any): Promise<any>;
     /** asks 'results:rescue' */
-    rescueResults?(session: any, laps: any, name: any): Promise<any>;
+    rescueResults(session: any, laps: any, name: any): Promise<any>;
     writeEpoch?(): any;
     /** sends 'live:closed' */
     liveClosed?(): void;
     /** sends 'home:changed' */
-    homeChanged(): void;
+    homeChanged?(): void;
     onLiveClosed(f: any): any;
     onSettingsChanged(f: any): any;
     onHomeChanged(f: any): any;
     /** asks 'live:fullscreen' */
     liveFullscreen(on: any): Promise<any>;
     /** asks 'win:fullscreen' */
-    windowFullscreen?(on: any): Promise<any>;
+    windowFullscreen(on: any): Promise<any>;
     /** asks 'live:open' */
     liveOpen(): Promise<any>;
     /** asks 'net:status' */
@@ -250,6 +252,6 @@ declare namespace SF {
     onUnsavedQuery?(f: any): any;
     onLiveStatic(f: any): any;
     onLive(f: any): any;
-    onLiveResync?(f: any): any;
+    onLiveResync(f: any): any;
   }
 }

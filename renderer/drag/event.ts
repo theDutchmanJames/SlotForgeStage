@@ -185,19 +185,41 @@ const DragEventsLib = (function (root: any) {
     laneChoice: Drag.Profile['laneChoice'];
     byeRun: Drag.Profile['byeRun'];
     passBye: Drag.Profile['passBye'];
+    /** after every round the best one left meets the last one left (a ladder template) */
+    reseed?: boolean;
   }
+  /** a ladder template: its own seats of round 1 (the seeds, pair by pair), drawn by lot, seeded again after every round */
+  interface LadderPlan {
+    size?: number;
+    order?: number[] | null;
+    draw?: boolean;
+    reseed?: boolean;
+    random?: () => number;
+  }
+  // the seats of a template fit a ladder when every seed is in them once
+  const orderFits = (order: unknown, size: number): order is number[] =>
+    Array.isArray(order) &&
+    order.length === size &&
+    new Set(order).size === size &&
+    order.every(n => Number.isInteger(n) && n >= 1 && n <= size);
   const pairId = (round: number, slot: number) => `r${round}s${slot}`;
 
   function createLadder(
     seedIds: string[],
     profile: Pick<Drag.Profile, 'laneChoice' | 'byeRun' | 'passBye'>,
-    opts: { size?: number } = {}
+    opts: LadderPlan = {}
   ): Ladder {
     const seeds = [...new Set(seedIds)].slice(0, 32);
     const size = opts.size && [4, 8, 16, 32].includes(opts.size) && opts.size >= seeds.length ? opts.size : ladderSize(seeds.length);
     const rounds = roundsOf(size),
-      order = seedOrder(size);
-    const seat = (s: number): Seat | null => (s <= seeds.length ? { entryId: seeds[s - 1], seed: s } : null);
+      order = orderFits(opts.order, size) ? opts.order : seedOrder(size);
+    const lot = seeds.map((_, i) => i + 1); // (drawn by lot: the places are shuffled, everybody keeps the seed that was earned)
+    if (opts.draw)
+      for (let i = lot.length - 1; i > 0; i--) {
+        const k = Math.floor((opts.random || Math.random)() * (i + 1));
+        [lot[i], lot[k]] = [lot[k], lot[i]];
+      }
+    const seat = (s: number): Seat | null => (s <= seeds.length ? { entryId: seeds[lot[s - 1] - 1], seed: lot[s - 1] } : null);
     const pairs: LadderPair[] = [];
     for (let r = 1; r <= rounds; r++)
       for (let k = 0; k < size / 2 ** r; k++)
@@ -226,6 +248,7 @@ const DragEventsLib = (function (root: any) {
       byeRun: profile.byeRun,
       passBye: profile.passBye
     };
+    if (opts.reseed) L.reseed = true;
     for (const p of L.pairs.filter(x => x.round === 1)) settleSeats(L, p);
     return L;
   }
@@ -256,10 +279,27 @@ const DragEventsLib = (function (root: any) {
       advance(L, p);
     }
   }
+  // a round is over and the ladder is seeded again: best against last of those who are left
+  function seatAgain(L: Ladder, round: number) {
+    const of = L.pairs.filter(p => p.round === round);
+    if (!of.every(p => p.done)) return;
+    const left = of
+      .map(p => [p.a, p.b].find(s => s && s.entryId === p.winner) || null)
+      .filter((s): s is Seat => !!s)
+      .sort((x, y) => x.seed - y.seed);
+    const next = L.pairs.filter(p => p.round === round + 1),
+      order = seedOrder(next.length * 2);
+    next.forEach((n, k) => {
+      n.a = left[order[2 * k] - 1] || null;
+      n.b = left[order[2 * k + 1] - 1] || null;
+    });
+    next.forEach(n => settleSeats(L, n));
+  }
   // the winner (or nobody) of a finished pair goes on to the next round
   function advance(L: Ladder, p: LadderPair) {
     for (const s of [p.a, p.b]) if (s && s.entryId !== p.winner && L.entrants[s.entryId]) L.entrants[s.entryId].out = p.round;
     if (p.round === L.rounds) return;
+    if (L.reseed) return seatAgain(L, p.round);
     const n = find(L, pairId(p.round + 1, Math.floor(p.slot / 2)))!;
     const seat = p.winner ? [p.a, p.b].find(s => s && s.entryId === p.winner) || null : null;
     if (p.slot % 2 === 0) n.a = seat;
@@ -480,6 +520,7 @@ const DragEventsLib = (function (root: any) {
     qualify,
     sessionPairs,
     seedOrder,
+    orderFits,
     ladderSize,
     roundName,
     createLadder,

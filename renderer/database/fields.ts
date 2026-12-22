@@ -44,7 +44,7 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
       const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref!] || []).map((r: SF.RecordBase) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref!, r))}</option>`).join('')}</select>`;
       inp = f.createClass
         ? pick +
-          `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. GT3 or Prototype" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
+          `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. Pro Stock or Gasser" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
         : f.featured
           ? `<div class="rs-track-pick">${pick}<div class="rs-track-preview" id="${id}-preview"></div></div>`
           : pick;

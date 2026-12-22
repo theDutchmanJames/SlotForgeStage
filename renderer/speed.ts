@@ -32,12 +32,12 @@ const SpeedLib = (function (root: any) {
     return n > 0 ? n : null;
   }
   const toUnit = (kmhValue: number, unit: string): number => (unit === 'mph' ? kmhValue * KMH_TO_MPH : kmhValue);
-  // the speed unit of the tables (1.22.0): the setting speedUnit of App Settings, General, Display; anything but 'mph' is km/h
+  // the speed unit of the tables (1.22.0): the setting speedUnit of App Settings, General, Display; anything but 'kmh' is mph (SlotForge Stage: a time slip says mph)
   const UNITS = [
     ['kmh', 'Kilometres per hour (km/h)'],
     ['mph', 'Miles per hour (mph)']
   ];
-  const unitOf = (s: { speedUnit?: unknown } | null | undefined): 'mph' | 'kmh' => (s && s.speedUnit === 'mph' ? 'mph' : 'kmh');
+  const unitOf = (s: { speedUnit?: unknown } | null | undefined): 'mph' | 'kmh' => (s && s.speedUnit === 'kmh' ? 'kmh' : 'mph');
   const unitName = (unit: string): string => (unit === 'mph' ? 'mph' : 'km/h');
   // ---- 1.27.0: the distance unit ----
   // Every length stays in metres in the database (a track, a lane, a distance driven; a lane spacing and a piece of track in millimetres). The setting distanceUnit of

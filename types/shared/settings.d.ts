@@ -13,6 +13,16 @@ declare namespace SF {
     pictureQuality?: string;
     distanceUnit?: string;
     speedUnit?: string;
+    /** (SlotForge Stage) the names of the lanes: '12' for 1 and 2, else L and R */
+    laneLabels?: string;
+    /** (SlotForge Stage) the decimals of an ET on the pages: 3 or 4 (the default) */
+    etDecimals?: number;
+    /** (SlotForge Stage) the cards of Home in their order: { k: the card, w: 1 to 3 columns } (draghome.ts cardsOf checks it) */
+    homeCards?: unknown;
+    /** (SlotForge Stage) the conditions typed in on Home, with the moment (draghome.ts) */
+    dragConditions?: unknown;
+    /** (SlotForge Stage) the board chosen in Timing Hardware and its pins, for when it is not connected (timingdesk.ts) */
+    stageBoard?: { type?: string; layout?: unknown };
     rules?: string;
     // the Home page
     homeHeader?: string;
@@ -109,6 +119,8 @@ declare namespace SF {
     trackId?: string;
     driverIds?: string[];
     carIds?: string[];
+    /** the race setup of the test pass */
+    setupId?: string;
     audio?: { preset: string; voice: string; setId: string; own: string; none: boolean };
   }
   /** the automatic backups (transferui.ts; read by auto-backup.ts config, which falls back on each field) */

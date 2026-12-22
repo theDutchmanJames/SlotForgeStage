@@ -12,12 +12,17 @@
 const DevicesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const list: SF.DragSourceDef[] = [];
+  const LAP_ONLY = ['none', 'mega'];
   function register(d: SF.DragSourceDef) {
     if (!d || !d.id || list.some(x => x.id === d.id)) return;
     list.push(d);
     // the choice of timing hardware (App Settings and Hardware.timingChosen read this list)
     const H = root.Hardware;
-    if (H && Array.isArray(H.TIMING) && !H.TIMING.some((t: string[]) => t[0] === d.id)) H.TIMING.push([d.id, d.name]);
+    if (H && Array.isArray(H.TIMING)) {
+      // the lap boards (SlotForge Mega, Nano and Uno with the lap sketch) and "none" cannot time a pass: they are no choice any more
+      for (let i = H.TIMING.length - 1; i >= 0; i--) if (LAP_ONLY.includes(H.TIMING[i][0])) H.TIMING.splice(i, 1);
+      if (!H.TIMING.some((t: string[]) => t[0] === d.id)) H.TIMING.push([d.id, d.name]);
+    }
   }
   const get = (id: string | null | undefined) => list.find(d => d.id === id) || null;
   const all = () => list.slice();
@@ -27,6 +32,36 @@ const DevicesLib = (function (root: any) {
     const id = String((settings && settings.timingHw) || '');
     if (get(id)) return id;
     return get('virtual') ? 'virtual' : list[0] ? list[0].id : 'none';
+  }
+  // a source without hardware is always ready; the board, TrackMate and a plugin only while they are really connected (each source says it itself)
+  function ready(id: string | null | undefined) {
+    const d = get(id);
+    try {
+      return !!(d && d.connected());
+    } catch {
+      return false;
+    }
+  }
+  // a saved choice that cannot time a drag pass: its name, or '' when the choice is fine (or nothing was ever chosen)
+  const RETIRED: Record<string, string> = {
+    arduino: 'SlotForge Nano / Uno',
+    phidget: 'Phidget',
+    ds: 'DS Electronics',
+    parallel: 'Parallel port',
+    serlines: 'Serial-port sensors'
+  };
+  function retired(settings: SF.Settings | null | undefined) {
+    const id = String((settings && settings.timingHw) || '');
+    if (!id || id === 'none' || get(id)) return '';
+    if (id === 'mega') return 'SlotForge ' + ({ nano: 'Nano', uno: 'Uno' }[String(settings!.mgBoard)] || 'Mega') + ' (lap sketch)';
+    return RETIRED[id] || id;
+  }
+  // what to tell the person about it
+  function notice(settings: SF.Settings | null | undefined) {
+    const old = retired(settings),
+      now = get(chosen(settings));
+    if (!old) return '';
+    return `${old} was your timing hardware, and it cannot time a drag pass. ${['arduino', 'mega'].includes(String(settings!.timingHw)) ? 'Put the SlotForge Stage sketch on the board and choose the SlotForge Stage board. ' : ''}Until you choose, SlotForge Stage uses ${now ? now.name : 'nothing'}${now && now.id === 'virtual' ? ': its passes are simulated' : ''}.`;
   }
   const connectedNow = (): Record<string, boolean> => {
     const out: Record<string, boolean> = {};
@@ -50,7 +85,7 @@ const DevicesLib = (function (root: any) {
     }
     return { hardware: d ? d.id : 'none', hardwareName: d ? d.name : '', connected: on };
   };
-  const api = { register, get, all, chosen, connectedNow, chipContext };
+  const api = { register, get, all, chosen, ready, retired, notice, connectedNow, chipContext };
   root.Devices = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

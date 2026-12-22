@@ -55,6 +55,8 @@ declare namespace SF {
     champHomeWhich?: string;
     /** the race rule plugins the Race Setup offers (database/manager.ts: api.pluginRuleCatalog) */
     rulePlugins?: DbRulePlugin[];
+    /** the strip Beam Check opens with (strippage.ts render) */
+    focusStrip?: string;
     /** the pill that brings you back to the setup guide (setupwizard.ts) */
     guideBack?: { step: number; title: string } | null;
     /** (automated tests only) the chance the race draws its lots with, and the speed its clock runs at */

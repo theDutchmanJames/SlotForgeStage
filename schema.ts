@@ -185,8 +185,8 @@ module.exports = {
     ]
   },
   slotcars: {
-    label: 'Slot car',
-    plural: 'Slotcars',
+    label: 'Car',
+    plural: 'Cars',
     title: ['brand', 'manufacturer', 'model'],
     image: 'picture',
     gallery: 'extraPictures',
@@ -206,7 +206,7 @@ module.exports = {
         id: 'technical',
         title: 'Motor and gearing',
         open: true,
-        ask: 'What is fitted, and how the race systems treat this car.',
+        ask: 'What is fitted, and and what it weighs.',
         icon: 'gauge',
         groups: ['technical']
       },
@@ -228,7 +228,7 @@ module.exports = {
       {
         id: 'stats',
         title: 'Service',
-        ask: 'How often the car needs a look, the laps it has driven, and its best laps.',
+        ask: 'How often the car needs a look, and the passes it has run.',
         icon: 'garage',
         groups: ['stats']
       }
@@ -241,7 +241,7 @@ module.exports = {
       {
         id: 'stats',
         title: 'Statistics',
-        note: 'The service interval, the services done, and the laps, mileage, wins and best laps counted from your races'
+        note: 'The service interval, the services done, and the passes counted for it'
       }
     ],
     fields: [
@@ -253,7 +253,7 @@ module.exports = {
         ref: 'raceclasses',
         createClass: true,
         blank: 'No class selected',
-        hint: 'Label this car, for example GT3 or Prototype. Choose a class or create one here. Multi-Class setups list the classes used by your slotcars, then assign drivers to them. On Home, a driver can only choose a car in their assigned class.'
+        hint: 'The class this car races in, for example Pro Stock. Records are kept per strip and class, and a class can have an index ET.'
       },
       { key: 'brand', group: 'basics', label: 'Brand', type: 'text' },
       { key: 'manufacturer', group: 'basics', label: 'Manufacturer', type: 'text' },
@@ -337,6 +337,16 @@ module.exports = {
         hint: 'Only when this car runs to another index than its class. Empty = the index of its Race Class.'
       },
       {
+        key: 'tyreSystem',
+        group: 'drag',
+        label: 'Tyre system',
+        type: 'ref',
+        ref: 'tyresystems',
+        blank: 'The standard compounds',
+        optional: true,
+        hint: 'How long each compound lasts, for the simulated life of the sets. Display and advice only.'
+      },
+      {
         key: 'tyreSets',
         group: 'drag',
         label: 'Tyre sets',
@@ -354,26 +364,26 @@ module.exports = {
         min: 1,
         step: 1,
         optional: true,
-        hint: 'The number of laps after which this car needs servicing. Leave it empty for no service interval.'
+        hint: 'The number of passes after which this car needs servicing. Leave it empty for no service interval.'
       },
       {
         key: 'lapsDriven',
         group: 'stats',
-        label: 'Laps Driven',
+        label: 'Passes',
         type: 'number',
         min: 0,
         step: 1,
         default: 0,
-        hint: 'Every lap saved with this car is counted from your races. You can also type the number yourself, for example for an old car that has driven laps already: it counts on from there. Laps Since Last Interval and the mileage do not change with it.'
+        hint: 'Every pass saved with this car is counted. You can also type the number yourself, for example for an old car that has run already: it counts on from there. Passes since the last service do not change with it.'
       },
       {
         key: 'lapsSinceService',
         group: 'stats',
-        label: 'Laps Since Last Interval',
+        label: 'Passes since the last service',
         type: 'number',
         automatic: true,
         reset: true,
-        hint: 'The laps saved with this car since it was last serviced. Press Reset when you have serviced the car: the count starts again at 0 (when you save).'
+        hint: 'The passes saved with this car since it was last serviced. Press Reset when you have serviced the car: the count starts again at 0 (when you save).'
       },
       {
         key: 'serviceDate',
@@ -544,7 +554,8 @@ module.exports = {
       { id: 'session', title: 'Session', note: 'Name, kind of session and strip', open: true, bare: true },
       { id: 'event', title: 'Event', note: 'Qualifying, the field and the eliminations', open: true },
       { id: 'rules', title: 'Rules and classes', note: 'The rule profile and the classes that race', open: true },
-      { id: 'screens', title: 'Screen and sound', note: 'Race screen layouts and the Audio Set' }
+      { id: 'screens', title: 'Screen and sound', note: 'Race screen layouts and the Audio Set' },
+      { id: 'advice', title: 'Series, tyres and weather', note: 'Only if you need it' }
     ],
     rail: [
       {
@@ -571,7 +582,14 @@ module.exports = {
         open: true,
         groups: ['rules']
       },
-      { id: 'screens', title: 'Screen and sound', ask: 'What do the race screens show and say?', icon: 'screen', groups: ['screens'] }
+      { id: 'screens', title: 'Screen and sound', ask: 'What do the race screens show and say?', icon: 'screen', groups: ['screens'] },
+      {
+        id: 'advice',
+        title: 'Series, tyres and weather',
+        ask: 'Does it count for a series? Which tyre system and evening are shown?',
+        icon: 'star',
+        groups: ['advice']
+      }
     ],
     // showIf: the field is shown when ANY listed condition matches (each condition: all its keys match).
     fields: [
@@ -718,6 +736,43 @@ module.exports = {
         default: [],
         optional: true,
         hint: 'Empty = every class.'
+      },
+      {
+        key: 'ladderTemplate',
+        group: 'event',
+        label: 'Ladder template',
+        type: 'ref',
+        ref: 'laddertemplates',
+        blank: 'Classic: best against last',
+        showIf: [{ sessionType: ['ladder', 'bracket', 'index', 'program'] }],
+        hint: 'Who meets whom in round 1, and where the byes go. Make your own in Race Setup › Ladder templates.'
+      },
+      {
+        key: 'series',
+        group: 'advice',
+        label: 'Series',
+        type: 'ref',
+        ref: 'dragseries',
+        blank: 'Counts for no series',
+        hint: 'Every event raced with this setup is a round of the series. The points come from the rule profile.'
+      },
+      {
+        key: 'tyreSystem',
+        group: 'advice',
+        label: 'Tyre system',
+        type: 'ref',
+        ref: 'tyresystems',
+        blank: 'The standard compounds',
+        hint: 'How long each compound lasts. Shown and spoken as advice, never changes a time.'
+      },
+      {
+        key: 'trackWeather',
+        group: 'advice',
+        label: 'Track & weather',
+        type: 'ref',
+        ref: 'trackweather',
+        blank: 'No simulated evening',
+        hint: 'A simulated evening for the dial-in advice. The real conditions are typed in; nothing here changes a time.'
       },
       { key: 'layout', group: 'screens', label: 'Race screen — Main', type: 'ref', ref: 'layouts', blank: 'Default layout' },
       {
@@ -876,6 +931,15 @@ module.exports = {
         hint: 'What a racer of this class may dial in for a bracket race (shown as advice; the race director checks it).'
       },
       {
+        key: 'minWeight',
+        label: 'Minimum weight (g)',
+        type: 'number',
+        min: 0,
+        step: 'any',
+        optional: true,
+        hint: 'The check-in of an event says when a car is under it.'
+      },
+      {
         key: 'icon',
         label: 'Class icon',
         type: 'select',
@@ -921,6 +985,13 @@ module.exports = {
   // (SlotForge Stage) a drag event: { name, date, setupId, kind, stripId, profileId, program, entries, qualifying, ladder, koth, match, results,
   // status, sessionIds }, written by the race window (mostly plain JSON from DragEvents); its pages come with the event pages of Race Setup.
   dragevents: { label: 'Event', plural: 'Events', title: ['name'], internal: true, fields: [] },
+  // (SlotForge Stage) made in Race Setup (renderer/dragsystems.ts) and chosen in a race setup: a tyre system { name, compounds: [{ name, passes }], warnAt } and
+  // an evening of track and weather { name, fromC, toC, hours, passesPerHour, rainChance, rainMin } are shown and give advice, they never change a time; a series
+  // { name, classId, from, to, rounds, best, teams }; a ladder template { name, size, order: 'classic' | 'own' | 'draw', seeds, reseed, keepSize }.
+  tyresystems: { label: 'Tyre system', plural: 'Tyre systems', title: ['name'], internal: true, fields: [] },
+  trackweather: { label: 'Track & weather', plural: 'Track & weather', title: ['name'], internal: true, fields: [] },
+  dragseries: { label: 'Series', plural: 'Series', title: ['name'], internal: true, fields: [] },
+  laddertemplates: { label: 'Ladder template', plural: 'Ladder templates', title: ['name'], internal: true, fields: [] },
   sessions: { label: 'Session', plural: 'Sessions', title: ['setupName'], internal: true, fields: [] },
   laps: { label: 'Lap', plural: 'Laps', title: ['lapNumber'], internal: true, fields: [] }
 };

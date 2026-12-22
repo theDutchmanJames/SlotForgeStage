@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const schema = require('./schema');
+const DragPasses = require('./drag-passes'); // the drag passes and events in storage
 const CarStats = require('./renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
 const RaceLimit = require('./renderer/racelimit.js'); // what limits a race (1.62.0)
 
@@ -843,10 +844,22 @@ class Database {
       if ((this.data.deletedSaveKeys || []).includes(session.saveKey))
         throw Error('This race was already finalized and its result deleted.');
     }
-    const s = { ...session, id: crypto.randomUUID() },
+    DragPasses.check(session, laps); // (SlotForge Stage: a drag session and its passes are checked before anything is kept)
+    const s = { ...DragPasses.stored(session, laps), id: crypto.randomUUID() },
       before = new Map<SF.Slotcar, { since: SF.Num | undefined; driven: SF.Num | undefined }>(),
       added: SF.Lap[] = [];
     const storedRows = laps.map((l: SF.NewLap) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
+    // (SlotForge Stage) the event of a drag session is a record of its own
+    const events = this.data.dragevents,
+      event = DragPasses.eventRecord(
+        session,
+        s.id,
+        events.find((e: SF.RecordBase) => e.id === session.eventId)
+      );
+    if (event) {
+      this.data.dragevents = [...events.filter((e: SF.RecordBase) => e.id !== event.id), event];
+      this.touch(event);
+    }
     this.data.sessions.push(s);
     for (const l of storedRows) {
       const row = l;
@@ -865,6 +878,7 @@ class Database {
       const gone = new Set<SF.Lap>(added);
       this.data.laps = this.data.laps.filter((l: SF.Lap) => !gone.has(l));
       this.data.sessions = this.data.sessions.filter((q: SF.Session) => q !== s);
+      if (event) this.data.dragevents = events;
       for (const [car, b] of before) {
         car.lapsSinceService = b.since;
         car.lapsDriven = b.driven;
@@ -896,8 +910,11 @@ class Database {
     return id;
   }
   removeSession(id: string) {
-    const saved = this.tablesNow(['laps', 'slotcars', 'sessions']);
+    const saved = this.tablesNow(['laps', 'slotcars', 'sessions', 'dragevents']);
     const session = this.data.sessions.find((s: SF.Session) => s.id === id);
+    this.data.dragevents = this.data.dragevents.map((e: SF.RecordBase) =>
+      Array.isArray(e.sessionIds) && e.sessionIds.includes(id) ? DragPasses.withoutSession(e, id) : e
+    );
     this.removeLapsWhere((l: SF.Lap) => l.sessionId === id);
     this.data.sessions = this.data.sessions.filter((s: SF.Session) => s.id !== id);
     if (session && typeof session.saveKey === 'string' && session.saveKey)

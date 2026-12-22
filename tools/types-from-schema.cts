@@ -29,6 +29,10 @@ const NAMES = {
   rowdesigns: 'RowDesign',
   carmakers: 'CarMaker',
   dragprofiles: 'RuleProfileRecord',
+  tyresystems: 'TyreSystem',
+  trackweather: 'TrackWeather',
+  dragseries: 'DragSeries',
+  laddertemplates: 'LadderTemplate',
   dragevents: 'DragEventRecord'
 };
 const BY_HAND = ['sessions', 'laps'];

@@ -1,0 +1,73 @@
+'use strict';
+// The Timing Desk of SlotForge Stage (renderer/timingdesk.ts): the live strip, finding the beams, changing a pin, and the sketch the app hands out.
+const test = require('node:test'),
+  assert = require('node:assert/strict'),
+  fs = require('node:fs'),
+  path = require('node:path');
+const T = require('../renderer/timingdesk.js'),
+  K = require('../renderer/stagelink.js'),
+  D = require('../renderer/dragdata.js');
+const strip = D.stripOf({ scale: '1:24', lanes: 2 });
+
+test('the live strip: the ET runs from leaving the stage beam, and the speed over the trap agrees with the distances', () => {
+  const l = T.newLane();
+  T.edge(l, 'prestage', 'block', 0);
+  T.edge(l, 'stage', 'block', 500000);
+  T.edge(l, 'stage', 'clear', 2000000);
+  T.edge(l, 's60', 'block', 2392000);
+  T.edge(l, 's330', 'block', 2816000);
+  T.edge(l, 'trapIn', 'block', 3051300);
+  T.edge(l, 'finish', 'block', 3100200);
+  const p = T.passOf(l, strip, 'L');
+  assert.equal(p.etUs, 1100200);
+  assert.equal(p.trapUs, 48900);
+  // 66 scale ft in 1/24 is 838.2 mm; in 48.9 ms that is 17.14 m/s, 38.3 mph
+  assert.ok(Math.abs(p.speedMmps - 838.2 / 0.0489) < 5);
+  assert.ok(Math.abs(p.speedMmps * 0.00223694 - 38.34) < 0.05);
+  const total = p.gaps.filter((g: number | null) => g !== null).reduce((a: number, b: number) => a + b, 0);
+  assert.equal(total, p.etUs, 'the times from beam to beam add up to the ET');
+  T.edge(l, 'stage', 'block', 9000000);
+  assert.equal(T.passOf(l, strip, 'L').etUs, null, 'the next car starts a new pass');
+});
+
+test('Find the beams: the order in which inputs light is the order of the beams; a pin of the other lane is refused', () => {
+  const lay = K.recommended ? K.recommended('mega') : K.layout('mega'),
+    roles = { L: ['prestage', 'stage', 'finish'], R: ['prestage', 'stage', 'finish'] };
+  const f = T.newFinder(roles),
+    pins = ['prestage', 'stage', 'finish'].map(r => lay.inputs.L[r].pin),
+    right = ['prestage', 'stage', 'finish'].map(r => lay.inputs.R[r].pin);
+  // the left lane is wired with stage and finish the other way round
+  assert.equal(T.found(f, 'L', pins[0]), true);
+  assert.equal(T.found(f, 'L', pins[2]), true);
+  assert.equal(T.found(f, 'L', pins[2]), false, 'the same input twice counts once');
+  assert.equal(T.found(f, 'L', pins[1]), true);
+  assert.equal(T.found(f, 'R', pins[0]), false);
+  assert.match(f.say, /right slot/);
+  right.forEach((p: string) => assert.equal(T.found(f, 'R', p), true));
+  assert.equal(T.finderDone(f), true);
+  const next = T.finderLayout(f, lay, 'mega');
+  assert.equal(next.inputs.L.stage.pin, pins[2]);
+  assert.equal(next.inputs.L.finish.pin, pins[1]);
+  assert.equal(next.inputs.R.stage.pin, right[1]);
+  assert.equal(T.finderSays(f, lay).length, 2, 'two changes, in words');
+});
+
+test('changing a pin: not a pin, in use, and good', () => {
+  const lay = K.recommended ? K.recommended('mega') : K.layout('mega'),
+    other = lay.inputs.R.stage.pin;
+  assert.match(T.setPin(lay, 'mega', 'inputs', 'L', 'stage', 'Z99').error, /is not a pin/);
+  assert.match(T.setPin(lay, 'mega', 'inputs', 'L', 'stage', other).error, /is in use: Right lane/);
+  assert.equal(T.setPin(lay, 'mega', 'inputs', 'L', 's330', '').layout.inputs.L.s330, undefined);
+  assert.ok(lay.inputs.L.stage, 'the layout it was given stays as it was');
+});
+
+test('the sketch in the app is the firmware (node tools/pack-stage-sketch.ts after a change)', () => {
+  const S = require('../renderer/stagesketch.js'),
+    dir = path.join(__dirname, '..', 'firmware', 'SlotForgeStage');
+  const root = fs.existsSync(dir) ? dir : path.join(__dirname, '..', '..', 'firmware', 'SlotForgeStage');
+  const names = Object.keys(S.files);
+  assert.ok(names.some(n => n.endsWith('.ino')));
+  for (const n of names)
+    assert.equal(S.files[n], fs.readFileSync(path.join(root, n.replace('SlotForgeStage/', '')), 'utf8').replace(/\r\n/g, '\n'), n);
+  assert.ok(names.some(n => S.files[n].includes(S.version)));
+});

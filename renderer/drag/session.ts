@@ -148,7 +148,15 @@ const DragSessionLib = (function (root: any) {
     stepIdx: number;
     lanes: Drag.Lane[];
     entrants: SEntry[];
-    opts: { qualifySessions: number; fieldSize: number; bestOf: number; dialsBy: string; proxyRuns: number };
+    opts: {
+      qualifySessions: number;
+      fieldSize: number;
+      bestOf: number;
+      dialsBy: string;
+      proxyRuns: number;
+      /** the ladder template of the race setup (DragData.ladderOf); null: the classic ladder */
+      ladder?: { size: number; order: number[] | null; draw: boolean; reseed: boolean; keepSize: boolean } | null;
+    };
     qual: { passes: QPass[]; session: number; done: string[] };
     ladder: any; // any: a DragEvents ladder (plain JSON)
     koth: any; // any: a DragEvents King of the Hill (plain JSON)
@@ -253,7 +261,8 @@ const DragSessionLib = (function (root: any) {
           fieldSize: Math.max(0, Math.floor(Number(op.fieldSize) || 0)),
           bestOf: num(op.bestOf, 3, 1) | 1,
           dialsBy: op.dialsBy === 'racer' ? 'racer' : 'car',
-          proxyRuns: num(op.proxyRuns, 2, 1)
+          proxyRuns: num(op.proxyRuns, 2, 1),
+          ladder: op.ladder || null
         },
         qual: { passes: [], session: 1, done: [] },
         ladder: null,
@@ -345,7 +354,8 @@ const DragSessionLib = (function (root: any) {
         return;
       }
       if (LADDERS.includes(s)) {
-        st.ladder = E.createLadder(seeds(), profileFor(s));
+        const t = st.opts.ladder;
+        st.ladder = E.createLadder(seeds(), profileFor(s), t ? { ...t, size: t.keepSize ? t.size : undefined } : {});
         if (s !== 'ladder')
           for (const id of st.ladder.seeds) {
             const e = entry(id);

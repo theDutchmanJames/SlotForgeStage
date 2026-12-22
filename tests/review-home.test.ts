@@ -26,10 +26,12 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
   assert(at > 0 && close > at);
 });
 
-
 test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
   const home = code('renderer/landing.js');
-  assert(has(home, 'const drivers = allDrivers.filter(d => !d.retired);') && has(home, 'if (!t) return drivers;'), 'the lanes offer the drivers who are not retired (no virtual rivals any more)');
+  assert(
+    has(home, 'const drivers = allDrivers.filter(d => !d.retired);') && has(home, 'if (!t) return drivers;'),
+    'the lanes offer the drivers who are not retired (no virtual rivals any more)'
+  );
   assert(has(home, 'driverId: known(allDrivers.filter(d => !d.retired), r.driverId),'));
 });
 
@@ -79,9 +81,8 @@ test('F10: a race class without a name does not break Create class', () => {
 
 test('F11: the setup guide keeps the car of every driver at that driver, also when one was deleted meanwhile', () => {
   const w = code('renderer/setupwizard.js');
-  assert(has(w, 'return d ? { ...d, _k: k } : null;'));
-  assert(has(w, 'data-wzcar="${d._k}"'));
-  assert(has(w, 'p.carIds[d._k]'));
+  assert(has(w, 'data-wz-row="${k}"'));
+  assert(has(w, 'p.carIds[k]'));
   const W = require('../renderer/setupwizard.js');
   // the rows a race starts with: a driver and the car kept at the same place
   assert.deepEqual(W.assignmentRows(3, ['a', 'b', 'c'], ['x', '', 'z']), [

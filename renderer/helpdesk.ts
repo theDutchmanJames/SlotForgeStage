@@ -55,7 +55,6 @@ const HelpDesk = (() => {
   }
   // the article of the page that is open (a dialog of its own first)
   const DIALOG_HELP = [
-    ['.chadj-dlg', 'championshippoints'],
     ['.lc-head', 'hardware'],
     ['#st-title', 'hardware']
   ];
@@ -200,7 +199,8 @@ const HelpDesk = (() => {
       t.setAttribute('aria-expanded', String(open));
     });
     document.addEventListener('click', (ev: MouseEvent) => {
-      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-hlp-open]') : null;
+      const b =
+        (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-hlp-open]') : null;
       if (!b) return;
       ev.preventDefault();
       ev.stopPropagation();

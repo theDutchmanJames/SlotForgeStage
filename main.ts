@@ -659,6 +659,7 @@ function registerDatabaseHandlers() {
   ipcMain.handle('db:driver-progress', (_e: Electron.IpcMainInvokeEvent, id: unknown) =>
     records.driverProgress ? records.driverProgress(id) : null
   ); // (2.3.0)
+  ipcMain.handle('db:drag-passes', (_e: Electron.IpcMainInvokeEvent, query: unknown) => records.dragPasses(query));
   ipcMain.handle('db:catalogue', (_e: Electron.IpcMainInvokeEvent, entity: unknown, options: unknown) =>
     catalogueRead(() => records.catalogue(entity, options))
   );

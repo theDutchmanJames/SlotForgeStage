@@ -50,6 +50,9 @@ class SqliteRepository {
   driverProgress(id: unknown) {
     return this.client.driverProgress(id);
   }
+  dragPasses(query: unknown) {
+    return this.client.dragPasses(query);
+  }
   catalogue(entity: string, options: unknown) {
     return this.client.catalogue(entity, options);
   }

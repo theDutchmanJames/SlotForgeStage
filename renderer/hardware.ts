@@ -113,6 +113,9 @@ const HardwareLib = (function (root: any) {
   const megaName = (s: SF.Settings | null | undefined) => 'SlotForge ' + { mega: 'Mega', nano: 'Nano', uno: 'Uno' }[megaBoard(s)];
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
+    // SlotForge Stage: the drag sources (devices.ts) say what is chosen, as soon as they are there
+    const dev = typeof window !== 'undefined' ? (window as any).Devices : (globalThis as any).Devices; // any: the page global, which loads later
+    if (dev && dev.all().length) return dev.chosen(s) as string;
     // Removed hardware must not silently select another connected interface.
     // (the old SlotForge Nano / Uno sketch is retired: SlotForge Nano / Uno now run the guide's sketch; SlotForge Stage does not support DS Electronics,
     // the parallel port or serial-port sensors)

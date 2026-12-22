@@ -89,9 +89,9 @@ test('every word of the settings search is still on its page (a renamed setting 
     'Edit all tyre wear system rules',
     'Create tyre wear system'
   ]); // (put together from the name of the system while the page runs)
-  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
-    (e: SF.SettingsIndexEntry) => e.t
-  );
+  const missing = SI.ENTRIES.filter(
+    (e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))
+  ).map((e: SF.SettingsIndexEntry) => e.t);
   assert.deepEqual(missing, []);
 });
 
@@ -111,7 +111,8 @@ function serve(settings: unknown) {
   });
   return s.listen(0, '127.0.0.1').then((port: number) => ({ s, port }));
 }
-const post = (port: number, p: string, data: unknown): Promise<{ code: number | undefined; body: any }> => // any: wire data (the JSON of the answer)
+const post = (port: number, p: string, data: unknown): Promise<{ code: number | undefined; body: any }> =>
+  // any: wire data (the JSON of the answer)
   new Promise((resolve, reject) => {
     const body = JSON.stringify(data);
     const req = http.request(
@@ -177,11 +178,11 @@ test('the phone side: the code goes from the address before anything else, and t
 test('hidden Race Setup systems leave the strip and the race setup form, unless a setup uses one', () => {
   const src = fs.readFileSync(path.join(R, 'editor.js'), 'utf8'),
     db = fs.readFileSync(path.join(R, 'database.js'), 'utf8');
-  for (const k of ['ruleProfile', 'penaltySystem', 'multiClass']) assert(src.includes(`: '${k}'`), k);
-  for (const k of ['fuelRules', 'damageSystem', 'safetyCar', 'tyreWear', 'weather', 'pushSave', 'bop', 'resourceSystem']) assert(!src.includes(`: '${k}'`), k + ' is gone (SlotForge Stage)');
+  for (const k of ['ruleProfile', 'tyreSystem', 'trackWeather', 'series']) assert(src.includes(`: '${k}'`), k);
+  for (const k of ['fuelRules', 'damageSystem', 'safetyCar', 'tyreWear', 'weather', 'pushSave', 'bop', 'resourceSystem'])
+    assert(!src.includes(`: '${k}'`), k + ' is gone (SlotForge Stage)');
   const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
-  for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
-    if (/Profile/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]); // (SlotForge Stage: the penalty and multi-class choices left the drag setup form; their tabs stay until WP5)
+  for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm)) if (/Profile/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]); // (SlotForge Stage: the penalty and multi-class choices left the drag setup form; their tabs stay until WP5)
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
 });
 

@@ -37,12 +37,12 @@ ok('the service interval is a number of laps; empty, 0, a negative number or tex
 
 // ---- the words
 ok('the words: no interval', C.note(C.status({ lapsDriven: 5 })) === 'No service interval is set.');
-ok('...laps to go', C.note(C.status({ serviceInterval: 300, lapsSinceService: 120 })) === '180 laps to go until the next service (the interval is 300 laps).');
-ok('...one lap to go and an interval of one lap say lap, not laps', C.note(C.status({ serviceInterval: 1, lapsSinceService: 0 })) === '1 lap to go until the next service (the interval is 1 lap).');
-ok('...due, exactly', C.note(C.status({ serviceInterval: 300, lapsSinceService: 300 })) === 'Service due: 300 laps since the last service, the interval is 300 laps.');
-ok('...due and over', C.note(C.status({ serviceInterval: 300, lapsSinceService: 312 })) === 'Service due: 312 laps since the last service, the interval is 300 laps (12 laps over).');
-ok('...one lap over', C.note(C.status({ serviceInterval: 300, lapsSinceService: 301 })).endsWith('(1 lap over).'));
-ok('...big numbers have a thousands separator', C.note(C.status({ serviceInterval: 12000, lapsSinceService: 1000 })) === '11,000 laps to go until the next service (the interval is 12,000 laps).');
+ok('...laps to go', C.note(C.status({ serviceInterval: 300, lapsSinceService: 120 })) === '180 passes to go until the next service (the interval is 300 passes).');
+ok('...one lap to go and an interval of one lap say lap, not laps', C.note(C.status({ serviceInterval: 1, lapsSinceService: 0 })) === '1 pass to go until the next service (the interval is 1 pass).');
+ok('...due, exactly', C.note(C.status({ serviceInterval: 300, lapsSinceService: 300 })) === 'Service due: 300 passes since the last service, the interval is 300 passes.');
+ok('...due and over', C.note(C.status({ serviceInterval: 300, lapsSinceService: 312 })) === 'Service due: 312 passes since the last service, the interval is 300 passes (12 passes over).');
+ok('...one lap over', C.note(C.status({ serviceInterval: 300, lapsSinceService: 301 })).endsWith('(1 pass over).'));
+ok('...big numbers have a thousands separator', C.note(C.status({ serviceInterval: 12000, lapsSinceService: 1000 })) === '11,000 passes to go until the next service (the interval is 12,000 passes).');
 
 // ---- which laps count since the last service
 const car = { serviceDate: '2026-03-01T12:00:00.000Z' };

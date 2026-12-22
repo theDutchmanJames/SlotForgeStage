@@ -45,13 +45,15 @@ const RaceCheckLib = (function (root: any) {
     else if (o.stale && o.hasSetup)
       race.push({
         level: 'warn',
-        title: 'Open Home to check the next race again',
-        sub: 'Drivers, cars or setups may have changed since',
+        title: 'Open Home to check the next pair again',
+        sub: 'Racers, cars or setups may have changed since',
         fix: { go: 'home', label: 'Open Home' }
       });
     if (o.raceOn) {
       /* (said above) */
-    } else if (!o.hasSetup)
+    } else if (o.items && o.hasSetup)
+      race.push(...o.items); // (the drag Home says it itself, draghome.ts)
+    else if (!o.hasSetup)
       race.push({ level: 'warn', title: 'No race setup chosen', sub: 'Pick one on Home', fix: { go: 'home', label: 'Choose one' } });
     else {
       const issues = (o.issues || []).filter(Boolean);
@@ -109,14 +111,10 @@ const RaceCheckLib = (function (root: any) {
         level: lvl,
         title: tm.text,
         sub:
-          lvl === 'ok'
-            ? ''
-            : /none|no timing/i.test(tm.text)
-              ? 'Laps are only counted by hand (the number keys) or simulated'
-              : 'Laps are not counted until it is connected',
+          lvl === 'ok' ? '' : /none|no timing/i.test(tm.text) ? 'Times are typed in by hand' : 'Passes are not timed until it is connected',
         fix:
           lvl === 'ok'
-            ? { go: 'sensors', label: 'Test sensors' }
+            ? { go: 'sensors', label: 'Test the beams' }
             : { go: 'hardware', label: /none|no timing/i.test(tm.text) ? 'Choose hardware' : 'Connect it' }
       });
     }
@@ -125,7 +123,7 @@ const RaceCheckLib = (function (root: any) {
       timing.push({
         level: 'warn',
         title: unused.text,
-        sub: 'Only the timing hardware in use counts race laps',
+        sub: 'Only the timing hardware in use times the passes',
         fix: { go: 'hardware', label: 'Choose it' }
       });
     // ---- sharing ----
@@ -142,9 +140,9 @@ const RaceCheckLib = (function (root: any) {
     if (bk) sharing.push({ level: 'warn', title: bk.text, sub: 'Make a backup now, or see why', fix: { go: 'backup', label: 'Backups' } });
     const count = chip('count');
     const sections: SF.RaceCheckSection[] = [
-      { key: 'race', title: o.raceOn ? 'This race' : o.setupName ? 'Next race · ' + o.setupName : 'Next race', items: race },
+      { key: 'race', title: o.raceOn ? 'This race' : o.setupName ? 'Next pair · ' + o.setupName : 'Next pair', items: race },
       { key: 'timing', title: 'Timing', items: timing },
-      { key: 'sharing', title: 'Sharing', items: sharing }
+      { key: 'sharing', title: 'Network', items: sharing }
     ].map(s => ({ ...s, level: worst(s.items) }));
     const bad = race.filter(x => x.level === 'bad').length,
       warn = race.filter(x => x.level === 'warn').length;
@@ -157,7 +155,7 @@ const RaceCheckLib = (function (root: any) {
           : o.hasSetup
             ? 'Ready to start'
             : '';
-    sections[1].note = timing[0] && timing[0].level === 'ok' ? 'Counting laps' : timing.length ? 'Not counting laps' : '';
+    sections[1].note = timing[0] && timing[0].level === 'ok' ? 'Ready to time' : timing.length ? 'Not timing' : '';
     sections[2].note = sections[2].level === 'ok' ? 'Shared' : '';
     // (sharing that is off is grey, not red: it is a choice)
     return {
@@ -171,7 +169,7 @@ const RaceCheckLib = (function (root: any) {
   }
 
   const COLOR = { bad: '#e5484d', warn: '#f2b705', ok: '#3ecf8e', off: '#5b6270' };
-  const NAMES = { timing: 'Timing', race: 'Next race', sharing: 'Sharing' };
+  const NAMES = { timing: 'Timing', race: 'Next pair', sharing: 'Network' };
   // the button of the main menu: three lights in the order Timing, Next race, Sharing
   function lightsHtml(c: { lights: Record<string, string> }, open: boolean) {
     const say = (k: string) =>

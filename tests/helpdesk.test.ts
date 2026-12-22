@@ -11,14 +11,13 @@ const ids = new Set(Help.folders().map((f: { id: string }) => f.id));
 
 test('every page has an article that is there, and the article opens its page', () => {
   V.PAGE_LIST.forEach(([key, id]: string[]) => assert(ids.has(id), key + ': ' + id));
-  assert.equal(V.topicOfPage({ tab: 'setup', setupSub: 'penalties' }), 'penaltytiers');
+  assert.equal(V.topicOfPage({ tab: 'setup', setupSub: 'profiles' }), 'ruleprofiles');
   assert.equal(V.topicOfPage({ tab: 'database', sub: 'drivers' }), 'garage');
   assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'hardware' }), 'hardware');
   assert.equal(V.topicOfPage({ tab: 'rules' }), 'racingrules');
   assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'help' }), '', 'Help itself has none');
-  assert.deepEqual(V.ROUTES.penaltytiers, { tab: 'setup', setupSub: 'penalties' });
+  assert.deepEqual(V.ROUTES.ruleprofiles, { tab: 'setup', setupSub: 'profiles' });
   assert.deepEqual(V.ROUTES.garage, { tab: 'database', sub: 'slotcars' }, 'the first page of an article is the one it opens');
-  assert.deepEqual(V.ROUTES.pluginrules, { tab: 'setup', setupSub: 'setups' }, 'the routes of before stay');
   // every Database, Race Setup, Customization and App Settings page of the app is in the list
   const app = code('renderer/app.js'),
     editor = code('renderer/editor.js'),
@@ -47,15 +46,20 @@ test('every page has an article that is there, and the article opens its page', 
 
 test('the Help home: the first race ticked from the figures, read lately, a tile per group', async () => {
   const read: string[] = [];
-  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['penaltytiers', 'gone', 'find'], read: (id: string) => read.push(id) });
+  const v = V.create({
+    folders: Help.folders,
+    WELCOME: Help.WELCOME,
+    recent: () => ['ruleprofiles', 'gone', 'find'],
+    read: (id: string) => read.push(id)
+  });
   assert.equal(v.state.topic, 'help-home');
   assert(v.select('home') && v.html().includes('The Home tab'), 'the article of the Home tab is still there');
   v.select('help-home');
   let h = v.html();
   assert(h.includes('Your first race, step by step') && h.includes('class="help-steps"'));
   assert(!h.includes('help-progress'), 'no figures yet: no bar');
-  assert(h.includes('data-help-topic="penaltytiers"') && h.includes('data-help-topic="find"'));
-  assert.equal((h.match(/class="help-tile"/g) || []).length, 8);
+  assert(h.includes('data-help-topic="ruleprofiles"') && h.includes('data-help-topic="find"'));
+  assert.equal((h.match(/class="help-tile"/g) || []).length, V.create({ folders: Help.folders, WELCOME: Help.WELCOME }).groups.length);
   const box = { innerHTML: '', isConnected: true, querySelectorAll: () => [], querySelector: () => null };
   v.render(box, { progress: Promise.resolve({ tracks: 2, drivers: 3, cars: 0, setups: 1, races: 0 }) });
   await new Promise(r => setTimeout(r, 0));
@@ -63,14 +67,14 @@ test('the Help home: the first race ticked from the figures, read lately, a tile
   assert(h.includes('Start here · 2 of 4 done'));
   assert(h.includes('aria-valuenow="2"'));
   assert(
-    /<li class="done"><button type="button" data-help-route="step-tracks"><i>✓ Done<\/i><b>Add your track<\/b><small>2 tracks<\/small>/.test(
+    /<li class="done"><button type="button" data-help-route="step-tracks"><i>✓ Done<\/i><b>Add your strip<\/b><small>2 strips<\/small>/.test(
       h
     )
   );
   assert(/<li class="next"><button type="button" data-help-route="step-drivers"><i>Next<\/i>/.test(h), 'no car yet: the next step');
   assert.deepEqual(V.ROUTES['step-drivers'], { tab: 'database', sub: 'drivers' });
-  v.select('penaltytiers');
-  assert.deepEqual(read, ['home', 'penaltytiers'], 'an article read is remembered');
+  v.select('ruleprofiles');
+  assert.deepEqual(read, ['home', 'ruleprofiles'], 'an article read is remembered');
 });
 
 test('groups: the article of a page first, a count; Before / Next; the search', () => {
@@ -80,12 +84,15 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
     settings: (q: string) => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
   });
   const systems = v.groups.find((g: { id: string; ids: string[] }) => g.id === 'systems');
-  assert.equal(systems.ids[0], 'penaltytiers');
-  assert(systems.ids.indexOf('championships') < systems.ids.indexOf('classlabels'), 'a page article before the ones that go deeper');
-  assert(v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
-  v.select('penaltytiers');
+  assert.equal(systems.ids[0], 'ruleprofiles');
+  assert(systems.ids.indexOf('ruleprofiles') < systems.ids.indexOf('winner'), 'a page article before the ones that go deeper');
+  assert(
+    v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'),
+    'the SQLite articles are with the database'
+  );
+  v.select('ruleprofiles');
   const h = v.html();
-  assert(h.includes(`<summary>Race Systems<span class="help-count">${systems.ids.length}</span></summary>`));
+  assert(h.includes(`<summary>Rules of the race<span class="help-count">${systems.ids.length}</span></summary>`));
   assert(h.includes('<small>Next →</small>' + Help.folders().find((f: { id: string; title: string }) => f.id === systems.ids[1]).title));
   v.select('director');
   assert(v.html().includes('data-help-route="director">Open Race Director ↗'), 'every page article opens its page');
@@ -103,14 +110,14 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
 test('the drawer: the page you are on, no page buttons over a form', () => {
   const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME });
   v.state.drawer = true;
-  v.state.page = 'penaltytiers';
-  v.select('penaltytiers');
+  v.state.page = 'ruleprofiles';
+  v.select('ruleprofiles');
   let h = v.html();
   assert(h.includes('help-drawer-in') && h.includes('data-help-close') && h.includes('data-help-full'));
   assert(h.includes('<span class="help-here">About this page</span>'));
-  assert(!h.includes('data-help-route="penaltytiers"'), 'on its own page: no Open Penalty Systems');
-  v.select('championships');
-  assert(v.html().includes('data-help-route="championships"'));
+  assert(!h.includes('data-help-route="ruleprofiles"'), 'on its own page: no Open Rule Profiles');
+  v.select('series');
+  assert(v.html().includes('data-help-route="series"'));
   v.state.locked = true;
   h = v.html();
   assert(!h.includes('data-help-route') && !h.includes('data-help-full'), 'over a form the page stays');

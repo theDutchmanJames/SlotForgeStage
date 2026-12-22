@@ -50,8 +50,44 @@ function resetHome() {
   homeLaps = null;
 }
 
-// Starting a race while the timing hardware that was chosen is not connected: the person is told and asked (OK: start anyway with the keys or simulated cars, Cancel: go and connect it). true = go on.
+// Starting while the timing source that was chosen is not there: the person is told and asked. true = go on. The registry (devices.ts) knows whether a source
+// is ready: the ones without hardware always are, the board, TrackMate and a plugin only while they are connected.
 async function timingReady(lanes: number) {
+  if (typeof Devices !== 'undefined' && Devices.all().length) {
+    const say = Devices.notice(state.settings),
+      dev = Devices.get(Devices.chosen(state.settings));
+    if (say) {
+      const go = await Dialog.choose(say, {
+        title: 'Your timing hardware was replaced',
+        choices: [
+          { value: 'choose', label: 'Choose timing hardware', note: 'App Settings, Timing Hardware' },
+          { value: 'start', label: 'Start anyway', note: dev ? 'With ' + dev.name : '' }
+        ]
+      });
+      if (go === 'choose') {
+        state.tab = 'settings';
+        state.settingsSub = 'hardware';
+        render();
+      }
+      if (go !== 'start') return false;
+    }
+    if (!dev || Devices.ready(dev.id)) return true;
+    const go = await Dialog.choose(`${dev.name} is not connected. Passes are timed once it is.`, {
+      title: 'Timing is not connected',
+      choices: [
+        ...(dev.connect ? [{ value: 'connect', label: 'Connect and start', note: 'The race screen opens as soon as it answers' }] : []),
+        { value: 'open', label: 'Open the race screen', note: 'Connect it later; nothing is timed until then' }
+      ]
+    });
+    if (go !== 'connect') return go === 'open';
+    try {
+      if (await dev.connect!(true)) return true;
+      await Dialog.alert(`${dev.name} did not connect.`);
+    } catch (x) {
+      await Dialog.alert('It did not connect: ' + ((x as Error).message || x));
+    }
+    return false;
+  }
   const hw = Hardware.timingChosen(state.settings);
   // A connected interface that is not the one in use counts nothing: say so before the race, not after it
   const unused = typeof unusedTimingText === 'function' ? unusedTimingText(state.settings) : '';
@@ -97,6 +133,7 @@ const raceClock = (ms: number) => {
 let homeLists: SF.HomeListsCache | null = null; // (audit 2026-11: the lists of the last drawing of Home, see renderHome)
 // 2.5.0: opts.into: Home drawn read-only into that element for the audience (the second screen, liveview.js): no controls, no handlers, nothing saved
 async function renderHome(opts: { into?: HTMLElement | null } = {}) {
+  if (typeof DragHome !== 'undefined') return DragHome.render(opts); // (SlotForge Stage: the drag Home, draghome.ts)
   const into = opts.into || null,
     display = !!into;
   const draw = ++homeDraw;

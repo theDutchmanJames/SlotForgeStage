@@ -4,7 +4,8 @@
 // Choices:
 // - A strip record keeps its scale as the form's text ('1:24', 'HO'), the timed distance as '660' / '1000' / '1320' / 'custom' (+ customFt), the beam
 //   roles it has (beamRoles, empty = the recommended set) and optional positions per role (posS60 ... in mm from the stage beam, the same for both
-//   lanes); a role without a position gets the recommended one. A 1-lane strip has no Right beams.
+//   lanes); rightBeams { role: mm } says where a beam of the right lane was measured when it is not at the same place. A role without a position gets the
+//   recommended one. A 1-lane strip has no Right beams.
 // - A setup that chooses no rule profile ('' or one that is gone) races the standard rules (DragProfile.DEFAULTS, named 'Standard').
 // - setupOpts gives every kind its phases: the program kind lists them itself (programSteps); the event kinds put qualifying first when they have
 //   qualifying sessions.
@@ -90,6 +91,7 @@ const DragDataLib = (function (root: any) {
       const pos = own !== null ? own : dflt ? dflt.posMm : null;
       if (pos !== null) beams.push({ role, posMm: pos });
     }
+    const right = (r.rightBeams && typeof r.rightBeams === 'object' ? r.rightBeams : {}) as Record<string, unknown>;
     const opt = (k: string) => {
       const n = num(r[k]);
       return n !== null && n > 0 ? n : undefined;
@@ -99,7 +101,13 @@ const DragDataLib = (function (root: any) {
       name: typeof r.name === 'string' ? r.name : '',
       scale,
       timedFt,
-      beams: { L: beams, R: beams.map(b => ({ ...b })) },
+      beams: {
+        L: beams,
+        R: beams.map(b => {
+          const own = right[b.role];
+          return { ...b, posMm: num(own) ?? b.posMm };
+        })
+      },
       carLengthMm: opt('carLengthMm'),
       stagingMm: opt('stagingMm'),
       shutdownMm: opt('shutdownMm')
@@ -151,6 +159,19 @@ const DragDataLib = (function (root: any) {
     };
   }
 
+  // a ladder template as the event engine takes it (null: the classic ladder)
+  function ladderOf(rec: Record<string, unknown> | null | undefined) {
+    if (!rec || typeof rec !== 'object') return null;
+    const size = [4, 8, 16, 32].includes(Number(rec.size)) ? Number(rec.size) : 16;
+    return {
+      size,
+      order: rec.order === 'own' && Array.isArray(rec.seeds) ? rec.seeds.map(Number) : null,
+      draw: rec.order === 'draw',
+      reseed: rec.reseed === true,
+      keepSize: rec.keepSize === true
+    };
+  }
+
   // ---- cars ----
   const dialOf = (car: Record<string, unknown> | null | undefined) => (car ? sec(car.dialIn) : null);
   function classIndexOf(car: Record<string, unknown> | null | undefined, classes: Record<string, unknown>[] | null | undefined) {
@@ -178,7 +199,27 @@ const DragDataLib = (function (root: any) {
       });
   }
 
-  const api = { KINDS, STEP_IDS, ROLES, POS_KEY, kindOf, stripOf, laneIds, profileOf, setupOpts, dialOf, classIndexOf, tyreSetsOf };
+  // the set that is on the car: the one mounted last (a set that came off keeps its day)
+  const mountedSet = (car: Record<string, unknown> | null | undefined) =>
+    tyreSetsOf(car)
+      .filter(s => s.mounted)
+      .sort((a, b) => b.mounted.localeCompare(a.mounted))[0] || null;
+  const api = {
+    KINDS,
+    STEP_IDS,
+    ROLES,
+    POS_KEY,
+    kindOf,
+    stripOf,
+    laneIds,
+    profileOf,
+    setupOpts,
+    ladderOf,
+    dialOf,
+    classIndexOf,
+    tyreSetsOf,
+    mountedSet
+  };
   root.DragData = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

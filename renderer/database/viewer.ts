@@ -17,7 +17,11 @@ function openView(e: string, item: any) {
     ...s.fields
       .filter(
         (f: SF.DbField) =>
-          !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key))
+          !['image', 'gallery', 'tyresets'].includes(f.type) &&
+          f.key !== 'beamRoles' && // (the drawing of the strip shows its beams, with their names and places)
+          !(named && s.title.includes(f.key)) &&
+          isShown(f, getv) &&
+          filled(getv(f.key))
       )
       .map((f: SF.DbField) => ({
         label: fl(f),
@@ -25,41 +29,28 @@ function openView(e: string, item: any) {
         wide: f.type === 'longtext',
         sec: e === 'slotcars' && f.group === 'stats' ? 'service' : 'details'
       })),
-    ...(e === 'slotcars'
-      ? [
-          { label: 'Next Service', html: `<span id="vc-service"></span>`, sec: 'service' },
-          ...CAR_STATS.map(f => ({ label: f.label, html: `<span id="vc${f.key}">Calculating…</span>`, sec: 'stats', key: f.key })),
-          { label: CAR_TRACKS.label, html: '<div id="vc_byTrack">Calculating…</div>', wide: true, sec: 'tracks' }
-        ]
-      : []), // (1.30.0 the mileage, 1.33.0 the rest: worked out from the laps when the card is open)
-    ...(e === 'drivers' && typeof api.driverProgress === 'function'
-      ? [{ label: 'Progress', html: '<div id="vc_progress">Calculating…</div>', wide: true, sec: 'progress' }]
-      : []), // (2.3.0: faster and steadier over time, per track and month)
     ...(state.custom[e] || [])
       .filter((f: { id: string }) => filled((item.custom || {})[f.id]))
       .map((f: { id: string; label: string }) => ({ label: f.label, html: esc(item.custom[f.id]), sec: 'details' }))
   ];
   // (2.4.0, SlotForgeRestyle.md "Record Card") the parts of the card: the figures as tiles first, then the service with its meter, the tracks, the details, the progress of a driver last
   const SECS = [
-    ['stats', 'Statistics'],
     ['service', 'Service'],
-    ['tracks', ''],
-    ['details', 'Details'],
-    ['progress', '']
+    ['details', 'Details']
   ];
   const svcSt = e === 'slotcars' ? CarStats.status(item) : null,
     meter =
       svcSt && svcSt.interval
-        ? `<div class="vcmeter${svcSt.due ? ' due' : ''}" role="img" aria-label="${esc(svcSt.since + ' of ' + svcSt.interval + ' laps since the last service')}"><i style="--p:${Math.min(100, Math.round((svcSt.since / svcSt.interval) * 100))}%"></i><span>${esc(svcSt.since.toLocaleString('en-US'))} / ${esc(svcSt.interval.toLocaleString('en-US'))} laps</span></div>`
+        ? `<div class="vcmeter${svcSt.due ? ' due' : ''}" role="img" aria-label="${esc(svcSt.since + ' of ' + svcSt.interval + ' passes since the last service')}"><i style="--p:${Math.min(100, Math.round((svcSt.since / svcSt.interval) * 100))}%"></i><span>${esc(svcSt.since.toLocaleString('en-US'))} / ${esc(svcSt.interval.toLocaleString('en-US'))} passes</span></div>`
         : '';
   const rowHtml = (r: { wide?: boolean; label: string; html: string }) =>
     `<div${r.wide ? ' class="wide"' : ''}><dt>${esc(r.label)}</dt><dd>${r.html}</dd></div>`;
   const sections = SECS.map(([k, title]) => {
     const mine = rows.filter(r => (r.sec || 'details') === k);
     if (!mine.length) return '';
-    return `<section class="vcsec vcsec-${k}">${title ? `<h4 class="vcsechead">${esc(title)}</h4>` : ''}${k === 'service' ? meter : ''}<dl class="vcfields${k === 'stats' ? ' vcstats' : ''}">${mine.map(rowHtml).join('')}</dl></section>`;
+    return `<section class="vcsec vcsec-${k}">${title ? `<h4 class="vcsechead">${esc(title)}</h4>` : ''}${k === 'service' ? meter : ''}<dl class="vcfields">${mine.map(rowHtml).join('')}</dl></section>`;
   }).join('');
-  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as Record<string, string>)[e] || '';
+  const kind = ({ slotcars: 'Car', drivers: 'Racer', tracks: 'Drag strip' } as Record<string, string>)[e] || '';
   // (2.4.0, "Garage") without a photo: the car drawn in its livery, the driver's helmet, the track with its lanes
   const noPictureDrawn = (e: string, i: any, t: string) =>
     // any: the record (see openView), handed to the Garage drawings
@@ -76,7 +67,7 @@ function openView(e: string, item: any) {
                 i.id + 'vc'
               )
             : e === 'tracks'
-              ? Garage.trackSvg(i.lanes)
+              ? Garage.trackSvg(i)
               : e === 'drivers'
                 ? `<img src="avatars/Lane${Garage.helmetOf(i)}.png" alt="">`
                 : esc((t.trim()[0] || '?').toUpperCase())
@@ -87,12 +78,12 @@ function openView(e: string, item: any) {
   const gal = s.gallery && Array.isArray(item[s.gallery]) ? item[s.gallery].filter(Boolean) : [];
   const pics = [main, ...gal].filter(Boolean); // (what a click can show large: the main picture first)
   // (2.5.5) its statistics: Database › Statistics
-  const statsKind = ({ slotcars: 'cars', drivers: 'drivers', tracks: 'tracks' } as Record<string, SF.StatisticsKind>)[e];
+  const statsKind = ({ slotcars: 'cars', drivers: 'racers', tracks: 'strips' } as Record<string, 'cars' | 'racers' | 'strips'>)[e];
   dlg.oninput = null;
   dlg.onchange = null;
   dlg.innerHTML = `<div class="vcard vc-${esc(e)}"><div class="vchead"><button type="button" class="vcpic gimg${main ? '' : ' nopic'}"${main ? ' data-big="0" aria-label="Show the picture large"' : ' tabindex="-1" aria-hidden="true"'}>${main ? `<img src="${esc(main)}" alt="" style="transform:${Widgets.frameTransform(frame)}">` : noPictureDrawn(e, item, t)}</button>
     <div class="vchead-t">${kind ? `<span class="vckind">${kind}</span>` : ''}<h3 class="vctitle">${esc(t)}</h3>${svcSt && svcSt.due ? '<span class="svc-due">Service due</span>' : ''}</div></div>
-    ${rows.length ? sections : '<p class="muted">Nothing more is filled in.</p>'}
+    ${statsKind ? '<div class="drp" id="vc_drag"></div>' : ''}${rows.length ? sections : '<p class="muted">Nothing more is filled in.</p>'}
     ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src: string, i: number) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
     <div class="row"><button class="btn" type="button" id="vcclose">Close</button>${statsKind && item.id ? '<button class="btn" type="button" id="vcstats">Statistics</button>' : ''}<button class="btn primary" type="button" id="vcedit">Edit</button></div>
     <div class="vcbig" id="vcbig" hidden role="dialog" aria-label="Large picture"><img id="vcbigimg" alt=""><p>Click the picture or press Escape to close it</p></div></div>`;
@@ -115,7 +106,7 @@ function openView(e: string, item: any) {
     if (b.id === 'vcedit') return openForm(e, item);
     if (b.id === 'vcstats') {
       dlg.close();
-      return openStatistics(statsKind, item.id);
+      return StatsPage.open(statsKind, item.id);
     }
     if (b.dataset && b.dataset.big !== undefined && pics[Number(b.dataset.big)]) {
       byId('vcbigimg').src = pics[Number(b.dataset.big)];
@@ -123,43 +114,31 @@ function openView(e: string, item: any) {
     }
   };
   if (!dlg.open) dlg.showModal();
-  if (e === 'slotcars') {
-    // the statistics of the car, as in its form
-    const svc = byId('vc-service'),
-      st = CarStats.status(item);
-    svc.textContent = CarStats.note(st);
-    svc.className = st.due ? 'svc-note due' : '';
-    const target = byId('vc_byTrack'),
-      current = () => byId('vc_byTrack') === target;
-    loadCarStats(item)
+  const target = byId('vc_drag');
+  if (target)
+    DragUI.read()
       .then(d => {
-        if (!current()) return;
-        const t = carStatTexts(d);
-        CAR_STATS.forEach(f => {
-          byId('vc' + f.key).textContent = (t as Record<string, unknown>)[f.key];
-        });
-        if (d.fastest && d.fastest.trackName)
-          byId('vc_fastest').innerHTML = `${esc(Stats.fmtMs(d.fastest.time))}<small> on ${esc(d.fastest.trackName)}</small>`;
-        target.innerHTML = carTracksHtml(d);
-      })
-      .catch(() => {
-        if (!current()) return;
-        CAR_STATS.forEach(f => {
-          byId('vc' + f.key).textContent = '–';
-        });
-        target.textContent = '–';
-      });
-  }
-  if (e === 'drivers' && typeof api.driverProgress === 'function' && byId('vc_progress')) {
-    const target = byId('vc_progress');
-    api
-      .driverProgress(item.id)
-      .then(d => {
-        if (byId('vc_progress') === target) target.innerHTML = DriverProgress.html(d);
+        if (byId('vc_drag') !== target) return;
+        target.innerHTML = DragCards.html(statsKind, item, d);
+        target.onclick = async (ev: MouseEvent) => {
+          const b = (ev.target as Element).closest('[data-card]') as HTMLElement | null;
+          if (!b) return;
+          ev.stopPropagation();
+          if (b.dataset.card === 'service') await garageServiced('slotcars', item);
+          else if (b.dataset.card === 'mount') await DragCards.mount(item, b.dataset.set!, d);
+          else if (b.dataset.card === 'dial')
+            await api.update('slotcars', item.id, { dialIn: Number(b.dataset.us) / 1e6 } as Partial<SF.Slotcar>);
+          else if (b.dataset.card === 'check') {
+            dlg.close();
+            state.sub = 'beamcheck';
+            return drawSub();
+          }
+          const fresh = (await api.list(e as SF.Entity)).find(x => x.id === item.id);
+          openView(e, fresh || item);
+        };
       })
       .catch(x => {
-        if (byId('vc_progress') === target) target.textContent = 'Could not work it out: ' + x.message;
+        if (byId('vc_drag') === target) target.textContent = 'The figures could not be worked out: ' + x.message;
       });
-  }
   byId('vcclose').focus({ preventScroll: true }); // (so the card opens at its top)
 }

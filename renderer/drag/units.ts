@@ -87,6 +87,8 @@ const DragUnitsLib = (function (root: any) {
     scaleFtToMm,
     mmToScaleFt,
     mmps,
+    realMph,
+    realKmh,
     speeds,
     mphToMmps,
     fmtSpeed,

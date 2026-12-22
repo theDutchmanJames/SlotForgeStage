@@ -161,6 +161,7 @@ for (const name of [
   'historySession',
   'carStatistics',
   'driverProgress',
+  'dragPasses',
   'catalogue',
   'cataloguePicture'
 ])

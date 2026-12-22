@@ -86,7 +86,7 @@ const MainBar = (() => {
         return `<span class="mb-light ${st}" title="${esc(c.text)}"><i aria-hidden="true"></i><span>${esc(name)}</span></span>`;
       })
       .join('');
-    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next race · Sharing) with the checks before a race in its
+    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next pair · Network) with the checks before a race in its
     // drop-down; without RaceCheck (a test page) the lights of before
     if (typeof RaceCheck !== 'undefined') {
       const c = statusNow(list);
@@ -125,6 +125,23 @@ const MainBar = (() => {
     } catch {
       full = list;
     }
+    // SlotForge Stage: the timing is one of the drag devices (devices.ts), and it says itself whether it is there
+    if (typeof Devices !== 'undefined') {
+      const dev = Devices.get(Devices.chosen(state.settings));
+      if (dev)
+        full = [
+          {
+            key: 'tm',
+            state: Devices.ready(dev.id) && !Devices.retired(state.settings) ? 'on' : 'warn',
+            text: Devices.retired(state.settings)
+              ? `${Devices.retired(state.settings)} cannot time a pass`
+              : Devices.ready(dev.id)
+                ? dev.name
+                : `${dev.name} is not connected`
+          },
+          ...full.filter((c: SF.StatusChip) => c.key !== 'tm')
+        ];
+    }
     return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips: full });
   }
   function drawStatus(c: ReturnType<typeof statusNow>) {
@@ -134,7 +151,7 @@ const MainBar = (() => {
       box.id = 'mb-status';
       box.className = 'mb-status';
       box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-label', 'Status: the next race, the timing and the sharing');
+      box.setAttribute('aria-label', 'Status: the next pair, the timing and the network');
       document.body.appendChild(box);
       box.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         ev.stopPropagation();
@@ -165,11 +182,20 @@ const MainBar = (() => {
     else if (go === 'setup') {
       state.tab = 'setup';
       state.setupSub = 'racesetups';
-    } else if (go === 'sensors') {
+    } else if (go === 'profiles' || go === 'classes') {
+      state.tab = 'setup';
+      state.setupSub = go;
+    } else if (go === 'cars') {
+      state.tab = 'database';
+      state.sub = 'slotcars';
+    } else if (go === 'conditions') {
       state.tab = 'home';
       render();
-      setTimeout(() => document.getElementById('sensortest')?.click(), 400);
+      setTimeout(() => (document.querySelector('[data-h-cond]') as HTMLElement | null)?.click(), 400);
       return;
+    } else if (go === 'sensors') {
+      state.tab = 'settings';
+      state.settingsSub = 'hardware';
     } else {
       state.tab = 'settings';
       state.settingsSub =

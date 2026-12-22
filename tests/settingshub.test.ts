@@ -17,7 +17,7 @@ test('the Overview: every page with how it stands, and the band on top', () => {
   const t = SO.tiles(
     { netOn: true, netPort: 8799, netPassword: 'x', appName: 'Club', clubLogo: 'data:' },
     {
-      hw: { id: 'trackmate', name: 'Trackmate Interface', device: true },
+      hw: { id: 'trackmate', name: 'TrackMate (ET only)', ready: true },
       backups: { list: [{ date: '2026-11-20T13:43:00Z' }], status: { on: true }, sameDrive: true },
       when: () => 'Today, 14:43',
       storage: 'SQLite',
@@ -29,9 +29,9 @@ test('the Overview: every page with how it stands, and the band on top', () => {
       lib: { uiScale: '100%', depth: 'Soft lift', speed: 'km/h', dist: 'metres' }
     }
   );
-  assert.equal(t.display.line, '100% · Soft lift · km/h · metres');
-  assert.deepEqual(t.hardware, { line: 'Trackmate Interface · remembered', tone: 'ok' });
-  assert.equal(t.director.line, 'Lane cards · phones with a password');
+  assert.equal(t.display.line, '100% · km/h · metres · 4 decimals');
+  assert.deepEqual(t.hardware, { line: 'TrackMate (ET only)', tone: 'ok' });
+  assert.equal(t.director.line, 'phones with a password');
   assert.deepEqual(t.sharing, { line: 'On · port 8799', tone: 'ok' });
   assert.deepEqual(t.transfer, { line: 'Backed up today, 14:43 · SQLite', tone: 'warn', note: 'The backups are on the same drive' });
   assert.equal(t.packs.line, '2 packs installed');
@@ -54,7 +54,7 @@ test('the side list by task, and the old pages open where they are now', () => {
   assert(
     has(
       flat(app),
-      "['overview','Overview','home'],['display','Displayandunits','screen'],['theme','AppTheme','paint'],['home','Homeandclub','home'],['hardware','TimingHardware','timing'],['director','RaceDirector','director'],['sharing','Sharetherace','parallel']"
+      "['overview','Overview','home'],['display','Displayandunits','screen'],['theme','AppTheme','paint'],['home','Homeandclub','home'],['hardware','TimingHardware','timing'],['director','RaceDirector','director'],['sharing','Network','parallel']"
     )
   );
   assert(
@@ -64,12 +64,7 @@ test('the side list by task, and the old pages open where they are now', () => {
     )
   );
   assert(has(app, "if (sub === 'general') return 'display';"));
-  assert(
-    has(
-      app,
-      "if (sub === 'network' || sub === 'connections') return 'sharing';"
-    )
-  );
+  assert(has(app, "if (sub === 'network' || sub === 'connections') return 'sharing';"));
   assert(has(app, 'state.settingsSub = settingsRoute(state.settingsSub);'), 'every way in goes through the route');
   assert(
     has(app, 'return settingsGo({ ...e, s: GENERAL_TOPIC_PAGE[topic.dataset.gtopic] });'),
@@ -105,5 +100,5 @@ test('the settings search, Find and Help know the new places', () => {
   ['App Settings → Connections', 'App Settings, General', 'App Settings → General', 'App Settings → Import and Export'].forEach(t =>
     assert(!help.includes(t), t)
   );
-  assert(help.includes('App Settings → Share the race') && help.includes('App Settings → Backups and storage → Database storage'));
+  assert(help.includes('App Settings › Network') && help.includes('App Settings → Backups and storage → Database storage'));
 });

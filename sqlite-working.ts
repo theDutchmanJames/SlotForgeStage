@@ -16,6 +16,7 @@ const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
 const History = require('./sqlite-history');
 const schema = require('./schema');
+const DragPasses = require('./drag-passes');
 
 const WORKING_SCHEMA = `
   CREATE TABLE command_receipts(id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,result TEXT NOT NULL);
@@ -222,6 +223,9 @@ class WorkingStore extends SqliteStore {
   }
   driverProgress(id: string) {
     return require('./driver-progress').sqliteDriver(this, id);
+  }
+  dragPasses(query: unknown) {
+    return DragPasses.sqlitePasses(this, query);
   }
   catalogue(entity: string, options: unknown) {
     return Catalogue.page(this, entity, options);
@@ -522,10 +526,14 @@ class WorkingStore extends SqliteStore {
         return { sessionId: prior.sessionId };
       }
     }
+    DragPasses.check(session, laps); // (SlotForge Stage: a drag session and its passes are checked before anything is written)
     // Caller objects are never mutated. IDs are generated once and preserved by the receipt.
-    const s = { ...JSON.parse(JSON.stringify(session)), id: crypto.randomUUID() };
+    const s = { ...DragPasses.stored(JSON.parse(JSON.stringify(session)), laps), id: crypto.randomUUID() };
     const rows = laps.map(l => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
     this.insert('sessions', s);
+    // (SlotForge Stage) the event of a drag session is a record of its own
+    const event = DragPasses.eventRecord(session, s.id, session.eventId ? this.get('dragevents', session.eventId, true)?.value : null);
+    if (event) this.replace('dragevents', event.id, event);
     this.checkpoint('session-written');
     for (const row of rows) this.insert('laps', row);
     this.checkpoint('laps-written');
@@ -594,6 +602,8 @@ class WorkingStore extends SqliteStore {
     this.counters(rows, session, -1);
     for (const row of rows) this.erase('laps', row.id);
     this.erase('sessions', sessionId);
+    const event = session.eventId && this.get('dragevents', session.eventId, true)?.value;
+    if (event) this.replace('dragevents', event.id, DragPasses.withoutSession(event, sessionId));
     return { sessionId, deleted: true };
   }
 }

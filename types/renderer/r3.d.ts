@@ -433,6 +433,8 @@ declare namespace SF {
     audioName?: string;
     netAddress?: string;
     chips?: RaceCheckChip[];
+    /** the lines about the next pair, worked out by the drag Home (draghome.ts) */
+    items?: RaceCheckItem[];
   }
   /** a status chip (homestats.ts chips): the timing hardware, the network, the backup, what is in the database */
   interface RaceCheckChip {

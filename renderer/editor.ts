@@ -229,30 +229,30 @@ const undoButtons = (p: string) =>
 // Every sub-tab has the colour of its folder on the race screen: Penalty yellow; Rotation (brown) has no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
 const SETUP_GROUPS: [string, string[][]][] = [
+  ['Setups', [['events', 'Events', 'flag', 'ch']]],
   [
     'Systems',
     [
       ['profiles', 'Rule Profiles', 'shield', 'rule'],
-      ['penalties', 'Penalty Systems', 'penalty', 'pen']
+      ['classes', 'Classes & Index', 'layers', 'mc'],
+      ['tyres', 'Tyre systems', 'gauge', 'rot'],
+      ['weather', 'Track & weather', 'weather', 'wx'],
+      ['series', 'Series', 'championship', 'ch'],
+      ['ladders', 'Ladder templates', 'parallel', 'pen']
     ]
-  ],
-  [
-    'Setups',
-    [
-      ['rotation', 'Rotation Setups', 'rotation', 'rot'],
-      ['championships', 'Championships', 'championship', 'ch']
-    ]
-  ],
-  ['Extras', [['multiclass', 'Multi-Class Systems', 'layers', 'mc']]]
+  ]
 ];
 // (2.3.0) a club hides the systems it never uses (App setting setupHidden): their tab is gone from this strip, and their choice from the race setup form
 // when a setup does not use it. "Show N hidden" shows them for a moment; the Basic set keeps what most clubs use.
 const SETUP_FIELD = {
   profiles: 'ruleProfile',
-  penalties: 'penaltySystem',
-  multiclass: 'multiClass'
+  classes: 'classes',
+  tyres: 'tyreSystem',
+  weather: 'trackWeather',
+  series: 'series',
+  ladders: 'ladderTemplate'
 };
-const SETUP_BASIC = ['profiles', 'championships'];
+const SETUP_BASIC = ['events', 'profiles', 'classes', 'series'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
@@ -270,7 +270,7 @@ function chooseSetupTabs() {
   d.className = 'appdlg ss-choose';
   d.setAttribute('aria-labelledby', 'ss-choose-title');
   d.innerHTML = `<h3 id="ss-choose-title">Which systems does your club use?</h3><p class="muted">Ticked systems have a tab here and a choice in the race setup form. Untick what you never use: nothing is deleted, and a race setup that already uses a system keeps it.</p>
-    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc(name === 'Setups' ? 'Rotations & Championships' : name === 'Extras' ? 'More Systems' : name)}</legend>${items.map(([id, label]: string[]) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
+    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc((SETUP_HEADINGS as Record<string, string>)[name] || name)}</legend>${items.map(([id, label]: string[]) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
     <div class="row"><button type="button" class="btn" data-sspreset="basic">Basic set (${SETUP_BASIC.length} that most clubs use)</button><button type="button" class="btn" data-sspreset="all">Everything</button></div>
     <div class="row appdlg-buttons"><button type="button" class="btn" data-ssdone="0">Cancel</button><button type="button" class="btn primary" data-ssdone="1">Save</button></div>`;
   document.body.appendChild(d);
@@ -301,7 +301,7 @@ const setupColorOf = (id?: string) => {
 // (2.4.0) the sections as a side list: Race Setups first, then the race systems, the events (rotations, championships) and the rest, each under a small heading.
 // The icons are plain; the one of the section that is open takes its colour (the colour of its folder on the race screen). A dot marks a system that a race setup
 // uses (used: the ids, filled in by renderSetup once the race setups are read). The buttons keep role "tab" and data-id, as every tab in the app does.
-const SETUP_HEADINGS = { Systems: 'Race systems', Setups: 'Events', Extras: 'More' };
+const SETUP_HEADINGS = { Systems: 'Systems', Setups: 'Racing' };
 const setupTabsHtml = (current: string, used = new Set()) => {
   const [hid, hlabel, hicon] = SETUP_HERO;
   const chip = ([id, label, icon, c]: string[]) =>
@@ -331,25 +331,35 @@ const SETUP_NOTES = {
     'The standard rules are used by a race setup that chooses no profile. Start from a ready-made profile or copy one, then change what your club does differently.',
     'Choose one in a race setup (Rules and classes).'
   ],
-  penalties: [
-    'A penalty system says how penalty points turn into time and when a driver is disqualified.',
-    '',
-    'Choose one in a race setup (Rules and Systems).'
+  events: [
+    'An event is one evening of racing: its entries, qualifying, the ladder and every time slip.',
+    'Plan one before the night to check the racers in, or start a session from Home: it shows here afterwards.',
+    'Finished events are in the Record Book too.'
   ],
-  rotation: [
-    'A rotation setup is a heat plan that you make yourself: which participant races in which heat and in which lane, and the order of the heats.',
-    'Without one, the heats are planned from the settings of the race setup, as before.',
-    'Choose one in a race setup for a Heat-based race (under Session).'
+  classes: [
+    'A class groups cars that race each other, with records of its own on every strip.',
+    'Give it an index and it can race to that ET; give it a minimum weight and the check-in says when a car is under it.',
+    'Choose the class of a car in Database › Cars, and the classes that race in a race setup.'
   ],
-  championships: [
-    'A championship is a series of rounds, with a roster of drivers.',
-    'Every round has its sessions (practice, qualifying, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
-    'On the Home tab the next session is waiting: one click loads it.'
+  tyres: [
+    'A tyre system says how many passes each compound lasts.',
+    'The life of a tyre set is simulated from its passes. It is shown and spoken as advice, and never changes a time or a result.',
+    'Choose one for a car in Database › Cars, or in a race setup.'
   ],
-  multiclass: [
-    'Multi-Class: race together, compete within your class.',
-    'Overall and class points are separate. Label your cars in Database › Slotcars › Race Class, then choose those classes here and assign the drivers.',
-    'Choose one in a race setup (Rules and Systems). On Home, choose cars of the matching classes.'
+  weather: [
+    'A simulated evening of track and weather: the track cools and rubbers in.',
+    'The real conditions are typed in at the start of a session. The simulation feeds the dial-in advice and the Weather card, and never changes a time.',
+    'Choose one in a race setup (Series, tyres and weather).'
+  ],
+  series: [
+    'A series is a season of events with one table of points.',
+    'The points per round reached come from the rule profile of each event.',
+    'Choose one in a race setup (Series, tyres and weather): every event raced with it is a round.'
+  ],
+  ladders: [
+    'A ladder template says who meets whom in round 1 and where the byes go.',
+    'Without one the classic ladder is used: the best qualifier meets the last.',
+    'Choose one in a race setup (Event).'
   ]
 };
 function setupNote(box: HTMLElement | null, sub: string) {
@@ -387,10 +397,9 @@ async function renderSetup() {
       .then(list => {
         const used = new Set(
           Object.entries(SETUP_FIELD)
-            .filter(([, field]) => (list || []).some(x => x && x[field]))
+            .filter(([, field]) => (list || []).some(x => x && (Array.isArray(x[field]) ? x[field].length : x[field])))
             .map(([id]) => id)
         );
-        if ((list || []).some(x => x && x.rotation)) used.add('rotation');
         if (used.size && strip.isConnected !== false && state.tab === 'setup') strip.innerHTML = setupTabsHtml(state.setupSub, used);
       })
       .catch(() => {});
@@ -429,6 +438,8 @@ async function renderSetup() {
       multiEditor = null;
     }
     state.setupSub = id;
+    state.eventOpen = null;
+    if (typeof DragSystems !== 'undefined') DragSystems.reset();
     renderSetup();
   };
   const sub = state.setupSub,
@@ -436,6 +447,14 @@ async function renderSetup() {
   setupNote(document.getElementById('setupnote'), sub);
   if (sub === 'multiclass') {
     return renderMultiClass(document.getElementById('setupmgr'));
+  }
+  if (sub === 'events') {
+    manager = null;
+    return EventPages.list(document.getElementById('setupmgr'));
+  }
+  if (typeof DragSystems !== 'undefined' && DragSystems.KINDS[sub]) {
+    manager = null;
+    return DragSystems.render(document.getElementById('setupmgr'), sub);
   }
   if (sub === 'profiles') {
     manager = null;
