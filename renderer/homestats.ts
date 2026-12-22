@@ -1,7 +1,6 @@
 // The figures of the Home tab (1.17.0): the record to beat on the track of the race setup, the last race with its podium, the totals ("At a glance"),
 // the status chips of the welcome band and the colour of a lane. Pure: it only works out numbers and text from the saved sessions and laps, so it can be
-// tested without a screen. It counts the same way as Results and Records (database.js): the Racing pool only (a Time Token Session never counts here),
-// and a lap that was taken out of the records (noTrackRecord) is not the record.
+// tested without a screen. It counts the same way as Results and Records (database.js), and a lap that was taken out of the records (noTrackRecord) is not the record.
 // (TypeScript, phase 2) a card's ctx (what Home gives it: the sessions, laps, names, settings) is read by name: typed when landing.js is converted
 const HomeStatsLib = (function (root: any) {
   // any: the page's global object (window), given HomeStats below
@@ -19,7 +18,6 @@ const HomeStatsLib = (function (root: any) {
   };
 
   const okTime = (l: { time?: unknown }) => Number.isFinite(Number(l && l.time)) && Number(l.time) > 0;
-  const racing = (l: SF.LapFields | null | undefined) => !!l && !l.token; // (a lap of a Time Token Session is in the other pool)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   // ---- the record to beat ----
@@ -28,7 +26,7 @@ const HomeStatsLib = (function (root: any) {
     let best = null;
     if (!trackId) return null;
     for (const l of laps || []) {
-      if (!racing(l) || l.trackId !== trackId || l.noTrackRecord || !okTime(l)) continue;
+      if (!l || l.trackId !== trackId || l.noTrackRecord || !okTime(l)) continue;
       if (!best || Number(l.time) < Number(best.time)) best = l;
     }
     return best;
@@ -39,7 +37,7 @@ const HomeStatsLib = (function (root: any) {
     let best = null;
     if (!trackId || !ids.size) return null;
     for (const l of laps || []) {
-      if (!racing(l) || l.trackId !== trackId || l.noPersonalBest || !ids.has(l.driverId!) || !okTime(l)) continue;
+      if (!l || l.trackId !== trackId || l.noPersonalBest || !ids.has(l.driverId!) || !okTime(l)) continue;
       if (!best || Number(l.time) < Number(best.time)) best = l;
     }
     return best;
@@ -82,14 +80,13 @@ const HomeStatsLib = (function (root: any) {
     race: 'Last race',
     timed: 'Last race',
     heats: 'Last race',
-    endurance: 'Last race',
     qualifying: 'Last qualifying',
     practice: 'Last free practice'
   };
   function lastSession(sessions: SF.Session[] | null | undefined): SF.Session | null {
     let last = null;
     for (const s of sessions || []) {
-      if (!s || s.sessionType === 'tokens') continue;
+      if (!s) continue;
       if (!last || String(s.date || '') >= String(last.date || '')) last = s;
     }
     return last;
@@ -124,7 +121,7 @@ const HomeStatsLib = (function (root: any) {
     if (!s) return null;
     let fast = null;
     for (const l of ctx.laps || []) {
-      if (!racing(l) || l.sessionId !== s.id || l.invalid || l.tooSlow || l.late || !okTime(l)) continue;
+      if (!l || l.sessionId !== s.id || l.invalid || l.tooSlow || l.late || !okTime(l)) continue;
       if (!fast || Number(l.time) < Number(fast.time)) fast = l;
     }
     return {
@@ -142,8 +139,8 @@ const HomeStatsLib = (function (root: any) {
   // ---- at a glance ----
   // ctx: { sessions, laps, tracks, driverName(id) } -> { races, laps, distance (metres or null), wins: null | { name, count } }
   function glance(ctx: SF.HomeStatsContext) {
-    const sessions = (ctx.sessions || []).filter(s => s && s.sessionType !== 'tokens'),
-      laps = (ctx.laps || []).filter(racing);
+    const sessions = (ctx.sessions || []).filter(s => s),
+      laps = (ctx.laps || []).filter(l => l);
     const races = sessions.filter(s => S.WINNER_TYPES.includes(s.sessionType)).length;
     const valid = laps.filter(l => okTime(l) && !(l.invalid || l.tooSlow || l.late)).length;
     const byTrack = new Map();
@@ -162,13 +159,14 @@ const HomeStatsLib = (function (root: any) {
 
   // ---- car mileage (1.28.0) ----
   // ctx: { laps, tracks, carName(id), carPicture(id), since (a Date or a date text: only the laps from then on count) }
-  // -> [{ carId, name, picture, laps, distance (metres or null) }] the car with the most laps first (then the most distance, then A to Z). The laps are the ones of At a glance (a lap of a
-  // Time Token Session is not counted, nor a lap that does not count), so the cars add up to that card; the distance is worked out per track with the length of the lane of every lap.
+  // -> [{ carId, name, picture, laps, distance (metres or null) }] the car with the most laps first (then the most distance, then A to Z). The laps are the ones of At a glance (a lap that
+  // does not count is not counted), so the cars add up to that card; the distance is worked out per track with the length of the lane of every lap.
   // A lap without a car, a car that is not in the database any more (no name) and a car without a lap in the period are not in the list.
   function mileage(ctx: SF.HomeStatsContext) {
     const from = ctx.since ? new Date(ctx.since).getTime() : NaN,
       cars = new Map();
-    (ctx.laps || []).filter(racing).forEach(l => {
+    (ctx.laps || []).forEach(l => {
+      if (!l) return;
       if (!l.carId || !okTime(l) || l.invalid || l.tooSlow || l.late) return;
       if (Number.isFinite(from) && !(Date.parse(l.date!) >= from)) return;
       if (!cars.has(l.carId)) cars.set(l.carId, new Map());
@@ -195,12 +193,12 @@ const HomeStatsLib = (function (root: any) {
   // ---- who won how often ----
   // ctx: { sessions, driverName(id), since (a Date or a date text: only the races from then on count) }
   // -> [{ name, count, date }] the one with the most wins first; a tie goes to the one who won last, and then to the one who was counted first.
-  // A driver, or a team that raced as a team; a Guest has no name to count under. A Time Token Session never counts.
+  // A driver, or a team that raced as a team; a Guest has no name to count under.
   function winners(ctx: SF.HomeStatsContext) {
     const from = ctx.since ? new Date(ctx.since).getTime() : NaN,
       wins = new Map();
     (ctx.sessions || [])
-      .filter(s => s && s.sessionType !== 'tokens')
+      .filter(s => s)
       .forEach(s => {
         if (Number.isFinite(from) && !(Date.parse(s.date!) >= from)) return;
         (s.standings || []).forEach(x => {
@@ -242,15 +240,14 @@ const HomeStatsLib = (function (root: any) {
     qualifying: 'Qualifying',
     race: 'Race',
     timed: 'Timed race',
-    heats: 'Heat-based race',
-    endurance: 'Endurance Race'
+    heats: 'Heat-based race'
   };
-  // ctx: { sessions, count } -> [{ id, date, name, kind, result }] the newest first; a race says who won, qualifying and free practice the best lap. Time Token Sessions never show.
+  // ctx: { sessions, count } -> [{ id, date, name, kind, result }] the newest first; a race says who won, qualifying and free practice the best lap.
   function recent(ctx: SF.HomeStatsContext) {
     const n = whole(ctx.count, 1, 20, 5);
     return (ctx.sessions || [])
       .map((s, i: number) => ({ s, i }))
-      .filter(x => x.s && x.s.sessionType !== 'tokens')
+      .filter(x => x.s)
       .sort((a, b) => String(b.s.date || '').localeCompare(String(a.s.date || '')) || b.i - a.i)
       .slice(0, n)
       .map(({ s }) => {
@@ -278,7 +275,7 @@ const HomeStatsLib = (function (root: any) {
       dateOf = new Map((ctx.sessions || []).map(s => [s.id, s.date]));
     const best = new Map(); // track|driver -> the lap
     for (const l of ctx.laps || []) {
-      if (!racing(l) || !okTime(l) || l.invalid || l.tooSlow || l.late || !l.trackId || !l.driverId || (!all && l.trackId !== ctx.trackId))
+      if (!l || !okTime(l) || l.invalid || l.tooSlow || l.late || !l.trackId || !l.driverId || (!all && l.trackId !== ctx.trackId))
         continue;
       if (!(Date.parse(l.date || (dateOf.get(l.sessionId!) as string)) >= since.getTime())) continue;
       const k = l.trackId + '|' + l.driverId,
@@ -311,7 +308,7 @@ const HomeStatsLib = (function (root: any) {
   // ctx: { laps, sessions, trackName(id), driverName(id), carName(id) } -> [{ trackId, trackName, time, text, driver, car, date }] tracks A to Z; a track without a lap is not in it.
   function allRecords(ctx: SF.HomeStatsContext) {
     const ids: string[] = [
-        ...new Set<string>((ctx.laps || []).filter((l: SF.LapFields) => racing(l) && l.trackId).map((l: SF.LapFields) => l.trackId!))
+        ...new Set<string>((ctx.laps || []).filter((l: SF.LapFields) => !!l && l.trackId).map((l: SF.LapFields) => l.trackId!))
       ],
       out: { trackId: string; trackName: string; time: number; text: string; driver: string; car: string; date: string }[] = [];
     ids.forEach(id => {
@@ -337,7 +334,7 @@ const HomeStatsLib = (function (root: any) {
     let best = null;
     if (!trackId || !driverId) return null;
     for (const l of laps || []) {
-      if (!racing(l) || l.trackId !== trackId || l.driverId !== driverId || l.noPersonalBest || !okTime(l)) continue;
+      if (!l || l.trackId !== trackId || l.driverId !== driverId || l.noPersonalBest || !okTime(l)) continue;
       if (!best || Number(l.time) < Number(best.time)) best = l;
     }
     return best;
@@ -365,15 +362,15 @@ const HomeStatsLib = (function (root: any) {
   }
 
   // ---- the rules of a race setup ----
-  // names: { typeLabel, rotation, penalty, damage, fuel, weather, safetyCar, pushSave, tyreWear, tyreWearHere } the words for the session type and for the rule sets the setup points at ('' = it points at none, or at one that is gone)
-  // -> [[label, text]]. Only what applies to the kind of session: a free practice has no weather, a Time Token Session no penalties.
+  // names: { typeLabel, rotation, penalty } the words for the session type and for the rule sets the setup points at ('' = it points at none, or at one that is gone)
+  // -> [[label, text]]. Only what applies to the kind of session.
   function rules(setup: Partial<SF.RaceSetup> | null | undefined, names?: Record<string, string | boolean | undefined>) {
     if (!setup) return [];
     const t = setup.sessionType as string,
       n = names || {},
       out = [],
       num = (v: unknown, d: number) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Number(v));
-    const heated = t === 'heats' || (t === 'endurance' && setup.enduranceBy === 'heats'),
+    const heated = t === 'heats',
       laps = num(setup.laps, 10),
       mins = num(setup.duration, 5);
     out.push(['Race', n.typeLabel || t || '']);
@@ -383,13 +380,6 @@ const HomeStatsLib = (function (root: any) {
       length =
         setup.raceBy === 'time' ? plural(mins, 'minute', 'minutes') : setup.raceBy === 'distance' ? dist() : plural(laps, 'lap', 'laps');
     else if (t === 'timed' || t === 'qualifying') length = plural(mins, 'minute', 'minutes');
-    else if (t === 'endurance' && !heated)
-      length =
-        setup.enduranceBy === 'laps'
-          ? plural(laps, 'lap', 'laps')
-          : setup.enduranceBy === 'distance'
-            ? dist()
-            : plural(mins, 'minute', 'minutes');
     else if (heated) {
       const each =
         setup.heatBy === 'time' ? plural(mins, 'minute', 'minutes') : setup.heatBy === 'distance' ? dist() : plural(laps, 'lap', 'laps');
@@ -406,50 +396,7 @@ const HomeStatsLib = (function (root: any) {
     out.push(['Length', length]);
     if (heated && (setup.finals === 'a' || setup.finals === 'ab'))
       out.push(['Finals', setup.finals === 'ab' ? 'A final and a B final' : 'A final']);
-    if (t === 'endurance') {
-      const unit = setup.swapUnit === 'laps' ? 'laps' : 'minutes',
-        mode = setup.swapMode || 'every';
-      if (setup.swapUnit === 'distance') {
-        // (1.35.1: swaps by distance; the lengths are kept in metres, n.distUnit says how to show them)
-        const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance,
-          at = setup.swapWhere === 'anywhere' ? ', anywhere on the track' : ', at the line',
-          one = (v: number) =>
-            Ds.text(
-              v,
-              n.distUnit,
-              Math.abs(v * (n.distUnit === 'ft' ? 3.28084 : 1) - Math.round(v * (n.distUnit === 'ft' ? 3.28084 : 1))) < 0.05 ? 0 : 1
-            );
-        const list = String(setup.swapMomentsDist ?? '100, 200')
-          .split(/[;,\s]+/)
-          .filter(x => x !== '' && Number(x) > 0)
-          .map(x => one(Number(x)))
-          .join(', ');
-        out.push([
-          'Driver swaps',
-          (mode === 'moments' ? 'At ' + list : mode === 'free' ? 'When the team chooses' : `Every ${one(num(setup.swapEveryDist, 50))}`) +
-            at
-        ]);
-      } else
-        out.push([
-          'Driver swaps',
-          mode === 'moments'
-            ? 'At ' + String(setup.swapMoments || '30, 1:00:00, 2:00:00').trim()
-            : mode === 'free'
-              ? 'When the team chooses'
-              : `Every ${num(setup.swapEvery, 30)} ${unit}`
-        ]);
-    }
-    const racing6 = ['practice', 'qualifying', 'race', 'timed', 'heats', 'endurance'].includes(t),
-      full = ['race', 'timed', 'heats', 'endurance'].includes(t);
-    if (racing6) out.push(['Penalties', n.penalty || 'Off']);
-    if (full) out.push(['Damage', n.damage || 'Off']);
-    if (racing6) out.push(['Fuel', n.fuel || 'Off']);
-    if (full) out.push(['Weather', n.weather || 'Off'], ['Balance of Power', setup.bop === 'on' ? 'On' : 'Off']);
-    if (full)
-      out.push(['Tyre wear', n.tyreWear || 'Off']); // (1.40.0)
-    else if (racing6 && n.tyreWear && n.tyreWearHere) out.push(['Tyre wear', n.tyreWear]); // (a practice or a qualifying has it only when the system says so)
-    if (racing6 && n.safetyCar) out.push(['Safety car', n.safetyCar]); // (1.53.0: only when the setup has one; most setups have none)
-    if (racing6 && n.pushSave) out.push(['Push and save', n.pushSave]); // (1.54.0: the same)
+    if (['practice', 'qualifying', 'race', 'timed', 'heats'].includes(t)) out.push(['Penalties', n.penalty || 'Off']);
     return out;
   }
 
@@ -463,33 +410,20 @@ const HomeStatsLib = (function (root: any) {
     const hw = ctx.hardware || 'trackmate';
     if (hw === 'none') return { key: 'tm', text: 'No timing hardware chosen', state: 'off' };
     const name =
-        hw === 'ds'
-          ? 'DS Electronics'
-          : hw === 'serlines'
-            ? 'Serial Port Sensors'
-            : hw === 'plugin'
-              ? ctx.pluginName || 'Plugin interface'
-              : hw === 'parallel'
-                ? 'Parallel Port'
-                : hw === 'mega'
-                  ? (ctx.virtual ? 'Virtual ' : '') +
-                    'SlotForge ' +
-                    (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
-                  : 'Trackmate',
+        hw === 'plugin'
+          ? ctx.pluginName || 'Plugin interface'
+          : hw === 'mega'
+            ? (ctx.virtual ? 'Virtual ' : '') +
+              'SlotForge ' +
+              (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
+            : 'Trackmate',
       on =
-        hw === 'ds'
-          ? !!ctx.ds
-          : hw === 'serlines'
-            ? // (2026-12: read from its link: the callers do not pass it)
-              !!(ctx.serlines ?? root.SerialLines?.link?.connected)
-            : hw === 'plugin'
-              ? !!ctx.plugin
-              : hw === 'parallel'
-                ? !!ctx.parallel
-                : hw === 'mega'
-                  ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
-                    !!(ctx.mega ?? root.SlotMega?.link?.connected)
-                  : !!ctx.trackmate;
+        hw === 'plugin'
+          ? !!ctx.plugin
+          : hw === 'mega'
+            ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
+              !!(ctx.mega ?? root.SlotMega?.link?.connected)
+            : !!ctx.trackmate;
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx: SF.HomeChipsContext) {
@@ -534,11 +468,11 @@ const HomeStatsLib = (function (root: any) {
   }
 
   // ---- the start lights ----
-  // Is a row of the grid filled in? The same rule as the sentences "Lane 1 needs a driver and a car" on the Home tab: a team (heats with teams, an Endurance Race) needs a team and a car,
-  // a Time Token Session needs nothing, anything else needs a driver and a car. mode: { byTeam, enduSingle, tokens }
+  // Is a row of the grid filled in? The same rule as the sentences "Lane 1 needs a driver and a car" on the Home tab: a team (heats with teams) needs a team and a car,
+  // anything else needs a driver and a car. mode: { byTeam }
   const rowReady = (r: SF.HomeGridRow | null | undefined, mode: SF.HomeLightsMode | null | undefined) => {
     const m = mode || {};
-    return m.tokens ? true : m.byTeam || m.enduSingle ? !!(r && r.teamId && r.carId) : !!(r && r.driverId && r.carId);
+    return m.byTeam ? !!(r && r.teamId && r.carId) : !!(r && r.driverId && r.carId);
   };
   // how many places are ready, with the words for it: "3 of 4 lanes are ready". A participant that is not here today (a rotation) is not counted.
   // blocked: something else stops the race (a driver on two lanes, a team without drivers...): then a full grid is "filled in", not "ready".
@@ -583,12 +517,12 @@ const HomeStatsLib = (function (root: any) {
     });
     return out;
   }
-  // Lane balance: the best lap and the number of laps of every lane on a track. laps: the laps (a lap of a Time Token Session, an invalid, too slow or late lap does not count)
+  // Lane balance: the best lap and the number of laps of every lane on a track. laps: the laps (an invalid, too slow or late lap does not count)
   // -> [{ lane (1 is the first), time, text, laps }] by lane
   function laneBalance(ctx: SF.HomeStatsContext) {
     const by = new Map();
     for (const l of ctx.laps || []) {
-      if (!racing(l) || !okTime(l) || l.invalid || l.tooSlow || l.late || l.trackId !== ctx.trackId) continue;
+      if (!l || !okTime(l) || l.invalid || l.tooSlow || l.late || l.trackId !== ctx.trackId) continue;
       const lane = Math.round(Number(l.lane));
       if (!(lane >= 1 && lane <= 64)) continue;
       const b = by.get(lane) || { lane, time: Infinity, laps: 0 };

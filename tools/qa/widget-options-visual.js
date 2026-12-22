@@ -1,13 +1,6 @@
-// Exercise all Tyre/Push & Save looks and wrapped text at actual screen sizes.
+// Exercise wrapped text at actual screen sizes.
 const cases=[
- ['tyrelife',{look:'wear',showTemperature:true,showName:true}],
- ['tyrelife',{look:'ring',showTemperature:true}],
- ['tyrelife',{look:'bar',showName:true,showGrip:true,showTemperature:true}],
- ['tyrelife',{look:'bar',dir:'vertical',showName:true,showGrip:true}],
- ['tyrelife',{look:'number',showTemperature:true,showName:true}],
- ['pace',{look:'gauge',showRef:true}],['pace',{look:'wear'}],['pace',{look:'bar',showRef:true}],
- ['fuel',{mode:'number'}],['fuel',{mode:'both',dir:'vertical'}],
- ['swapsignal',{text:'CHANGE DRIVERS',names:true}],['textlane',{text:'{name} · {best}'}]
+ ['textlane',{text:'{name} · {best}'}]
 ];
 document.body.innerHTML='<main id="audit" style="padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px"></main>';
 await document.fonts.ready;

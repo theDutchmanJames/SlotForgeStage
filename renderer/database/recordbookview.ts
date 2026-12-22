@@ -59,7 +59,7 @@ async function rbRead() {
     if (records.length + personal.length > 20000) break; // (a page that never ends is not followed for ever)
   }
   return {
-    sessions: sessions.filter(s => s && s.sessionType !== 'tokens'),
+    sessions: sessions.filter(Boolean),
     tracks,
     drivers,
     champs,
@@ -518,7 +518,7 @@ function rbDriverPage(box: HTMLElement, id: string, o: SF.RecordBookDriverOption
   const formHtml = () => {
     const line = RecordBook.formLine(
       p.rows
-        .filter((r: any) => ['race', 'timed', 'endurance', 'heats'].includes(r.s.sessionType) && !r.x.dq) // any: a race of the driver: its kind is looked up in a list of words, and it may have none
+        .filter((r: any) => ['race', 'timed', 'heats'].includes(r.s.sessionType) && !r.x.dq) // any: a race of the driver: its kind is looked up in a list of words, and it may have none
         .slice(0, 30)
         .map(r => Number(r.x.pos))
     );

@@ -7,7 +7,7 @@ const W = Wd.U, H = 562;
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 
 // registry
-ok('110 widgets in the register (2.11.0: without Driver Results Card, Starting Grid, Lap Validity and Ideal Lap; 2026-12: the Sectors folder and three sector cards; 2026-12: Gap Line, Endurance Clock, Stint Timeline; 2026-12: Race Control Banner, Fastest Lap Banner, Starting Grid; 2026-12: Car Make Logo; 2.5.5: Head to Head; 1.63.0: Total Time; 1.62.0: Next Heat; 1.54.0: Pace meter; 1.43.0: Car Failure; 1.41.0: Available Tyres; 1.40.0: Tyre Degradation; 1.35.1: Swap Signal; 1.35.0: Distance Driven, Distance To Go, Laps To Go; 1.29.0: Lap to Lap Delta; 1.10.0: Damage, Repair Timer; 1.3.0: Balance of Power; 1.5.0: Tyres, Weather Forecast, Track Conditions; 1.7.0: Heat List; 1.8.0: Team Name, Team Picture; 1.9.0: Current Driver, Next Driver, Swap Timer)', Wd.REGISTRY.length === 110 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 110);
+ok('82 widgets in the register (SlotForge Stage: the widgets of the removed race systems are gone)', Wd.REGISTRY.length === 82 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 82);
 ok('every widget has sample content', Wd.REGISTRY.every((d: SF.WidgetKind) => ['gap','logo','lanecolor','carpicture','teampicture','imagelane','imagerace'].includes(d.type) ? true : String(Wd.sampleOf(d, 0)).length > 0));
 ok('lane widgets are marked per lane', Wd.def('bestlap').perLane && !Wd.def('clock').perLane && !Wd.def('start').perLane);
 ok('lap time retains its value hold; colours belong to shared Lap Highlights', Wd.def('laptime').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'holdSeconds');
@@ -234,34 +234,30 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   sg = Wd.scaleGroup([box(900, 500, 100, 50), box(950, 530, 50, 33)], { x: 900, y: 500, w: 100, h: 50 }, { x: 900, y: 500, w: 300, h: 300 }, true, W, H);
   ok('...grown past the page the widgets stop at the page', sg.every((q: WidgetsTestRect) => q.x + q.w <= W && q.y + q.h <= H));
 }
-ok('widget names and folders as chosen (12 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
-  'All-in-One': ['Lane Card', 'Timing Bar', 'Driver Dashboard', 'Pit & Service Card', 'Race Overview', 'Strategy Card', 'Head to Head', 'Sector Bar', 'Best Sectors', 'Sector Tower'],
-  Race: ['Race Clock', 'Race Lap Counter', 'Token Clock', 'Start Lights', 'Race Flag', 'Race Info', 'Endurance Clock', 'Race Control Banner', 'Fastest Lap Banner', 'Leaderboard', 'Heat List', 'Next Heat', 'Logo', 'Safety Car Target'],
+ok('widget names and folders as chosen (13 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
+  'All-in-One': ['Lane Card', 'Timing Bar', 'Driver Dashboard', 'Race Overview', 'Head to Head', 'Sector Bar', 'Best Sectors', 'Sector Tower'],
+  Race: ['Race Clock', 'Race Lap Counter', 'Start Lights', 'Race Flag', 'Race Info', 'Race Control Banner', 'Fastest Lap Banner', 'Leaderboard', 'Heat List', 'Next Heat', 'Logo'],
   Driver: ['Driver Name', 'Driver Nickname', 'Driver Callsign', 'Driver Avatar', 'Driver Flag', 'Lane Colour'],
-  Slotcar: ['Slotcar Picture', 'Car Make Logo', 'Slotcar Name', 'Fuel Level', 'Damage', 'Repair Timer', 'Car Failure', 'Penalty Points', 'Balance of Power', 'Slotcar Speed', 'Fuel Range'],
-  'Team and Swaps': ['Team Name', 'Team Picture', 'Stint Timeline', 'Current Driver', 'Next Driver', 'Driver Swap Timer', 'Driver Swap Signal', 'Stint Time'],
-  'Position and Progress': ['Position in Race', 'Gap to Leader', 'Lap Number', 'Laps To Go', 'Distance Driven', 'Distance To Go', 'Gap Line', 'Championship Points', 'Gap to Next Driver'],
+  Slotcar: ['Slotcar Picture', 'Car Make Logo', 'Slotcar Name', 'Penalty Points', 'Slotcar Speed'],
+  Team: ['Team Name', 'Team Picture'],
+  'Position and Progress': ['Position in Race', 'Gap to Leader', 'Lap Number', 'Laps To Go', 'Distance Driven', 'Distance To Go', 'Gap Line', 'Championship Points'],
   'Multi-Class': ['Class', 'Class position', 'Gap to class leader', 'Class points', 'Class best lap'],
   'Lap Times and Records': ['Current Lap Time', 'Total Time', 'Lap Times List', 'Best Lap (this session)', 'Average Lap', 'Median Lap', 'Pitstop Time', 'Personal Best Lap', 'Session Record Lap', 'Track Record'],
   Sectors: ['Sector 1', 'Sector 2', 'Sector 3', 'Best Sector 1', 'Best Sector 2', 'Best Sector 3'],
-  'Pit Stops': ['Service Stop', 'Penalty to Serve', 'Needs Attention', 'Recent Events'],
   'Delta Timers': ['Lap Time Delta', 'Lap to Lap Delta', 'Average Lap Delta', 'Median Lap Delta', 'Best Lap Delta', 'Personal Best Delta', 'Pitstop Time Delta', 'Session Record Delta', 'Track Record Delta'],
-  Tyres: ['Current Tyres', 'Tyre Wear', 'Available Tyres'],
-  'Push & Save': ['Push & Save'],
-  Weather: ['Weather Forecast', 'Track Conditions'],
   Charts: ['Race Chart'],
   Plugins: ['Plugin lane widget', 'Plugin race widget'],
   Controls: ['Start Button', 'Pause / Resume Button', 'Stop Button', 'Yellow Flag Button', 'Red Flag Button'] }); })());
-ok('renamed widgets keep the title they showed in existing layouts', Wd.titleOf({ type: 'bestlap', title: '' }) === 'Best lap' && Wd.titleOf({ type: 'fuel', title: '' }) === 'Fuel' && Wd.titleOf({ type: 'position', title: '' }) === 'Position' && Wd.titleOf({ type: 'sessionrecord', title: '' }) === 'Session record lap');
-ok('1.42.1: the 19 widgets with a new name show the title they showed before (so a saved layout looks the same)', (() => {
-  const want = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', swaptimer: 'Swap timer', swapsignal: 'Swap signal', carname: 'Slotcar', lap: 'Lap', laptime: 'Lap time', lastlap: 'Last lap', recordlap: 'Record lap time', dlaptime: 'Laptime delta', racelaps: 'Race laps', tyre: 'Tyres', start: 'Start', pause: 'Pause / Resume', stop: 'Stop', yellow: 'Yellow flag', red: 'Red flag' };
-  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as Record<string, string>)[t]) && Object.keys(want).length === 19;
+ok('renamed widgets keep the title they showed in existing layouts', Wd.titleOf({ type: 'bestlap', title: '' }) === 'Best lap' && Wd.titleOf({ type: 'position', title: '' }) === 'Position' && Wd.titleOf({ type: 'sessionrecord', title: '' }) === 'Session record lap');
+ok('1.42.1: the 16 widgets with a new name show the title they showed before (so a saved layout looks the same)', (() => {
+  const want = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', carname: 'Slotcar', lap: 'Lap', laptime: 'Lap time', lastlap: 'Last lap', recordlap: 'Record lap time', dlaptime: 'Laptime delta', racelaps: 'Race laps', start: 'Start', pause: 'Pause / Resume', stop: 'Stop', yellow: 'Yellow flag', red: 'Red flag' };
+  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as Record<string, string>)[t]) && Object.keys(want).length === 16;
 })());
-ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 110 widgets', (() => {
+ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 82 widgets', (() => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
   const order = (src.match(/const GROUP_ORDER = \[([^\]]*)\]/) || [, ''])[1].split(',').map((x: string) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
   const groups = [...new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.group))];
-  return Wd.REGISTRY.length === 110 && groups.every(g => order.includes(g)) && order.join() === 'All-in-One,Race,Driver,Slotcar,Team and Swaps,Position and Progress,Multi-Class,Lap Times and Records,Sectors,Pit Stops,Delta Timers,Tyres,Push & Save,Weather,Charts,Plugins,Custom,Controls'
+  return Wd.REGISTRY.length === 82 && groups.every(g => order.includes(g)) && order.join() === 'All-in-One,Race,Driver,Slotcar,Team,Position and Progress,Multi-Class,Lap Times and Records,Sectors,Delta Timers,Charts,Plugins,Custom,Controls'
     && groups.join() === order.filter((g: string) => groups.includes(g)).join();
 })());
 // groups
@@ -309,8 +305,8 @@ ok('without zoom there is nothing to move', Wd.panFrame({ zoom: 1 }, 0.3, 0.3).x
 ok('the Avatar widget has a picture position setting', Wd.def('avatar').options.some((o: SF.WidgetOptionSpec) => o.key === 'frame' && o.type === 'frame'));
 ok('colours: plain colours pass, anything that could break out of a style does not', ['#a45cff', 'var(--accent)', 'rgb(1, 2, 3)', 'red', 'transparent'].every(c => Wd.cssVal(c) === c) && ['red" onmouseover="x', 'a;b', 'url(x)', '<b>', 'x}{y', ''].every(c => Wd.cssVal(c) === ''));
 const evil = 'red" onmouseover="alert(1)';
-ok('a damaged colour never reaches the page: fuel, leaderboard rows, start lights', !Wd.fuelHtml(5, 100, { critColor: evil }).includes('onmouseover') && !Wd.leaderHtml([{ pos: 1, name: 'A', bg: evil, color: evil }], {}).includes('onmouseover') && !Wd.lightsHtml(5, null, evil).includes('onmouseover'));
-ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#ff0000' }).includes('background:#ff0000') && Wd.leaderHtml([{ pos: 1, name: 'A', bg: '#112233', color: '#fff' }], {}).includes('background:#112233;color:#fff') && Wd.lightsHtml(5, null, '#00ff00').includes('fill:#00ff00'));
+ok('a damaged colour never reaches the page: leaderboard rows, start lights', !Wd.leaderHtml([{ pos: 1, name: 'A', bg: evil, color: evil }], {}).includes('onmouseover') && !Wd.lightsHtml(5, null, evil).includes('onmouseover'));
+ok('...while a normal colour is still used', Wd.leaderHtml([{ pos: 1, name: 'A', bg: '#112233', color: '#fff' }], {}).includes('background:#112233;color:#fff') && Wd.lightsHtml(5, null, '#00ff00').includes('fill:#00ff00'));
 // the Logo widget and the club logo from App Settings
 {
   const logoW = <T>(opt: T) => ({ type: 'logo', opt });
@@ -319,7 +315,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('...its other settings stay', Wd.resolveOpt(logoW({ fit: 'cover' }), [], 'CLUB').fit === 'cover');
   ok('...without a club logo nothing is added', !Wd.resolveOpt(logoW({}), [], '').image && !Wd.resolveOpt(logoW({}), []).image && !Wd.resolveOpt(logoW({}), [], undefined).image);
   ok('the widget\'s own settings are not changed', (() => { const w = logoW({ fit: 'contain' }); Wd.resolveOpt(w, [], 'CLUB'); return !('image' in w.opt); })());
-  ok('only the Logo widget takes the club logo', ['imagelane', 'imagerace', 'flag', 'fuel', 'lights', 'textrace'].every(t => !Wd.resolveOpt({ type: t, opt: {} }, [], 'CLUB').image));
+  ok('only the Logo widget takes the club logo', ['imagelane', 'imagerace', 'flag', 'lights', 'textrace'].every(t => !Wd.resolveOpt({ type: t, opt: {} }, [], 'CLUB').image));
   ok('picture sets still work, with or without a club logo', Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: { on: 'ON', off: 'OFF' } }], 'CLUB').lightOn === 'ON' && Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: { on: 'ON', off: 'OFF' } }]).lightOff === 'OFF');
   const imgOpt = Wd.def('logo').options.find((o: SF.WidgetOptionSpec) => o.key === 'image');
   ok('the picture setting of the Logo widget says the club logo is the fallback', imgOpt.type === 'image' && imgOpt.fallback === 'clubLogo');
@@ -384,35 +380,6 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('1.30.1: the Slotcar Picture widget has a Mirror tick box (off to begin with), before the position and zoom', d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'carMirror,frame' && mirror.type === 'checkbox' && mirror.default === false && /Mirror the picture/.test(mirror.label) && /left to right/.test(mirror.label));
   ok('...the Avatar keeps its own Mirror setting under its own name (the two are not the same setting)', Wd.def('avatar').options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror') && !d.options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror')); }
 
-{ // 1.39.3: the Fuel bar can stand up, has a thickness, and the style sheet sizes it with the widget
-  const up = Wd.fuelHtml(30, 120, { mode: 'both', dir: 'vertical' }), flat = Wd.fuelHtml(30, 120, { mode: 'bar' }), th = (o: Record<string, unknown>) => (Wd.fuelHtml(30, 120, o).match(/--th:(\d+)/) || [])[1];
-  ok('1.39.3: the Fuel bar stands up with Vertical: it is filled in height from the bottom (class fv), the number stays in it', /class="fbar fv"/.test(up) && /class="ffill" style="height:25%/.test(up) && /class="ftxt">30 L/.test(up));
-  ok('...and by default, or with a direction that does not exist, it is the horizontal bar of before, filled in width', /class="fbar"/.test(flat) && /class="ffill" style="width:25%/.test(flat) && /class="fbar"/.test(Wd.fuelHtml(30, 120, { dir: 'sideways' })) && !/fv/.test(Wd.fuelHtml(30, 120, { dir: null })));
-  ok('...the thickness is a share of the widget from 10 to 100, 60 when it is not set or not a number', th({}) === '60' && th({ thick: 35 }) === '35' && th({ thick: '35' }) === '35' && th({ thick: -5 }) === '10' && th({ thick: 900 }) === '100' && th({ thick: 'abc' }) === '60');
-  ok('...vertical bars use yellow at the warning threshold and red at critical', /background:#d62828/.test(Wd.fuelHtml(5, 100, { dir: 'vertical' })) && /background:#ffd400/.test(Wd.fuelHtml(25, 100, { dir: 'vertical' })));
-  ok('...a number or a picture has no bar, so no direction and no thickness', !/fbar/.test(Wd.fuelHtml(30, 120, { mode: 'number', dir: 'vertical' })) && !/fbar/.test(Wd.fuelHtml(30, 120, { mode: 'images', dir: 'vertical' })));
-  const opts = Wd.def('fuel').options, keys = (o: SF.WidgetOptions | undefined) => opts.filter((x: SF.WidgetOptionSpec) => !x.show || x.show(o as SF.WidgetOptions)).map((x: SF.WidgetOptionSpec) => x.key);
-  ok('...the side panel offers the direction and the thickness for Bar and for Bar and number (and when nothing is chosen yet), not for Number or Pictures', ['bar', 'both'].every(m => keys({ mode: m }).includes('dir') && keys({ mode: m }).includes('thick')) && keys(undefined).includes('dir') && ['number', 'images'].every(m => !keys({ mode: m }).includes('dir') && !keys({ mode: m }).includes('thick')) && opts.find((o: SF.WidgetOptionSpec) => o.key === 'mode').rerender === true);
-  ok('...the sample in the Layout Editor follows the direction', /class="fbar fv"/.test(Wd.sampleOf(Wd.def('fuel'), 0, { opt: { dir: 'vertical' } })));
-  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
-  ok('...the style sheet: the bar is sized by the box of the widget (a size container, a share of its smaller side), the corners and the text grow with it, a vertical bar fills from the bottom', /\.lw-val:has\(\.fbar\)\{[^}]*container-type:size/.test(css) && /\.fbar\{[^}]*height:calc\(var\(--th,60\) \* 1cqmin\)[^}]*border-radius:clamp\(/.test(css) && /\.fbar\.fv\{width:calc\(var\(--th,60\) \* 1cqmin\);height:100%/.test(css) && /\.fbar\.fv \.ffill\{[^}]*bottom:0/.test(css) && /\.ftxt\{[^}]*font-size:min\(/.test(css));
-}
-
-{ // Fuel colour represents the remaining quantity in every theme.
-  const colour = (pct: number, opt: Record<string, unknown> = {}) => Wd.fuelHtml(pct, 100, opt).match(/background:([^;\"]+)/)?.[1];
-  ok('full tanks use fixed green, without depending on a theme token', colour(100) === '#2fb86a' && !Wd.fuelHtml(100, 100).includes('var(--accent)'));
-  ok('warning and critical thresholds are exact colour anchors', colour(25) === '#ffd400' && colour(10) === '#d62828' && colour(0) === '#d62828');
-  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mid = rgb(colour(60)), low = rgb(colour(18));
-  ok('between full and warning, colour gradually blends green into yellow', mid[0] > 47 && mid[0] < 255 && mid[1] > 184 && mid[1] < 212 && mid[2] > 0 && mid[2] < 106);
-  ok('between warning and critical, colour gradually blends yellow into red', low[0] > 214 && low[0] < 255 && low[1] > 40 && low[1] < 212 && low[2] > 0 && low[2] < 40);
-  ok('refill reverses the same scale, independently of bar direction or number overlay', [5, 18, 25, 60, 100].every(pct => ['bar', 'both'].every(mode => colour(pct, { mode, dir: 'vertical' }) === colour(pct))));
-  ok('saved warning colours and thresholds remain effective', colour(40, { lowAt: 40, lowColor: '#aabbcc' }) === '#aabbcc' && colour(15, { critAt: 15, critColor: '#123456' }) === '#123456');
-  ok('short hex colours interpolate and imported named colours remain supported', /^#[\da-f]{6}$/.test(colour(60, { lowColor: '#ff0' })) && colour(60, { lowColor: 'yellow' }).startsWith('color-mix(in srgb,'));
-  ok('bad, inverted and identical thresholds never produce invalid blend arithmetic', [{ lowAt: 'bad', critAt: NaN }, { lowAt: 5, critAt: 40 }, { lowAt: 10, critAt: 10 }, { lowAt: 100, critAt: 100 }].every(opt => [0, 10, 40, 60, 100].every(pct => /^#[\da-f]{6}$/i.test(colour(pct, opt)))));
-  ok('out-of-range tank values retain bounded bar fills and endpoint colours', colour(150) === '#2fb86a' && colour(-10) === '#d62828' && /width:100%/.test(Wd.fuelHtml(150, 100)) && /width:0%/.test(Wd.fuelHtml(-10, 100)));
-  ok('number mode retains existing warning styling and invalid tank data stays unavailable', !Wd.fuelHtml(100, 100, { mode: 'number' }).includes('style=') && /color:#ffd400/.test(Wd.fuelHtml(20, 100, { mode: 'number' })) && Wd.fuelHtml(null, 100) === '–' && Wd.fuelHtml(10, 0) === '–');
-}
-
 // (2026-12) the built-in layouts by the lanes of the track
 {
   const two = Wd.defaultLayout(2), four = Wd.defaultLayout(4), rows = Wd.defaultLayout(), six = Wd.defaultLayout(6);
@@ -426,7 +393,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('the built-in lane layouts sit on the page, no widget on another', [two, four].every(L => inside(L) && apart(L)));
   ok('the lanes of a track: a number, or an older list', Wd.trackLanes({ lanes: 4 }) === 4 && Wd.trackLanes({ lanes: [{}, {}] }) === 2 && Wd.trackLanes({ laneCount: 3 }) === 3 && Wd.trackLanes(null) === 0);
   const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.ts'), 'utf8');
-  ok('a race setup without a layout takes the built-in one for the lanes of the track', /: Widgets\.defaultLayout\(lanes\)\)/.test(race));
+  ok('a race setup without a layout takes the built-in one for the lanes of the track', /\|\| Widgets\.defaultLayout\(lanes\);/.test(race));
 }
 
 console.log(fails ? fails + ' WIDGET TESTS FAILED' : 'ALL WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

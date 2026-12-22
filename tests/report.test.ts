@@ -125,16 +125,9 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   const hh = sessionHtml({ session: hs, laps });
   ok('a heat of a heat race says what was adjusted, with the points', hh.includes('Alex (5 laps, 15 pts, adjusted: +5 pts)') && hh.includes('Sam (3 laps, 8 pts, adjusted: −1 lap, +2 s)'));
   ok('...a heat that was not adjusted is as before', sessionHtml({ session: { ...hs, heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Alex', laps: 5, points: 10 }] }] }, laps }).includes('Alex (5 laps, 10 pts)')); }
-// ---- 1.3.0: what Balance of Power did ----
-{ const note = 'hindered 20% (from the start to lap 12), helped 10% (from lap 14)', bop = { ...session, standings: [{ ...st[0], bopNote: note }, st[1]] };
-  const x = sessionHtml({ session: bop, laps }), plain = sessionHtml({ session, laps });
-  ok('a driver who had Balance of Power has it next to the name, in words', x.includes('Alex (Balance of Power: hindered 20% (from the start to lap 12), helped 10% (from lap 14))') && !x.includes('Sam &lt;b&gt; (Balance'));
-  ok('...a driver who had none, and a report from before, have nothing about it', !plain.includes('Balance of Power') && !sessionHtml({ session: { ...session, standings: [{ ...st[0], bopNote: '' }, st[1]] }, laps }).includes('Balance of Power'));
-  ok('...it is safe', !sessionHtml({ session: { ...session, standings: [{ ...st[0], bopNote: '<b>x</b>' }, st[1]] }, laps }).includes('<b>x</b>'));
-  ok('...with an adjustment too, both are there', sessionHtml({ session: { ...session, standings: [{ ...st[0], bopNote: 'helped 10% (from the start)', adjMs: 5000 }, st[1]] }, laps }).includes('Alex (adjusted: +5 s) (Balance of Power: helped 10% (from the start))'));
-  const hs = { ...session, sessionType: 'heats', resultBy: 'laps', heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Alex', laps: 5, points: 0, bopNote: 'hindered 20% (laps 3 to 5)' }, { pos: 2, driverName: 'Sam', laps: 3, points: 0 }] }] };
-  const hh = sessionHtml({ session: hs, laps });
-  ok('a heat says it too, in its row', hh.includes('Alex (5 laps, Balance of Power: hindered 20% (laps 3 to 5))') && hh.includes('Sam (3 laps)')); }
+// ---- notes of the removed systems (Balance of Power, tyres, weather, damage) are not on the sheet ----
+{ const x = sessionHtml({ session: { ...session, weatherNote: 'Rain', standings: [{ ...st[0], bopNote: 'hindered 20%', tyreNote: 'Wet tyres', damageNote: '4 damage points' }, st[1]] }, laps });
+  ok('a session with notes of removed systems (from an old file) shows none of them', !x.includes('Balance of Power') && !x.includes('Tyres:') && !x.includes('Weather:') && !x.includes('Damage:')); }
 // ---- 1.0.0: more figures in the results, and the choice of what goes in the PDF ----
 { const tracks = [{ id: 't1', length: 10, lanes: 2, laneModifier: 'none', scale: '1:32' }];
   const s2 = { ...session, trackId: 't1', standings: [{ ...st[0], pits: 1, pitTime: 4000, penaltyPoints: 2 }, st[1]] };
@@ -166,38 +159,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   ok('a wide table gets a smaller print size (more than 8 columns)', h2.length > 0 && sessionHtml({ session: s2, laps: l2, tracks }).includes('<table class="wide">') && !sessionHtml({ session: s2, laps: l2, options: { columns: ['pos', 'driver'] } }).includes('<table class="wide">'));
   ok('figures cannot carry HTML into the page (a name or a number from an imported file)', !sessionHtml({ session: { ...s2, standings: [{ ...s2.standings[0], pits: '<b>x</b>', penaltyPoints: '<i>y</i>' }] }, laps: l2, tracks }).includes('<b>x</b>'));
 }
-// ---- 1.4.0: what the weather and the tyres did ----
-{ const tn = 'Wet tyres after lap 9, 2 penalty points for the tyres after lap 11', x = sessionHtml({ session: { ...session, weatherNote: 'Cloudy from lap 8, rain from lap 10', standings: [{ ...st[0], tyreNote: tn }, st[1]] }, laps });
-  ok('a driver whose tyres were changed has it next to the name, in words', x.includes('Alex (Tyres: ' + tn + ')') && !x.includes('Sam (Tyres') && !x.includes('Sam &lt;b&gt; (Tyres'));
-  ok('...the weather is said under the title', x.includes('Weather: Cloudy from lap 8, rain from lap 10') && !sessionHtml({ session, laps }).includes('Weather:'));
-  ok('...with Balance of Power too, both are there', sessionHtml({ session: { ...session, standings: [{ ...st[0], bopNote: 'helped 10% (from the start)', tyreNote: 'Wet tyres after lap 2' }, st[1]] }, laps }).includes('Alex (Balance of Power: helped 10% (from the start); Tyres: Wet tyres after lap 2)'));
-  ok('...it is safe', !sessionHtml({ session: { ...session, weatherNote: '<b>x</b>', standings: [{ ...st[0], tyreNote: '<i>y</i>' }, st[1]] }, laps }).match(/<b>x<\/b>|<i>y<\/i>/));
-  const hs = { ...session, sessionType: 'heats', resultBy: 'laps', heatResults: [{ heat: 1, weatherNote: 'Cloudy from lap 3', rows: [{ pos: 1, driverName: 'Alex', laps: 5, points: 0, tyreNote: 'Wet tyres after lap 4' }, { pos: 2, driverName: 'Sam', laps: 3, points: 0 }] }, { heat: 2, rows: [{ pos: 1, driverName: 'Sam', laps: 5, points: 0 }] }] };
-  const hh = sessionHtml({ session: hs, laps });
-  ok('a heat says it too: its own weather next to its name, and the tyres in its row', hh.includes('(Weather: Cloudy from lap 3)') && hh.includes('Alex (5 laps, Tyres: Wet tyres after lap 4)') && hh.indexOf('Weather:') === hh.lastIndexOf('Weather:')); }
-// ---- 1.23.0: the damage in a heat-based race: in the row of a heat, and behind the name in the results table ----
-{ const dh = { ...session, sessionType: 'heats', resultBy: 'laps', standings: [{ ...st[0], damageNote: '9 damage points in 2 heats, 2 repairs (20 seconds in the pits)' }, st[1]],
-    heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Alex', laps: 5, points: 0, damageNote: '4 damage points, 1 repair (10 seconds in the pits)' }, { pos: 2, driverName: 'Sam', laps: 3, points: 0, damageNote: '10 damage points, retired by damage', damageOut: 'retire' }] }] };
-  const dx = sessionHtml({ session: dh, laps });
-  ok('a heat says what the damage did in the row of the car', dx.includes('Alex (5 laps, Damage: 4 damage points, 1 repair (10 seconds in the pits))') && dx.includes('Sam (3 laps, Damage: 10 damage points, retired by damage)'));
-  ok('...and the results table has the total behind the name of the driver', dx.includes('(Damage: 9 damage points in 2 heats, 2 repairs (20 seconds in the pits))'));
-  ok('...it is safe', !sessionHtml({ session: { ...dh, heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Alex', laps: 5, points: 0, damageNote: '<b>x</b>' }] }] }, laps }).includes('<b>x</b>')); }
-// ---- 1.9.0: an Endurance Race ----
-{ const team = { pos: 1, asTeam: true, driverId: '', driverName: 'Red <Bulls>', teamId: 'T1', teamName: 'Red <Bulls>', carId: 'c1', carName: 'Car1', laps: 5, points: 0, best: 4800, total: 31000, swaps: 2, swapLost: 1,
-    short: [{ driverId: 'd2', driverName: 'Sam', laps: 1, ms: 5000 }], drivers: [{ driverId: 'd1', driverName: 'Alex', laps: 4, ms: 20000 }, { driverId: 'd2', driverName: 'Sam', laps: 1, ms: 5000 }],
-    stints: [{ driverId: 'd1', driverName: 'Alex', laps: 2, ms: 10000, from: 0, to: 10000 }, { driverId: 'd2', driverName: 'Sam', laps: 1, ms: 5000, from: 10000, to: 15000 }, { driverId: 'd1', driverName: 'Alex', laps: 2, ms: 10000, from: 15000, to: 25000 }] };
-  const es = { id: 'e1', setupName: 'Day race', sessionType: 'endurance', trackName: 'Living room', date: '2026-10-16T10:00:00Z', endedBy: 'Time up', standings: [team] };
-  const el = [lap('d1', 'c1', 1, 4800), lap('d1', 'c1', 2, 5000), lap('d2', 'c1', 3, 5200), lap('d1', 'c1', 4, 4900), lap('d1', 'c1', 5, 5100)].map(l => ({ ...l, teamId: 'T1' }));
-  const eh = sessionHtml({ session: es, laps: el });
-  ok('the sheet of an Endurance Race names the session type, and the winning team has the cup', eh.includes('Endurance Race') && /<svg[\s\S]*?<\/svg> Red &lt;Bulls&gt;/.test(eh));
-  ok('...the team is the row, with every driver\'s laps and time at the wheel, the swaps, the lap that did not count and who drove too little', eh.includes('(drivers: Alex (4 laps, 0:20), Sam (1 lap, 0:05)) (2 swaps; 1 lap not counted for swaps that were not made; drove too little: Sam (1 lap, 0:05))'));
-  ok('...a part Driver swaps lists the stints in order, with the race clock', eh.includes('<h2>Driver swaps</h2>') && eh.includes('<b>Red &lt;Bulls&gt;</b>: 1. Alex, 0:00 to 0:10, 2 laps (0:10); 2. Sam, 0:10 to 0:15, 1 lap (0:05); 3. Alex, 0:15 to 0:25, 2 laps (0:10)'));
-  ok('...the laps of the team are all on the lap page, in one column', eh.includes('<th>Red &lt;Bulls&gt;<br>') && (eh.slice(eh.indexOf('<table class="laps"')).match(/<tr><td>\d+<\/td>/g) || []).length === 5);
-  ok('...the sheet without the results leaves the swaps out, and a race with no stints has none', !sessionHtml({ session: es, laps: el, options: { results: false } }).includes('Driver swaps') && !sessionHtml({ session: { ...es, standings: [{ ...team, stints: undefined }] }, laps: el }).includes('Driver swaps'));
-  ok('a race that was carried on after an interruption says so under the result, and one that was not does not', sessionHtml({ session: { ...es, resumed: 1 }, laps: el }).includes('This race was interrupted and carried on. The first lap of every car after it is not counted for records.') && !eh.includes('was interrupted'));
-  const hr = { ...es, resultBy: 'laps', standings: [{ ...team, stints: [{ driverId: 'd1', driverName: 'Alex', laps: 3, ms: 9000, heat: 1 }, { driverId: 'd2', driverName: 'Sam', laps: 2, ms: 7000, heat: 2, final: 'A' }] }], heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Red (Alex)', laps: 3, points: 0 }] }, { heat: 2, final: 'A', rows: [{ pos: 1, driverName: 'Red (Sam)', laps: 2, points: 0 }] }] };
-  const hhh = sessionHtml({ session: hr, laps: el.map((l, i) => ({ ...l, heat: i < 3 ? 1 : 2 })) });
-  ok('a heat-based Endurance Race gets the summary of the heats and the heat in every stint', hhh.includes('<h2>Heats and finals</h2>') === false && hhh.includes('<h2>Heats</h2>') && hhh.includes('Heat 1, Alex, 3 laps (0:09)') && hhh.includes('Final A, Sam, 2 laps (0:07)'));
-}
+// ---- a race that was carried on ----
+ok('a race that was carried on after an interruption says so under the result, and one that was not does not', sessionHtml({ session: { ...session, resumed: 1 }, laps }).includes('This race was inter') && !sessionHtml({ session, laps }).includes('This race was inter'));
 
 console.log(fails ? fails + ' REPORT TESTS FAILED' : 'ALL REPORT TESTS PASSED'); process.exit(fails ? 1 : 0);

@@ -32,7 +32,6 @@ H.update(n,S);assert.equal(n.lapActive!.size,0,'opening a display does not repla
 c.laps.push(8500);flash={at:200,time:8500,kind:'pb',index:1};S.now=200;H.update(n,S);assert.equal(n.lapActive!.size,1);H.update(n,S);assert.equal(n.lapTargets!.size,1);
 c.invalid.push(1);assert.equal(H.eventFor(c,S).kind,'');S.now=900;H.update(n,S);assert.equal(n.lapActive!.size,0);H.dispose(n);assert.equal(n.lapSeen!.size,0);
 const globalNode: LapHlTestNode={w:{type:'clock',lane:-1}};H.update(globalNode,S);assert.equal(globalNode.lapSeen,undefined);
-const rival={...c,virtualRival:true};assert.equal(H.eventFor(rival,{now:10}).kind,'');
 // The actual engine's invalidation and network clock translation feed the same
 // eligibility on the viewer, including the index of the accepted crossing.
 const eng=E.createRace({type:'race',laps:20,entries:[{lane:0,driverId:'a',driverName:'Alex'}]});eng.start(0);eng.cross(0,1000);const count=eng.cars[0].laps.length;eng.cross(0,10000);

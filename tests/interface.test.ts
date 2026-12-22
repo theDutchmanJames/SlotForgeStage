@@ -64,9 +64,9 @@ test('the accent as a text colour and as the fill behind button text go through 
 
 // ---- searching App Settings ----
 test('the settings search finds a setting by a few words in any order, with its page, pages first', () => {
-  const r = SI.search('pause ds');
-  assert.equal(r[0].t, 'When the race is paused');
-  assert.equal(r[0].where, 'Timing Hardware › DS Electronics');
+  const r = SI.search('power track');
+  assert.equal(r[0].t, 'Track power');
+  assert.equal(r[0].where, 'Timing Hardware › Trackmate Interface');
   assert.equal(SI.search('timing hard')[0].k, 'page');
   assert.deepEqual(SI.search('  '), []);
   assert.deepEqual(SI.search('xyzzy'), []);
@@ -177,19 +177,8 @@ test('the phone side: the code goes from the address before anything else, and t
 test('hidden Race Setup systems leave the strip and the race setup form, unless a setup uses one', () => {
   const src = fs.readFileSync(path.join(R, 'editor.js'), 'utf8'),
     db = fs.readFileSync(path.join(R, 'database.js'), 'utf8');
-  for (const k of [
-    'fuelRules',
-    'penaltySystem',
-    'damageSystem',
-    'safetyCar',
-    'tyreWear',
-    'weather',
-    'pushSave',
-    'bop',
-    'multiClass',
-    'resourceSystem'
-  ])
-    assert(src.includes(`: '${k}'`), k);
+  for (const k of ['penaltySystem', 'multiClass']) assert(src.includes(`: '${k}'`), k);
+  for (const k of ['fuelRules', 'damageSystem', 'safetyCar', 'tyreWear', 'weather', 'pushSave', 'bop', 'resourceSystem']) assert(!src.includes(`: '${k}'`), k + ' is gone (SlotForge Stage)');
   const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
     if (/System|Rules|safetyCar|tyreWear|weather|pushSave|bop|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);

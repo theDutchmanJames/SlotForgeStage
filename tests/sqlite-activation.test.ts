@@ -41,13 +41,6 @@ for(const phase of ['session-written','laps-written','finalization-reconciled','
   await r.records.removeSession(saved);await assert.rejects(r.records.saveSession(command.session,command.laps),/deleted/);
  }finally{await r.lifecycle.shutdown();}
 });
-test('token stints reconcile atomically and late settings cannot resurrect saved stints',async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t);Activation.request(dir);const selected=await Activation.startup(dir);let r=await Runtime.open(selected.directory);
- const tokens={setup:{storageRunId:'token-run',data:{v:1,closed:[{id:1},{id:2}],lanes:[{stint:null}]}}};await r.lifecycle.updateSettings({tokenSessions:tokens});
- await r.records.saveSession({saveKey:'token-run:1',sessionType:'tokens',standings:[]},[]);assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,[{id:2}]);await r.lifecycle.updateSettings({tokenSessions:tokens});await r.lifecycle.shutdown();
- r=await Runtime.open(selected.directory);try{assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,[{id:2}]);await r.records.saveSession({saveKey:'token-run:2',sessionType:'tokens',standings:[]},[]);await r.lifecycle.updateSettings({tokenSessions:tokens});assert.deepEqual(r.lifecycle.settings().tokenSessions,{});}finally{await r.lifecycle.shutdown();}
-});
-
 for(const phase of ['copy-verified','fork-created','before-publish','after-publish'])test('restore activation survives exit at '+phase+' and keeps the previous SQLite generation',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t);Activation.request(dir);const original=await Activation.startup(dir);let r=await Runtime.open(original.directory);
  const file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.records.update('drivers','driver',{name:'After backup'});await r.lifecycle.shutdown();
@@ -70,14 +63,6 @@ test('pending changes can be cancelled without removing either database or compl
  await Activation.requestRestore(dir,file,await Activation.digest(file));assert.equal(Activation.canCancel(dir),true);Activation.cancel(dir);assert.equal((await Activation.startup(dir)).generation,selected.generation);assert.equal(Activation.canCancel(dir),false);
  await assert.rejects(Activation.requestRestore(dir,file,await Activation.digest(file),{beforePublish:()=>{throw Error('Race started');}}),/Race started/);assert.equal(Activation.canCancel(dir),false);
 });
-for(const phase of ['before-commit','after-commit'])test('token settings survive an abrupt finalization exit '+phase,async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t);Activation.request(dir);const chosen=await Activation.startup(dir);let r=await Runtime.open(chosen.directory);
- const tokens={setup:{storageRunId:'tokens',data:{v:1,closed:[{id:1},{id:2}],lanes:[{stint:null}]}}};await r.lifecycle.updateSettings({tokenSessions:tokens});await r.lifecycle.shutdown();
- const command={id:'token-save',type:'finalizeSession',session:{saveKey:'tokens:1',sessionType:'tokens',standings:[]},laps:[]},file=path.join(dir,'token-command.json');fs.writeFileSync(file,JSON.stringify(command));
- const script="const S=require(process.argv[1]).WorkingStore,s=new S(process.argv[2],{checkpoint:p=>{if(p===process.argv[4])process.exit(73)}});s.command(JSON.parse(require('fs').readFileSync(process.argv[3])));process.exit(73);";
- const exited=spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-working'),path.join(chosen.directory,'working'),file,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(exited.status,73,String(exited.stderr));
- r=await Runtime.open(chosen.directory);try{assert.equal((await r.records.list('sessions')).length,phase==='after-commit'?1:0);assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,phase==='after-commit'?[{id:2}]:[{id:1},{id:2}]);}finally{await r.lifecycle.shutdown();}
-});
 test('copying results strips their finalization identity; SQLite performance reports describe SQLite',()=>{
  const T=require('../transfer'),P=require('../renderer/perf');const bundle=T.collect({sessions:[{id:'s',saveKey:'private-run',standings:[]}],laps:[]},{sessions:['s']});assert.equal(bundle.items.sessions[0].saveKey,undefined);
  const main=P.cleanMain({database:{backend:'sqlite',physicalBytes:8192,media:{count:2,bytes:4096}}});const report=P.report(null,main,{});assert.match(report,/SQLite storage/);assert.doesNotMatch(report,/Race save: 0|Database file \(1\.61/);
@@ -91,12 +76,11 @@ test('shutdown drains an accepted finalization without failing its settings refr
 
 test('conversion reconciles already-saved legacy recovery identities on its copy',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t,(db: ActivationDb)=>{
-  db.data.sessions=[{id:'saved',saveKey:'legacy-run',standings:[]},{id:'stint',saveKey:'tokens:1',standings:[]}];
-  db.setSettings({tokenSessions:{setup:{storageRunId:'tokens',data:{closed:[{id:1},{id:2}],lanes:[{stint:null}]}}}});
+  db.data.sessions=[{id:'saved',saveKey:'legacy-run',standings:[]},{id:'other',saveKey:'other-run',standings:[]}];
   db.setResume({v:1,race:{storageRunId:'legacy-run',setup:{id:'race'}},eng:{v:1},phase:'review'});
  });
  const before=fs.readFileSync(path.join(dir,'race-resume.json'));Activation.request(dir);const chosen=await Activation.startup(dir),r=await Runtime.open(chosen.directory);
- try{assert.equal(await r.lifecycle.resume(),null);assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,[{id:2}]);assert.equal((await r.records.list('sessions')).length,2);}finally{await r.lifecycle.shutdown();}
+ try{assert.equal(await r.lifecycle.resume(),null);assert.equal((await r.records.list('sessions')).length,2);}finally{await r.lifecycle.shutdown();}
  assert.deepEqual(fs.readFileSync(path.join(dir,'race-resume.json')),before);
 });
 

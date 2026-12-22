@@ -19,17 +19,16 @@ const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 // ---- the groups ----
 ok(
-  'five groups, in this order: penalty points, damage points, time, laps, championship points',
-  A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ'
+  'four groups, in this order: penalty points, time, laps, championship points (no damage points: no Damage System in SlotForge Stage)',
+  A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,time,laps,champ'
 );
 ok(
   '...each with a title, a setting of its own and standard values',
-  A.GROUPS.every((g: AdjustPadTestGroup) => g.title && /^pad[A-Z]/.test(g.key) && g.defaults.length > 0 && new Set(A.GROUPS.map((x: AdjustPadTestGroup) => x.key)).size === 5)
+  A.GROUPS.every((g: AdjustPadTestGroup) => g.title && /^pad[A-Z]/.test(g.key) && g.defaults.length > 0 && new Set(A.GROUPS.map((x: AdjustPadTestGroup) => x.key)).size === 4)
 );
 ok(
   '...the standard values',
   A.valuesOf({}, 'points').join() === '1,2,5' &&
-    A.valuesOf({}, 'damage').join() === '1,2,4' &&
     A.valuesOf({}, 'time').join() === '5,10,30' &&
     A.valuesOf({}, 'laps').join() === '1,2' &&
     A.valuesOf({}, 'champ').join() === '1,2,5'
@@ -108,9 +107,8 @@ const hsl = (h: string) => {
   return { L, S: d === 0 ? 0 : d / (1 - Math.abs(2 * L - 1)) };
 };
 ok(
-  'penalty points are yellow, damage points red, time orange, laps violet and championship points green',
+  'penalty points are yellow, time orange, laps violet and championship points green',
   A.look('points').plus === '#f2b705' &&
-    A.look('damage').plus === '#e5484d' &&
     A.look('time').plus === '#f08a24' &&
     A.look('laps').plus === '#9b7bff' &&
     A.look('champ').plus === '#3fb950'
@@ -128,7 +126,7 @@ ok(
 );
 ok(
   '...but not grey: it is still recognisably the same hue family (the minus buttons of two groups differ)',
-  new Set(A.GROUPS.map((g: AdjustPadTestGroup) => A.look(g.id).minus)).size === 5
+  new Set(A.GROUPS.map((g: AdjustPadTestGroup) => A.look(g.id).minus)).size === 4
 );
 ok(
   'the letters on every button can be read (contrast of at least 4.4 to 1), dark on light and white on dark',
@@ -143,14 +141,6 @@ ok(
 );
 
 // ---- the words ----
-ok(
-  'damage points are whole numbers like penalty points, and read in words',
-  A.clean('damage', '0.4 3 2.6').join() === '3' &&
-    A.unitText('damage', 1) === '1 damage point' &&
-    A.unitText('damage', 4) === '4 damage points' &&
-    A.describe('damage', -2, 'Kim') === '\u22122 damage points from Kim' &&
-    A.valuesOf({ padDamage: [4, 1] }, 'damage').join() === '1,4'
-);
 ok(
   'an amount in words: seconds as "s", the others singular or plural',
   A.unitText('time', 10) === '10 s' &&
@@ -243,10 +233,9 @@ ok(
 );
 const all = A.padsHtml({ padLayout: 'v', padSeconds: [2] }, {});
 ok(
-  'all the pads for the settings: five, in order, in the layout of the settings, with the values of the settings',
-  cnt(all, /<div class="pad pad-v/g) === 5 &&
-    all.indexOf('data-pad="points"') < all.indexOf('data-pad="damage"') &&
-    all.indexOf('data-pad="damage"') < all.indexOf('data-pad="time"') &&
+  'all the pads for the settings: four, in order, in the layout of the settings, with the values of the settings',
+  cnt(all, /<div class="pad pad-v/g) === 4 &&
+    all.indexOf('data-pad="points"') < all.indexOf('data-pad="time"') &&
     all.indexOf('data-pad="laps"') < all.indexOf('data-pad="champ"') &&
     all.includes('data-v="2"') &&
     !all.includes('data-pad-do="time" data-sign="1" data-v="5"')
@@ -397,9 +386,8 @@ ok(
     j(A.valuesOf(mine, 'points')) === '[1,3,10]' && j(A.valuesOf(mine, 'laps')) === '[4]'
   );
   ok(
-    '...the other pads keep the app-wide values (time 5, 10, 30; damage and championship the standard ones), and the layout and the rest of the settings stay',
+    '...the other pads keep the app-wide values (time 5, 10, 30; championship the standard ones), and the layout and the rest of the settings stay',
     j(A.valuesOf(mine, 'time')) === '[5,10,30]' &&
-      j(A.valuesOf(mine, 'damage')) === '[1,2,4]' &&
       j(A.valuesOf(mine, 'champ')) === '[1,2,5]' &&
       mine.padLayout === 'v' &&
       mine.rules === 'x'
@@ -450,7 +438,7 @@ ok(
   /\.rv-champ\{color:#3fb950/.test(css) && /\[data-theme="light"\] \.rv-champ[^{]*\{color:#1f7a2e\}/.test(css)
 );
 ok(
-  'the special penalties and the damage buttons of the Director page have the same look: yellow and red, with the darker and greyer minus (the colours are the ones of the pads)',
+  'the special penalties of the Director page have the look of the penalty pad: yellow, with the darker and greyer minus (the colours are the ones of the pads)',
   (() => {
     const m = (c: string) => A.minusOf(c).toLowerCase(),
       t = (c: string) => A.textOn(c);
@@ -459,8 +447,7 @@ ok(
         `.dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:${t('#f2b705')}`
       ) &&
       css.includes(`.dir-yellow .btn[data-cmd="penalty"][data-n="-1"]{background:${m('#f2b705')};color:${t(m('#f2b705'))}`) &&
-      css.includes(`.dir-red .btn[data-dm="give"]{background:#e5484d;color:${t('#e5484d')}`) &&
-      css.includes(`.dir-red .btn[data-dm="take"]{background:${m('#e5484d')};color:${t(m('#e5484d'))}`)
+      !css.includes('data-dm=')
     );
   })()
 );
@@ -479,10 +466,10 @@ ok(
 {
   const flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
   ok(
-    'the race window does the pad commands (and only during the race, not for a Time Token Session)',
+    'the race window does the pad commands (and only during the race)',
     flatRace.includes('pad(group,lane,amount){') &&
       flatRace.includes("cmd.type==='pad')actions.pad(cmd.group,Number(cmd.lane),Number(cmd.amount))") &&
-      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(tokens\|\|!\['running','paused'\]/.test(flatRace)
+      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(!\['running','paused'\]/.test(flatRace)
   );
 }
 ok(
@@ -502,8 +489,8 @@ ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'A
       A.GROUPS.every((g: AdjustPadTestGroup) => !sch.racesetups.fields.some((x: { key: string }) => x.key === g.key))
   );
   ok(
-    'App Settings keeps all five configurable adjustment pads',
-    A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
+    'App Settings keeps all four configurable adjustment pads',
+    A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
     'main-screen review and remote director use App Settings for pad values',

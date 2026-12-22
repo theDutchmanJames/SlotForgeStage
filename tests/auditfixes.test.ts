@@ -83,13 +83,13 @@ test('importing races that are already here skips them, so the same file twice d
 
 test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   const So = require('../renderer/engine/solo.js');
-  assert.equal(So.effective({ sessionType: 'solo', fuelRules: 'f', multiClass: 'm' }).fuelRules, '', 'no race systems in Solo');
+  assert.equal(So.effective({ sessionType: 'solo', penaltySystem: 'p', multiClass: 'm' }).multiClass, '', 'no race systems in Solo');
   assert(has(code('renderer/database/views.js'), "['solo', 'Solo']"), 'the Solo filter on Race Setups');
   assert(has(code('renderer/database/views.js'), "solo: 'driver'"), 'and its picture');
   assert(has(code('renderer/setupwords.js'), "solo: 'Solo', race: 'Race' }[p.kind]"), 'the note on the side list');
   assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
   assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
-  assert(has(code('renderer/championship.js'), "'a Solo session' : 'a Time Token Session'"));
+  assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
   assert(
     has(code('renderer/race.js'), 'solo && eng.cars.find(c => c.driverId === x.driverId && eng.lapsOf(c) === x.laps && c.best === x.best)'),
     'Race over: the lane of each Solo row'
@@ -107,10 +107,10 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
 });
 
-test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept, tokens saved in turn', () => {
+test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept (SlotForge Stage: no resources, tyre changes or token clocks)', () => {
   const eng = code('renderer/engine.js');
   assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
-  assert(has(eng, 'if (MAND && judged) msJudge(c, i, t);') && has(eng, 'if (P.dqUnserved && judged)'));
+  assert(has(eng, 'if (P.dqUnserved && judged)'), 'an unserved penalty is judged (SlotForge Stage: no mandatory stops)');
   const race = code('renderer/race.js');
   assert(has(race, 'function cancelStart() {') && has(race, 'red() { if (cancelStart()) return;'), 'R aborts the start');
   assert(has(race, 'checkpoint(true); // (audit 2026-11: every change of the review'));
@@ -118,14 +118,11 @@ test('the race: judged when stopped after the end, abort start, review kept, the
   assert(
     has(
       race,
-      "if (live.phase === 'paused' && eng.flag === 'red' && setup.restartAfterRed !== 'resume' && !tokens) return restartCountdown();"
+      "if (live.phase === 'paused' && eng.flag === 'red' && setup.restartAfterRed !== 'resume') return restartCountdown();"
     )
   );
   assert(has(race, '...(live.stopping ? { stopping: true } : {})') && has(race, 'if (hs.stopping === true) live.stopping = true;'));
-  assert(has(race, "live.phase = heats && heat.idx > 0 ? 'between' : 'ready'; // (audit 2026-11: heat 2"));
-  assert(has(race, 'if (c && c.carId === carId) c.tyre = code;'), 'Swap Seats tyre');
   assert(has(race, 'Stop the event now?'));
-  assert(has(race, 'live.tkWrites = (live.tkWrites || Promise.resolve())'), 'token clocks saved one after another');
   assert(has(race, 'The race could not be saved for recovery'));
   assert(has(race, "if (lapsOnly && box.dataset.hover === '1') {"), 'Review laps waits for the pointer');
 });
@@ -148,7 +145,6 @@ test('hardware: power off when the device comes back in a fault, at the finish a
     )
   );
   assert(has(code('plugintiming.js'), 'this.clock() - this.lastAlive > 4000'));
-  assert(has(code('native/parallel/SlotForgeParallel.cs'), 'Clock() - LastHeartbeat > 4000'));
   const HD = require('../renderer/hwdetect.js');
   const info = { usbVendorId: 1, usbProductId: 2 },
     settings = { tmDevice: { vid: 1, pid: 2 } };
@@ -170,8 +166,6 @@ test('Home and Race Setup: hidden values not used, lane cars kept, wording, plan
   );
   assert.deepEqual(SS.problems(['a', '', '', 'd'], new Set([0, 3])), [], 'lanes no heat uses need no car');
   assert.equal(SS.problems(['a', '', '', ''], new Set([0, 3])).length, 1);
-  const So = require('../renderer/engine/solo.js');
-  assert.equal(So.withoutSystems({ sessionType: 'tokens', fuelRules: 'f' }).fuelRules, '');
   const MC = require('../renderer/multiclass.js');
   const p = { classes: [{ id: 'g' }], heats: 'separate' };
   assert.deepEqual(MC.validate(p, [], { sessionType: 'race', finals: 'a' }), [], 'a plain race with a hidden finals value is not blocked');
@@ -395,7 +389,6 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   assert.equal(planned.bundle.keep.drivers.d1, 'd1', 'Import keeps the links the file names');
   // the race side: tyres from a phone before the start, answers sent at once, Retire only in races, heat checks
   const raceCode = code('renderer/race.js');
-  assert(has(raceCode, "// (not tyre: the Tyre Change folder works before the start and in the break too)"));
   assert(has(raceCode, "if (live === L && L.alive !== false) share();"), 'an answer goes out at once');
   assert(has(raceCode, "eng.type === 'race' && !solo"), 'Retire only in races');
   assert(has(raceCode, "if (live.raceId !== asked && !(live.heatIds || []).includes(asked)) return;"), 'Retire does not land on the next heat');

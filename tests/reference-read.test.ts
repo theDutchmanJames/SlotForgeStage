@@ -5,11 +5,11 @@ const Database=require('../db'),Repository=require('../data-repository'),Client=
 interface RefTestPage { items: SF.RecordBase[]; next: unknown }
 const R=require('../reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-')),db=new Database(path.join(dir,'source.json'));
- db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,driverType:i===0?'virtual':'human',virtualRivalSystem:'rival',raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
+ db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
  db.data.tracks=[{id:'t',name:'Circuit',lanes:2,length:20,laneLengths:[20,21],minLap:2,targetLap:5,notes:'complete notes',picture:media,trackDesign:{artwork:media,lanes:[{points:[[0,0],[1,1]]}],tuning:{speed:1}}}];
  db.data.slotcars=[{id:'c',brand:'Car',raceClass:'gt3',serviceInterval:100,lapsDriven:90,picture:media,extraPictures:[media]},{id:'empty'},{id:'null'}];
  db.data.teams=[{id:'team',name:'Team',drivers:['d1','d2'],raceClass:'gt3',picture:media}];
- db.data.layouts=[{id:'layout',name:'Layout',laneColors:[{bg:'#ff0000'}],widgets:[{picture:media}]}];db.data.audiosets=[{id:'audio',name:'Audio',calls:{lap:{sound:'data:audio/wav;base64,'+Buffer.alloc(100000).toString('base64')}}}];db.data.imagesets=[{id:'image',name:'Weather',kind:'weather',images:{dry:media}}];db.saveNow();
+ db.data.layouts=[{id:'layout',name:'Layout',laneColors:[{bg:'#ff0000'}],widgets:[{picture:media}]}];db.data.audiosets=[{id:'audio',name:'Audio',calls:{lap:{sound:'data:audio/wav;base64,'+Buffer.alloc(100000).toString('base64')}}}];db.data.imagesets=[{id:'image',name:'Flags',kind:'flag',images:{green:media}}];db.saveNow();
  const copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);
  t.after(async()=>{store.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,work};
 }
@@ -20,7 +20,7 @@ test('reference pages preserve all choices and relevant metadata with JSON/SQLit
  }
  for(const reader of [repo,store]){const ids=[];let cursor=null;do{const p: RefTestPage=reader.referencePage('drivers',{cursor,limit:173});ids.push(...p.items.map(x=>x.id));cursor=p.next;}while(cursor);assert.deepEqual(ids,db.data.drivers.map((x: SF.Driver)=>x.id));}
  const refs=repo.referencePage('drivers');assert.ok(Buffer.byteLength(JSON.stringify(refs))<Buffer.byteLength(JSON.stringify(db.data.drivers))/100);
- assert.equal(store.referencePage('slotcars').items[0].brand,'Car');assert.deepEqual(store.referencePage('tracks').items[0].laneLengths,[20,21]);assert.equal(store.referencePage('drivers').items[0].virtualRivalSystem,'rival');
+ assert.equal(store.referencePage('slotcars').items[0].brand,'Car');assert.deepEqual(store.referencePage('tracks').items[0].laneLengths,[20,21]);assert.equal(store.referencePage('drivers').items[0].raceClass,'gt3');
 });
 test('selected details are complete and detached; stale selection, invalid entities and oversized requests fail closed',(t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);

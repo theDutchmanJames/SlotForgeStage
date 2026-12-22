@@ -101,13 +101,11 @@ class StorageLifecycle {
   declare cached: SF.Settings | null;
   declare closing: Promise<void> | null;
   declare pendingCount: number;
-  declare resources: SF.LifecycleResources | null;
   declare resumeTail: Promise<unknown>;
   declare settingsTail: Promise<unknown>;
   declare stopping: boolean;
-  constructor(backend: SF.LifecycleBackend, { resources = null }: { resources?: SF.LifecycleResources | null } = {}) {
+  constructor(backend: SF.LifecycleBackend) {
     this.backend = backend;
-    this.resources = resources;
     this.settingsTail = Promise.resolve();
     this.resumeTail = Promise.resolve();
     this.pendingCount = 0;
@@ -149,10 +147,7 @@ class StorageLifecycle {
     });
   }
   resume() {
-    return this.queue('resumeTail', async () => {
-      const ledger = this.resources ? await this.resources.read() : null;
-      return copy(ledger?.checkpoint || (await this.backend.resume()));
-    });
+    return this.queue('resumeTail', async () => copy(await this.backend.resume()));
   }
   saveResume(value: unknown) {
     if (!validResume(value)) return Promise.resolve(false);
@@ -164,22 +159,17 @@ class StorageLifecycle {
     }
     if (!validResume(snapshot)) return Promise.resolve(false);
     const id = randomUUID();
-    return this.queue('resumeTail', () =>
-      snapshot.race.resources && this.resources ? this.resources.save(snapshot) : this.backend.saveResume(snapshot, id)
-    );
+    return this.queue('resumeTail', () => this.backend.saveResume(snapshot, id));
   }
   clearResume() {
     const id = randomUUID();
-    return this.queue('resumeTail', async () => {
-      if (this.resources) await this.resources.clear();
-      return this.backend.clearResume(id);
-    });
+    return this.queue('resumeTail', () => this.backend.clearResume(id));
   }
   pending() {
-    return this.pendingCount > 0 || this.backend.pending() || !!this.resources?.pending;
+    return this.pendingCount > 0 || this.backend.pending();
   }
   async idle() {
-    await Promise.all([this.settingsTail.catch(() => {}), this.resumeTail.catch(() => {}), this.resources?.idle()]);
+    await Promise.all([this.settingsTail.catch(() => {}), this.resumeTail.catch(() => {})]);
     await this.backend.idle();
   }
   // (audit 2.2.5) When the database worker already failed, waiting for it can never succeed: shut down without that wait, or the app could never quit.

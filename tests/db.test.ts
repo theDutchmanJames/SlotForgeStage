@@ -1,4 +1,4 @@
-// The database file: older race setups with inline fuel settings become fuel rules.
+// The database file: its records, links between them, damaged files, custom fields and the rest of db.ts.
 const fs = require('fs'),
   os = require('os'),
   path = require('path');
@@ -10,58 +10,18 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
   if (!cond) fails++;
 };
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json');
-fs.writeFileSync(
-  file,
-  JSON.stringify({
-    racesetups: [
-      { id: 's1', name: 'Fuel race', fuel: 'on', fuelTank: 80, fuelPerLap: 3, fuelEmpty: 'stop', fuelRate: 5 },
-      { id: 's2', name: 'No fuel', fuel: 'off', fuelTank: 120 }
-    ]
-  })
-);
-let db = new Database(file);
-const [a, b] = db.list('racesetups'),
-  rules = db.list('fuelrules');
-ok(
-  'a setup with fuel on gets a rewritten Fuel System with its values',
-  rules.length === 1 &&
-    a.fuelRules === rules[0].id &&
-    rules[0].tank === 80 &&
-    rules[0].perLap === 3 &&
-    rules[0].empty === 'stop' &&
-    rules[0].rate === 5 &&
-    rules[0].paceSource === 'constant' &&
-    rules[0].paceTrack === '' &&
-    rules[0].paceManual === ''
-);
-ok(
-  'the old inline fuel settings are gone, other setups get no rule',
-  !('fuel' in a) && !('fuelTank' in a) && !b.fuelRules && !('fuel' in b)
-);
-db = new Database(file);
-ok('opening the file again does not make another rule', db.list('fuelrules').length === 1);
+const db = new Database(file);
 {
-  const legacyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-fuel-legacy-')), 'db.json');
-  fs.writeFileSync(
-    legacyFile,
-    JSON.stringify({
-      fuelrules: [
-        { id: 'old-fuel', name: 'Old fuel', tank: 90, perLap: 3, rate: 6, targetLap: 8, maxExtra: 20, maxSaving: 25, empty: 'retire' }
-      ]
-    })
-  );
-  const legacyRule = new Database(legacyFile).list('fuelrules')[0];
+  const pen = db.add('penaltysystems', { name: 'Club penalties' }),
+    setup = db.add('racesetups', { name: 'Friday', penaltySystem: pen.id }),
+    other = db.add('racesetups', { name: 'Practice' });
+  db.remove('penaltysystems', pen.id);
   ok(
-    'an existing Fuel System with retired fast/slow settings is migrated as a visible legacy rule without changing its calculations',
-    legacyRule.paceSource === 'manual' &&
-      legacyRule.paceManual === 8 &&
-      legacyRule.legacyPace === true &&
-      legacyRule.maxExtra === 20 &&
-      legacyRule.maxSaving === 25
+    'deleting a penalty system clears it from the setups (and leaves the others alone)',
+    db.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).penaltySystem === '' &&
+      db.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).penaltySystem === undefined
   );
 }
-db.remove('fuelrules', rules[0].id);
-ok('deleting a fuel rule clears it from the setups', db.list('racesetups')[0].fuelRules === '');
 db.add('penaltysystems', { name: 'P' });
 db.remove('penaltysystems', db.list('penaltysystems')[0].id);
 ok('penalty systems can be added and removed', db.list('penaltysystems').length === 0);
@@ -241,63 +201,6 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'a field saved before groups existed has no group: it is shown in More, and it can be moved',
     o.listCustomFields('slotcars')[0].group === undefined && o.setCustomFieldGroup('slotcars', 'a1', 'technical').group === 'technical'
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f);
-  const sys = w.add('weathersystems', { name: 'Showers' }),
-    setup = w.add('racesetups', { name: 'Wet race', weather: sys.id }),
-    other = w.add('racesetups', { name: 'Dry race' });
-  ok(
-    'weather systems can be added, and are kept in the file',
-    w.list('weathersystems').length === 1 && new Database(f).list('weathersystems')[0].name === 'Showers'
-  );
-  w.remove('weathersystems', sys.id);
-  ok(
-    'deleting a weather system clears it from the setups (and leaves the others alone)',
-    w.list('weathersystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).weather === undefined
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.40.0: tyre wear systems
-  const sys = w.add('tyrewearsystems', { name: 'Club tyres', tyres: { S: { wear: 6 } } }),
-    setup = w.add('racesetups', { name: 'Tyre race', tyreWear: sys.id, weather: 'w1' }),
-    other = w.add('racesetups', { name: 'Dry race' });
-  ok(
-    'tyre wear systems can be added, and are kept in the file with their tyre table',
-    w.list('tyrewearsystems').length === 1 && new Database(f).list('tyrewearsystems')[0].tyres.S.wear === 6
-  );
-  w.remove('tyrewearsystems', sys.id);
-  ok(
-    'deleting a tyre wear system clears it from the setups (and leaves the other settings and setups alone)',
-    w.list('tyrewearsystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).tyreWear === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === 'w1' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).tyreWear === undefined
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.10.0: damage systems
-  const sys = w.add('damagesystems', { name: 'Club damage', levels: [{ name: 'Light', from: 3 }] }),
-    setup = w.add('racesetups', { name: 'Hard race', damageSystem: sys.id }),
-    other = w.add('racesetups', { name: 'Easy race' });
-  ok(
-    'damage systems can be added, and are kept in the file with their levels',
-    w.list('damagesystems').length === 1 &&
-      new Database(f).list('damagesystems')[0].levels[0].from === 3 &&
-      Array.isArray(new Database(f).list('damagesystems')[0].levels)
-  );
-  w.remove('damagesystems', sys.id);
-  ok(
-    'deleting a damage system clears it from the setups (and leaves the others alone)',
-    w.list('damagesystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).damageSystem === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).damageSystem === undefined
   );
 }
 {

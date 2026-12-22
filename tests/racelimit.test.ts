@@ -1,6 +1,6 @@
 // 1.62.0: a Race can be limited by a time (next to laps and a distance), the old session type Timed race becomes a Race limited by a time, and the Next Heat widget.
 const fs = require('fs'), os = require('os'), path = require('path');
-const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
+const RL = require('../renderer/racelimit.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -13,24 +13,22 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
   ok('a race is limited by a time when it says so, and a Timed race as the race screen works with it is too', RL.isTime({ sessionType: 'race', raceBy: 'time' }) && RL.isTime({ sessionType: 'timed' }) && !RL.isTime({ sessionType: 'race', raceBy: 'distance' }) && !RL.isTime({ sessionType: 'race' }) && !RL.isTime({ sessionType: 'heats', heatBy: 'time' }) && !RL.isTime(null));
   const s = { sessionType: 'race', raceBy: 'time', duration: 4, laps: 20 }, e = RL.effective(s);
   ok('the race screen works with a Timed race, and the setup itself is not changed', e.sessionType === 'timed' && e.duration === 4 && e.raceBy === 'time' && s.sessionType === 'race' && RL.effective({ sessionType: 'race', raceBy: 'laps' }).sessionType === 'race' && RL.effective(null) === null);
-  ok('...also through the Endurance Race function the race screen and Home use (an Endurance Race by time is still a timed race, one by laps still a race)', En.effective(s).sessionType === 'timed' && En.effective(s).duration === 4
-    && En.effective({ sessionType: 'endurance', enduranceBy: 'time' }).sessionType === 'timed' && En.effective({ sessionType: 'endurance', enduranceBy: 'laps' }).sessionType === 'race' && En.effective({ sessionType: 'race', raceBy: 'distance' }).sessionType === 'race');
-  ok('a Race limited by a time is no race by distance', !Ds.isOn(s) && !Ds.isOn(En.effective(s)));
+  ok('a Race limited by a time is no race by distance', !Ds.isOn(s) && !Ds.isOn(e));
 }
 
 // ---- the setup form ----
 const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaPickFieldDef) => f.key === k);
 const shown = (f: SF.SchemaPickFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaPickFieldDef) => shown(f, vals)).map((f: SF.SchemaPickFieldDef) => f.key);
-ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: string[]) => o[0]).join() === 'practice,qualifying,shootout,race,heats,endurance,tokens,solo' && field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race');
+ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: string[]) => o[0]).join() === 'practice,qualifying,shootout,race,heats,solo' && field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race');
 ok('"The race is over after" (1.69.0: it was "The race is limited by") has a time next to laps and a distance, in the order laps, time, distance, and the hint says how a time race is decided', field('raceBy').label === 'The race is over after' && field('raceBy').options.map((o: string[]) => o[0]).join() === 'laps,time,distance' && field('raceBy').options.find((o: string[]) => o[0] === 'time')[1] === 'Time' && /most laps/.test(field('raceBy').hint) && /lowest total time/.test(field('raceBy').hint));
 ok('a race limited by a time asks for the minutes and not for the laps, the distance or the rule about the lead car', (() => { const k = keys({ sessionType: 'race', raceBy: 'time' });
   return k.includes('duration') && !k.includes('laps') && !k.includes('endRule') && !k.includes('distance') && !k.includes('distanceMode') && !k.includes('distanceMax'); })());
 ok('...a race by laps asks for the laps and the lead car rule and not for the minutes (as before), also when raceBy was never saved', ['laps', ''].every(r => { const k = keys({ sessionType: 'race', raceBy: r }); return k.includes('laps') && k.includes('endRule') && !k.includes('duration'); }));
 ok('...a race by a distance asks for the distance and the lead car rule', (() => { const k = keys({ sessionType: 'race', raceBy: 'distance' }); return k.includes('distance') && k.includes('endRule') && !k.includes('duration') && !k.includes('laps'); })());
-ok('...all the rules of a race (penalties, fuel, damage, weather, Balance of Power, safety car...) are asked for a race limited by a time too', (() => { const t = keys({ sessionType: 'race', raceBy: 'time' }), l = keys({ sessionType: 'race', raceBy: 'laps' });
-  return ['penaltySystem', 'fuelRules', 'damageSystem', 'weather', 'bop', 'lightsMin', 'safetyCar', 'trackCallAction'].every(k => t.includes(k) === l.includes(k) && t.includes(k)); })());
-ok('qualifying, a heat race by time and an Endurance Race by time still ask for their minutes', keys({ sessionType: 'qualifying' }).includes('duration') && keys({ sessionType: 'heats', heatBy: 'time' }).includes('duration') && keys({ sessionType: 'endurance', enduranceBy: 'time' }).includes('duration')
+ok('...all the rules of a race (penalties, start lights, track call...) are asked for a race limited by a time too', (() => { const t = keys({ sessionType: 'race', raceBy: 'time' }), l = keys({ sessionType: 'race', raceBy: 'laps' });
+  return ['penaltySystem', 'lightsMin', 'trackCallAction'].every(k => t.includes(k) === l.includes(k) && t.includes(k)); })());
+ok('qualifying and a heat race by time still ask for their minutes', keys({ sessionType: 'qualifying' }).includes('duration') && keys({ sessionType: 'heats', heatBy: 'time' }).includes('duration')
   && !keys({ sessionType: 'practice' }).includes('duration') && !keys({ sessionType: 'heats', heatBy: 'laps' }).includes('duration'));
 ok('a heat is over after laps, a time or a distance, with the same words as a race (1.69.0: it was "Each heat is limited by" with "A time")', field('heatBy').label === 'Each heat is over after' && field('heatBy').options.map((o: string[]) => o.join(':')).join() === 'laps:Laps,time:Time,distance:Distance' && /Time: every heat runs for the same time/.test(field('heatBy').hint));
 
@@ -58,7 +56,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
 { const rules = (s: Partial<SF.RaceSetup>, n?: Record<string, unknown>) => Object.fromEntries(Hs.rules(s, { typeLabel: 'Race', distUnit: 'm', ...n }));
   ok('the rules on Home say the minutes of a race limited by a time, and the laps or the distance of the other races', rules({ sessionType: 'race', raceBy: 'time', duration: 12, laps: 20 }).Length === '12 minutes' && rules({ sessionType: 'race', raceBy: 'laps', laps: 20 }).Length === '20 laps'
     && rules({ sessionType: 'race', laps: 8 }).Length === '8 laps' && rules({ sessionType: 'race', raceBy: 'distance', distance: 100 }).Length === '100 m' && rules({ sessionType: 'race', raceBy: 'time' }).Length === '5 minutes');
-  ok('...and a race limited by a time has the rules of a race (penalties, damage, weather, Balance of Power)', (() => { const r = rules({ sessionType: 'race', raceBy: 'time', duration: 3 }); return 'Penalties' in r && 'Damage' in r && 'Weather' in r && 'Balance of Power' in r; })());
+  ok('...and a race limited by a time has the rules of a race (penalties)', (() => { const r = rules({ sessionType: 'race', raceBy: 'time', duration: 3 }); return 'Penalties' in r && !('Damage' in r) && !('Weather' in r); })());
 }
 
 ok('the lists on Home name the kinds of session "Race" and "Timed race" (a race limited by a time is saved as a Timed race)', Hs.recent({ sessions: [{ id: 'a', sessionType: 'race', date: '2026-10-01T10:00:00Z', standings: [] }, { id: 'b', sessionType: 'timed', date: '2026-10-02T10:00:00Z', standings: [] }], count: 10 }).map((r: { kind: string }) => r.kind).sort().join() === 'Race,Timed race');

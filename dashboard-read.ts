@@ -89,12 +89,7 @@ function home(source: any, value: unknown) {
     now = new Date(o.now),
     last = Home.lastSession(sessions),
     dates = new Map<string, string | undefined>(sessions.map(s => [s.id, s.date]));
-  const drivers = new Map<string, string>(
-      source
-        .meta('drivers')
-        .filter((x: SF.Driver) => x.driverType !== 'virtual')
-        .map((x: SF.Driver) => [x.id, x.name || '(unnamed)'])
-    ),
+  const drivers = new Map<string, string>(source.meta('drivers').map((x: SF.Driver) => [x.id, x.name || '(unnamed)'])),
     cars = new Map<string, string>(
       source.meta('slotcars').map((x: SF.Slotcar) => [x.id, [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'])
     ),
@@ -135,7 +130,7 @@ function home(source: any, value: unknown) {
     if (b.key === 'glance') {
       const top = Home.winners(c)[0];
       data.glance = {
-        races: sessions.filter(s => s.sessionType !== 'tokens' && Stats.WINNER_TYPES.includes(s.sessionType)).length,
+        races: sessions.filter(s => Stats.WINNER_TYPES.includes(s.sessionType)).length,
         laps: valid,
         distance: distances.size ? [...trackOrder.keys()].reduce((sum, id) => sum + (distances.get(id) || 0), 0) : null,
         wins: top ? { name: top.name, count: top.count } : null
@@ -196,8 +191,8 @@ function summarize(
   };
   for (const l of source.laps()) {
     ordinal++;
-    if (!l.token && !trackOrder.has(l.trackId)) trackOrder.set(l.trackId, trackOrder.size);
-    if (l.token || !Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
+    if (!trackOrder.has(l.trackId)) trackOrder.set(l.trackId, trackOrder.size);
+    if (!Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
     if (!l.noTrackRecord && (needed.has('records') || (needed.has('record') && l.trackId === o.trackId))) best(rec, l.trackId, l);
     if (!l.noPersonalBest && l.trackId === o.trackId && (needed.has('record') || needed.has('bests'))) best(personal, l.driverId, l);
     if (l.invalid || l.tooSlow || l.late) continue;
@@ -250,15 +245,14 @@ function navigation(source: any, o: { trackId?: unknown; champId?: unknown } | n
   for (const s of [latest, latestWithRows]) if (s && !out.some(x => x.id === s.id)) out.push(session(s));
   return out;
 }
-function records(laps: SF.Lap[], trackId: string, token: boolean) {
+function records(laps: SF.Lap[], trackId: string) {
   const personal = new Map<string, number>(),
     pace = new Map<string, number>();
   let track = Infinity,
     driverId = '';
   for (const l of laps) {
     if (l.trackId !== trackId) continue;
-    if (!l.token && !l.noPersonalBest && l.driverId && l.time > 0) pace.set(l.driverId, Math.min(pace.get(l.driverId) ?? Infinity, l.time));
-    if (!!l.token !== token) continue;
+    if (!l.noPersonalBest && l.driverId && l.time > 0) pace.set(l.driverId, Math.min(pace.get(l.driverId) ?? Infinity, l.time));
     if (!l.noTrackRecord && l.time < track) {
       track = l.time;
       driverId = l.driverId || '';

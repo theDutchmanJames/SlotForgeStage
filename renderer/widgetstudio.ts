@@ -400,7 +400,7 @@ const WidgetStudio = (() => {
         ) +
         pbGroup(
           'Start from',
-          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['strategy', 'Pit & Strategy'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
+          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
         )
     })}
     <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg((BLOCK_ICONS as Record<string, string>)[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
@@ -409,7 +409,6 @@ const WidgetStudio = (() => {
       [
         ['racing', 'Racing'],
         ['pit', 'In pits'],
-        ['warning', 'Low fuel / tyres'],
         ['red', 'Red flag'],
         ['finished', 'Finished'],
         ['missing', 'Missing data'],
@@ -463,7 +462,7 @@ const WidgetStudio = (() => {
       ],
       ui.grid ?? 2
     )}<button class="btn" data-free-action="group"${freeSelection.nodes.length < 2 ? ' disabled' : ''}>Group selection</button><button class="btn" data-free-action="ungroup"${!freeChild || n.kind !== 'free' ? ' disabled' : ''}>Ungroup</button><span>${freeSelection.nodes.length} selected</span></div><div class="wc-preview-scroll"><div id="wc-preview" class="lw live"></div></div><p class="muted">Drag to move · handles to resize · Shift-click to select several · Alt disables snapping or selects inside a group · arrows nudge 1 px, Shift + arrows 10 px. Appearance is inherited from the placed widget.</p><p id="wc-rule-result" class="wc-feedback"></p><p id="wc-fit-warning" class="wc-feedback"></p><details class="wc-folder"><summary>Preview values · change a value to test rules</summary><div class="wc-demo-values">${meta
-      .filter(v => ['name', 'car', 'position', 'fuelpct', 'tyrelife', 'pace', 'service', 'inpit', 'flag', 'laptime'].includes(v.key))
+      .filter(v => ['name', 'car', 'position', 'laps', 'best', 'inpit', 'flag', 'laptime'].includes(v.key))
       .map(v =>
         control(
           E(v.label),
@@ -887,7 +886,7 @@ const WidgetStudio = (() => {
             id: 'b' + Date.now(),
             key: ['bar', 'ring', 'gauge'].includes(b.dataset.addBlock)
               ? scope === 'lane'
-                ? 'fuelpct'
+                ? 'laps'
                 : 'lapsleft'
               : scope === 'lane'
                 ? 'name'
@@ -975,9 +974,9 @@ const WidgetStudio = (() => {
           match: 'all',
           conditions: [
             {
-              key: scope === 'lane' ? 'fuelpct' : 'flag',
+              key: scope === 'lane' ? 'position' : 'flag',
               op: 'eq',
-              value: scope === 'lane' ? '20' : 'Red flag'
+              value: scope === 'lane' ? '1' : 'Red flag'
             }
           ],
           action: 'hide',

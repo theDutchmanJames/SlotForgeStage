@@ -53,7 +53,7 @@
 
 /* any widget, any theme: Neon glow (widgetthemes.ts sets each part's strength, --wg-text-s, --wg-border-s and --wg-stripe-s, 0.1 to 1, and --wg-border, the border's colour as it is now, kept up to date by Frame).
    The text glows in its own colour; the border glows out and in (it takes the place of the depth shadow); the lane or accent stripe glows. */
-.lw.wg-text>.lw-val,.lw.wg-text .fg-value{text-shadow:0 0 calc(var(--wg-text-s,.6) * .3cqw) var(--wg-text-c,currentColor),0 0 calc(var(--wg-text-s,.6) * 1cqw) var(--wg-text-c,currentColor),0 0 min(calc(var(--wg-text-s,.6) * 2.4cqw),28px) color-mix(in srgb,var(--wg-text-c,currentColor) 55%,transparent)!important}
+.lw.wg-text>.lw-val{text-shadow:0 0 calc(var(--wg-text-s,.6) * .3cqw) var(--wg-text-c,currentColor),0 0 calc(var(--wg-text-s,.6) * 1cqw) var(--wg-text-c,currentColor),0 0 min(calc(var(--wg-text-s,.6) * 2.4cqw),28px) color-mix(in srgb,var(--wg-text-c,currentColor) 55%,transparent)!important}
 .lw.wg-border:not(.btnw:active){box-shadow:0 0 calc(var(--wg-border-s,.6) * .5cqw) var(--wg-border,var(--line)),0 0 calc(var(--wg-border-s,.6) * 1.8cqw) var(--wg-border,var(--line)),inset 0 0 calc(var(--wg-border-s,.6) * .8cqw) color-mix(in srgb,var(--wg-border,var(--line)) 55%,transparent),var(--wt-shadow,0 0 #0000)!important}
 /* (a slanted side: the outer glow still shows on the straight sides; the slanted side stays cut exactly) */
 .lw.wg-border.wt-slant-left{--g:calc(var(--wg-border-s,.6) * 2.2cqw);clip-path:polygon(var(--wt-slant,10%) calc(-1 * var(--g)),calc(100% + var(--g)) calc(-1 * var(--g)),calc(100% + var(--g)) calc(100% + var(--g)),0 calc(100% + var(--g)),0 100%,var(--wt-slant,10%) 0)}
@@ -150,7 +150,7 @@
   --nr-glint:radial-gradient(14% max(2px,.12cqw) at 50% 0,#fff,color-mix(in srgb,var(--wt-tube) 80%,transparent) 45%,transparent),
     radial-gradient(9% max(2px,.1cqw) at 88% 100%,#fff,color-mix(in srgb,var(--wt-tube) 80%,transparent) 45%,transparent)}
 .lw.wt-nightrace[data-wt-k=clock]{--wt-tube:#00f0ff}
-.lw.wt-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=tokenclock],[data-wt-k=fastlap]){--wt-tube:#ff2bd6}
+.lw.wt-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=fastlap]){--wt-tube:#ff2bd6}
 .lw.wt-nightrace:is([data-wt-k=lights],[data-wt-k=red]){--wt-tube:#ff3b5c}
 .lw.wt-nightrace:is([data-wt-k=flag],[data-wt-k=start]){--wt-tube:#19e07a}
 .lw.wt-nightrace[data-wt-lane]{--wt-tube:var(--lanec,#00f0ff)}

@@ -95,9 +95,7 @@ function unsavedDrafts() {
   add(typeof chartEd !== 'undefined' ? chartEd : null, 'Chart');
   add(typeof rotEd !== 'undefined' ? rotEd : null, 'Rotation setup');
   add(typeof chEd !== 'undefined' ? chEd : null, 'Championship');
-  add(typeof resourceEditor !== 'undefined' ? resourceEditor : null, 'Resource System');
   add(typeof multiEditor !== 'undefined' ? multiEditor : null, 'Multi-Class System');
-  add(typeof rivalEditor !== 'undefined' ? rivalEditor : null, 'Virtual Rival System');
   return out;
 }
 
@@ -228,22 +226,10 @@ const undoButtons = (p: string) =>
 
 // The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
 // the order they are chosen in a setup. Extras hold the standalone tools.
-// Every sub-tab has the colour of its folder on the race screen: Penalty yellow, Damage red, Tyre Wear purple, Weather blue, Balance of Power white, Time Tokens teal;
-// Rotation (brown) and Fuel (green) have no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
+// Every sub-tab has the colour of its folder on the race screen: Penalty yellow; Rotation (brown) has no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
 const SETUP_GROUPS: [string, string[][]][] = [
-  [
-    'Systems',
-    [
-      ['fuel', 'Fuel Systems', 'fuel', 'fuel'],
-      ['penalties', 'Penalty Systems', 'penalty', 'pen'],
-      ['damage', 'Damage Systems', 'damage', 'dmg'],
-      ['safetycar', 'Safety Car Systems', 'safetycar', 'sc'],
-      ['tyrewear', 'Tyre Wear Systems', 'tyre', 'tyre'],
-      ['weather', 'Weather Systems', 'weather', 'wx'],
-      ['pushsave', 'Push & Save Systems', 'pushsave', 'ps']
-    ]
-  ],
+  ['Systems', [['penalties', 'Penalty Systems', 'penalty', 'pen']]],
   [
     'Setups',
     [
@@ -251,32 +237,15 @@ const SETUP_GROUPS: [string, string[][]][] = [
       ['championships', 'Championships', 'championship', 'ch']
     ]
   ],
-  [
-    'Extras',
-    [
-      ['bop', 'Balance of Power', 'balance', 'bop'],
-      ['tokens', 'Time Tokens', 'tokens', 'tok'],
-      ['virtualrivals', 'Virtual Rival Systems', 'timing', 'vr'],
-      ['multiclass', 'Multi-Class Systems', 'layers', 'mc'],
-      ['resources', 'Resource Systems', 'resources', 'resource']
-    ]
-  ]
+  ['Extras', [['multiclass', 'Multi-Class Systems', 'layers', 'mc']]]
 ];
 // (2.3.0) a club hides the systems it never uses (App setting setupHidden): their tab is gone from this strip, and their choice from the race setup form
 // when a setup does not use it. "Show N hidden" shows them for a moment; the Basic set keeps what most clubs use.
 const SETUP_FIELD = {
-  fuel: 'fuelRules',
   penalties: 'penaltySystem',
-  damage: 'damageSystem',
-  safetycar: 'safetyCar',
-  tyrewear: 'tyreWear',
-  weather: 'weather',
-  pushsave: 'pushSave',
-  bop: 'bop',
-  multiclass: 'multiClass',
-  resources: 'resourceSystem'
+  multiclass: 'multiClass'
 };
-const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
+const SETUP_BASIC = ['penalties', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
@@ -347,42 +316,12 @@ const setupTabsHtml = (current: string, used = new Set()) => {
 const SETUP_NOTES = {
   racesetups: [
     'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
-    'It can use the race systems in the list on the left: fuel, penalties, weather and more.',
+    'It can use the systems in the list on the left: penalties and classes.',
     'Pick one on the Home tab to start a race.'
   ],
   penalties: [
     'A penalty system says how penalty points turn into time and when a driver is disqualified.',
     '',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  damage: [
-    'A damage system gives a car damage points: a hit from the Race Director, a deslot.',
-    'The level they reach says how long the car must stand in the pits to be repaired, or that it is out.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  tyrewear: [
-    'A tyre wear system makes the tyres lose life while a car drives, from 100% to 0%.',
-    'New tyres help the car, worn out tyres hinder it, and a pit stop gives a fresh set.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  safetycar: [
-    'A safety car system is the Safety Car that comes out with the yellow flag, including a yellow Track Call.',
-    'It says how slowly the cars must drive and how much shorter the work in a pit stop is. The folder Random Flags can also put the yellow flag up at random moments.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  pushsave: [
-    'A Push & Save System compares each lap with the driver’s pace benchmark (median by default).',
-    'Faster laps use more tyres and fuel, slower laps save. Choose tyres, fuel or both. App Settings › Calculations selects the benchmark; older systems can keep their best-lap reference.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  fuel: [
-    'A Fuel System sets the tank, the fixed fuel used per lap, the refuel speed and what happens when it runs out.',
-    'It can also give Push & Save a pace reference (Track or Manual).',
-    'Choose one in a race setup (Rules and Systems) to race with fuel.'
-  ],
-  weather: [
-    'A weather system is a spell of rain with a forecast: when it starts, how long it lasts, the clouds before and the drying after.',
-    'Cars change tyres in the pits and can get penalty points or be hindered if they do not.',
     'Choose one in a race setup (Rules and Systems).'
   ],
   rotation: [
@@ -395,30 +334,10 @@ const SETUP_NOTES = {
     'Every round has its sessions (practice, qualifying, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
     'On the Home tab the next session is waiting: one click loads it.'
   ],
-  bop: [
-    'Balance of Power evens out a race: a car that is too fast is hindered and a car that is too slow is helped.',
-    'It works through its fuel use, refuelling speed and tank.',
-    'Make profiles for different nights; a race setup with Balance of Power on chooses one.'
-  ],
-  tokens: [
-    'The Time Token System sells track time: a lane is switched on with paid time and turns red when the time is up.',
-    '',
-    'Make profiles for different events; a Time Token Session chooses one.'
-  ],
-  virtualrivals: [
-    'A Virtual Rival replays a saved lap sequence as an opponent in a lane.',
-    'Make one from a saved race or practice recording, then link it to a virtual driver in Database. On Home, the car selector of that driver becomes the Rival Setup selector.',
-    'Choose its virtual driver in a lane on Home.'
-  ],
   multiclass: [
     'Multi-Class: race together, compete within your class.',
     'Overall and class points are separate. Label your cars in Database › Slotcars › Race Class, then choose those classes here and assign the drivers.',
     'Choose one in a race setup (Rules and Systems). On Home, choose cars of the matching classes.'
-  ],
-  resources: [
-    'A Resource System is a shared supply box for each driver, slotcar or team: tyre sets, repair credits and replacement components.',
-    'Balances follow the owner, not the lane.',
-    'Choose one in a race setup (Rules and Systems).'
   ]
 };
 function setupNote(box: HTMLElement | null, sub: string) {
@@ -428,7 +347,7 @@ function setupNote(box: HTMLElement | null, sub: string) {
   box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
 }
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
-// (Virtual Rival, Multi-Class, Resource Systems). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
+// (Multi-Class). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
 const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: SF.SystemCardSpec) => {
   const f = facts.filter((x: unknown[]) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
@@ -492,51 +411,19 @@ async function renderSetup() {
       draftUndoEnd(chEd);
       chEd = null;
     }
-    if (typeof resourceEditor !== 'undefined' && resourceEditor && id !== 'resources') {
-      const ed = resourceEditor;
-      if (!(await discard(ed, 'Discard unsaved Resource System changes?')) || resourceEditor !== ed) return;
-      resourceEditor = null;
-    }
     if (typeof multiEditor !== 'undefined' && multiEditor && id !== 'multiclass') {
       const ed = multiEditor;
       if (!(await discard(ed, 'Discard unsaved Multi-Class changes?')) || multiEditor !== ed) return;
       multiEditor = null;
     }
-    if (typeof rivalEditor !== 'undefined' && rivalEditor && id !== 'virtualrivals') {
-      const ed = rivalEditor;
-      if (!(await discard(ed, 'Discard unsaved Virtual Rival changes?')) || rivalEditor !== ed) return;
-      rivalEditor.observer?.disconnect();
-      rivalEditor = null;
-    }
     state.setupSub = id;
     renderSetup();
   };
   const sub = state.setupSub,
-    entity =
-      sub === 'penalties'
-        ? 'penaltysystems'
-        : sub === 'damage'
-          ? 'damagesystems'
-          : sub === 'tyrewear'
-            ? 'tyrewearsystems'
-            : sub === 'safetycar'
-              ? 'safetycarsystems'
-              : sub === 'pushsave'
-                ? 'pushsavesystems'
-                : sub === 'fuel'
-                  ? 'fuelrules'
-                  : sub === 'weather'
-                    ? 'weathersystems'
-                    : 'racesetups';
+    entity = sub === 'penalties' ? 'penaltysystems' : 'racesetups';
   setupNote(document.getElementById('setupnote'), sub);
-  if (sub === 'resources') {
-    return renderResources(document.getElementById('setupmgr'));
-  }
   if (sub === 'multiclass') {
     return renderMultiClass(document.getElementById('setupmgr'));
-  }
-  if (sub === 'virtualrivals') {
-    return renderVirtualRivals(document.getElementById('setupmgr'));
   }
   if (sub === 'rotation') {
     manager = null;
@@ -545,18 +432,6 @@ async function renderSetup() {
   if (sub === 'championships') {
     manager = null;
     return renderChampionships(document.getElementById('setupmgr'));
-  }
-  if (sub === 'bop') {
-    manager = null;
-    return typeof Profiles !== 'undefined'
-      ? Profiles.render('bop', document.getElementById('setupmgr'))
-      : renderBopSettings(document.getElementById('setupmgr')); // (2.4.0: profiles)
-  }
-  if (sub === 'tokens') {
-    manager = null;
-    return typeof Profiles !== 'undefined'
-      ? Profiles.render('tokens', document.getElementById('setupmgr'))
-      : renderTokenSettings(document.getElementById('setupmgr'));
   }
   await mountManager(document.getElementById('setupmgr'), entity);
 }
@@ -611,11 +486,7 @@ const CUSTOM_NOTES = {
     'A race setup with "No audio" stays silent. Sound is played on the computer that runs the race.',
     'Choose one in a race setup.'
   ],
-  images: [
-    'Pictures for the Fuel, Race flag, Start lights, Tyres, Weather Forecast and Track Conditions widgets.',
-    '',
-    'Make a set once here, then choose it in the widget of any layout.'
-  ],
+  images: ['Pictures for the Race flag and Start lights widgets.', '', 'Make a set once here, then choose it in the widget of any layout.'],
   pluginpages: [
     'Plugins can add pages that show information, and tools that you run yourself.',
     'Tools run only when you choose them, outside an active race or results review.',
@@ -933,48 +804,22 @@ async function renderResultsSettings(box: HTMLElement) {
   };
 }
 
-// Image Settings: picture sets for the Fuel and Race flag widgets. A set is made once and chosen in any widget of any layout.
+// Image Settings: picture sets for the Race flag, Start lights and avatar widgets. A set is made once and chosen in any widget of any layout.
 let imgEd: SF.ImageSetEditor | null = null; // the set being edited: { id, draft, dirty }
 const SET_KINDS = [
-  ['fuel', 'Fuel (pictures from full to empty)'],
   ['flag', 'Race flag (one picture per state)'],
   ['lights', 'Start lights (a picture per light and per race state)'],
-  ['avatars', 'Avatars (a picture per lane)'],
-  ['tyres', 'Tyres (a picture per tyre)'],
-  ['weather', 'Weather (a picture per state of the weather)'],
-  ['conditions', 'Track conditions (an icon per item)']
+  ['avatars', 'Avatars (a picture per lane)']
 ];
 // the pictures of a Start lights set: a grid of rows (Lights off, Countdown, one per race state) by columns (all lights, light 1 to 5)
 const LIGHT_SLOTS = Widgets.LIGHT_ROWS.flatMap(([row, label]) =>
   Widgets.LIGHT_COLS.map(([n, col]) => [Widgets.lightKey(row, n), `${label}, ${col.toLowerCase()}`])
 );
 const AVATAR_SLOTS = Array.from({ length: Avatars.LANES }, (_, i) => [String(i + 1), `Lane ${i + 1}`]);
-const COND_SLOTS = [
-  ['tracktemp', 'Track temperature'],
-  ['airtemp', 'Air temperature'],
-  ['windspeed', 'Wind speed'],
-  ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
-];
-const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
-const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
-  d.kind === 'avatars'
-    ? AVATAR_SLOTS
-    : d.kind === 'tyres'
-      ? TYRE_SLOTS
-      : d.kind === 'weather'
-        ? Wx.STATES
-        : d.kind === 'conditions'
-          ? COND_SLOTS
-          : d.kind === 'fuel'
-            ? Array.from({ length: Widgets.clampInt(d.steps, 2, 20, 10) }, (_, i) => [
-                i,
-                `${i + 1}${i === 0 ? ' (full)' : i === Widgets.clampInt(d.steps, 2, 20, 10) - 1 ? ' (empty)' : ''}`
-              ])
-            : d.kind === 'lights'
-              ? LIGHT_SLOTS
-              : Widgets.FLAG_STATES;
-const setCount = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
-  setSlots(d).filter(([k]: (string | number)[]) => (d.images || (d.kind === 'fuel' ? [] : {}))[k]).length;
+const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'images'>) =>
+  d.kind === 'avatars' ? AVATAR_SLOTS : d.kind === 'lights' ? LIGHT_SLOTS : Widgets.FLAG_STATES;
+const setCount = (d: Pick<SF.ImageSet, 'kind' | 'images'>) =>
+  setSlots(d).filter(([k]: (string | number)[]) => (d.images || {})[k as string]).length;
 
 async function renderImageSets(box: HTMLElement) {
   if (imgEd) return renderImageSetEditor(box);
@@ -1003,7 +848,7 @@ async function renderImageSets(box: HTMLElement) {
     const b = (ev.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'newset') {
-      imgEd = { id: null, draft: { name: 'New picture set', kind: 'fuel', steps: 10, images: [] }, dirty: true };
+      imgEd = { id: null, draft: { name: 'New picture set', kind: 'flag', images: {} }, dirty: true };
       return renderImageSets(box);
     }
     let r = sets.find((x: { id: string }) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
@@ -1018,13 +863,13 @@ async function renderImageSets(box: HTMLElement) {
       if (b.dataset.edit) {
         imgEd = {
           id: r.id,
-          draft: clone({ name: r.name, kind: r.kind, steps: r.steps || 10, images: r.images || (r.kind === 'fuel' ? [] : {}) }),
+          draft: clone({ name: r.name, kind: r.kind, images: r.images || {} }),
           dirty: false
         };
         return renderImageSets(box);
       }
       if (b.dataset.dup) {
-        await api.add('imagesets', clone({ name: r.name + ' (copy)', kind: r.kind, steps: r.steps, images: r.images }));
+        await api.add('imagesets', clone({ name: r.name + ' (copy)', kind: r.kind, images: r.images }));
         if (box.isConnected !== false && box.onclick === onSetClick) return await renderImageSets(box);
       }
       if (
@@ -1065,28 +910,19 @@ function lightsPreviewHtml(d: SF.ImageSetDraft) {
 }
 
 const PS_KIND_NAMES = {
-  fuel: 'Fuel',
   flag: 'Race flag',
   lights: 'Start lights',
-  avatars: 'Avatars',
-  tyres: 'Tyres',
-  weather: 'Weather',
-  conditions: 'Conditions'
+  avatars: 'Avatars'
 };
 const PS_KIND_ICONS = {
-  fuel: 'fuel',
   flag: 'flag',
   lights: 'lights',
-  avatars: 'driver',
-  tyres: 'tyre',
-  weather: 'weather',
-  conditions: 'gauge'
+  avatars: 'driver'
 };
 function renderImageSetEditor(box: any) {
   // any: the page's box; it is also given an expando (_psDrop) and handed a made-up change event (a dropped file)
-  const d = imgEd!.draft,
-    fuel = d.kind === 'fuel';
-  // (2.4.0) Picture Bench: what the set is for as seven cards, the pictures as tiles you drop a file on (or click), and a big live preview on the right
+  const d = imgEd!.draft;
+  // (2.4.0) Picture Bench: what the set is for as cards, the pictures as tiles you drop a file on (or click), and a big live preview on the right
   const slots = d.kind === 'lights' ? [] : setSlots(d),
     have = setCount(d),
     all = setSlots(d).length;
@@ -1094,47 +930,25 @@ function renderImageSetEditor(box: any) {
     ([k, t]) =>
       `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd!.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg((PS_KIND_ICONS as Record<string, string>)[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc((PS_KIND_NAMES as Record<string, string>)[k] || t)}</b></label>`
   ).join('')}</div></fieldset>`;
-  const tile = ([k, label]: (string | number)[], i: number) => {
+  const tile = ([k, label]: (string | number)[]) => {
     const img = (d.images || {})[k],
-      std =
-        d.kind === 'avatars'
-          ? `<img class="ps-std" src="${esc(Avatars.STANDARD[Number(k) - 1])}" alt="">`
-          : ['tyres', 'weather', 'conditions'].includes(d.kind)
-            ? `<span class="ps-std"><span class="setslot">${WxW.slotIcon(d.kind, k as string)}</span></span>`
-            : '';
-    const sub = fuel
-      ? i === 0
-        ? 'Full'
-        : i === slots.length - 1
-          ? 'Empty'
-          : Math.round((100 * (slots.length - 1 - i)) / (slots.length - 1)) + '%'
-      : '';
+      std = d.kind === 'avatars' ? `<img class="ps-std" src="${esc(Avatars.STANDARD[Number(k) - 1])}" alt="">` : '';
     return `<div class="ps-tile${img ? ' has' : ''}" data-drop="${esc(k)}"><label class="ps-pic" title="Choose or drop a picture for ${esc(String(label))}">${
       img
         ? `<img src="${esc(img)}" alt="">`
         : `${std}<span class="ps-drop">${Icons.svg('arrow', { size: 14, stroke: 2 })}${std ? 'Drop your own' : 'Drop a picture<br>or click'}</span>`
-    }<input type="file" accept="image/*" aria-label="Picture for ${esc(String(label))}" data-slot="${k}"></label><div class="ps-lab"><b>${esc(fuel ? String(i + 1) : String(label))}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${img ? `<button class="btn ghost icon sm" type="button" data-clear="${k}" title="Remove this picture" aria-label="Remove the picture of ${esc(String(label))}">${Icons.svg('trash', { size: 14, stroke: 1.8 })}</button>` : ''}</div></div>`;
+    }<input type="file" accept="image/*" aria-label="Picture for ${esc(String(label))}" data-slot="${k}"></label><div class="ps-lab"><b>${esc(String(label))}</b>${img ? `<button class="btn ghost icon sm" type="button" data-clear="${k}" title="Remove this picture" aria-label="Remove the picture of ${esc(String(label))}">${Icons.svg('trash', { size: 14, stroke: 1.8 })}</button>` : ''}</div></div>`;
   };
   const pv = () => {
     if (d.kind === 'lights') return lightsPreviewHtml(d);
-    if (fuel) {
-      const n = Widgets.clampInt(d.steps, 2, 20, 10),
-        pct = imgEd!.pvFuel ?? 62,
-        frac = pct / 100,
-        stepNo = Math.max(0, Math.min(n - 1, n - Math.ceil(frac * n - 1e-9))),
-        img = (d.images || [])[stepNo];
-      return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : `<span class="ps-none">No picture ${stepNo + 1}: the widget shows the fuel number here.</span>`}</div><input type="range" id="is-fuelpct" min="0" max="100" value="${pct}" aria-label="Fuel left"><div class="ps-scale"><span>Empty</span><b>${pct}% left · picture ${stepNo + 1}</b><span>Full</span></div>`;
-    }
     const keys = slots.map((x: string[]) => x[0]),
-      cur = keys.includes(imgEd!.pvSlot) ? imgEd!.pvSlot : keys[0],
+      cur = keys.includes(imgEd!.pvSlot || '') ? imgEd!.pvSlot! : keys[0],
       img = (d.images || {})[cur],
       label = (slots.find((x: string[]) => x[0] === cur) || [0, ''])[1];
     const std =
       d.kind === 'avatars'
         ? `<img class="ps-bigstd" src="${esc(Avatars.STANDARD[Number(cur) - 1])}" alt="">`
-        : ['tyres', 'weather', 'conditions'].includes(d.kind)
-          ? `<span class="ps-bigstd">${WxW.slotIcon(d.kind, cur)}</span>`
-          : `<span class="ps-none">No picture: the widget shows "${esc(String(label))}" as text.</span>`;
+        : `<span class="ps-none">No picture: the widget shows "${esc(String(label))}" as text.</span>`;
     return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : std}</div><label class="ps-field">Show<select id="is-pv">${slots.map(([k, t]: string[]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(String(t))}</option>`).join('')}</select></label>`;
   };
   box.innerHTML = `<div class="ps-bench">${pitBoard({
@@ -1149,7 +963,7 @@ function renderImageSetEditor(box: any) {
     saveId: 'is-save',
     save: 'Save picture set'
   })}<div class="ps-cols"><div class="ps-main">${kinds}
-    <div class="ps-head"><span class="ps-eye">Pictures</span>${fuel ? `<label class="ps-steps">How many<input type="number" id="is-steps" min="2" max="20" value="${Widgets.clampInt(d.steps, 2, 20, 10)}"></label>` : ''}<p class="ps-note">${fuel ? 'The first picture shows when the tank is full, the last when it is empty.' : d.kind === 'lights' ? 'Every light can have its own picture for every state of the race. A cell you leave empty uses the dimmed picture shown in it: the "All lights" picture of its row. Every row stands on its own: the Countdown pictures are only for the countdown, and a state with no picture is drawn as plain round lights (Lights off is for every light that is off, in every state). A light with no picture at all is drawn as a plain round light.' : d.kind === 'avatars' ? 'One avatar for each lane (up to 8). The Avatar widget shows the picture of the driver; a driver without a picture gets the avatar of the lane he or she drives in. A lane you leave empty uses the standard avatar shown dimmed in it.' : d.kind === 'tyres' ? 'One picture for each tyre. A tyre you leave empty is drawn in the colours of Formula 1 (the standard picture shown dimmed in it).' : d.kind === 'weather' ? 'One picture for each state of the weather. A state you leave empty is drawn (the standard picture is shown dimmed in it).' : d.kind === 'conditions' ? 'An icon for each item of the Track Conditions widget. An item you leave empty is drawn (the standard icon is shown dimmed in it). Draw the wind direction pointing up: it is turned to the direction the wind blows.' : 'A state without a picture shows its name as text.'} Pictures keep their transparency (a PNG stays a PNG).${Picture.NOTE}</p></div>
+    <div class="ps-head"><span class="ps-eye">Pictures</span><p class="ps-note">${d.kind === 'lights' ? 'Every light can have its own picture for every state of the race. A cell you leave empty uses the dimmed picture shown in it: the "All lights" picture of its row. Every row stands on its own: the Countdown pictures are only for the countdown, and a state with no picture is drawn as plain round lights (Lights off is for every light that is off, in every state). A light with no picture at all is drawn as a plain round light.' : d.kind === 'avatars' ? 'One avatar for each lane (up to 8). The Avatar widget shows the picture of the driver; a driver without a picture gets the avatar of the lane he or she drives in. A lane you leave empty uses the standard avatar shown dimmed in it.' : 'A state without a picture shows its name as text.'} Pictures keep their transparency (a PNG stays a PNG).${Picture.NOTE}</p></div>
     ${d.kind === 'lights' ? lightsGridHtml(d) : `<div class="ps-tiles">${slots.map(tile).join('')}</div>`}
     <div class="ps-prog"><span>${have} of ${all} pictures</span><span class="ps-bar"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></span><span>${have >= all ? 'Complete' : 'Drop a file on a tile to fill it'}</span></div></div>
     <aside class="ps-preview" aria-label="Preview"><header><strong>Live preview</strong></header><div id="is-pvbox">${pv()}</div></aside></div></div>`;
@@ -1166,17 +980,7 @@ function renderImageSetEditor(box: any) {
   const pvBox = $('is-pvbox');
   if (pvBox)
     pvBox.oninput = pvBox.onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
-      if (e.target.id === 'is-fuelpct') {
-        // (only the picture and its words change while the slider is dragged: the slider itself stays, so the drag goes on)
-        imgEd!.pvFuel = Number(e.target.value);
-        const tmp = document.createElement('div');
-        tmp.innerHTML = pv();
-        ['.ps-big', '.ps-scale'].forEach(q => {
-          const from = tmp.querySelector(q),
-            to = pvBox.querySelector(q);
-          if (from && to) to.innerHTML = from.innerHTML;
-        });
-      } else if (e.target.id === 'is-pv') {
+      if (e.target.id === 'is-pv') {
         imgEd!.pvSlot = e.target.value;
         renderImageSetEditor(box);
       }
@@ -1210,17 +1014,10 @@ function renderImageSetEditor(box: any) {
   $('is-kind').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     if (!e.target.value || e.target.value === d.kind) return;
     d.kind = e.target.value;
-    d.images = d.kind === 'fuel' ? [] : {};
+    d.images = {};
     step();
     renderImageSetEditor(box);
   };
-  if ($('is-steps'))
-    $('is-steps').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
-      d.steps = Widgets.clampInt(e.target.value, 2, 20, 10);
-      d.images = (d.images || []).slice(0, d.steps);
-      step();
-      renderImageSetEditor(box);
-    };
   let imgSaving = false; // (a second click while the first is being written would add the set twice)
   $('is-save').onclick = async () => {
     if (imgSaving) return;
@@ -1233,16 +1030,7 @@ function renderImageSetEditor(box: any) {
     try {
       U.hist.touch();
       const token = U.hist.commit(); // (the state that is written is the one the steps call saved)
-      const data = clone({
-        name: d.name,
-        kind: d.kind,
-        ...(d.kind === 'fuel'
-          ? {
-              steps: Widgets.clampInt(d.steps, 2, 20, 10),
-              images: Array.from({ length: Widgets.clampInt(d.steps, 2, 20, 10) }, (_, i) => (d.images || [])[i] || '')
-            }
-          : { images: d.images || {} })
-      });
+      const data = clone({ name: d.name, kind: d.kind, images: d.images || {} });
       const ed = imgEd!; // (the editor is open: its Save button is on the screen)
       if (ed.id) await api.update('imagesets', ed.id, data);
       else ed.id = (await api.add('imagesets', data)).id;
@@ -1274,8 +1062,7 @@ function renderImageSetEditor(box: any) {
   box.onclick = (ev: SF.DomEventOn) => {
     const b = ev.target.closest('button');
     if (b && b.dataset.clear !== undefined) {
-      if (Array.isArray(d.images)) d.images[b.dataset.clear] = '';
-      else delete d.images[b.dataset.clear];
+      delete d.images[b.dataset.clear];
       step();
       renderImageSetEditor(box);
     }
@@ -1284,14 +1071,9 @@ function renderImageSetEditor(box: any) {
     const t = ev.target;
     if (t.dataset.slot === undefined || !t.files || !t.files[0]) return;
     try {
-      const img = await resizeImage(t.files[0], fuel ? 256 : 512, true);
-      if (fuel) {
-        d.images = d.images || [];
-        d.images[Number(t.dataset.slot)] = img;
-      } else {
-        d.images = d.images || {};
-        d.images[t.dataset.slot] = img;
-      }
+      const img = await resizeImage(t.files[0], 512, true);
+      d.images = d.images || {};
+      d.images[t.dataset.slot] = img;
       step();
       renderImageSetEditor(box);
     } catch (x: unknown) {
@@ -1455,15 +1237,6 @@ async function renderLayoutList(box: any) {
       '<button class="btn" id="copydef">Copy to edit</button>',
       true
     ) +
-    card(
-      'builtin:token',
-      'Default token layout',
-      'Used by a Time Token Session when its race setup has none',
-      '16:9',
-      Widgets.tokenLayout().widgets.length,
-      '<button class="btn" id="copytok">Copy to edit</button>',
-      true
-    ) +
     '</div>';
   // the sketches: the widgets of each layout as boxes on its page
   const sketch = (el: HTMLElement | null, l: any) => {
@@ -1488,7 +1261,6 @@ async function renderLayoutList(box: any) {
     sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
     sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
     sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
-    sketch(box.querySelector('[data-sketch="builtin:token"]'), Widgets.tokenLayout());
     if (api.getRecord)
       layouts.forEach((l: SF.LayoutListItem) =>
         Promise.resolve(api.getRecord!('layouts', l.id))
@@ -1520,13 +1292,6 @@ async function renderLayoutList(box: any) {
     const b = (ev.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [] }, null);
-    if (b.id === 'copytok') {
-      const d = Widgets.tokenLayout();
-      return open(
-        { name: 'My token layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
-        null
-      );
-    }
     if (b.dataset.copylanes) {
       const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
       return open(
@@ -1599,7 +1364,7 @@ async function renderLayoutList(box: any) {
     } else if (
       b.dataset.del &&
       (await Dialog.confirm(
-        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout (the default token layout for a Time Token Session).\n\nThis can't be undone.`,
+        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout.\n\nThis can't be undone.`,
         { ok: 'Delete', danger: true }
       ))
     ) {
@@ -1669,20 +1434,11 @@ const setIn = (id: string | undefined, def: SF.WidgetKind) =>
   (state.editing!.imageSets || []).some(
     (r: SF.ImageSet) =>
       r.id === id &&
-      ((def.type === 'fuel' && r.kind === 'fuel') ||
-        (def.type === 'flag' && r.kind === 'flag') ||
+      ((def.type === 'flag' && r.kind === 'flag') ||
         (def.type === 'lights' && r.kind === 'lights') ||
-        (def.type === 'avatar' && r.kind === 'avatars') ||
-        (def.type === 'tyre' && r.kind === 'tyres') ||
-        (def.type === 'wxforecast' && r.kind === 'weather') ||
-        (def.type === 'wxconditions' && r.kind === 'conditions'))
+        (def.type === 'avatar' && r.kind === 'avatars'))
   );
-const ownPictures = (w: SF.Widget) =>
-  w.type === 'fuel'
-    ? ((w.opt || {}).stepImages || []).some(Boolean)
-    : w.type === 'flag'
-      ? Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k])
-      : false;
+const ownPictures = (w: SF.Widget) => w.type === 'flag' && Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k]);
 
 // (2.4.0, "Editor Panels") the arrange tools as small pictures: a box against a line for Align, the box in a stack for Layer
 const ARR_SVG = (body: string) =>
@@ -2164,10 +1920,9 @@ function sideHtml() {
     const items = [...optItems];
     if (clockStyleBox) items.unshift({ key: 'style', type: 'select', label: 'Clock style', html: clockStyleBox });
     if (lightStyleBox) items.unshift({ key: 'lightStyle', type: 'select', label: 'Light style', html: lightStyleBox });
-    const icon =
-      (['pace', 'tyrelife'].includes(d0.type) && !Object.hasOwn(w0.typography || {}, 'iconSize')) || row
-        ? ''
-        : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
+    const icon = row
+      ? ''
+      : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
     // (the size set with the older setting wins over the widget's own slider, which then does nothing)
     const shown = Object.hasOwn(w0.typography || {}, 'iconSize')
       ? items.filter(i => !['pictureScale', 'gaugeScale'].includes(i.key))
@@ -2674,18 +2429,8 @@ function edAddAndSave({
     step();
     redraw();
   };
-  window.editorAdd = (type: string, preset?: string) => {
-    const g = addWidget(type);
-    // (2.4.0) a ready-made look of a widget: the Fuel Strip is the Fuel widget with its strip style (SlotForgeRestyle.md "Widget Workshop")
-    if (g && preset === 'fuelstrip') {
-      g.opt = { ...(g.opt || {}), mode: 'both', barStyle: 'strip' };
-      g.title = 'Fuel Strip';
-      g.showTitle = false; // (the strip says FUEL itself)
-      g.h = Math.min(g.h, 56);
-      g.w = Math.min(U, Math.max(g.w, 300));
-      g.x = Math.max(0, Math.min(g.x, U - g.w)); // (2.4.0 review: the wider strip stays on the page)
-      redraw();
-    }
+  window.editorAdd = (type: string) => {
+    addWidget(type);
     hist.commit();
   };
   const addWidget = (type: string) => {
@@ -3111,7 +2856,7 @@ function edPalette({
     );
   document.querySelector('.ed-pal').onclick = (e: SF.DomEventOn) => {
     const b = e.target.closest('[data-add]');
-    if (b) window.editorAdd!(b.dataset.add, b.dataset.preset); // (!: set by edAddAndSave, which runs first)
+    if (b) window.editorAdd!(b.dataset.add); // (!: set by edAddAndSave, which runs first)
     const c = e.target.closest('[data-addcw]');
     if (c) window.editorAddCustom!(c.dataset.addcw);
   };
@@ -4233,20 +3978,12 @@ function edSideClick({
       // the pictures uploaded in this widget become a set that other widgets and layouts can use too
       const w = ed.sel[0],
         o = w.opt || {},
-        fuel = w.type === 'fuel',
-        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === (fuel ? 'fuel' : 'flag')).length + 1;
-      const set = fuel
-        ? {
-            name: `Fuel pictures ${n}`,
-            kind: 'fuel',
-            steps: Widgets.clampInt(o.steps ?? 10, 2, 20, 10),
-            images: Array.from({ length: Widgets.clampInt(o.steps ?? 10, 2, 20, 10) }, (_, i) => (o.stepImages || [])[i] || '')
-          }
-        : {
-            name: `Flag pictures ${n}`,
-            kind: 'flag',
-            images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
-          };
+        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === 'flag').length + 1;
+      const set = {
+        name: `Flag pictures ${n}`,
+        kind: 'flag',
+        images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
+      };
       api.add('imagesets', set).then(async row => {
         ed.imageSets = await EditorData.choices(api, 'imagesets');
         ed.previewLoads = new Map();
@@ -4349,16 +4086,12 @@ function renderEditor() {
     'Race',
     'Driver',
     'Slotcar',
-    'Team and Swaps',
+    'Team',
     'Position and Progress',
     'Multi-Class',
     'Lap Times and Records',
     'Sectors',
-    'Pit Stops',
     'Delta Timers',
-    'Tyres',
-    'Push & Save',
-    'Weather',
     'Charts',
     'Plugins',
     'Custom',
@@ -4379,10 +4112,7 @@ function renderEditor() {
         folder(
           g,
           REG.filter(x => x.group === g)
-            .map(
-              x =>
-                `<button class="pal-it" data-add="${x.type}">${esc(x.label)}</button>${x.type === 'fuel' ? '<button class="pal-it" data-add="fuel" data-preset="fuelstrip" title="The Fuel widget as a slim strip: FUEL, a bar and the value">Fuel Strip</button>' : ''}`
-            )
+            .map(x => `<button class="pal-it" data-add="${x.type}">${esc(x.label)}</button>`)
             .join('')
         )
       )

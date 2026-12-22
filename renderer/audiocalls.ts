@@ -4,12 +4,6 @@ const AudioCallsLib = (function (root: any) {
   const numeric = (v: unknown, fallback: number, lo: number, hi: number) =>
     v === '' || v == null || !Number.isFinite(Number(v)) ? fallback : Math.max(lo, Math.min(hi, Number(v)));
   const SETTINGS = {
-    fuelLow: [25, 1, 99],
-    fuelReset: [50, 2, 100],
-    fuelRange: [3, 0.1, 100],
-    fuelSamples: [5, 3, 20],
-    paceLaps: [2, 1, 20],
-    paceHysteresis: [0.2, 0, 10],
     summaryEvery: [5, 1, 1000],
     summarySeconds: [60, 5, 3600],
     spokenDecimals: [2, 2, 3],
@@ -18,39 +12,6 @@ const AudioCallsLib = (function (root: any) {
   const cleanSettings = (s: Record<string, unknown> | null | undefined) =>
     Object.fromEntries(Object.entries(SETTINGS).map(([k, [d, lo, hi]]) => [k, numeric(s && s[k], d, lo, hi)]));
   const definitions: [string, string, string, string[], string][] = [
-    [
-      'resourceblocked',
-      'Resource Systems',
-      'Service blocked by exhausted supplies',
-      ['driver', 'resourcejob', 'resource', 'resourceowner'],
-      '{driver}, {resourcejob} is waiting. Not enough {resource} for {resourceowner}.'
-    ],
-    [
-      'servicestart',
-      'Pits & Service Stop',
-      'Service Stop started',
-      ['driver', 'servicetotal'],
-      '{driver}, service stop started. {servicetotal}.'
-    ],
-    [
-      'servicecountdown',
-      'Pits & Service Stop',
-      'Service countdown',
-      ['driver', 'serviceremaining'],
-      '{driver}, {serviceremaining} remaining.'
-    ],
-    ['serviceready', 'Pits & Service Stop', 'Ready to leave the pits', ['driver'], '{driver}, you may leave the pits.'],
-    ['serviceearly', 'Pits & Service Stop', 'Released early', ['driver'], '{driver} was released before the stop timer finished.'],
-    ['pitheld', 'Pits & Service Stop', 'Pit exit held', ['driver', 'releasecondition'], '{driver}, hold in the pits. {releasecondition}.'],
-    ['pitclear', 'Pits & Service Stop', 'Pit exit hold lifted', ['driver'], '{driver}, the Safety Car pit exit hold has lifted.'],
-    ['fuelrange', 'Fuel Systems', 'Fuel range warning', ['driver', 'fuellaps'], '{driver}, about {fuellaps} laps of fuel remaining.'],
-    [
-      'fuelfinish',
-      'Fuel Systems',
-      'Insufficient fuel to finish',
-      ['driver', 'fuellaps', 'lapsremaining'],
-      '{driver}, about {fuellaps} laps of fuel for {lapsremaining} laps remaining.'
-    ],
     [
       'penaltyconsequence',
       'Penalty Systems',
@@ -65,56 +26,14 @@ const AudioCallsLib = (function (root: any) {
       ['driver', 'requiredstop'],
       '{driver}, your unserved pit penalty is now {requiredstop}.'
     ],
-    ['safetyout', 'Flags & Safety Car', 'Safety Car deployed', [], 'Safety Car deployed.'],
-    ['safetyin', 'Flags & Safety Car', 'Safety Car in', [], 'Safety Car in.'],
     [
       'redlap',
-      'Flags & Safety Car',
+      'Flags',
       'Red-flag lap excluded',
       ['driver', 'lap', 'reason'],
       '{driver}, lap {lap} is excluded from best laps because of the red flag.'
     ],
-    ['restart', 'Flags & Safety Car', 'Restart countdown', [], 'Prepare for the restart countdown.'],
-    [
-      'tyreunavailable',
-      'Tyre Wear Systems',
-      'Requested tyre unavailable',
-      ['driver', 'requestedtyre'],
-      '{driver}, {requestedtyre} tyres are unavailable.'
-    ],
-    [
-      'tyrefallback',
-      'Tyre Wear Systems',
-      'Fallback tyre fitted',
-      ['driver', 'requestedtyre', 'tyre'],
-      '{driver}, {tyre} tyres fitted instead of {requestedtyre}.'
-    ],
-    [
-      'mandatorydue',
-      'Tyre Wear Systems',
-      'Mandatory stop outstanding',
-      ['driver', 'stopsremaining', 'requirement'],
-      '{driver}, {requirement}.'
-    ],
-    ['mandatorymet', 'Tyre Wear Systems', 'Mandatory stop requirements met', ['driver'], '{driver}, mandatory stop requirements met.'],
-    [
-      'mandatorymissed',
-      'Tyre Wear Systems',
-      'Mandatory stop missed',
-      ['driver', 'consequence'],
-      '{driver}, mandatory stop requirements were not met. {consequence}.'
-    ],
-    [
-      'weatherdue',
-      'Weather Systems',
-      'Weather tyre-change deadline',
-      ['driver', 'tyre', 'deadline'],
-      '{driver}, change tyres within {deadline} laps.'
-    ],
-    ['pushstate', 'Push & Save Systems', 'Entered Push', ['driver', 'pace', 'pacedelta'], '{driver} is pushing.'],
-    ['savestate', 'Push & Save Systems', 'Entered Save', ['driver', 'pace', 'pacedelta'], '{driver} is saving.'],
-    ['normalstate', 'Push & Save Systems', 'Returned to Normal', ['driver', 'pace'], '{driver} is back to normal pace.'],
-    ['systemchanged', 'Race control', 'Race System switched', ['system', 'enabled'], '{system} switched {enabled}.'],
+    ['restart', 'Flags', 'Restart countdown', [], 'Prepare for the restart countdown.'],
     ['reinstated', 'Race control', 'Driver reinstated', ['driver'], '{driver} is reinstated.'],
     ['lapinvalid', 'Race control', 'Lap invalidated', ['driver', 'lap'], '{driver}, lap {lap} is invalid.'],
     ['laprestored', 'Race control', 'Lap validity restored', ['driver', 'lap'], '{driver}, lap {lap} is valid again.'],
@@ -154,13 +73,6 @@ const AudioCallsLib = (function (root: any) {
       'Driver race summary',
       ['driver', 'lapscompleted', 'position', 'gapleader'],
       '{driver}, {lapscompleted} laps, in {position} place.'
-    ],
-    [
-      'weathersummary',
-      'Weather Systems',
-      'Conditions on request',
-      ['weather', 'tracktemp', 'airtemp', 'windspeed', 'winddir'],
-      'Conditions: {weather}. Track {tracktemp}, air {airtemp}, wind {windspeed} from {winddir}.'
     ]
   ];
   const GROUPS = {
@@ -169,31 +81,12 @@ const AudioCallsLib = (function (root: any) {
     'Race progress': 'Progress & milestones',
     'Gaps and battles': 'Positions & battles',
     'Laps and records': 'Laps & records',
-    'Pit and fuel': 'Fuel Systems',
-    'Tyre wear': 'Tyre Wear Systems',
     Penalties: 'Penalty Systems',
-    Flags: 'Flags & Safety Car',
     Safety: 'Timing hardware',
-    Finish: 'Results & championship',
-    Weather: 'Weather Systems',
-    'Time tokens': 'Time Tokens',
-    'Car Failures': 'Damage & failures',
-    Damage: 'Damage & failures',
-    Endurance: 'Endurance & driver swaps'
+    Finish: 'Results & championship'
   };
   const TONES = {
-    'Resource Systems': 'resources',
-    'Fuel Systems': 'fuel',
-    'Penalty Systems': 'penalty',
-    'Flags & Safety Car': 'safetycar',
-    'Tyre Wear Systems': 'tyrewear',
-    'Weather Systems': 'weather',
-    'Push & Save Systems': 'pushsave',
-    'Damage & failures': 'damage',
-    'Balance of Power': 'bop',
-    'Time Tokens': 'tokens',
-    'Endurance & driver swaps': 'endurance',
-    'Pits & Service Stop': 'tokens'
+    'Penalty Systems': 'penalty'
   };
   const TITLES = {
     prerace: 'Before the start',
@@ -218,48 +111,6 @@ const AudioCallsLib = (function (root: any) {
     personalbest: 'Personal best',
     firstlap: 'First completed lap',
     nearrecord: 'Close to the track record',
-    pitin: 'Pit entry',
-    pitout: 'Pit exit',
-    fuelhalf: 'Half a tank remaining',
-    fuellow: 'Low fuel',
-    outoffuel: 'Out of fuel',
-    refuelled: 'Refuelling complete',
-    bopon: 'Balance of Power applied',
-    bopoff: 'Balance of Power removed',
-    swapsoon: 'Driver swap approaching',
-    swapdue: 'Driver swap due',
-    swapdone: 'Driver swap complete',
-    swaplate: 'Driver swap overdue',
-    swappenalty: 'Driver swap penalty',
-    damagehit: 'Damage received',
-    damagelevel: 'Repair required',
-    damagecritical: 'Critical damage',
-    damagelate: 'Repair overdue',
-    repairearly: 'Repair interrupted',
-    repaired: 'Repair complete',
-    damageout: 'Retired with damage',
-    damagedq: 'Disqualified for damage',
-    failure: 'Car failure',
-    failurecritical: 'Critical failure',
-    failurelate: 'Failure repair overdue',
-    failureearly: 'Failure repair interrupted',
-    failurerepaired: 'Failure repair complete',
-    failureout: 'Retired with failure',
-    failuredq: 'Disqualified for failure',
-    weathercloudy: 'Cloudy conditions',
-    weatherwet: 'Rain begins',
-    weatherclearing: 'Track drying',
-    weatherdry: 'Dry conditions',
-    weatherconditions: 'Track conditions',
-    tyrechange: 'Weather tyre fitted',
-    wrongtyres: 'Wrong tyres overdue',
-    tyrepenalty: 'Wrong-tyre penalty',
-    tyrelevel: 'Tyre life warning',
-    tyreworn: 'Tyres worn out',
-    tyrenew: 'Tyre fitting complete',
-    tyrelast: 'Last tyre set fitted',
-    tyrequeued: 'Next tyres selected',
-    tyreearly: 'Tyre change interrupted',
     penalty: 'Penalty points added',
     specialpenalty: 'Special penalty assigned',
     penaltyserved: 'Penalty served',
@@ -267,7 +118,6 @@ const AudioCallsLib = (function (root: any) {
     penaltytime: 'Time penalty added',
     disqualified: 'Driver disqualified',
     yellowflag: 'Yellow flag',
-    yellowsoon: 'Yellow flag approaching',
     yellowtarget: 'Yellow-flag target',
     yellowfast: 'Too fast under yellow',
     redflag: 'Red flag',
@@ -278,16 +128,9 @@ const AudioCallsLib = (function (root: any) {
     trackmateback: 'Trackmate reconnected',
     finished: 'Session finished',
     podium: 'Provisional podium',
-    winner: 'Provisional winner',
-    tokenwarning: 'Paid time running low',
-    tokenout: 'Paid time expired',
-    tokenadded: 'Paid time added',
-    tokenfree: 'Lane available'
+    winner: 'Provisional winner'
   };
   const VALUES = {
-    resourcejob: ['Work blocked by exhausted supplies', 'Failure repair'],
-    resource: ['Supplies needed for the blocked work', 'repair credits and replacement components'],
-    resourceowner: ['Owner of the shared resource allocation', 'Club team'],
     classname: ['Racing class', 'GT3'],
     classposition: ['Position within class', 1],
     classpoints: ['Class heat points', 25],
@@ -302,23 +145,10 @@ const AudioCallsLib = (function (root: any) {
     lastlap: ['Last completed lap time', '7.512'],
     averagelap: ['Average of valid non-pit laps', '7.610'],
     medianlap: ['Median of valid non-pit laps', '7.600'],
-    benchmark: ['Configured Push & Save benchmark', '7.600'],
     gapleader: ['Time gap to leader; leader says leader', '0.8 seconds'],
     gapbehind: ['Time gap to following car', '1.2 seconds'],
-    fuelpercent: ['Fuel remaining as percentage of this car’s tank', 25],
-    fuellaps: ['Estimated laps of fuel, based on recent clean laps', '3.2'],
-    tyrelife: ['Tyre life remaining, percent', 42],
-    tyrelaps: ['Estimated tyre life in laps', '14.2'],
-    tyresets: ['Unused sets of current compound', 2],
-    pace: ['Current Push / Normal / Save state', 'Push'],
-    pacedelta: ['Pace change against benchmark, percent', '-3.0'],
-    fuelmultiplier: ['Current Push & Save fuel multiplier', '1.22'],
-    tyremultiplier: ['Current Push & Save tyre multiplier', '1.35'],
-    servicetotal: ['Fixed service duration plus additive pit penalties', '35 seconds'],
-    serviceremaining: ['Remaining service and penalty time', '12 seconds'],
     penaltyremaining: ['Remaining pit penalty time', '5 seconds'],
     pitstopnumber: ['Current or most recent pit stop number', 2],
-    releasecondition: ['Reason pit release is held', 'Safety Car pit exit hold'],
     pointsadded: ['Penalty points added by this event', 1],
     pointstotal: ['Current penalty point total', 3],
     penaltytime: ['Total time consequence from penalty points', '5 seconds'],
@@ -326,18 +156,12 @@ const AudioCallsLib = (function (root: any) {
     requiredstop: ['Required unserved pit penalty', '10 seconds'],
     consequence: ['Actual consequence of this decision', 'A 10-second stop is required'],
     reason: ['Reason for the race-control decision', 'red flag'],
-    requestedtyre: ['Requested compound, including custom names', 'Hard'],
-    stopsremaining: ['Mandatory stops still required', 1],
-    requirement: ['Outstanding mandatory stop or compound requirement', '1 mandatory stop still required'],
-    deadline: ['Laps remaining until tyre-change deadline', 2],
     round: ['Championship round number', 2],
     roundpoints: ['Points earned in this championship round', 25],
     championshippoints: ['Championship points after this round', 43],
     championshipposition: ['Position in the championship', 'first'],
     heatpoints: ['Points awarded for the finalised heat', 10],
-    interface: ['Selected timing interface', 'Parallel Port'],
-    system: ['Race System changed', 'Fuel System'],
-    enabled: ['Whether the system was enabled or disabled', 'off']
+    interface: ['Selected timing interface', 'Trackmate Interface']
   };
   const GLOBAL = ['track', 'record', 'race', 'session', 'heat', 'heats', 'final', 'elapsed', 'remaining', 'round'];
   const DRIVER = [
@@ -354,7 +178,6 @@ const AudioCallsLib = (function (root: any) {
     'best',
     'lane',
     'points',
-    'fuel',
     'gapahead',
     'position',
     'lapscompleted',
@@ -363,32 +186,14 @@ const AudioCallsLib = (function (root: any) {
     'lastlap',
     'averagelap',
     'medianlap',
-    'benchmark',
     'gapleader',
     'gapbehind',
-    'fuelpercent',
-    'fuellaps',
-    'tyrelife',
-    'tyrelaps',
-    'tyresets',
-    'pace',
-    'pacedelta',
-    'fuelmultiplier',
-    'tyremultiplier',
-    'servicetotal',
-    'serviceremaining',
     'penaltyremaining',
     'pitstopnumber',
-    'releasecondition',
     'pointstotal'
   ];
-  const tokenVars = ['driver', 'name', 'nickname', 'callsign', 'team', 'car', 'best', 'lane'];
   const variablesFor = (c: SF.AnnouncerCall | null | undefined) => [
-    ...new Set([
-      ...(c?.vars || []),
-      ...GLOBAL,
-      ...(c?.vars?.includes('driver') ? (c.group === 'Time tokens' || c.tokens ? tokenVars : DRIVER) : [])
-    ])
+    ...new Set([...(c?.vars || []), ...GLOBAL, ...(c?.vars?.includes('driver') ? DRIVER : [])])
   ];
   const inspect = (
     text: string | null | undefined,
@@ -405,11 +210,7 @@ const AudioCallsLib = (function (root: any) {
     };
   };
   const category = (c: SF.AnnouncerCall) =>
-    ['pitin', 'pitout', 'refuelled'].includes(c.id)
-      ? 'Pits & Service Stop'
-      : c.id === 'lanecall'
-        ? 'Race control'
-        : (GROUPS as Record<string, string>)[c.group] || c.group || c.section!;
+    c.id === 'lanecall' ? 'Race control' : (GROUPS as Record<string, string>)[c.group] || c.group || c.section!;
   const title = (c: SF.AnnouncerCall) =>
     (TITLES as Record<string, string>)[c.id] || (c.id.startsWith('countdown') ? 'Start light ' + (6 - Number(c.id.slice(-1))) : c.label);
   function extend(calls: SF.AnnouncerCall[], vars: Record<string, unknown>, sample: Record<string, unknown>) {
@@ -423,7 +224,6 @@ const AudioCallsLib = (function (root: any) {
     });
   }
   const on = (s: SF.AudioCallOptions | null | undefined, id: string) => !!(s?.calls?.[id] && s.calls[id].on !== false);
-  const number = (n: any) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : ''); // any: a figure that may be missing: Number.isFinite checks it before the arithmetic
   function raceValues(e: SF.Race, o: SF.AudioCallOptions = {}, ctx: SF.AudioValuesContext = {}) {
     const at = Number.isFinite(ctx.now) ? ctx.now : (e.endAt ?? e.pausedAt ?? e.t0),
       spent = at != null && e.elapsed ? e.elapsed(at) : null;
@@ -440,11 +240,10 @@ const AudioCallsLib = (function (root: any) {
     // any: a time that may be missing: Number.isFinite checks it before the comparison
     !Number.isFinite(ms) || ms < 0 ? '' : ms === 0 ? '0 seconds' : root.Announcer.speakSpan(ms) || 'less than a second';
   function driverValues(e: any, c: SF.Car, o: SF.AudioCallOptions = {}, ctx: SF.AudioValuesContext = {}) {
-    // any: the race (SF.RaceScreenEngine), which does not have systemOn and has fuelOf, pitHoldOf(...).remaining and psInfo(...).ref as unknown
+    // any: the race (SF.RaceScreenEngine), read by name
     const A = root.Announcer,
       E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine,
-      i = e.cars.indexOf(c),
-      at = ctx.now ?? e.endAt ?? e.pausedAt ?? e.t0 ?? 0;
+      i = e.cars.indexOf(c);
     const rows = ctx.audioRows || (e.standings ? e.standings() : []),
       pos = rows.findIndex((r: SF.RaceStanding) => r.car === c),
       g = (ctx.audioGaps || (e.gapInfo ? e.gapInfo() : []))[i] || {},
@@ -454,32 +253,10 @@ const AudioCallsLib = (function (root: any) {
       sorted = laps.slice().sort((a: number, b: number) => a - b),
       mid = Math.floor(sorted.length / 2),
       time = (ms?: unknown) => (Number.isFinite(ms) ? A.speakTime(ms, o.spokenDecimals) : '');
-    const active = (k: string) => !e.systemOn || e.systemOn(k),
-      fuel = active('fuel') && e.fuel?.on ? (e.fuelOf ? e.fuelOf(i, at) : c.fuel) : null,
-      tank = e.tankOf ? e.tankOf(i) : e.fuel?.tank;
-    const samples = (c.fuelSamples || [])
-      .filter(
-        x =>
-          x &&
-          x.used > 0 &&
-          x.lap < c.laps.length &&
-          !c.invalid?.includes(x.lap) &&
-          !c.removed?.includes(x.lap) &&
-          !c.bad?.[x.lap] &&
-          !c.pitLaps?.includes(x.lap)
-      )
-      .slice(-Math.round(numeric(o.fuelSamples, 5, 3, 20)));
-    const range = samples.length >= 3 && fuel != null ? fuel / (samples.reduce((n: number, x) => n + x.used, 0) / samples.length) : null,
-      ps = active('pushsave') && e.psInfo ? e.psInfo(c) : null;
-    const hold = e.pitHoldOf ? e.pitHoldOf(i, at) : null,
-      pen = (c.pending || []).reduce((n: number, p) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0),
-      total = e.pitControl && c.pitHold ? e.pitControl.seconds * 1000 + (c.pitHold.extraMs || 0) : null;
+    // the time of the penalty stops still to be served (Stop-and-Go)
+    const pen = (c.pending || []).reduce((n: number, p) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0);
     const limit = e.limitOf ? e.limitOf(c) : o.lapLimit,
-      done = e.lapsOf ? e.lapsOf(c) : c.laps.length,
-      tyres = active('tyrewear') && e.tyrewear,
-      W = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
-    const tl = tyres ? W.left(e.tyrewear, c.tyre, e.wxState || 'dry', c.twLife, e.tyrewear.laneLen?.[c.lane] || 0) : null;
-    const sets = e.twOf ? e.twOf(i, at)?.sets : null;
+      done = e.lapsOf ? e.lapsOf(c) : c.laps.length;
     const cr = e.classStandings?.().find((x: SF.RaceClassStanding) => x.car === c),
       M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
     return {
@@ -494,23 +271,10 @@ const AudioCallsLib = (function (root: any) {
       lastlap: time(c.laps.at(-1)),
       averagelap: time(laps.length ? laps.reduce((a: number, b: number) => a + b, 0) / laps.length : null),
       medianlap: time(sorted.length ? (sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2) : null),
-      benchmark: time(ps?.ref > 0 ? ps.ref : null),
       gapleader: pos === 0 ? 'leader' : Number.isFinite(g.lead) ? A.speakGap(g.lead) : '',
       gapbehind: Number.isFinite(nextGap?.ahead) ? A.speakGap(nextGap.ahead) : '',
-      fuelpercent: fuel != null && tank > 0 ? number((fuel / tank) * 100) : '',
-      fuellaps: range != null ? number(range) : '',
-      tyrelife: tyres ? number(c.twLife) : '',
-      tyrelaps: number(tl?.laps),
-      tyresets: sets?.[c.tyre] ?? '',
-      pace: ps ? ({ push: 'Push', save: 'Save', normal: 'Normal' } as Record<string, string>)[ps.kind] || 'Normal' : '',
-      pacedelta: number(ps?.p),
-      fuelmultiplier: ps?.fuel ?? '',
-      tyremultiplier: ps?.tyres ?? '',
-      servicetotal: span(total),
-      serviceremaining: span(hold?.remaining),
-      penaltyremaining: span(hold ? Math.min(c.pitHold?.extraMs || 0, hold.remaining) : pen),
+      penaltyremaining: span(pen),
       pitstopnumber: (c.pits || []).length + (c.pit ? 1 : 0),
-      releasecondition: hold?.text || '',
       pointstotal: c.points || 0
     };
   }
@@ -524,7 +288,7 @@ const AudioCallsLib = (function (root: any) {
     if (!definitions.some(([id]) => enabled(id))) return () => {};
     const memory = new Map();
     return function (
-      e: any, // any: the race (SF.RaceScreenEngine), which does not have systemOn, multiclass or its events' resource fields, and has pitHoldOf as unknown
+      e: any, // any: the race (SF.RaceScreenEngine), which does not have multiclass
       ctx: { phase: string; now?: number; hardware?: { id: string; connected: boolean; name?: string } },
       ev: (id: string, v: Record<string, unknown>) => void,
       who: (c: SF.Car) => ReturnType<typeof driverValues>
@@ -560,61 +324,10 @@ const AudioCallsLib = (function (root: any) {
         const x = e.events[cursor],
           c = e.cars[x.car];
         if (!live && !review && !['finished', 'between'].includes(ctx.phase)) continue;
-        if (x.type === 'systemtoggle') {
-          emit('systemchanged', {
-            system:
-              (
-                {
-                  fuel: 'Fuel System',
-                  penalty: 'Penalty System',
-                  safetycar: 'Safety Car System',
-                  tyrewear: 'Tyre Wear System',
-                  weather: 'Weather System',
-                  pushsave: 'Push and Save System',
-                  damage: 'Damage System',
-                  bop: 'Balance of Power'
-                } as Record<string, string>
-              )[x.system] || x.system,
-            enabled: x.enabled ? 'on' : 'off'
-          });
-          continue;
-        }
-        if (x.type === 'safetycar') {
-          emit(x.out ? 'safetyout' : 'safetyin', {});
-          continue;
-        }
         if (!c) continue;
         const v = () => who(c);
-        if (x.type === 'resourceblocked')
-          emit('resourceblocked', {
-            ...v(),
-            resourcejob: x.job === 'damage' ? 'Damage repair' : x.job === 'failure' ? 'Failure repair' : 'Tyre change',
-            resource: (x.missing || [])
-              .map((k: string) =>
-                k === 'repair' ? 'repair credits' : k === 'component' ? 'replacement components' : tyreName(e, k.slice(5)) + ' tyre sets'
-              )
-              .join(' and '),
-            resourceowner: x.owner || c.driverName
-          });
         if (x.type === 'redlap') emit('redlap', { ...v(), lap: x.lap, reason: 'red flag' });
         if (x.type === 'reinstated') emit('reinstated', v());
-        if (x.type === 'pitstart' && e.pitControl?.mode !== 'follow' && e.pitControl) emit('servicestart', v());
-        if (x.type === 'pitrelease' && x.early) emit('serviceearly', v());
-        if (x.type === 'pitrelease' && x.by === 'timer') emit('serviceready', v());
-        if (x.type === 'tyrenone') emit('tyreunavailable', { ...v(), requestedtyre: tyreName(e, x.asked || x.tyre) });
-        if (x.type === 'tyrefresh' && x.asked && x.asked !== x.tyre)
-          emit('tyrefallback', { ...v(), requestedtyre: tyreName(e, x.asked), tyre: tyreName(e, x.tyre) });
-        if (x.type === 'mandatory' && !x.ok)
-          emit('mandatorymissed', {
-            ...v(),
-            consequence: x.ms
-              ? span(x.ms) + ' added'
-              : x.points
-                ? x.points + ' penalty points'
-                : x.how === 'dq'
-                  ? 'Disqualified'
-                  : 'No additional penalty'
-          });
         if (x.type === 'penalty' && x.delta > 0) {
           const pending = c.pending?.filter((p: SF.PendingPenalty) => p.ladderTier) || [],
             stop = pending.reduce((n: number, p: SF.PendingPenalty) => n + (p.seconds || 0), 0);
@@ -652,22 +365,12 @@ const AudioCallsLib = (function (root: any) {
         if (review && classification !== null && key !== classification) emit('resultcorrected', {});
         classification = key;
       }
-      e.cars.forEach((c: SF.Car, i: number) => {
+      e.cars.forEach((c: SF.Car) => {
         let m = memory.get(c);
         if (!m) {
           m = {
             laps: c.laps.length,
             invalid: new Set(c.invalid || []),
-            pit: null,
-            ready: false,
-            held: false,
-            low: false,
-            short: false,
-            pace: null,
-            paceCount: 0,
-            saidPace: 'normal',
-            mandatory: null,
-            weather: null,
             automatic: 0,
             summaryAt: e.elapsed?.(ctx.now ?? e.t0) || 0
           };
@@ -694,56 +397,6 @@ const AudioCallsLib = (function (root: any) {
           m.laps = c.laps.length;
         }
         if (!running || c.done || c.retired || c.dq) return;
-        const h = e.pitHoldOf?.(i, ctx.now),
-          hold = c.pitHold;
-        if (c.pit) {
-          if (m.pit !== c.pit.start) {
-            m.pit = c.pit.start;
-            m.counts = new Set();
-            m.ready = false;
-            m.held = false;
-          }
-          const exitHeld = !!h?.randomHold || !!(c.rndPitExit && e.pitExitHeld?.());
-          if (exitHeld && !m.held) emit('pitheld', { ...v(), releasecondition: 'Safety Car pit exit hold' });
-          if (!exitHeld && m.held) emit('pitclear', v());
-          m.held = exitHeld;
-        } else {
-          m.pit = null;
-          m.ready = false;
-          m.held = false;
-        }
-        if (hold) {
-          const ready = !h?.randomHold && h?.mode === 'driver' && h.covered === true && hold.returned;
-          if (ready && !m.ready) emit('serviceready', v());
-          m.ready = !!ready;
-          const counts = String(options.serviceCountdown ?? '10,5')
-              .split(/[,;\s]+/)
-              .map(Number)
-              .filter(n => n > 0 && n <= 300)
-              .sort((a, b) => a - b),
-            hit = counts.filter(n => h?.remaining > 0 && h.remaining <= n * 1000 && !m.counts.has(n));
-          if (hit.length && !h.randomHold) {
-            hit.forEach(n => m.counts.add(n));
-            emit('servicecountdown', { ...v(), serviceremaining: span(h.remaining) });
-          }
-        } else {
-          m.ready = false;
-        }
-        const mand = e.mandOf?.(i);
-        if (mand) {
-          const ok = mand.ok ?? mand.met;
-          if (m.mandatory === false && ok === true) emit('mandatorymet', v());
-          m.mandatory = ok;
-        }
-        const due = c.wxDue;
-        if (due && JSON.stringify(due) !== m.weather) {
-          emit('weatherdue', {
-            ...v(),
-            tyre: tyreName(e, c.tyre),
-            deadline: Math.max(0, (due.lap ?? (due as { at?: number }).at ?? c.laps.length) - c.laps.length)
-          });
-        }
-        m.weather = JSON.stringify(due);
         const changed = c.laps.length > m.laps;
         if (changed) {
           const n = c.laps.length - 1,
@@ -752,48 +405,8 @@ const AudioCallsLib = (function (root: any) {
           if (valid) {
             if (c.laps.length % cfg.summaryEvery === 0)
               emit('laptime', { ...stats, time: root.Announcer.speakTime(c.laps[n], cfg.spokenDecimals), lap: n + 1, _time: c.laps[n] });
-            if (stats.fuellaps !== '') {
-              const low = stats.fuellaps <= cfg.fuelRange;
-              if (low && !m.low) emit('fuelrange', stats);
-              m.low = low;
-              const short = stats.lapsremaining !== '' && stats.fuellaps < stats.lapsremaining;
-              if (short && !m.short) emit('fuelfinish', stats);
-              m.short = short;
-            }
-            const ps = e.psInfo?.(c);
-            if (ps && (!e.systemOn || e.systemOn('pushsave')) && ps.p != null) {
-              const k = Math.abs(ps.p) <= cfg.paceHysteresis ? 'normal' : ps.kind;
-              if (m.pace === k) m.paceCount++;
-              else {
-                m.pace = k;
-                m.paceCount = 1;
-              }
-              if (k !== m.saidPace && m.paceCount >= cfg.paceLaps) {
-                emit(k === 'push' ? 'pushstate' : k === 'save' ? 'savestate' : 'normalstate', {
-                  ...stats,
-                  pace: ({ push: 'Push', save: 'Save', normal: 'Normal' } as Record<string, string>)[k]
-                });
-                m.saidPace = k;
-              }
-            }
           }
-          if (options.summaryMode !== 'time' && c.laps.length % cfg.summaryEvery === 0) {
-            emit('racesummary', stats);
-            if (mand && !m.mandatory) {
-              const left = Math.max(0, (mand.need ?? 0) - (c.twStops || 0));
-              emit('mandatorydue', {
-                ...stats,
-                stopsremaining: left,
-                requirement:
-                  [
-                    left ? left + ' mandatory stop' + (left === 1 ? '' : 's') + ' still required' : '',
-                    mand.tyresOk === false ? 'use the required tyre compounds' : ''
-                  ]
-                    .filter(Boolean)
-                    .join('; ') || 'mandatory requirements still outstanding'
-              });
-            }
-          }
+          if (options.summaryMode !== 'time' && c.laps.length % cfg.summaryEvery === 0) emit('racesummary', stats);
         }
         if (options.summaryMode === 'time' && e.elapsed && ctx.now != null) {
           const t = e.elapsed(ctx.now);
@@ -806,13 +419,8 @@ const AudioCallsLib = (function (root: any) {
       });
     };
   }
-  const tyreName = (e: SF.Race, code: string) => {
-    const W = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx;
-    return W.withTyres(e.cfg?.tyrewear?.tyres).tyreName(code);
-  };
   function resultCalls(session: SF.Session & { multiclass?: SF.MultiClassProfile }, options: { spokenDecimals?: number } = {}) {
-    const rivals = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
-    const rows = rivals ? rivals.savedStandings(session) : session.standings || [],
+    const rows = session.standings || [],
       winner = rows.find((r: SF.Standing) => r.pos === 1 && !r.dq && !r.retired),
       out: SF.AudioCallOut[] = [{ call: 'resultsfinal', vars: {} }];
     if (session.multiclass?.announcements)

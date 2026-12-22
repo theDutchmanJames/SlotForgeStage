@@ -13,7 +13,7 @@ const AudioBoothLib = (function (root: any) {
     );
   const PRESETS = [
     ['Essential', 'Only the start, the flags and the finish. Quiet for practice nights.'],
-    ['Club', 'A club night: positions, records, pit stops and the race systems you use.'],
+    ['Club', 'A club night: positions, records, penalties and the flags.'],
     ['Broadcast', 'Everything, like TV. Calls wait their turn so it never talks over itself.']
   ];
   // what every preset would do to this set: how many calls it has on, how many switch on or off, and which preset the set is closest to

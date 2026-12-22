@@ -259,12 +259,6 @@ class SqliteClient {
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.request('snapshot', entity, id, includeMedia);
   }
-  resourceState() {
-    return this.request('resourceState');
-  }
-  resourceBegin(profileId: string, context: unknown) {
-    return this.request('resourceBegin', profileId, context);
-  }
   get(entity: string, id: string, includeMedia = false) {
     return this.request('get', entity, id, includeMedia);
   }

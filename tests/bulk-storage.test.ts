@@ -9,7 +9,7 @@ async function fixture(t: import('node:test').TestContext){
  db.data.drivers=[{id:'d',name:'Driver',custom:{club:'A'}}];db.data.slotcars=[{id:'c',model:'Car',picture:image,paddock:{databaseId:'host',carId:'remote'}}];db.data.tracks=[{id:'t',name:'Track'}];
  db.data.audiosets=[{id:'a',name:'Sounds',calls:{start:{lines:[{audio}]}}}];db.data.imagesets=[{id:'i',name:'Pictures',extension:{image,wrapped:'data:image/png;base64,YWJj\nZA=='}}];
  db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];
- db.data.sessions=[{id:'s',trackId:'t',resourceRunId:'original-run',standings:[{driverId:'d',carId:'c',laps:1}],paddockDelivery:{status:'sent'},extension:{keep:[{},[],image]}}];
+ db.data.sessions=[{id:'s',trackId:'t',standings:[{driverId:'d',carId:'c',laps:1}],paddockDelivery:{status:'sent'},extension:{keep:[{},[],image]}}];
  db.data.laps=[{id:'l',sessionId:'s',driverId:'d',carId:'c',trackId:'t',time:10000,valid:true}];
  db.data.extension={empty:{},array:[[],image,audio]};db.data.resourceLedger={profiles:{},checkpoint:null};db.saveNow();
  await db.setSettingsAsync({theme:'light',example:'sidecar only'});const before=fs.readFileSync(source),settings=fs.readFileSync(db.settingsPath);
@@ -29,7 +29,7 @@ test('import remaps links and custom fields, strips Paddock, survives reopen and
  const command={id:'import',type:'importItems',bundle},result=store.command(command);assert.equal(result.laps,1);assert.deepEqual(store.command(command),result);
  const sessions=store.statement("SELECT id FROM records WHERE entity='sessions' AND id!='s'").all();assert.equal(sessions.length,1);
  const session=store.get('sessions',sessions[0].id,true).value,lap=store.get('laps',store.sessionLaps(session.id)[0].id).value;
- assert.notEqual(lap.carId,'c');assert.equal(session.standings[0].carId,lap.carId);assert.equal(session.paddockDelivery,undefined);assert.equal(session.resourceRunId,undefined);assert.equal(store.statement('SELECT count(*) n FROM resource_sessions').get().n,1);
+ assert.notEqual(lap.carId,'c');assert.equal(session.standings[0].carId,lap.carId);assert.equal(session.paddockDelivery,undefined);
  assert.equal(store.get('slotcars',lap.carId,true).value.picture,image);assert.equal(store.get('slotcars',lap.carId).value.paddock,undefined);
  assert.equal(store.get('drivers',lap.driverId).value.custom.club,'A');assert.equal(store.historyPage('racing').sessions.items.length,2);
  store.close();const reopened=new WorkingStore(work);try{assert.deepEqual(reopened.command(command),result);assert.equal(reopened.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n,2);}finally{reopened.close();}
@@ -45,7 +45,7 @@ test('snapshot includes uncheckpointed WAL writes, media and receipt; restore le
  const target=path.join(dir,'backup');const report=Bulk.snapshot(store,target);assert(report.assets>=3);
  store.command({id:'later',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:1,patch:{name:'Later'}});
  const dest=path.join(dir,'restore');Bulk.restore(target,dest);const restored=new WorkingStore(dest);
- try{assert.equal(restored.get('drivers','d').value.name,'Latest');assert.equal(store.get('drivers','d').value.name,'Later');assert.deepEqual(restored.get('@meta','extension',true).value,{empty:{},array:[[],image,audio]});assert.equal(restored.get('@meta','settings').value.example,'sidecar only');assert.equal(restored.get('sessions','s').value.resourceRunId,'original-run');assert.equal(restored.statement('SELECT sessionId FROM resource_sessions WHERE runId=?').get('original-run').sessionId,'s');assert(restored.receipt('edit'));assert.equal(restored.receipt('later'),null);}finally{restored.close();}
+ try{assert.equal(restored.get('drivers','d').value.name,'Latest');assert.equal(store.get('drivers','d').value.name,'Later');assert.deepEqual(restored.get('@meta','extension',true).value,{empty:{},array:[[],image,audio]});assert.equal(restored.get('@meta','settings').value.example,'sidecar only');assert(restored.receipt('edit'));assert.equal(restored.receipt('later'),null);}finally{restored.close();}
  assert.throws(()=>Bulk.restore(target,work),/EEXIST/);assert.throws(()=>Bulk.snapshot(store,target),/EEXIST/);
 });
 test('corruption, unsupported version and interrupted publication never create a usable restore',async (t: import('node:test').TestContext)=>{

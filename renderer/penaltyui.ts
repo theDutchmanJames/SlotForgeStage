@@ -37,44 +37,18 @@ const PenaltyPanel = (() => {
   // the log: the last twelve things that happened, the newest first
   const logHtml = (eng: SF.Race) => {
     const log = (eng.events || [])
-      .filter(
-        (x: SF.RaceEvent) =>
-          [
-            'penalty',
-            'disqualified',
-            'reinstated',
-            'assigned',
-            'served',
-            'leftearly',
-            'forgiven',
-            'timeadded',
-            'damage',
-            'repaired',
-            'repairearly',
-            'damagelate',
-            'damageout',
-            'failure',
-            'failurerepaired',
-            'failureearly',
-            'failurelate',
-            'failureout',
-            'failurecleared',
-            'mandatory',
-            'safetycar',
-            'randomflag',
-            'randomend',
-            'randomsoon'
-          ].includes(x.type) && !(x.type === 'mandatory' && x.ok)
+      .filter((x: SF.RaceEvent) =>
+        ['penalty', 'disqualified', 'reinstated', 'assigned', 'served', 'leftearly', 'forgiven', 'timeadded'].includes(x.type)
       )
       .slice(-12)
-      .reverse(); // (a mandatory stop that was kept is not news)
+      .reverse();
     return log.length
       ? log
           .map((x: any) => {
             // any: an event of the race, read by its type (each type has fields of its own)
             const c = eng.cars[x.car],
               who = esc(c ? c.driverName : '?');
-            return `<li>${x.type === 'penalty' ? `${who}: ${x.delta > 0 ? '+' : ''}${x.delta} point${Math.abs(x.delta) === 1 ? '' : 's'} (now ${x.points}${x.ms ? ', +' + x.ms / 1000 + ' s' : ''}${x.laps ? `, −${x.laps} scoring lap${x.laps === 1 ? '' : 's'}` : ''})` : x.type === 'disqualified' ? `${who} is disqualified` : x.type === 'reinstated' ? `${who} is back in the race` : x.type === 'assigned' ? (x.automatic || x.effect === undefined || x.effect === 'pit' ? `${who} must serve: ${esc(x.name)}` : x.effect === 'time' ? `${who}: ${esc(x.name)} (+${x.amount} s)` : x.effect === 'laps' ? `${who}: ${esc(x.name)} (−${x.amount} scoring lap${x.amount === 1 ? '' : 's'})` : `${who} was given: ${esc(x.name)}`) : x.type === 'served' ? `${who} served: ${esc(x.name)}` : x.type === 'leftearly' ? `${who} left too early (${esc(x.name)})${x.extra ? `, +${x.extra} point${x.extra === 1 ? '' : 's'}` : ''}` : x.type === 'forgiven' ? `${who}: ${esc(x.name)} forgiven` : x.type === 'damage' ? `${who}: ${x.delta > 0 ? '+' : ''}${x.delta} damage point${Math.abs(x.delta) === 1 ? '' : 's'} (now ${x.points}${x.name ? ', ' + esc(x.name) : ''})${x.why === 'deslot' ? ', a deslot' : ''}` : x.type === 'repaired' ? `${who} repaired: ${esc(x.name)} (${Math.round(x.ms / 100) / 10} s in the pits)` : x.type === 'repairearly' ? `${who} left the pits before the repair was done (${esc(x.name)})${x.extra ? `, +${x.extra} penalty point${x.extra === 1 ? '' : 's'}` : ''}` : x.type === 'damagelate' ? `${who} is late for the pits (${esc(x.name)})${x.points ? `, +${x.points} penalty point${x.points === 1 ? '' : 's'}` : ''}` : x.type === 'damageout' ? `${who} is ${x.how === 'dq' ? 'disqualified' : 'retired'} by damage (${esc(x.name)})` : x.type === 'safetycar' ? esc(SafetyCar.eventText(x)) : ['randomflag', 'randomend', 'randomsoon'].includes(x.type) ? esc(SafetyCar.randomEventText(x)) : x.type === 'mandatory' ? `${who}: ${esc(TyreWear.mandNote([x], x.car))}` : x.type === 'failure' ? `${who} has a failure: ${esc(x.name)}${x.by === 'director' ? ' (given by the Race Director)' : ''}` : x.type === 'failurecleared' ? `${who}: failure cleared by the Race Director (${esc(x.name)})` : x.type === 'failurerepaired' ? `${who} repaired: ${esc(x.name)} (${Math.round(x.ms / 100) / 10} s in the pits)` : x.type === 'failureearly' ? `${who} left the pits before the failure was cleared (${esc(x.name)})${x.extra ? `, +${x.extra} penalty point${x.extra === 1 ? '' : 's'}` : ''}` : x.type === 'failurelate' ? `${who} is late for the pits (${esc(x.name)})${x.points ? `, +${x.points} penalty point${x.points === 1 ? '' : 's'}` : ''}` : x.type === 'failureout' ? `${who} is ${x.how === 'dq' ? 'disqualified' : 'retired'} by a failure (${esc(x.name)})` : `${who}: +${x.ms / 1000} s added`}</li>`;
+            return `<li>${x.type === 'penalty' ? `${who}: ${x.delta > 0 ? '+' : ''}${x.delta} point${Math.abs(x.delta) === 1 ? '' : 's'} (now ${x.points}${x.ms ? ', +' + x.ms / 1000 + ' s' : ''}${x.laps ? `, −${x.laps} scoring lap${x.laps === 1 ? '' : 's'}` : ''})` : x.type === 'disqualified' ? `${who} is disqualified` : x.type === 'reinstated' ? `${who} is back in the race` : x.type === 'assigned' ? (x.automatic || x.effect === undefined || x.effect === 'pit' ? `${who} must serve: ${esc(x.name)}` : x.effect === 'time' ? `${who}: ${esc(x.name)} (+${x.amount} s)` : x.effect === 'laps' ? `${who}: ${esc(x.name)} (−${x.amount} scoring lap${x.amount === 1 ? '' : 's'})` : `${who} was given: ${esc(x.name)}`) : x.type === 'served' ? `${who} served: ${esc(x.name)}` : x.type === 'leftearly' ? `${who} left too early (${esc(x.name)})${x.extra ? `, +${x.extra} point${x.extra === 1 ? '' : 's'}` : ''}` : x.type === 'forgiven' ? `${who}: ${esc(x.name)} forgiven` : `${who}: +${x.ms / 1000} s added`}</li>`;
           })
           .join('')
       : '<li class="muted">No penalties yet.</li>';

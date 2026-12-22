@@ -80,7 +80,7 @@ const ChampLib = (function (root: any) {
   let counter = 0;
   const newId = (p: string) => p + Date.now().toString(36) + (++counter).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
-  // The kind of a session from its race setup: a race, a timed race, heats and an Endurance Race are races; a Time Token Session (or anything else) is none of them.
+  // The kind of a session from its race setup: a race, a timed race and heats are races; a Solo session (or anything else) is none of them.
   function kindOf(setup: any) {
     // any: a race setup, or a record of what was driven (ofType), read with a fallback
     const t = setup && (setup.ofType || setup.sessionType);
@@ -88,7 +88,7 @@ const ChampLib = (function (root: any) {
       ? 'practice'
       : t === 'qualifying' || t === 'shootout'
         ? 'qualifying' // (2.7.1: a Qualy Shootout is a qualifying in rounds, and is saved as one)
-        : ['race', 'timed', 'heats', 'endurance'].includes(t)
+        : ['race', 'timed', 'heats'].includes(t)
           ? 'race'
           : '';
   }
@@ -633,10 +633,7 @@ const ChampLib = (function (root: any) {
       who = `Round ${ri + 1}, session ${si + 1}`;
     if (!s.setup) out.push(`${who} has no race setup. Choose one in Race Setup > Championships.`);
     else if (!setup) out.push(`${who}: its race setup was deleted. Choose another in Race Setup > Championships.`);
-    else if (!kindOf(setup))
-      out.push(
-        `${who}: "${setup.name || '(unnamed)'}" is ${setup.sessionType === 'solo' ? 'a Solo session' : 'a Time Token Session'}, which can not be part of a championship.`
-      );
+    else if (!kindOf(setup)) out.push(`${who}: "${setup.name || '(unnamed)'}" is a Solo session, which can not be part of a championship.`);
     else if (!trackFor(r, setup, ctx.tracks)) out.push(`${who} has no track. Choose a track for the round, or in the race setup.`);
     return out;
   }

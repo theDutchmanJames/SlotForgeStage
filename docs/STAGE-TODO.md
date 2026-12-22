@@ -122,3 +122,42 @@ header comment repeats the ones that concern it. Every time is an integer number
 - The engine's DragTree (renderer/drag/tree.ts) should use the same rules as the board: full tree ambers 500 ms apart, green at 3 × amber; with
   "ambers stay lit" they add up; in both modes the ambers go out at the green; a red-light lane shows only its red (PROTOCOL.md, "The tree").
 - The app side (`renderer/stagelink.ts`, `renderer/stagesim.ts`) is not wired into the UI yet (device registry, hardware page, race glue).
+
+## Left after removing the game systems and the unsupported hardware (clean-up step 2)
+
+Removed: Fuel, Damage + Car Failures, Safety Car + Random Flags, Push & Save, Balance of Power (+ its Profile Cards), Time Tokens (token sessions,
+profiles, Token Records, the token Live tile), Resources (+ the main-process resource store), Endurance (the session kind, swaps, stints, rosters),
+pit hold / service stop / pit sensors / box lane power / mandatory stops, tyre wear / temperature / sets / compounds as systems, Weather, Virtual
+Rival, the race-system live toggles, the Engineer's Bench formula library; DS Electronics, the parallel port (+ native helper), serial-line
+sensors and the oXigen placeholder.
+
+- **Pits now only serve penalties.** The penalty system stays (points, time, laps, Drivethrough / Stop-and-Go). Its Drivethrough and Stop-and-Go
+  are served by standing on the lap sensor, so the engine keeps a minimal "car on the sensor" stop (`R.block` / `unblock`, `pitCheck`, the
+  setup's `pitHold` seconds, read with `RaceEngine.pitHoldOf`) and the screens keep the Pit button, the 'pit' row state, Pit stops / Pit time
+  result columns and the pit-stop announcer calls. All of it goes with the lap engine when the drag race replaces it.
+- **The Weather and Tyres Available Home cards are kept as cards** (user decision): they show what is typed under Customize (homecards.ts draws its
+  own icons; no weather or tyre system behind them). To feed them later from the new tyre-set / track-conditions data (CONCEPT-tyres-weather.md).
+- **Car fields kept, unused:** `tyreCompound` (its options are now a fixed list in schema.ts), `damageFactor`, `failureFactor` stay in the car form
+  and data (user decision, PLAN.md §10); no race reads them. Labels say "Kept from SlotForge Timing; not used by a race yet".
+- **App Settings › Calculations** is a shell that names the coming drag calculators (calculationsui.ts); the drag calculators are a later step.
+- **Rule plugins** (ruleplugin.ts, pluginrulehost.ts): the rules API still offers `fuel`/`tyreLife` variables (now always 0 / 100) and fuel / tyre
+  multiplier outputs that nothing reads. Redo with the drag rules API (inventory pl02).
+- **Plugin timing** keeps its separate pit-sensor inputs (`pitMode` / `pitMap` in timingplugin.ts and main-side plugintiming.ts): the plugin
+  contract, left alone. A car standing on a pit input still serves a penalty. Decide with the drag plugin API (inventory hw16).
+- **Storage tolerances:** the SQLite history tables keep their `token` column (always 0, reads filter `token = 0`); a working copy made before
+  this step keeps an unused `resource_sessions` table and `resourceLedger` record; an old JSON database keeps its unused system arrays
+  (fuelrules, ...), which are ignored. No migration (Stage refuses Timing data anyway).
+- **Random Flags** were part of the Safety Car system and went with it. The plain yellow flag (and `cfg.yellow`'s lap target, now always 0 for
+  a new race) stays.
+- **`onSensor` / `sensorLevels`** (beam presence) in megalink / trackmate / digitalinputs stay without a listener; useful for "staged = beam
+  held" (inventory en15).
+- **Help, Find and the settings search** were cut to match; the help articles about the removed systems are gone and the help groups were
+  re-made. Screenshots in docs/ still show Timing.
+- **Old types:** the type sets in types/renderer were pruned of every unused declaration; some header comments of those files still name
+  screens that no longer exist.
+- **tools/qa**: the widget lists of widget-memory, widget-options-visual, layout-editor-performance and lap-highlights were switched to kept
+  widgets (not run). Still written for the removed systems and not run: comparison-rows-electron.cts (the race-system strip of the setup cards),
+  database-actions-electron.cts (copies a Fuel System), audio-navigation-electron.cts (the "Fuel Systems" call category), media-read-benchmark /
+  media-reads-electron / widget-options-probe (picture sets of the removed kinds fuel, tyres, weather, conditions). Review or drop them with
+  the rest of the Timing-specific QA tools.
+- **Timing hardware chosen before** as `ds`, `parallel` or `serlines` now reads as "None" (`Hardware.timingChosen`).

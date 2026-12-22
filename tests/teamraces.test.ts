@@ -1,4 +1,4 @@
-// 1.57.0: championship points for a race of teams (an Endurance Race, a heat race for teams): the team gets the points of its place once (Teams standings), the drivers who drove for it get
+// 1.57.0: championship points for a race of teams (a heat race for teams; SlotForge Stage: no Endurance Race): the team gets the points of its place once (Teams standings), the drivers who drove for it get
 // points in the Drivers standings by the rule teamRace ('every' | 'split' | 'team') and teamMin (a minimum share of the laps of the team), the bonuses go to the team and to the driver who earned them.
 const C = require('../renderer/championship.js'), P = require('../renderer/champpoints.js');
 /** A driver of a team row the test saves (D below): who he is and the laps he drove. */
@@ -28,10 +28,10 @@ interface TeamRaceTableRow { cells: { t: string }[] }
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const setups = [{ id: 'sp', name: 'Practice', sessionType: 'practice' }, { id: 'sq', name: 'Qualifying', sessionType: 'qualifying' }, { id: 'sr', name: 'Race', sessionType: 'race' }, { id: 'se', name: 'Day race', sessionType: 'endurance' }];
+const setups = [{ id: 'sp', name: 'Practice', sessionType: 'practice' }, { id: 'sq', name: 'Qualifying', sessionType: 'qualifying' }, { id: 'sr', name: 'Race', sessionType: 'race' }, { id: 'se', name: 'Team heats', sessionType: 'heats' }];
 const ctx = { setups, tracks: [{ id: 't1', name: 'Brands Hatch' }] };
 
-// five drivers: a and c in team T1, b and d in team T2, e in team T3; two rounds of qualifying (session 0) + an Endurance Race (session 1)
+// five drivers: a and c in team T1, b and d in team T2, e in team T3; two rounds of qualifying (session 0) + a heat race for teams (session 1)
 const champ = (over?: Record<string, unknown>, n?: number, share?: number | null) => C.clean({ name: 'Cup', rounds: Array.from({ length: n || 2 }, (_, i) => ({ name: 'Round ' + (i + 1), track: 't1', sessions: [{ setup: 'sq' }, { setup: 'se', share: share === undefined ? 100 : share }] })),
   roster: [{ driver: 'a', team: 'T1' }, { driver: 'b', team: 'T2' }, { driver: 'c', team: 'T1' }, { driver: 'd', team: 'T2' }, { driver: 'e', team: 'T3' }], ...(over || {}), id: 'c1' }, true);
 const withRule = (c: unknown, key: string, v: string | number | boolean) => C.setRule(c, key, v).rec;

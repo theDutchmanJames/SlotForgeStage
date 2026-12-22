@@ -103,13 +103,12 @@ test('the filters with their counts, and the sorts', () => {
   const drivers = [
     { id: '1', name: 'A' },
     { id: '2', name: 'B', retired: 'retired' },
-    { id: '3', name: 'C', driverType: 'virtual' }
+    { id: '3', name: 'C' }
   ];
   assert.deepEqual(
     G.filters('drivers', drivers, ctx()).map((x: { id: string; n: number }) => [x.id, x.n]),
     [
-      ['racing', 1],
-      ['virtual', 1],
+      ['racing', 2],
       ['retired', 1],
       ['all', 3]
     ]
@@ -260,7 +259,7 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
     'livery colours and the service log are kept by Timing'
   );
   assert(html.indexOf('garage.js') < html.indexOf('database/manager.js') && html.includes('database/garageactions.js'));
-  assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
+  assert(has(code('renderer/landing.js'), 'allDrivers.filter(d => !d.retired)'));
   const S = require('../schema.js');
   assert.deepEqual(
     S.slotcars.rail.map((r: { id: string }) => r.id),

@@ -4,9 +4,9 @@
 //   They are worked out when they are asked for, from the sessions that are awarded, so the standings are always what the saved sessions say.
 // - A session is awarded by a flag in its tag (champ.awarded = the time). A session that is awarded counts; a session that is not awarded does not (yet).
 //   champ.off = true takes a session out of the championship altogether ("Do not count this race").
-// - Only a race gives points. A driver who is not in the roster (from the round he joins) is a guest. A car that is out (disqualified, retired, out by damage or a failure) gets no points
+// - Only a race gives points. A driver who is not in the roster (from the round he joins) is a guest. A car that is out (disqualified or retired) gets no points
 //   for its place; it still gets the bonus for starting (not when it was disqualified).
-// - A race that was driven by teams (an Endurance Race, a heat race for teams) is scored too (1.57.0): the team is the entrant, it gets the points of its place once (in the Teams standings),
+// - A race that was driven by teams (a heat race for teams) is scored too (1.57.0): the team is the entrant, it gets the points of its place once (in the Teams standings),
 //   and the drivers who drove for it get points in the Drivers standings by the rule teamRace (every driver gets the points of the place, the drivers share them by their laps, or only the team
 //   gets them). The bonuses go to the team and to the driver who earned them (the fastest lap: the driver who set it; the pole: the pole sitter if he drove; the start: every driver who drove).
 // (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
@@ -69,7 +69,7 @@ const ChampPtsLib = (function (root: any) {
     }
   }
 
-  const outOf = (r: SF.ChampResultRow) => !!(r.dq || r.retired || r.damageOut || r.failureOut);
+  const outOf = (r: SF.ChampResultRow) => !!(r.dq || r.retired);
   // the rows of a session that are drivers, in the order of the result
   const driverRows = (s: SF.ChampSavedSession | null) =>
     (s && Array.isArray(s.standings) ? s.standings : [])
@@ -83,8 +83,7 @@ const ChampPtsLib = (function (root: any) {
       .slice()
       .sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
   const entrantName = (r: SF.ChampResultRow) => (r.asTeam ? r.teamName || r.driverName || '' : r.driverName || '');
-  const OUT_TEXT = (r: SF.ChampResultRow) =>
-    r.dq ? 'DQ' : r.retired ? 'Out' : r.damageOut ? 'Out (damage)' : r.failureOut ? 'Out (failure)' : '';
+  const OUT_TEXT = (r: SF.ChampResultRow) => (r.dq ? 'DQ' : r.retired ? 'Out' : '');
 
   // The qualifying session of a round that was driven (the last one, when there are more): the saved session, or null.
   function qualifyingOf(
@@ -339,7 +338,7 @@ const ChampPtsLib = (function (root: any) {
       const ids = new Set(
           scoped
             .flatMap((s: SF.ChampSavedSession) => s.standings || [])
-            .flatMap((r: SF.ChampResultRow) => [r.driverId, ...(r.drivers || r.stints || []).map((x: { driverId?: string }) => x.driverId)])
+            .flatMap((r: SF.ChampResultRow) => [r.driverId, ...(r.drivers || []).map((x: { driverId?: string }) => x.driverId)])
         ),
         teams = new Set(
           scoped

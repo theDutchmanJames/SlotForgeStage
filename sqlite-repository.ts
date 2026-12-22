@@ -94,20 +94,8 @@ class SqliteRepository {
   awards(edits: unknown, { commandId }: SF.SqliteWriteOptions) {
     return this.execute(commandId, 'setChampionshipAwards', { edits });
   }
-  saveSession(session: unknown, laps: unknown, { commandId, ...resourceOptions }: { commandId: unknown; [option: string]: unknown }) {
-    return this.execute(commandId, 'finalizeSession', { session, laps, ...resourceOptions });
-  }
-  beginResources(profileId: string, context: unknown) {
-    return this.client.resourceBegin(profileId, context);
-  }
-  resources() {
-    return this.client.resourceState();
-  }
-  checkpoint(snapshot: unknown, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'resourceCheckpoint', { snapshot, expectedRevision });
-  }
-  clearResources(runId: string, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'resourceClear', { runId, expectedRevision });
+  saveSession(session: unknown, laps: unknown, { commandId }: { commandId: unknown }) {
+    return this.execute(commandId, 'finalizeSession', { session, laps });
   }
 }
 module.exports = SqliteRepository;

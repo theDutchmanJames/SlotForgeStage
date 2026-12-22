@@ -13,12 +13,7 @@ const audioDefaults = () => Sound.defaultSet();
 const audioSample = (c: SF.AnnouncerCall | undefined) =>
   Object.fromEntries(AudioCalls.variablesFor(c).map(k => [k, (Announcer.SAMPLE as Record<string, string>)[k] ?? '']));
 const audioAmbientTitle = (c: { id: string; label: string }) =>
-  (
-    ({ ambcrowd: 'Race crowd', ambparaddock: 'Paddock ambience', ambrain: 'Rain ambience', ambdry: 'Dry-weather ambience' }) as Record<
-      string,
-      string
-    >
-  )[c.id] || c.label.split(' (')[0].split(':')[0];
+  (({ ambcrowd: 'Race crowd', ambparaddock: 'Paddock ambience' }) as Record<string, string>)[c.id] || c.label.split(' (')[0].split(':')[0];
 function audioPreview(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
   box.querySelectorAll('[data-message-preview]').forEach((el: HTMLParagraphElement) => {
@@ -91,19 +86,11 @@ const AUDIO_CAT_ICONS = {
   'Positions & battles': 'board',
   'Progress & milestones': 'timing',
   'Laps & records': 'star',
-  'Fuel Systems': 'fuel',
-  'Pits & Service Stop': 'garage',
-  'Tyre Wear Systems': 'tyre',
   'Penalty Systems': 'penalty',
-  'Flags & Safety Car': 'safetycar',
+  Flags: 'flag',
   'Timing hardware': 'bolt',
   'Results & championship': 'championship',
-  'Weather Systems': 'weather',
-  'Time Tokens': 'tokens',
-  'Damage & failures': 'damage',
-  'Endurance & driver swaps': 'users',
-  'Race control': 'director',
-  'Resource Systems': 'resources'
+  'Race control': 'director'
 };
 function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
@@ -232,7 +219,7 @@ function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
     if (note) label.insertAdjacentHTML('beforeend', `<small>${note}</small>`);
     return label;
   };
-  relabel('au-ambvol', 'Ambient volume (%)', 'Crowd, track and pit sound effects.');
+  relabel('au-ambvol', 'Ambient volume (%)', 'Crowd and track sound effects.');
   relabel('au-ambduck', 'Lower ambient sounds while a call plays');
   relabel('au-ambdlvl', 'Keep this much of their normal volume (%)');
   const max = relabel('au-ambmax', 'Maximum one-shot effects playing together', 'Background loops do not use these slots.'),
@@ -488,7 +475,7 @@ function audioSelect(box: HTMLElement, d: SF.AudioStudioDraft) {
       : v.tab === 'mix'
         ? "Choose the commentator's voice and how much it says. Hear a sentence, or the whole set in a sample race."
         : ambient
-          ? 'Add your own crowd, engine and pit sounds. They play alongside calls on a separate audio channel. Events without an attached file stay silent.'
+          ? 'Add your own crowd and engine sounds. They play alongside calls on a separate audio channel. Events without an attached file stay silent.'
           : 'Switch the calls of this subject on or off, and click a call to change what it says and when.';
   box.querySelectorAll('.audgroup').forEach((el: HTMLDetailsElement) => {
     el.open = true;
@@ -540,38 +527,17 @@ function audioSelect(box: HTMLElement, d: SF.AudioStudioDraft) {
 function audioTrigger(c: { id: string }, d: SF.AudioStudioDraft) {
   const field = (key: string, label: string, note = '') => {
     const [v, lo, hi] = (AudioCalls.SETTINGS as Record<string, number[]>)[key];
-    return `<label>${label}<input type="number" data-audio-setting="${key}" min="${lo}" max="${hi}" step="${['fuelRange', 'paceHysteresis'].includes(key) ? 0.1 : 1}" value="${esc(d[key] ?? v)}">${note ? '<small>' + note + '</small>' : ''}</label>`;
+    return `<label>${label}<input type="number" data-audio-setting="${key}" min="${lo}" max="${hi}" step="1" value="${esc(d[key] ?? v)}">${note ? '<small>' + note + '</small>' : ''}</label>`;
   };
   let html = '';
-  if (c.id === 'fuellow')
-    html =
-      field('fuelLow', 'Fuel warning at (%)') +
-      field('fuelReset', 'Allow another warning above (%)', 'Must exceed the warning threshold. Uses this car’s effective tank.');
-  if (['fuelrange', 'fuelfinish'].includes(c.id))
-    html =
-      field('fuelRange', 'Low estimated range (laps)') +
-      field('fuelSamples', 'Recent clean laps to average', 'At least 3 clean samples are needed before estimating range.');
   if (c.id === 'battle')
     html = `<label>Gap below (seconds)<input type="number" data-audio-setting="closeGap" min="0.1" max="30" step="0.1" value="${esc(d.closeGap ?? 1)}"><small>Shared with Closing in.</small></label>`;
-  if (['pushstate', 'savestate', 'normalstate'].includes(c.id))
-    html =
-      field('paceLaps', 'Consecutive laps in the new state') +
-      field(
-        'paceHysteresis',
-        'Normal pace band (±%)',
-        'Small changes inside this band are Normal; consecutive laps and repeat limits prevent chatter.'
-      );
-  if (['laptime', 'racesummary', 'mandatorydue'].includes(c.id))
+  if (['laptime', 'racesummary'].includes(c.id))
     html =
       field('summaryEvery', 'Every N completed laps') +
       (c.id === 'racesummary'
         ? `<label>Automatic summary<select data-audio-setting="summaryMode"><option value="laps"${d.summaryMode !== 'time' ? ' selected' : ''}>Every N laps</option><option value="time"${d.summaryMode === 'time' ? ' selected' : ''}>Every N seconds</option></select></label>` +
           field('summarySeconds', 'Seconds between summaries')
         : '');
-  if (c.id === 'servicecountdown')
-    html = `<label>Announce at remaining seconds<input data-audio-setting="serviceCountdown" value="${esc(d.serviceCountdown ?? '10,5')}"><small>Comma-separated, e.g. 10, 5. Includes additive penalty time.</small></label>`;
-  if (c.id === 'serviceready')
-    html =
-      '<p>Timer mode: announced when the timer releases the car. Driver mode: announced when the car has been returned to the sensor and can drive off. Pit-exit holds suppress readiness. This confirms permission to leave, not completion of every service job. Manual mode waits for the Race Director.</p>';
   return html ? '<div class="audio-fields">' + html + '</div>' : '';
 }

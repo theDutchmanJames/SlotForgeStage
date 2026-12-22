@@ -13,8 +13,7 @@ const working = {
   changes: ['sequence', 'commandId', 'kind', 'changed'],
   revisions: ['entity', 'id', 'revision'],
   field_versions: ['entity', 'id', 'path', 'version'],
-  ordinals: ['entity', 'next'],
-  resource_sessions: ['runId', 'sessionId', 'fingerprint']
+  ordinals: ['entity', 'next']
 };
 const media = { media_blobs: ['digest', 'bytes'], asset_refs: ['entity', 'id', 'path', 'mime', 'digest', 'original'] };
 const legacyMedia = { assets: ['entity', 'id', 'path', 'mime', 'bytes', 'digest', 'original'] };

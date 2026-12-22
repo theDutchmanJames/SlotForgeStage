@@ -41,7 +41,7 @@ test('the editor: lanes from a track, participants from an entry list or picked,
   assert(has(ui, "optCard('data-ro-pickdrivers', '1', 'Pick drivers…', 'from the database', false)"));
   assert(has(ui, 'res.rec.trackId = t.id;'));
   assert(has(ui, "res.rec.names = Array.from({ length: n }, (_, i) => names[i] || '');"));
-  assert(has(ui, "driverType !== 'virtual'"), 'a virtual rival is not a participant');
+  assert(!ui.includes('driverType'), 'no virtual rivals to leave out (SlotForge Stage)');
   assert(has(ui, 'function fairHead(d)') && has(ui, 'id="ro-even2"'));
   assert(has(ui, "' ro-zero'") && has(ui, "' ro-over'"));
   assert(has(ui, 'this rotation uses ${used}.'));

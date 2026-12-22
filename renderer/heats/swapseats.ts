@@ -5,8 +5,8 @@
 // (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
 // championshipui.js are converted: until then these functions take them untyped
 const SwapSeatsLib = (function (root: typeof globalThis) {
-  // (audit 2026-11) a heat race of its own kind only: an Endurance Race of heats keeps a hidden 'lanes' left from when it was heats (its effective setup
-  // says heats too, with ofType 'endurance'), and teams there bring their own car
+  // (audit 2026-11) a heat race of its own kind only: a session that runs as heats for another kind (ofType, a Qualy Shootout) keeps a hidden 'lanes'
+  // left from when it was heats
   const on = (setup: (Partial<SF.RaceSetup> & { ofType?: string }) | null | undefined) =>
     !!setup && setup.sessionType === 'heats' && !setup.ofType && setup.heatCars === 'lanes';
 

@@ -18,11 +18,11 @@ test('nothing wrong: no problem chips', () => {
 });
 
 test('connected timing hardware that is not in use is a warning chip that opens Timing Hardware', () => {
-  const c = HS.chips({ ...base, unused: ['DS Electronics'] }).find((x: HomeChipTest) => x.key === 'unused');
-  assert.equal(c.text, 'DS Electronics is connected but not counting laps');
+  const c = HS.chips({ ...base, unused: ['SlotForge Mega'] }).find((x: HomeChipTest) => x.key === 'unused');
+  assert.equal(c.text, 'SlotForge Mega is connected but not counting laps');
   assert.equal(c.state, 'warn');
   assert.equal(c.go, 'hardware');
-  assert.equal(HS.chips({ ...base, unused: ['DS Electronics', 'Arduino Nano'] }).find((x: HomeChipTest) => x.key === 'unused').text, 'DS Electronics and Arduino Nano are connected but not counting laps');
+  assert.equal(HS.chips({ ...base, unused: ['SlotForge Mega', 'Arduino Nano'] }).find((x: HomeChipTest) => x.key === 'unused').text, 'SlotForge Mega and Arduino Nano are connected but not counting laps');
 });
 
 
@@ -33,9 +33,9 @@ test('the status lights pass both and make such chips buttons that open the page
     RC = require('../renderer/racecheck.js');
   assert(has(mainbar, 'unusedTimingConnected(state.settings).map(id => TIMING_NAMES[id] || id)'));
   assert(has(mainbar, "connections: 'sharing'"));
-  const c = RC.build({ chips: HS.chips({ ...base, unused: ['DS Electronics'] }) }),
+  const c = RC.build({ chips: HS.chips({ ...base, unused: ['SlotForge Mega'] }) }),
     html = RC.panelHtml(c);
-  assert(html.includes('DS Electronics is connected but not counting laps'));
+  assert(html.includes('SlotForge Mega is connected but not counting laps'));
   assert(!html.includes('waiting in Paddock'));
   assert(html.includes('data-st-go="hardware"'));
 });

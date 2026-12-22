@@ -22,18 +22,16 @@ const WidgetPanel = (() => {
     ['Badge', 'direction style badgeScale arrow decimals', 'badgeOutline badgeBold badgeItalic holdSeconds'],
     ['Colours', 'fasterColor slowerColor equalColor']
   ];
-  const NEWS = 'showflags showpenalty showdamage showfuel showtyres showpits showweather showresources showsystems';
   const SUBJECTS: Record<string, Subject[]> = {
     aiolane: [['Values', 'cell1 cell2'], ['Driver', 'avatar iconLayout car', '@iconSize'], LAYOUT],
     aiotiming: [['Values', 'cell0 cell1 cell2 last'], LAYOUT],
     aiodriver: [
       ['Values', 'cell0 cell1 cell2 cell3 cell4 cell5 cell6'],
-      ['Driver', 'avatar iconLayout car stint', '@iconSize'],
+      ['Driver', 'avatar iconLayout car', '@iconSize'],
       ['Extra lines', 'last history'],
       LAYOUT
     ],
-    aiopit: [['What it shows', 'repairs penalties mandatory'], LAYOUT],
-    aiorace: [['What it shows', 'tags track weather leader fastest progress'], LAYOUT],
+    aiorace: [['What it shows', 'tags track leader fastest progress'], LAYOUT],
     aiohead: [['Who', 'pair laneA laneB'], ['What it shows', 'avatar trend catch', '@iconSize'], LAYOUT],
     aiobestsectors: [['Values', 'cell0 cell1 cell2'], LAYOUT],
     lights: [
@@ -41,7 +39,7 @@ const WidgetPanel = (() => {
       ['Lights per race state', '@lights']
     ],
     leaderboard: [
-      ['Columns', 'colLaps colBest colGap colLast colCurrent colFuel colTyres colPace colHead'],
+      ['Columns', 'colLaps colBest colGap colLast colCurrent colHead'],
       ['Driver', 'driverBy colFlag', 'colCallsign colNickname'],
       ['Which cars', 'from to orderBy orderDir countOver'],
       ['Row design', 'design scale gaps fill']
@@ -50,64 +48,9 @@ const WidgetPanel = (() => {
       ['Heats', 'howmany title countdown'],
       ['Drivers', 'layout lanes']
     ],
-    fuel: [
-      ['Bar', 'barStyle dir thick', 'segments glow imageSet'],
-      ['Figure', 'mode barValues valuePlacement'],
-      ['Warnings', 'lowAt lowColor critAt critColor warningText']
-    ],
-    damage: [
-      ['', 'show showNone'],
-      ['Colours', 'amberColor redColor outColor']
-    ],
-    repairtimer: [
-      ['', 'show'],
-      ['Colours', 'soonColor dueColor standColor']
-    ],
-    carfailure: [
-      ['', 'show showNone noneText'],
-      ['Colours', 'amberColor redColor standColor outColor']
-    ],
-    bop: [
-      ['', 'showPercent showOff'],
-      ['Colours', 'helpColor hinderColor']
-    ],
-    swapsignal: [
-      ['', 'when text'],
-      ['Drivers', 'names show'],
-      ['Colours and flash', 'flash soonColor dueColor offColor']
-    ],
     lastlap: [
       ['Laps', 'columns lapsPerColumn lapNumbers lapColours latestLap'],
       ['Space between the laps', 'rowGap columnGap columnDivider']
-    ],
-    needsattention: [
-      ['', 'lanes maxItems'],
-      ['What it reports', NEWS],
-      ['Each line', 'details laneLabels raceFlag']
-    ],
-    recentevents: [
-      ['', 'lanes maxItems'],
-      ['What it reports', NEWS],
-      ['Each line', 'details laneLabels timestamps']
-    ],
-    tyrelife: [
-      ['How it looks', 'look barStyle dir thick pictureScale', 'segments showIcon imageSet @iconSize'],
-      ['What it shows', 'showPct showLeft showName', 'showGrip showTemperature'],
-      ['Warnings and colours', 'showBox barWarning okColor warnColor critColor']
-    ],
-    tyresets: [
-      ['', 'look imageSet'],
-      ['Marks on the tyres', 'showRing showNext dim hideNo showTeam']
-    ],
-    pace: [
-      ['', 'look gaugeScale @iconSize'],
-      ['What it shows', 'showPct showWear showRef'],
-      ['Colours', 'pushColor normalColor saveColor']
-    ],
-    wxconditions: [
-      ['What it shows', 'showTrack showAir showWind showDir showDegrees'],
-      ['Layout and units', 'layout units', 'imageSet'],
-      ['Where the values come from', 'values @own']
     ],
     avatar: [['', 'imageSet avatarMirror frame @iconSize']],
     carpicture: [['', 'carMirror frame @iconSize']],
@@ -125,10 +68,6 @@ const WidgetPanel = (() => {
     'aiohead.@iconSize': o => o.avatar !== false,
     'aiohead.laneA': o => o.pair === 'lanes',
     'aiohead.laneB': o => o.pair === 'lanes',
-    'carfailure.noneText': o => o.showNone !== false,
-    'swapsignal.show': o => o.names !== false,
-    'swapsignal.offColor': o => o.flash !== false,
-    'wxconditions.showDegrees': o => o.showDir !== false,
     'lastlap.columnGap': o => Number(o.columns) > 1,
     'lastlap.columnDivider': o => Number(o.columns) > 1
   };
@@ -143,9 +82,6 @@ const WidgetPanel = (() => {
     avatar: 'Picture of the driver',
     car: 'Car under the name',
     history: 'Last five laps as coloured bars',
-    stint: 'Next driver swap',
-    'currentdriver.stint': 'Time at the wheel',
-    multipliers: 'What uses more, and how much',
     catch: 'Laps until the car behind is there',
     laneA: 'First lane',
     laneB: 'Second lane',
@@ -154,7 +90,6 @@ const WidgetPanel = (() => {
     'clock.countdown': 'Count down in a race by time',
     flagColour: 'Green, yellow and red with the flag',
     lapTotal: 'With the laps of the race (7/20)',
-    warnColour: 'Amber when the time is almost up',
     flagMirror: 'Mirror the flag',
     imageMirror: 'Mirror the pictures',
     avatarMirror: 'Mirror the picture',
@@ -164,8 +99,6 @@ const WidgetPanel = (() => {
     recent: 'Only for 15 seconds after a new one',
     countOver: 'Count',
     colCurrent: 'Current lap',
-    colTyres: 'Tyre life',
-    colPace: 'Push & Save',
     colHead: 'Names above the columns',
     colFlag: 'Flag',
     driverBy: 'Name',
@@ -177,43 +110,6 @@ const WidgetPanel = (() => {
     'nextheat.title': 'Name of the heat',
     'nextheat.lanes': 'Lane number of each driver',
     'nextheat.countdown': 'Countdown of the break',
-    barStyle: 'Style',
-    'fuel.mode': 'Show',
-    barValues: 'Figure in',
-    valuePlacement: 'Place of the figure',
-    dir: 'Direction',
-    thick: 'Thickness (%)',
-    glow: 'Soft glow',
-    warningText: 'Words "Low" and "Critical"',
-    lowAt: 'Low below (%)',
-    lowColor: 'Low colour',
-    critAt: 'Critical below (%)',
-    critColor: 'Critical colour',
-    'damage.showNone': 'Say "No damage"',
-    'damage.amberColor': 'Pit when you can',
-    'damage.redColor': 'Pit as fast as you can, or late',
-    'damage.outColor': 'Out of the race',
-    'repairtimer.soonColor': 'Pit when you can',
-    'repairtimer.dueColor': 'Pit as fast as you can, or late',
-    'repairtimer.standColor': 'While it is repaired',
-    'carfailure.showNone': 'A text when nothing failed',
-    'carfailure.noneText': 'That text',
-    'carfailure.amberColor': 'Pit when you can',
-    'carfailure.redColor': 'Pit as fast as you can, or late',
-    'carfailure.standColor': 'While it is repaired',
-    'carfailure.outColor': 'Out of the race',
-    'bop.showOff': 'Say "BoP off"',
-    hinderColor: 'Held back',
-    helpColor: 'Helped',
-    sampleLaps: 'Laps the estimate is made of',
-    'swaptimer.soonColor': 'Swap is near',
-    'swaptimer.dueColor': 'Swap is due',
-    'swapsignal.soonColor': 'Swap is near',
-    'swapsignal.dueColor': 'Swap is due',
-    'swapsignal.show': 'Names as',
-    names: 'Who comes out and who steps in',
-    flash: 'Flash while the swap is due',
-    offColor: 'Dark colour of the flash',
     arrows: 'Arrow for places won or lost',
     'lapstogo.lastLap': 'Say "Last lap" at the end',
     battle: 'Mark a battle below (seconds; 0: never)',
@@ -225,21 +121,6 @@ const WidgetPanel = (() => {
     columnDivider: 'Line between the columns',
     lapColours: 'Colour the fast laps',
     latestLap: 'Newest lap',
-    maxItems: 'Most lines shown',
-    'needsattention.details': 'Second line with details',
-    'recentevents.details': 'Second line with details',
-    laneLabels: 'Lane number',
-    raceFlag: 'The flag of the race',
-    timestamps: 'Time in the race',
-    showdamage: 'Damage and failures',
-    showpenalty: 'Penalties',
-    showfuel: 'Fuel',
-    showtyres: 'Tyres',
-    showflags: 'Flags and track calls',
-    showpits: 'Pit stops and swaps',
-    showweather: 'Weather',
-    showresources: 'Resources',
-    showsystems: 'Systems switched on or off',
     compare: 'With',
     targetLane: 'Lane',
     measure: 'What',
@@ -256,47 +137,9 @@ const WidgetPanel = (() => {
     fasterColor: 'Faster',
     slowerColor: 'Slower',
     equalColor: 'Equal',
-    tyreWarn: 'Amber when the car must change tyres',
-    'tyrelife.look': 'Show it as',
-    pictureScale: 'Size of the picture',
-    segments: 'Number of segments',
-    showIcon: 'Picture of the tyre',
-    barWarning: 'Warning text when it is low',
-    'tyrelife.showPct': 'Percentage',
-    showLeft: 'Laps the tyres last',
-    showGrip: 'Effect on the grip (+2%)',
-    showTemperature: 'Temperature and its effect',
-    'tyrelife.showName': 'Name of the tyre',
-    showBox: 'Say BOX NOW when they are worn out',
-    okColor: 'Good',
-    warnColor: 'Low',
-    'tyrelife.critColor': 'Critical',
-    'tyresets.look': 'Show them as',
-    showRing: 'Ring on the tyre on the car',
-    'tyresets.showNext': 'NEXT on the tyre for the next stop',
-    dim: 'Dim a tyre with no sets left',
-    hideNo: 'Hide the tyres that are not allowed',
-    showTeam: 'Team name when the sets are shared',
-    'pace.look': 'Show it as',
     design: 'Design',
     scale: 'Size of the rows',
-    gaps: 'Between the columns',
-    'pace.showPct': 'Difference from the normal pace',
-    showWear: 'What it does to tyres and fuel',
-    showRef: 'Reference lap',
-    pushColor: 'PUSH',
-    normalColor: 'NORMAL',
-    saveColor: 'SAVE',
-    'wxforecast.show': 'Show it as',
-    'wxforecast.showNext': 'What comes next, and when',
-    wxLook: 'Pictures',
-    values: 'The values come from',
-    showTrack: 'Track temperature',
-    showAir: 'Air temperature',
-    showWind: 'Wind speed',
-    showDir: 'Wind direction',
-    showDegrees: 'Wind direction in degrees too',
-    'wxconditions.layout': 'Put them'
+    gaps: 'Between the columns'
   };
   const nameOf = (type: string, key: string) => {
     if (DELTA === SUBJECTS[type] && key === 'style') return 'Look';
@@ -417,10 +260,9 @@ const WidgetPanel = (() => {
         .replace(/^The widget theme's own$/, 'As the theme');
     return opt[key] === undefined ? '' : String(opt[key]);
   };
-  function subjectState(type: string, name: string, keys: string[], items: Item[], opt: Opt) {
+  function subjectState(name: string, keys: string[], items: Item[], opt: Opt) {
     const on = (k: string) => items.some(i => i.key === k && i.type === 'checkbox' && /\schecked/.test(i.html)),
       checks = keys.filter(k => items.some(i => i.key === k && i.type === 'checkbox'));
-    if (type === 'fuel' && name === 'Warnings') return `${opt.lowAt ?? 25}% and ${opt.critAt ?? 10}%`;
     if (name === 'Values') return keys.filter(k => /^cell/.test(k) && word(items, k, opt) !== 'Nothing').length + ' shown';
     if (name === 'Columns') return checks.filter(k => k !== 'colHead' && on(k)).length + ' shown';
     if (name === 'Which cars') {
@@ -435,8 +277,7 @@ const WidgetPanel = (() => {
     if (name === 'Compare') return word(items, items.some(i => i.key === 'compare') ? 'compare' : 'measure', opt);
     if (name === 'Badge') return word(items, 'style', opt);
     if (name === 'Driver' && keys.includes('avatar')) return on('avatar') ? 'With picture' : 'Name only';
-    if (name === 'What it shows' || name === 'What it reports' || name === 'Each line' || name === 'Marks on the tyres')
-      return checks.filter(on).length + ' of ' + checks.length;
+    if (name === 'What it shows') return checks.filter(on).length + ' of ' + checks.length;
     if (name === 'Laps') return `${opt.columns ?? 1} × ${opt.lapsPerColumn ?? 1}`;
     const first = keys.find(k => items.some(i => i.key === k && ['select', 'imageset', 'rowdesign'].includes(i.type)));
     return first ? word(items, first, opt) : '';
@@ -512,11 +353,11 @@ const WidgetPanel = (() => {
         quickKeys.push(...keys);
       } else if (m || r)
         subs.push({
-          name: type === 'fuel' && name === 'Bar' && (opt.imageSet || ['images', 'number'].includes(String(opt.mode))) ? 'Pictures' : name,
+          name,
           main: m,
           more: r,
           keys,
-          state: subjectState(type, name, main.split(' '), shown, opt),
+          state: subjectState(name, main.split(' '), shown, opt),
           find: 'what to show'
         });
     }
@@ -544,10 +385,7 @@ const WidgetPanel = (() => {
   };
   // the kinds made of tiles with room between them
   const TILES = new Set(
-    (
-      'info heatlist nextheat damage repairtimer carfailure pace stints leaderboard enduroclock rcbanner trackrecord ' +
-      'classposition start pause stop yellow red'
-    ).split(' ')
+    ('info heatlist nextheat leaderboard rcbanner trackrecord ' + 'classposition start pause stop yellow red').split(' ')
   );
   const ap = (...keys: string[]) => keys.map(k => 'appearance.' + k),
     ty = (...keys: string[]) => keys.map(k => 'typography.' + k);
@@ -588,7 +426,7 @@ const WidgetPanel = (() => {
       tf = fonts('title', 'Font', 'Weight', w.titleBold ? 700 : null),
       vf = fonts('value', 'Font', 'Weight', card ? null : w.valueBold === false ? 400 : null),
       sf = fonts('support', 'Small text', 'Its weight'),
-      small = card || every(x => ['pace', 'tyrelife'].includes(x.type)),
+      small = card,
       n = G.WidgetDesign?.formatOptions?.(w.numberFormat),
       numbers = !!n && every(x => G.WidgetDesign.FORMAT_TYPES.has(x.type)),
       pick = (key: string, label: string, v: unknown, list: Pair[]) =>
@@ -681,7 +519,7 @@ const WidgetPanel = (() => {
             ['below', 'Below'],
             ['hidden', 'Hidden']
           ]) +
-          (['clock', 'totaltime', 'pitstop', 'tokenclock'].includes(w.type) ? tick('clock', 'Always with minutes (00:00)', n.clock) : ''),
+          (['clock', 'totaltime', 'pitstop'].includes(w.type) ? tick('clock', 'Always with minutes (00:00)', n.clock) : ''),
         more:
           `<label class="ws-control ws-line"><span>Size of the decimals (%)</span><input type="number" min="50" max="100" data-wd-format="fraction" value="${n.fraction}"></label>` +
           tick('sign', 'A + before positive numbers', n.sign),

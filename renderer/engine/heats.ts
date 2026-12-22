@@ -4,8 +4,6 @@
 // until then they are untyped (the race object R is any)
 const RaceEngineHeatsLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
-  const Dm = typeof module !== 'undefined' ? require!('../damage.js') : root.Damage; // Damage System
-  const Fl = typeof module !== 'undefined' ? require!('../failures.js') : root.Failures; // Car Failures
   const MC = typeof module !== 'undefined' ? require!('../multiclass.js') : root.MultiClass; // Multi-Class
   const Basics = typeof module !== 'undefined' ? require!('./basics.js') : root.RaceEngineBasics;
   const { stampOf } = Basics;
@@ -178,7 +176,7 @@ const RaceEngineHeatsLib = (function (root: any) {
       Math.floor(Number(cfg.lanes)) ||
         schedule.reduce((m: number, h: SF.HeatSlot[]) => h.reduce((n: number, e: SF.HeatSlot) => Math.max(n, e.lane + 1), m), 1)
     );
-    const sizes = finalSizes(participants.filter((p: SF.RaceEntry) => !p.virtualRival).length, lanes, fin.finals),
+    const sizes = finalSizes(participants.length, lanes, fin.finals),
       names = sizes.length === 2 ? ['B', 'A'] : sizes.length === 1 ? ['A'] : [],
       rnd = cfg.rnd || Math.random;
     const H: any = {
@@ -330,10 +328,6 @@ const RaceEngineHeatsLib = (function (root: any) {
       const rows = race.standings().map((r: SF.RaceStanding) => {
         // (what the Race Director adjusted in the review is in the row: the laps and the time are the adjusted ones, the championship points come on top of the points of the place)
         const a = race.adjOf ? race.adjOf(r.car) : { ms: 0, laps: 0, points: 0 }; // (a race that is not an engine race, such as a stand-in of a test, has no adjustments)
-        const note = race.bopNoteOf && race.cars ? race.bopNoteOf(race.cars.indexOf(r.car)) : ''; // what Balance of Power did to the car, in words
-        const tyres = race.tyreNoteOf && race.cars ? race.tyreNoteOf(race.cars.indexOf(r.car)) : ''; // what the tyres did to the car (weather), in words
-        const dnote = race.damageNoteOf && race.cars ? race.damageNoteOf(race.cars.indexOf(r.car)) : ''; // what the damage did to the car (the Damage System), in words
-        const fnote = race.failureNoteOf && race.cars ? race.failureNoteOf(race.cars.indexOf(r.car)) : ''; // what the failures did to the car (Car Failures), in words
         // result by total race time: did the car finish its laps, and the time of the heat (the finish time, or an estimate for a car that did not finish when the setup asks for one)
         const fin = byTime && race.finishedLaps ? race.finishedLaps(r.car) : false,
           est = byTime && !fin && sc.unfinished === 'estimate' && race.estimateOf ? race.estimateOf(r.car) : null;
@@ -343,7 +337,6 @@ const RaceEngineHeatsLib = (function (root: any) {
           dq: !!r.car.dq,
           retired: !!r.car.retired,
           ...(r.car.retiredBy === 'director' && !r.car.dq ? { dnf: true } : {}), // (2.5.2: retired by the Race Director)
-          outOfFuel: !!r.car.outOfFuel,
           participant: r.car.participant,
           pos: r.pos,
           ...(r.car.seat
@@ -369,27 +362,7 @@ const RaceEngineHeatsLib = (function (root: any) {
           ...(byTime ? { fin, tm: Number.isFinite(tm) ? tm : null, ...(est !== null && Number.isFinite(est) ? { est: true } : {}) } : {}),
           ...(a.ms ? { adjMs: a.ms } : {}),
           ...(a.laps ? { adjLaps: a.laps } : {}),
-          ...((byPoints || cfg.classResultBy === 'points') && a.points ? { adjPoints: a.points } : {}),
-          ...(note ? { bopNote: note } : {}),
-          ...(tyres ? { tyreNote: tyres } : {}),
-          ...(dnote
-            ? {
-                damageNote: dnote,
-                damagePoints: r.car.dmgTotal || 0,
-                repairs: (r.car.repairs || []).filter((q: SF.Repair) => !q.out).length,
-                repairMs: r.car.repairMs || 0,
-                ...(r.car.dmgOut ? { damageOut: r.car.dmgOut } : {})
-              }
-            : {}),
-          ...(fnote
-            ? {
-                failureNote: fnote,
-                failures: r.car.failN || 0,
-                failureRepairs: Fl.repairsOf(r.car),
-                failureMs: r.car.failMs || 0,
-                ...(r.car.failOut ? { failureOut: r.car.failOut } : {})
-              }
-            : {})
+          ...((byPoints || cfg.classResultBy === 'points') && a.points ? { adjPoints: a.points } : {})
         };
       });
       if (byPoints && sc.fastestBonus > 0) {
@@ -401,12 +374,10 @@ const RaceEngineHeatsLib = (function (root: any) {
           top.points += sc.fastestBonus;
         }
       }
-      const wnote = race.weatherNote ? race.weatherNote() : ''; // what the weather did in this heat, in words
       const result = {
         ...(race.cfg?.rulePlugin ? { rulePlugin: race.cfg.rulePlugin } : {}),
         heat: H.idx + 1,
         ...(H.idx >= H.count ? { final: names[H.idx - H.count] } : {}),
-        ...(wnote ? { weatherNote: wnote } : {}),
         rows
       };
       return result;
@@ -501,140 +472,120 @@ const RaceEngineHeatsLib = (function (root: any) {
               (byPoints ? b.points - a.points || b.laps - a.laps : b.laps - a.laps || b.points - a.points) ||
               (a.total ?? Infinity) - (b.total ?? Infinity) ||
               a.heat - b.heat;
-      const acc = participants
-        .map((p: SF.RaceEntry, i: number) => {
-          // A DQ heat remains a zero/worst result for dropping and averages, but
-          // cannot contribute laps, times, records, adjustments or bonuses.
-          const exclude = (h: SF.HeatTallyRow | null) =>
-            h?.dq
-              ? {
-                  ...h,
-                  laps: 0,
-                  points: 0,
-                  ...(h.pluginPoints !== undefined ? { pluginPoints: 0 } : {}),
-                  best: null,
-                  total: null,
-                  tm: null,
-                  fin: false,
-                  est: false,
-                  dist: 0,
-                  adjMs: 0,
-                  adjLaps: 0,
-                  adjPoints: 0
-                }
-              : h;
-          const raw = heatsOf[i],
-            hs = raw.map(exclude),
-            ranked = hs.slice().sort((a: SF.HeatTallyRow, b: SF.HeatTallyRow) => Number(!!a.dq) - Number(!!b.dq) || better(a, b)),
-            f = exclude(finalOf[i]);
-          const attempts = raw.concat(finalOf[i] ? [finalOf[i]] : []),
-            disqualified = (!added && !!finalOf[i]?.dq) || (attempts.length > 0 && attempts.every((h: { dq?: boolean }) => h.dq));
-          let counted = ranked;
-          if (sc.dropWorst && counted.length >= 2) counted = counted.slice(0, -1);
-          if (sc.countBy === 'best') counted = counted.slice(0, sc.bestHeats);
-          const sum = (list: Record<string, number>[], k: string) => list.reduce((t: number, h: Record<string, number>) => t + h[k], 0),
-            div = sc.countBy === 'average' && counted.length ? counted.length : 1;
-          const all = f ? hs.concat([f]) : hs,
-            best = all.reduce(
-              (m: number | null, h: { best: number }) => (Number.isFinite(h.best) && (m === null || h.best < m) ? h.best : m),
-              null
-            );
-          const heatLaps = sum(counted, 'laps') / div,
-            heatPoints = sum(counted, 'points') / div,
-            heatM = counted.reduce((t: number, h: { dist: number; laps: number }) => t + msr(h), 0) / div; // (what the heats count; a final that is added comes on top of it, and is not averaged, dropped or limited to the best heats)
-          // by total race time: the time of the heats that count (a heat without a time counts as not finished), and the final when it is added
-          const timed = counted.filter((h: { tm?: number | null }) => !missing(h)),
-            notFin = counted.length - timed.length,
-            heatTime = timed.length ? sum(timed, 'tm') / (sc.countBy === 'average' ? timed.length : 1) : null;
-          const finalMs = f && !missing(f) ? f.tm! : null,
-            addFinal = added && f,
-            timeScore =
-              heatTime === null && !(addFinal && finalMs !== null) ? null : (heatTime || 0) + (addFinal && finalMs !== null ? finalMs : 0);
-          const adj = (k: string) => all.reduce((t: number, h: Record<string, number | undefined>) => t + (h[k] || 0), 0),
-            am = adj('adjMs'),
-            al = adj('adjLaps'),
-            ap = Math.round(adj('adjPoints') * 100) / 100; // (what was adjusted in the reviews of its races, added up)
-          const dmNote = Dm.totalNote(hs, f); // what the damage did to the driver in all its heats and the final, in words
-          const flNote = Fl.totalNote(hs, f); // what the failures did to the driver in all its heats and the final, in words
-          return {
-            participant: i,
-            ...p,
-            ...(all.some((h: { pluginPoints?: number }) => h.pluginPoints !== undefined)
-              ? {
-                  pluginPoints:
-                    !added && f
-                      ? f.pluginPoints || 0
-                      : counted.reduce((n: number, h: { pluginPoints?: number }) => n + (h.pluginPoints || 0), 0) / div +
-                        (added && f ? f.pluginPoints || 0 : 0)
-                }
-              : {}),
-            ...(disqualified ? { dq: true } : {}),
-            laps: sum(all, 'laps'),
-            points: sum(all, 'points'),
-            best,
-            heats: hs.length,
-            ...(am ? { adjMs: am } : {}),
-            ...(al ? { adjLaps: al } : {}),
-            ...(ap ? { adjPoints: ap } : {}),
-            ...(dmNote
-              ? {
-                  damageNote: dmNote,
-                  damagePoints: all.reduce((t: number, h: { damagePoints?: number }) => t + (h.damagePoints || 0), 0),
-                  repairs: all.reduce((t: number, h: { repairs?: number }) => t + (h.repairs || 0), 0),
-                  repairMs: all.reduce((t: number, h: { repairMs?: number }) => t + (h.repairMs || 0), 0)
-                }
-              : {}),
-            ...(flNote
-              ? {
-                  failureNote: flNote,
-                  failures: all.reduce((t: number, h: { failures?: number }) => t + (h.failures || 0), 0),
-                  failureRepairs: all.reduce((t: number, h: { failureRepairs?: number }) => t + (h.failureRepairs || 0), 0),
-                  failureMs: all.reduce((t: number, h: { failureMs?: number }) => t + (h.failureMs || 0), 0)
-                }
-              : {}),
-            counted: counted.length,
-            dropped: hs
-              .filter((h: unknown) => !counted.includes(h))
-              .map((h: { heat: number }) => h.heat)
-              .sort((x: number, y: number) => x - y),
-            heatScore: byTime ? heatTime : byPoints ? heatPoints : lf ? heatM : heatLaps,
-            scoreLaps: heatLaps + (added && f ? f.laps : 0),
-            scorePoints: heatPoints + (added && f ? f.points : 0),
-            scoreM: heatM + (added && f ? msr(f) : 0),
-            ...(useDist ? { measure: 'distance', finalDist: f ? f.dist : null } : {}),
-            ...(lf
-              ? {
-                  timeAll:
-                    counted.length && counted.every((h: { total: number | null }) => Number.isFinite(h.total))
-                      ? counted.reduce((t: number, h: { total: number }) => t + h.total, 0) / div
-                      : null
-                }
-              : {}),
-            ...(byTime
-              ? {
-                  timeScore,
-                  incomplete: notFin + (addFinal && finalMs === null ? 1 : 0),
-                  estimated: counted.filter((h: { est?: boolean }) => h.est).length + (addFinal && f.est ? 1 : 0),
-                  finalTime: f ? finalMs : null
-                }
-              : {}),
-            finalName: groupOf[i],
-            finalPos: f ? f.pos : null,
-            finalLaps: f ? f.laps : null,
-            finalPoints: f ? f.points : null,
-            wins: counted.filter((h: { dq?: boolean; pos: number }) => !h.dq && h.pos === 1).length,
-            ...(byBest
-              ? {
-                  bests: hs
-                    .filter((h: { best?: number | null }) => Number.isFinite(h.best))
-                    .map((h: { best: number }) => h.best)
-                    .sort((x: number, y: number) => x - y)
-                }
-              : {}),
-            time: counted.reduce((t: number, h: { total: number | null }) => t + (h.total ?? Infinity), 0)
-          };
-        })
-        .filter((p: { virtualRival?: unknown }) => !p.virtualRival);
+      const acc = participants.map((p: SF.RaceEntry, i: number) => {
+        // A DQ heat remains a zero/worst result for dropping and averages, but
+        // cannot contribute laps, times, records, adjustments or bonuses.
+        const exclude = (h: SF.HeatTallyRow | null) =>
+          h?.dq
+            ? {
+                ...h,
+                laps: 0,
+                points: 0,
+                ...(h.pluginPoints !== undefined ? { pluginPoints: 0 } : {}),
+                best: null,
+                total: null,
+                tm: null,
+                fin: false,
+                est: false,
+                dist: 0,
+                adjMs: 0,
+                adjLaps: 0,
+                adjPoints: 0
+              }
+            : h;
+        const raw = heatsOf[i],
+          hs = raw.map(exclude),
+          ranked = hs.slice().sort((a: SF.HeatTallyRow, b: SF.HeatTallyRow) => Number(!!a.dq) - Number(!!b.dq) || better(a, b)),
+          f = exclude(finalOf[i]);
+        const attempts = raw.concat(finalOf[i] ? [finalOf[i]] : []),
+          disqualified = (!added && !!finalOf[i]?.dq) || (attempts.length > 0 && attempts.every((h: { dq?: boolean }) => h.dq));
+        let counted = ranked;
+        if (sc.dropWorst && counted.length >= 2) counted = counted.slice(0, -1);
+        if (sc.countBy === 'best') counted = counted.slice(0, sc.bestHeats);
+        const sum = (list: Record<string, number>[], k: string) => list.reduce((t: number, h: Record<string, number>) => t + h[k], 0),
+          div = sc.countBy === 'average' && counted.length ? counted.length : 1;
+        const all = f ? hs.concat([f]) : hs,
+          best = all.reduce(
+            (m: number | null, h: { best: number }) => (Number.isFinite(h.best) && (m === null || h.best < m) ? h.best : m),
+            null
+          );
+        const heatLaps = sum(counted, 'laps') / div,
+          heatPoints = sum(counted, 'points') / div,
+          heatM = counted.reduce((t: number, h: { dist: number; laps: number }) => t + msr(h), 0) / div; // (what the heats count; a final that is added comes on top of it, and is not averaged, dropped or limited to the best heats)
+        // by total race time: the time of the heats that count (a heat without a time counts as not finished), and the final when it is added
+        const timed = counted.filter((h: { tm?: number | null }) => !missing(h)),
+          notFin = counted.length - timed.length,
+          heatTime = timed.length ? sum(timed, 'tm') / (sc.countBy === 'average' ? timed.length : 1) : null;
+        const finalMs = f && !missing(f) ? f.tm! : null,
+          addFinal = added && f,
+          timeScore =
+            heatTime === null && !(addFinal && finalMs !== null) ? null : (heatTime || 0) + (addFinal && finalMs !== null ? finalMs : 0);
+        const adj = (k: string) => all.reduce((t: number, h: Record<string, number | undefined>) => t + (h[k] || 0), 0),
+          am = adj('adjMs'),
+          al = adj('adjLaps'),
+          ap = Math.round(adj('adjPoints') * 100) / 100; // (what was adjusted in the reviews of its races, added up)
+        return {
+          participant: i,
+          ...p,
+          ...(all.some((h: { pluginPoints?: number }) => h.pluginPoints !== undefined)
+            ? {
+                pluginPoints:
+                  !added && f
+                    ? f.pluginPoints || 0
+                    : counted.reduce((n: number, h: { pluginPoints?: number }) => n + (h.pluginPoints || 0), 0) / div +
+                      (added && f ? f.pluginPoints || 0 : 0)
+              }
+            : {}),
+          ...(disqualified ? { dq: true } : {}),
+          laps: sum(all, 'laps'),
+          points: sum(all, 'points'),
+          best,
+          heats: hs.length,
+          ...(am ? { adjMs: am } : {}),
+          ...(al ? { adjLaps: al } : {}),
+          ...(ap ? { adjPoints: ap } : {}),
+          counted: counted.length,
+          dropped: hs
+            .filter((h: unknown) => !counted.includes(h))
+            .map((h: { heat: number }) => h.heat)
+            .sort((x: number, y: number) => x - y),
+          heatScore: byTime ? heatTime : byPoints ? heatPoints : lf ? heatM : heatLaps,
+          scoreLaps: heatLaps + (added && f ? f.laps : 0),
+          scorePoints: heatPoints + (added && f ? f.points : 0),
+          scoreM: heatM + (added && f ? msr(f) : 0),
+          ...(useDist ? { measure: 'distance', finalDist: f ? f.dist : null } : {}),
+          ...(lf
+            ? {
+                timeAll:
+                  counted.length && counted.every((h: { total: number | null }) => Number.isFinite(h.total))
+                    ? counted.reduce((t: number, h: { total: number }) => t + h.total, 0) / div
+                    : null
+              }
+            : {}),
+          ...(byTime
+            ? {
+                timeScore,
+                incomplete: notFin + (addFinal && finalMs === null ? 1 : 0),
+                estimated: counted.filter((h: { est?: boolean }) => h.est).length + (addFinal && f.est ? 1 : 0),
+                finalTime: f ? finalMs : null
+              }
+            : {}),
+          finalName: groupOf[i],
+          finalPos: f ? f.pos : null,
+          finalLaps: f ? f.laps : null,
+          finalPoints: f ? f.points : null,
+          wins: counted.filter((h: { dq?: boolean; pos: number }) => !h.dq && h.pos === 1).length,
+          ...(byBest
+            ? {
+                bests: hs
+                  .filter((h: { best?: number | null }) => Number.isFinite(h.best))
+                  .map((h: { best: number }) => h.best)
+                  .sort((x: number, y: number) => x - y)
+              }
+            : {}),
+          time: counted.reduce((t: number, h: { total: number | null }) => t + (h.total ?? Infinity), 0)
+        };
+      });
       const desc = (k: string) => (a: SF.HeatOverallTally, b: SF.HeatOverallTally) => (b[k] as number) - (a[k] as number), // (k: one of the row's numbers)
         bestAsc = (a: { best: number | null }, b: { best: number | null }) => (a.best ?? 1e12) - (b.best ?? 1e12),
         timeAsc = (a: { time: number }, b: { time: number }) => (a.time === b.time ? 0 : a.time - b.time);

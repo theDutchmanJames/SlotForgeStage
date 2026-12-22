@@ -124,8 +124,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   mg.emit({ type: 'call', at: 3 });
   assert.deepEqual(megaGot, [['hit', 1, 1], ['call']], 'the SlotForge board: its finish-line beams and its call button');
   assert.equal(ST.source('arduino', {}, g), null, 'the retired SlotForge box: nothing to test');
-  const ds = ST.source('ds', {}, { DsTiming: { link: link() } });
-  assert(!ds.pits && !ds.calls && !ds.power && !ds.map, 'DS: the lanes only');
+  assert.equal(ST.source('ds', {}, { DsTiming: { link: link() } }), null, 'DS Electronics: not supported (SlotForge Stage)');
 });
 
 test('the panel is wired: Connect, Open Timing Hardware, Swap, Not now, the power switch, Done', () => {

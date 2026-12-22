@@ -1,6 +1,6 @@
 'use strict';
-// 2.4.0 review: the race system editors and the other pages (championships, rotations, audio sets, Multi-Class, Virtual Rivals, Import and Export,
-// Calculations, Paddock Pit Lane): the fixes of the review, one test each.
+// 2.4.0 review: the race system editors and the other pages (championships, rotations, audio sets, Multi-Class, Import and Export,
+// Paddock Pit Lane): the fixes of the review, one test each.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const fs = require('node:fs'),
@@ -91,18 +91,6 @@ test('F5: Multi-Class: a points field drawn again or taken away no longer blocks
   );
 });
 
-test('F6: the replay speed can be typed; it is clamped when the box is left', () => {
-  const vr = code('renderer/virtualrivalui.js');
-  assert(has(vr, "if (e.target.type === 'number' && !(d.speed >= 80 && d.speed <= 120)) d.speed = before;"));
-  assert(has(vr, "if (e.target.dataset && e.target.dataset.vr === 'speed') {"));
-  assert(has(vr, 'd.speed = Math.min(120, Math.max(80, Number(e.target.value) || 100));'));
-});
-
-test('F7: another recording with the same driver chosen already copies its laps', () => {
-  assert(has(code('renderer/virtualrivalui.js'), "if (q('#vr-person').value) loadSource();"));
-});
-
-
 test('F9: an import row that is not shown and already here is skipped unless chosen, and the hidden rows are counted', () => {
   const tr = code('renderer/transferui.js');
   assert(has(tr, "(m.match ? (unseen.has(m) || (m.e === 'sessions' && m.how === 'id') ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy')")); // (audit 2026-11: and a race that is already here)
@@ -134,11 +122,6 @@ test('F13: a number of heats that is not a whole number in range is said', () =>
     ['-3', '0', '', 'abc', '2.5', '999', '4', 4].map(v => whole(v, 200)),
     [false, false, false, false, false, false, true, true]
   );
-});
-
-test('F14: Calculations: a form saved with its own button is the new place of Undo', () => {
-  const c = code('renderer/calculationsui.js');
-  assert(has(c, 'if (/^Saved/.test(msg)) snap.set(f, fieldsOf(f).map(el => [el, el.value]));'));
 });
 
 test('F15: the championship, rotation and audio editors say when a save failed', () => {

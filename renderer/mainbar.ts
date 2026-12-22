@@ -67,11 +67,9 @@ const MainBar = (() => {
     try {
       list = HomeStats.chips({
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
         plugin: typeof pt !== 'undefined' && pt.link.connected,
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
-        parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
         virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn
@@ -112,11 +110,9 @@ const MainBar = (() => {
       full = HomeStats.chips({
         ...(state.raceCheckChips || {}),
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
         plugin: typeof pt !== 'undefined' && pt.link.connected,
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
-        parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
         virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
@@ -380,34 +376,11 @@ const MainBar = (() => {
       return false;
     };
     const SYSTEMS = {
-      fuel: 'fuelrules',
       penalties: 'penaltysystems',
-      damage: 'damagesystems',
-      safetycar: 'safetycarsystems',
-      tyrewear: 'tyrewearsystems',
-      weather: 'weathersystems',
-      pushsave: 'pushsavesystems',
       rotation: 'rotationsetups',
-      bop: 'bopsystems',
-      tokens: 'tokensystems',
-      virtualrivals: 'virtualrivalsystems',
-      multiclass: 'multiclasssystems',
-      resources: 'resourcesystems'
+      multiclass: 'multiclasssystems'
     };
-    const FORM = new Set([
-      'drivers',
-      'slotcars',
-      'tracks',
-      'teams',
-      'racesetups',
-      'fuelrules',
-      'penaltysystems',
-      'damagesystems',
-      'safetycarsystems',
-      'tyrewearsystems',
-      'weathersystems',
-      'pushsavesystems'
-    ]);
+    const FORM = new Set(['drivers', 'slotcars', 'tracks', 'teams', 'racesetups', 'penaltysystems']);
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
     let gen = 0;
     const base = () => ({
@@ -655,7 +628,7 @@ const MainBar = (() => {
       }
       if (x.kind === 'race') {
         if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });
-        return to({ focusSession: x.id, resultsSub: x.tokens ? 'tokens' : 'racing', tab: 'database', sub: 'results' });
+        return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });
       }
       if (a.id === 'book') return to({ tab: 'database', sub: 'results', resultsSub: 'racing' });
       if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id, champId: null, champTag: null });

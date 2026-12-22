@@ -53,8 +53,6 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'fieldVersion',
           'changes',
           'snapshot',
-          'resourceState',
-          'resourceBegin',
           'catalogue',
           'cataloguePicture',
           'historyReferences',

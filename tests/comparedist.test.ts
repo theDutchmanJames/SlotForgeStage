@@ -1,6 +1,6 @@
 // 1.64.0: a race (or heat) limited by a time can compare its cars by the distance they drove (laps times the length of the lane) instead of by laps.
 // The sums (distance.js), the race engine (a timed race whose cars are compared by distance), the heat rows, the setup field, the Home warning and the note under a saved result.
-const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), St = require('../renderer/stats.js');
+const Ds = require('../renderer/distance.js'), RL = require('../renderer/racelimit.js'), E = require('../renderer/engine.js'), St = require('../renderer/stats.js');
 const schema = require('../schema.js');
 /** A lane as distance.js compare gives it: its number and its length in metres. */
 interface CompareDistLane { lane: number; length: number }
@@ -8,16 +8,13 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 
 // ---- which races are compared by distance ----
 const by = { compareBy: 'distance' };
-ok('a race limited by a time, heats of a time and an Endurance Race of a time (or heat-based by a time) can be compared by distance (a setup as saved)',
-  Ds.compareOn({ sessionType: 'race', raceBy: 'time', ...by }) && Ds.compareOn({ sessionType: 'heats', heatBy: 'time', ...by }) && Ds.compareOn({ sessionType: 'endurance', enduranceBy: 'time', ...by })
-  && Ds.compareOn({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', ...by }));
-ok('...and so can the setup the race screen works with (a Timed race, also from a Race limited by a time and from an Endurance Race by time)',
-  Ds.compareOn({ sessionType: 'timed', ...by }) && Ds.compareOn(En.effective({ sessionType: 'race', raceBy: 'time', ...by })) && Ds.compareOn(En.effective({ sessionType: 'endurance', enduranceBy: 'time', ...by }))
-  && Ds.compareOn(En.effective({ sessionType: 'heats', heatBy: 'time', ...by })) && Ds.compareOn(En.effective({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', ...by })));
-ok('...not a race by laps or by a distance, heats by laps or a distance, qualifying, practice, or an Endurance Race by laps (a leftover choice means nothing)',
+ok('a race limited by a time and heats of a time can be compared by distance (a setup as saved)',
+  Ds.compareOn({ sessionType: 'race', raceBy: 'time', ...by }) && Ds.compareOn({ sessionType: 'heats', heatBy: 'time', ...by }));
+ok('...and so can the setup the race screen works with (a Timed race, also from a Race limited by a time)',
+  Ds.compareOn({ sessionType: 'timed', ...by }) && Ds.compareOn(RL.effective({ sessionType: 'race', raceBy: 'time', ...by })));
+ok('...not a race by laps or by a distance, heats by laps or a distance, qualifying or practice (a leftover choice means nothing)',
   !Ds.compareOn({ sessionType: 'race', raceBy: 'laps', ...by }) && !Ds.compareOn({ sessionType: 'race', ...by }) && !Ds.compareOn({ sessionType: 'race', raceBy: 'distance', ...by }) && !Ds.compareOn({ sessionType: 'heats', heatBy: 'laps', ...by })
-  && !Ds.compareOn({ sessionType: 'heats', heatBy: 'distance', ...by }) && !Ds.compareOn({ sessionType: 'qualifying', ...by }) && !Ds.compareOn({ sessionType: 'practice', ...by }) && !Ds.compareOn({ sessionType: 'tokens', ...by })
-  && !Ds.compareOn({ sessionType: 'endurance', enduranceBy: 'laps', ...by }) && !Ds.compareOn(En.effective({ sessionType: 'endurance', enduranceBy: 'laps', ...by })) && !Ds.compareOn(En.effective({ sessionType: 'endurance', enduranceBy: 'distance', ...by })));
+  && !Ds.compareOn({ sessionType: 'heats', heatBy: 'distance', ...by }) && !Ds.compareOn({ sessionType: 'qualifying', ...by }) && !Ds.compareOn({ sessionType: 'practice', ...by }));
 ok('...and only when the setup says "distance" (laps, nothing, or something else is the way it was)', !Ds.compareOn({ sessionType: 'race', raceBy: 'time' }) && !Ds.compareOn({ sessionType: 'race', raceBy: 'time', compareBy: 'laps' })
   && !Ds.compareOn({ sessionType: 'race', raceBy: 'time', compareBy: 'rubbish' }) && !Ds.compareOn({ sessionType: 'timed' }) && !Ds.compareOn(null) && !Ds.compareOn(undefined) && !Ds.compareOn({}));
 ok('a race by a distance is no time race: it has its own sums', !Ds.isOn({ sessionType: 'race', raceBy: 'time', ...by }) && Ds.timeLimited({ sessionType: 'race', raceBy: 'time' }) && !Ds.timeLimited({ sessionType: 'race', raceBy: 'laps' }) && !Ds.timeLimited(null));
@@ -133,10 +130,9 @@ const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaF
 const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const f = field('compareBy');
 ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: string[]) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
-ok('...shown for a race limited by a time, heats of a time and an Endurance Race of a time (or heat-based by a time)', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }) && shown(f, { sessionType: 'endurance', enduranceBy: 'time' })
-  && shown(f, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }));
-ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying, practice, tokens, or an Endurance Race by laps', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })
-  && !shown(f, { sessionType: 'heats', heatBy: 'distance' }) && !shown(f, { sessionType: 'qualifying' }) && !shown(f, { sessionType: 'practice' }) && !shown(f, { sessionType: 'tokens' }) && !shown(f, { sessionType: 'endurance', enduranceBy: 'laps' }));
+ok('...shown for a race limited by a time and heats of a time', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }));
+ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying or practice', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })
+  && !shown(f, { sessionType: 'heats', heatBy: 'distance' }) && !shown(f, { sessionType: 'qualifying' }) && !shown(f, { sessionType: 'practice' }));
 { const keys = F.fields.map((x: SF.SchemaFieldDef) => x.key);
   ok('...it follows the duration (the time first, then how the cars are compared), and comes before "The race ends"', keys.indexOf('compareBy') === keys.indexOf('duration') + 1 && keys.indexOf('compareBy') < keys.indexOf('endRule'));
   ok('the hint says how it works: the laps times the length of the lane, the lane lengths in the Database, and the time for the same distance', /length of the lane/.test(f.hint) && /Database/.test(f.hint) && /shortest time/.test(f.hint)); }

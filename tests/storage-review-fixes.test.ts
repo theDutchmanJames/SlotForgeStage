@@ -5,12 +5,11 @@ interface StorageReviewData {
   [table: string]: any; // any: a table named by schema.js (dynamic key), whose rows the tests fill in and read deep (widgets' options, compositions)
 }
 // Storage review repairs: layout team links and 'none' sentinels, shared-library
-// field/name matching, track deletion and Virtual Rival Systems, backup identities,
+// field/name matching, backup identities,
 // the old-name migration of race-resume.json and generic session removal.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Transfer=require('../transfer'),Packs=require('../contentpacks'),Cascades=require('../record-cascades');
+const Transfer=require('../transfer'),Packs=require('../contentpacks');
 const Backup=require('../backup'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
-const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working');
 const empty=()=>{const d: StorageReviewData={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
 
 test('a top-level layout widget fixed to a team exports and remaps that team',()=>{
@@ -36,17 +35,6 @@ test("'none' image sets and row designs survive an import",()=>{
  Transfer.apply({data:d,saveNow(){}},bundle);assert.equal(d.layouts[0].widgets[0].opt.imageSet,'none');assert.equal(d.layouts[0].widgets[1].opt.design,'none');
 });
 
-
-test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async (t: import('node:test').TestContext)=>{
- assert.ok(Cascades.dependencies('tracks').includes('virtualrivalsystems'));
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'source.json'));
- db.data.tracks=[{id:'t',name:'Track'},{id:'u',name:'Other'}];db.data.virtualrivalsystems=[{id:'v',name:'Ghost',trackId:'t'},{id:'w',name:'Keep',trackId:'u'}];db.saveNow();
- migrateCopy({source:db.file,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(dir,'work'));const store=new WorkingStore(path.join(dir,'work'));t.after(async()=>{store.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
- db.remove('tracks','t');
- store.command({id:'del',type:'removeRecord',entity:'tracks',recordId:'t',expectedRevision:0});
- const sql=['v','w'].map(id=>store.get('virtualrivalsystems',id).value.trackId);
- assert.deepEqual(db.data.virtualrivalsystems.map((v: SF.VirtualRivalSystem)=>v.trackId),['','u']);assert.deepEqual(sql,['','u']);
-});
 
 test('backups without identities or with duplicate identities are refused',()=>{
  assert.match(Backup.check(Backup.make({drivers:[{name:'A'}]})).error,/without an identity/);

@@ -17,7 +17,7 @@ const CAR_STATS = [
   {
     key: '_sessions',
     label: 'Sessions Driven',
-    hint: 'The sessions this car has laps in: races, qualifyings and practices. Time Token Sessions are counted apart and not here.'
+    hint: 'The sessions this car has laps in: races, qualifyings and practices.'
   },
   {
     key: '_wins',

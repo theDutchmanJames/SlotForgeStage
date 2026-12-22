@@ -18,7 +18,7 @@ function renderPadSettings(box: any) {
     <div class="row padview" role="group" aria-label="Race Director view">
       <button type="button" class="btn" data-dview="cards" aria-pressed="${cards}">Lane cards</button>
       <button type="button" class="btn" data-dview="folders" aria-pressed="${!cards}">Folders</button></div>
-    <span class="muted hint">Lane cards: one card for each lane with its pads, penalties, damage, failure and Balance of Power, so two to four lanes fit on the screen without scrolling (a phone shows one lane at a time). Folders: the folders Adjust, Penalties, Balance of Power, Damage and Car Failures, as before. The change counts from the next race (and when the Race Director page is opened again). This is kept on this device.</span>
+    <span class="muted hint">Lane cards: one card for each lane with its pads and penalties, so two to four lanes fit on the screen without scrolling (a phone shows one lane at a time). Folders: the folders Adjust and Penalties, as before. The change counts from the next race (and when the Race Director page is opened again). This is kept on this device.</span>
     </section><section data-settings-group="values"><h3>Values</h3>
     ${AdjustPad.GROUPS.map(field).join('')}
     <div class="row"><button type="button" class="btn" id="pad-reset">Back to the standard values</button></div>

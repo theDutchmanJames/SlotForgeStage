@@ -17,7 +17,6 @@ interface WorkingSource {
   sessions: SF.Session[];
   laps: SF.Lap[];
   customFields: Record<string, { id: string; type: string; options?: string[] }[]>;
-  resourceLedger?: Record<string, unknown>;
   [extra: string]: unknown;
 }
 function data(): WorkingSource {
@@ -41,7 +40,7 @@ function fixture(t: import('node:test').TestContext, sourceData = data()) {
     store(options?: unknown) { const s = new WorkingStore(work, options); stores.push(s); return s; },
     client() { const c = new Client(); clients.push(c); return c; } };
 }
-/** a finalizeSession command of the working store (finalize below); the tests add the resource fields */
+/** a finalizeSession command of the working store (finalize below) */
 interface WorkingFinalize {
   id: string;
   type: string;
@@ -50,12 +49,9 @@ interface WorkingFinalize {
     setupName: string;
     sessionType: string;
     standings: unknown[];
-    resourceRunId?: string;
     [field: string]: unknown;
   };
   laps: (Partial<SF.Lap> | null)[]; // (null: a test of a malformed command)
-  resourceCheckpoint?: unknown;
-  expectedResourceRevision?: number;
 }
 function finalize(id = 'save', extra: Partial<WorkingFinalize> = {}): WorkingFinalize {
   return { id, type: 'finalizeSession', session: { date: '2026-11-03', setupName: 'Race', sessionType: 'race', standings: [] },
@@ -140,22 +136,6 @@ test('custom edits reject missing definitions and object paths', (t: import('nod
 });
 
 
-test('resource runs deduplicate across different command IDs and retain deletion tombstone', (t: import('node:test').TestContext) => {
-  const s = fixture(t).store(), command = finalize(); command.session.resourceRunId = 'run';
-  const result = s.command(command);
-  assert.deepEqual(s.command({ ...command, id: 'retry' }), result);
-  assert.throws(() => s.command({ ...command, id: 'mismatch', laps: [] }), /different content/);
-  s.command({ id: 'remove', type: 'deleteSession', sessionId: result.sessionId, expectedRevision: 1 });
-  assert.throws(() => s.command({ ...command, id: 'late' }), /session deleted/);
-  assert.equal(s.field('slotcars', 'c', ['lapsDriven']).value, 5);
-});
-
-test('imported finalized resource run is recognized without generating a duplicate', (t: import('node:test').TestContext) => {
-  const source = data(); source.sessions = [{ id: 'old', resourceRunId: 'run' }];
-  const s = fixture(t, source).store(), command = finalize(); command.session.resourceRunId = 'run';
-  assert.equal(s.command(command).sessionId, 'old'); assert.equal(s.page('sessions').length, 1);
-});
-
 test('monotonic ordinals survive deleting the last record', (t: import('node:test').TestContext) => {
   const s = fixture(t).store(), one = s.command(finalize());
   const cursor = s.page('sessions')[0].ordinal;
@@ -188,54 +168,6 @@ test('future working formats are rejected without modifying file bytes', (t: imp
   assert.equal(hash(fs.readFileSync(file)), before);
 });
 
-function resourceSnapshot() {
-  const R = require('../renderer/resources');
-  const state = R.prepare({ id: 'profile', owner: 'car', scope: 'event', tyres: { M: 3 } }, { runId: 'run' });
-  R.spend(state, { carId: 'c', carName: 'Car' }, 0, { 'tyre:M': 1 }, 'Starting tyre set');
-  return { v: 1, race: { resources: state }, eng: { v: 1 }, phase: 'paused' };
-}
-
-test('resource checkpoint agrees with JSON backend, rejects tampering and closes atomically with finalization', async (t: import('node:test').TestContext) => {
-  const f = fixture(t), s = f.store(), snapshot = resourceSnapshot();
-  const ResourceStore = require('../resource-store'), legacy = new Database(path.join(f.dir, 'resource.json'));
-  legacy.replaceAll(f.sourceData); const resources = new ResourceStore(legacy);
-  await resources.save(snapshot);
-  s.command({ id: 'checkpoint', type: 'resourceCheckpoint', snapshot, expectedRevision: 0 });
-  const withoutDates = (ledger: { history: { date: string }[] }) => ({ ...ledger, history: ledger.history.map(({ date, ...e }) => e) });
-  assert.deepEqual(withoutDates(s.ledger()), withoutDates(await resources.read()));
-  const altered = structuredClone(snapshot); altered.race.resources.events[0].reason = 'Changed';
-  assert.throws(() => s.command({ id: 'tamper', type: 'resourceCheckpoint', snapshot: altered, expectedRevision: 1 }), /cannot be changed/);
-  await assert.rejects(resources.save(altered), /cannot be changed/);
-  assert.throws(() => s.command({ id: 'stale', type: 'resourceCheckpoint', snapshot, expectedRevision: 0 }), /version conflict/);
-  const cmd = finalize(); cmd.session.resourceRunId = 'run'; cmd.expectedResourceRevision = 1;
-  const result = s.command(cmd);
-  assert.equal(s.ledger().checkpoint, null); assert.equal(s.ledger().runs.run.closed, true);
-  assert.equal(s.ledger().history.length, 1);
-  assert.throws(() => s.command({ id: 'late', type: 'resourceCheckpoint', snapshot, expectedRevision: 2 }), /finalized/);
-  s.command({ id: 'delete', type: 'deleteSession', sessionId: result.sessionId, expectedRevision: 1 });
-  assert.equal(s.ledger().history.length, 1, 'Deleting results never refunds consumed stock');
-  await legacy.writesIdle();
-});
-
-test('final checkpoint, ledger closure and results all roll back together', (t: import('node:test').TestContext) => {
-  const f = fixture(t), snapshot = resourceSnapshot(), s = f.store({ checkpoint: (stage: string) => { if (stage === 'before-commit') throw Error('disk failure'); } });
-  const command = finalize(); command.session.resourceRunId = 'run'; command.resourceCheckpoint = snapshot; command.expectedResourceRevision = 0;
-  assert.throws(() => s.command(command), /disk failure/);
-  assert.equal(s.get('@meta', 'resourceLedger'), null); assert.equal(s.receipt(command.id), null); assert.equal(s.page('sessions').length, 0);
-  s.checkpoint = () => {}; s.command(command);
-  assert.equal(s.ledger().runs.run.closed, true); assert.equal(s.ledger().history.length, 1);
-  assert.equal(s.ledger().checkpoint, null);
-});
-
-test('resource clear checks run identity and version, preserving stock after reopen', (t: import('node:test').TestContext) => {
-  const f = fixture(t), s = f.store();
-  s.command({ id: 'checkpoint', type: 'resourceCheckpoint', snapshot: resourceSnapshot(), expectedRevision: 0 });
-  assert.throws(() => s.command({ id: 'bad-clear', type: 'resourceClear', runId: 'other', expectedRevision: 1 }), /another run/);
-  s.command({ id: 'clear', type: 'resourceClear', runId: 'run', expectedRevision: 1 }); s.close();
-  const reopened = f.store(); assert.equal(reopened.ledger().checkpoint, null); assert.equal(reopened.ledger().history.length, 1);
-  assert.equal(reopened.ledger().runs.run.closed, true);
-});
-
 test('database full rolls back data, receipts and change journal', (t: import('node:test').TestContext) => {
   const s = fixture(t).store(); s.db.exec('VACUUM'); const pages = s.db.prepare('PRAGMA page_count').get().page_count;
   s.db.exec(`PRAGMA max_page_count=${pages}`);
@@ -245,15 +177,6 @@ test('database full rolls back data, receipts and change journal', (t: import('n
   assert.equal(s.field('drivers', 'd', ['custom', 'club']).value, 'A'); assert.equal(s.changes().length, 0);
 });
 
-
-test('working forks refuse duplicate imported resource-run identities', (t: import('node:test').TestContext) => {
-  const f = fixture(t), altered = path.join(f.dir, 'duplicates.json'), copy = path.join(f.dir, 'duplicates');
-  const source = data(); source.sessions = [{ id: 'a', resourceRunId: 'same' }, { id: 'b', resourceRunId: 'same' }];
-  fs.writeFileSync(altered, JSON.stringify(source)); migrateCopy({ source: altered, destination: copy });
-  const destination = path.join(f.dir, 'refused'); assert.throws(() => forkCopy(copy, destination), /UNIQUE/);
-  assert.equal(fs.existsSync(path.join(destination, 'working.sqlite')), false);
-  const immutable = openCopy(copy); try { immutable.verify(source); } finally { immutable.close(); }
-});
 
 test('unknown metadata, original media and signatures survive correction and failure', (t: import('node:test').TestContext) => {
   const source = data(); source.unknown = { nested: { __data: ['unchanged'] } };
@@ -325,27 +248,10 @@ test('custom values validate their definition and preserve missing, empty and nu
   s.command(custom('date', 'date', '2026-11-03')); s.command(custom('list', 'list', 'GT3'));
 });
 
-test('checkpoint transition does not retain mutable references to caller snapshots', () => {
-  const { applyCheckpoint } = require('../resource-checkpoint'), snapshot = resourceSnapshot();
-  const next = applyCheckpoint({ v: 1, accounts: {}, runs: {}, history: [], checkpoint: null }, snapshot);
-  snapshot.race.resources.events[0].delta['tyre:M'] = -99;
-  assert.equal(next.history[0].delta['tyre:M'], -1);
-  assert.equal(next.checkpoint.race.resources.events[0].delta['tyre:M'], -1);
-});
-
 test('large finalizations have bounded journal entries with explicit refresh semantics', (t: import('node:test').TestContext) => {
   const s = fixture(t).store();
   s.command(finalize('many', { laps: Array.from({ length: 300 }, (_, i) => ({ carId: 'c', time: 10000, lapNumber: i + 1 })) }));
   const change = s.changes()[0].changed;
   assert.equal(change.records.length, 128); assert.equal(change.counts.laps, 300);
   assert.equal(change.requiresRefresh, true); assert.equal(change.counts.slotcars, 1);
-});
-
-test('malformed imported resource state cannot close inherited keys or future ledger formats', (t: import('node:test').TestContext) => {
-  const source = data(); source.resourceLedger = { v: 1, accounts: {}, runs: {}, history: [], checkpoint: { race: { resources: { runId: 'constructor' } } } };
-  const s = fixture(t, source).store();
-  assert.throws(() => s.command({ id: 'clear', type: 'resourceClear', runId: 'constructor', expectedRevision: 0 }), /resource run state/);
-  assert.equal((Object as { closed?: unknown }).closed, undefined); assert.equal(s.receipt('clear'), null);
-  const { applyCheckpoint } = require('../resource-checkpoint');
-  assert.throws(() => applyCheckpoint({ ...source.resourceLedger, v: 2 }, resourceSnapshot()), /unsupported resource ledger/);
 });

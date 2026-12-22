@@ -1,6 +1,6 @@
 // database: Statistics (2.5.5, SlotForgeRestyle.md "Statistics"): Drivers, Cars and Tracks, each a picker (the club at a glance, a search, the order, a card
 // for each) that opens a page: a driver's page (the Record Book's, renderer/database/recordbookview.js rbDriverPage), a car's and a track's. The figures are
-// worked out by renderer/clubstats.js from the races the Record Book reads (rbLoad) and the saved laps. Time Token Sessions are not counted (Token Records).
+// worked out by renderer/clubstats.js from the races the Record Book reads (rbLoad) and the saved laps.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const stView: {
   kind: 'drivers' | 'cars' | 'tracks';
@@ -123,7 +123,7 @@ async function renderStatistics(box: HTMLElement) {
   // ---------------------------------------------------------------- the pickers
   const club = ClubStats.club(sessions, laps, { lenOf });
   const clubStrip = () =>
-    `<section class="st-club">${head('The club', `everything raced since ${esc(dayY(club.since))} · Time Token Sessions keep their own records`)}<div class="st-tiles six">
+    `<section class="st-club">${head('The club', `everything raced since ${esc(dayY(club.since))}`)}<div class="st-tiles six">
       ${tile('Races', club.races, 'races, heats and practice')}${tile('Laps', club.laps, 'every lap that counts')}${tile('Distance', esc(dist(club.metres)), 'driven by all cars')}
       ${club.topDriver ? tile('Most wins', esc(nameOfDriver(club.topDriver[0])), plural(club.topDriver[1], 'win', 'wins'), 'name gold') : tile('Most wins', '—', 'no race won yet', 'name')}
       ${club.topCar ? tile('Most raced car', esc(carName(club.topCar[0])), plural(club.topCar[1], 'race', 'races'), 'name') : ''}

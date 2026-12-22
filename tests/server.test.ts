@@ -4,7 +4,7 @@ const { createServer } = require('../server.js'), QR = require('../qr.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
-let settings: Record<string, unknown> = { theme: 'midnight', netPassword: 'secret', rules: 'Be kind.', dsDevice: { vid: 1, pid: 2 }, mgDevice: { vid: 3, pid: 4 } };
+let settings: Record<string, unknown> = { theme: 'midnight', netPassword: 'secret', rules: 'Be kind.', tmDevice: { vid: 1, pid: 2 }, mgDevice: { vid: 3, pid: 4 } };
 const live = { stat: { raceId: 'r1', title: 'Test' }, dyn: { raceId: 'r1', phase: 'running' } };
 /** a command a remote page sent the race (server.js hands it to onCommand once it is checked), the fields the test reads */
 interface RemoteCommand { type: string; lane?: number; how?: string }
@@ -37,11 +37,10 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   r = await get('/%2e%2e/db.js'); ok('...not even with an escaped path', r.code !== 200 && !r.text.includes('class Database'));
   r = await get('/node_modules/electron/package.json'); ok('...nor other packages', r.code !== 200);
   r = await get('/api/settings'); ok('settings are shared without the password', r.code === 200 && r.json.theme === 'midnight' && r.json.rules === 'Be kind.' && !('netPassword' in r.json) && !r.text.includes('secret'));
-  ok('...and without the remembered timing devices (the Mega too)', !('dsDevice' in r.json) && !('mgDevice' in r.json));
+  ok('...and without the remembered timing devices (the Trackmate and the Mega)', !('tmDevice' in r.json) && !('mgDevice' in r.json));
   r = await get('/api/list/drivers'); ok('the database can be read', r.code === 200 && r.json[0].entity === 'drivers');
   r = await get('/api/list/settings'); ok('...but only its tables', r.code === 404);
-  r = await get('/api/list/tyrewearsystems'); ok('...the tyre wear systems too (1.40.0: a phone that runs a race needs them) and the scripts of the tyre widgets are served', r.code === 200 && r.json[0].entity === 'tyrewearsystems' && (await get('/tyrewear.js')).text.includes('TyreWear') && (await get('/tyrewidgets.js')).text.includes('TyreWidgets'));
-  r = await get('/api/list/safetycarsystems'); ok('...and the safety car systems (1.53.0), with the script of their rules', r.code === 200 && r.json[0].entity === 'safetycarsystems' && (await get('/safetycar.js')).text.includes('SafetyCar'));
+  r = await get('/api/list/tyrewearsystems'); ok('...the removed race systems are not tables any more (SlotForge Stage), and their scripts are gone', r.code === 404 && (await get('/api/list/safetycarsystems')).code === 404 && (await get('/tyrewear.js')).code === 404 && (await get('/safetycar.js')).code === 404);
   r = await get('/api/schema'); ok('the schema is shared', r.json.tracks.label === 'Track');
   r = await get('/api/live'); ok('the running race can be fetched', r.json.stat.raceId === 'r1' && r.json.dyn.phase === 'running');
   r = await post('/api/add', {}); ok('nothing can be written', r.code === 404 || r.code === 405);

@@ -18,15 +18,11 @@ const DistanceLib = (function (root: any) {
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
 
-  // Is the race limited by a distance? For a race setup as it was saved (an Endurance Race "by distance" or with heats by distance), and for the setup the race screen works with.
+  // Is the race limited by a distance? For a race setup as it was saved (a race by distance or with heats by distance), and for the setup the race screen works with.
   function isOn(s: DistSetup): boolean {
     if (!s) return false;
     const t = s.sessionType;
-    return (
-      (t === 'race' && s.raceBy === 'distance') ||
-      (t === 'heats' && s.heatBy === 'distance') ||
-      (t === 'endurance' && (s.enduranceBy === 'distance' || (s.enduranceBy === 'heats' && s.heatBy === 'distance')))
-    );
+    return (t === 'race' && s.raceBy === 'distance') || (t === 'heats' && s.heatBy === 'distance');
   }
 
   const modeOf = (s: DistSetup): 'same' | 'laps' | 'manual' => (s && MODES.includes(s.distanceMode as string) ? s.distanceMode! : 'same');
@@ -80,16 +76,11 @@ const DistanceLib = (function (root: any) {
     return { mode, round, distance: main, max: pos(setup!.distanceMax), lanes: out };
   }
 
-  // Cars compared by distance (1.64.0): a race, a heat or an Endurance Race that is limited by a TIME can rank its cars by the distance they drove (the laps times the length of their lane) instead of by laps.
-  // The race still ends when the time is up; only the order changes. Works for a saved setup (race and raceBy 'time', heats and heatBy 'time', endurance by time or heat-based by time) and for the setup the race screen works with ('timed').
+  // Cars compared by distance (1.64.0): a race or a heat that is limited by a TIME can rank its cars by the distance they drove (the laps times the length of their lane) instead of by laps.
+  // The race still ends when the time is up; only the order changes. Works for a saved setup (race and raceBy 'time', heats and heatBy 'time') and for the setup the race screen works with ('timed').
   function timeLimited(s: DistSetup): boolean {
     const t = s && s.sessionType;
-    return (
-      t === 'timed' ||
-      (t === 'race' && s!.raceBy === 'time') ||
-      (t === 'heats' && s!.heatBy === 'time') ||
-      (t === 'endurance' && (s!.enduranceBy === 'time' || (s!.enduranceBy === 'heats' && s!.heatBy === 'time')))
-    );
+    return t === 'timed' || (t === 'race' && s!.raceBy === 'time') || (t === 'heats' && s!.heatBy === 'time');
   }
   const compareOn = (s: DistSetup): boolean => !!s && s.compareBy === 'distance' && timeLimited(s);
   // -> null when the cars are compared by laps. Otherwise { by: 'distance', lanes: [{ lane, length }] }, one entry for every lane (length 0 when it is not known; the engine then compares by laps).
@@ -98,7 +89,7 @@ const DistanceLib = (function (root: any) {
     const n = Math.max(1, Math.floor(Number(lanes)) || 1);
     return { by: 'distance', lanes: Array.from({ length: n }, (_, l) => ({ lane: l, length: pos(Sp.laneLength(track || {}, l)) })) };
   }
-  // Every lane needs a length for it, as a sentence for the Home tab ('no length' is in every sentence, as in swapProblem); '' when nothing is missing.
+  // Every lane needs a length for it, as a sentence for the Home tab ('no length' is in every sentence); '' when nothing is missing.
   function compareProblem(setup: DistSetup, track: DistTrack, lanes: unknown): string {
     if (!compareOn(setup) || !track) return '';
     const n = Math.max(1, Math.floor(Number(lanes)) || 1),
@@ -141,16 +132,6 @@ const DistanceLib = (function (root: any) {
     return missing.length === n
       ? 'The track has no length, so the laps for the distance cannot be worked out. Add the track length in the Database.'
       : `${missing.length === 1 ? 'Lane ' + missing[0] + ' has' : 'Lanes ' + missing.join(', ') + ' have'} no length, so the laps for the distance cannot be worked out. Add the lane lengths in the Database.`;
-  }
-
-  // What keeps driver swaps that are counted in distance (1.35.1) from working: the distance a car has driven is its laps times the length of its lane, so every lane needs a length. '' when nothing does.
-  function swapProblem(setup: DistSetup, track: DistTrack, lanes: unknown): string {
-    if (!setup || (setup.sessionType !== 'endurance' && setup.ofType !== 'endurance') || setup.swapUnit !== 'distance' || !track) return ''; // (the race screen and Home work with the setup as Endurance.effective makes it: a race, with ofType 'endurance')
-    const n = Math.max(1, Math.floor(Number(lanes)) || 1),
-      missing = [];
-    for (let l = 0; l < n; l++) if (!pos(Sp.laneLength(track, l))) missing.push(l + 1);
-    if (!missing.length) return '';
-    return `The driver swaps are counted in distance, so the lane lengths are needed. ${missing.length === n ? 'The track has no length' : missing.length === 1 ? 'Lane ' + missing[0] + ' has no length' : 'Lanes ' + missing.join(', ') + ' have no length'}. Add ${missing.length === n ? 'the track length' : 'the lane lengths'} in the Database.`;
   }
 
   // The laps a car has to drive in this setup's lane (0 when it has no limit), for the engine and for the widgets.
@@ -305,7 +286,6 @@ const DistanceLib = (function (root: any) {
     lapsFor,
     config,
     problem,
-    swapProblem,
     timeLimited,
     compareOn,
     compare,

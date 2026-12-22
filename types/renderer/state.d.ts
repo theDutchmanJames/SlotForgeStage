@@ -121,10 +121,6 @@ declare namespace SF {
     rows: RaceEntry[];
     /** the Multi-Class profile the race runs with (null: none) */
     multiclass?: MultiClassProfile | null;
-    /** the Resources of the race (race.ts prepares them when it starts; null: none) */
-    resources?: ResourceState | null;
-    /** the Virtual Rivals on the grid (virtualrival.ts gridEntries) */
-    virtualRivals?: VirtualRivalEntry[];
     /** the car of each lane of a shared-seat race (swapseats.ts laneIds; "" for none) */
     laneCars?: string[];
     soloLane?: number;
@@ -147,11 +143,6 @@ declare namespace SF {
     driverGrid?: DriverGridDef | null;
     /** per race setup: which driver drives in which lane (landing.ts, setupwizard.ts) */
     assignments?: Record<string, HomeLaneRow[]>;
-    /** the DS interface's serial settings (dsui.ts; read through hardware.ts serialConfig) */
-    dsSerial?: SerialConfig;
-    /** the parallel port timing as parallelui.ts saved what parallel.ts config made (main.ts checks a change with parallel.ts validate; the page
-     * reads it through parallel.ts config, which checks every field) */
-    parallelPort?: Partial<ParallelConfig>;
     /** the Garage: the looks of each car, by its id (database/garageactions.ts) */
     garage?: { cars?: Record<string, CarLookRecord> };
   }

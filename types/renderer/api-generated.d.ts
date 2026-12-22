@@ -198,31 +198,8 @@ declare namespace SF {
     getSettings(): Promise<any>;
     /** asks 'settings:set' */
     setSettings(patch: any): Promise<any>;
-    /** asks 'parallel:alive' */
-    parallelAlive?(): Promise<any>;
-    /** asks 'parallel:state' */
-    parallelState?(): Promise<any>;
-    /** asks 'parallel:check' */
-    parallelCheck(config: any): Promise<any>;
-    /** asks 'parallel:open' */
-    parallelOpen?(config: any): Promise<any>;
-    /** asks 'parallel:close' */
-    parallelClose?(): Promise<any>;
-    /** asks 'parallel:arm' */
-    parallelArm(on: any): Promise<any>;
-    /** asks 'parallel:test' */
-    parallelTest(pin: any, on: any): Promise<any>;
-    /** asks 'parallel:race' */
-    parallelRace(on: any, lanes: any, lease: any): Promise<any>;
-    /** asks 'parallel:outputs' */
-    parallelOutputs(wants: any, lease: any): Promise<any>;
-    onParallel?(f: any): any;
     /** asks 'perf:stats' */
     perfStats(): Promise<any>;
-    /** asks 'resources:begin' */
-    resourceBegin(id: any, context: any): Promise<any>;
-    /** asks 'resources:ledger' */
-    resourceLedger(): Promise<any>;
     /** asks 'resume:get' */
     getResume?(): Promise<any>;
     /** asks 'resume:save' */

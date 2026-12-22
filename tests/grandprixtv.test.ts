@@ -64,8 +64,6 @@ for (let l = 0; l < 8; l++) if (/llc-purple/.test(content('lastlap', { lapColour
 ok('...exactly one driver has the purple lap (the fastest of the session)', purple === 1);
 
 // ---- the tyre ring
-ok('Current Tyres can be a ring with the letter', W.def('tyre').options[1].choices.some((c: string[]) => c[0] === 'ring'));
-ok('...in the colour of the tyre', /^<svg class="tyring"[^>]*><circle [^>]*stroke="#[0-9a-f]{6}"[^>]*\/><text [^>]*>[A-Z]{1,2}<\/text><\/svg>$/i.test(content('tyre', { tyreShow: 'ring' })));
 
 // ---- the new widgets
 for (const type of ['rcbanner', 'fastlap'])

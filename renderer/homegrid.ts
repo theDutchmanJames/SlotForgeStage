@@ -6,8 +6,9 @@
 // - every card at most once, and a card it does not know is dropped;
 // - the Start a race card is always there (a grid that lost it gets it back in the first free cell);
 // - the grid that is used until one is saved: the Home of before 1.25.0 (Start a race on the left, three cards on the right).
-// 1.26.0: two cards that are for show, set by hand under Customize: Weather (the weather and the conditions of the track) and Tyres Available (tyres of the weather
-// system with a name of your own). Their options have more kinds than the others: a number, a line of text, a picture set, and rows (a tyre is one row of three options).
+// 1.26.0: two cards that are for show, set by hand under Customize: Weather (the weather and the conditions of the track) and Tyres Available (tyres with a name of
+// your own). Their options have more kinds than the others: a number, a line of text and rows (a tyre is one row of three options). (SlotForge Stage: they are fed by
+// the tyre-set and conditions data later; for now what is typed here.)
 const HomeGridLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const LG = typeof module !== 'undefined' ? require!('./livegrid.js') : root.LiveGrid;
@@ -99,7 +100,7 @@ const HomeGridLib = (function (root: any) {
       note: 'The best lap on this track of every driver in the lanes',
       options: []
     },
-    { key: 'rules', label: 'Rules of this race', note: 'Length, penalties, damage, fuel and weather of the race setup', options: [] },
+    { key: 'rules', label: 'Rules of this race', note: 'Length and penalties of the race setup', options: [] },
     {
       key: 'shortcuts',
       label: 'Shortcuts',
@@ -107,14 +108,14 @@ const HomeGridLib = (function (root: any) {
       options: SHORTCUTS.map(s => yesNo('go_' + s.key, s.label, s.on))
     }
   ];
-  // 1.26.0 Weather: the states of the weather system, and where the four values go
+  // 1.26.0 Weather: the states of the weather, and where the four values go
   const WEATHER_STATES = [
     ['dry', 'Dry'],
     ['cloudy', 'Cloudy'],
     ['wet', 'Wet'],
     ['clearing', 'Clearing']
   ];
-  // The tyres of the weather system (weather.js), in its order. A card of tyres has a row for each (a test keeps this list the same as weather.js has).
+  // The tyre compounds (the same codes as a slotcar's tyre choice), in their order. A card of tyres has a row for each.
   const TYRE_PRESETS = [
     ['H', 'Hard'],
     ['M', 'Medium'],
@@ -127,13 +128,6 @@ const HomeGridLib = (function (root: any) {
     ['W', 'Wet']
   ];
   const TYRES_ON = ['H', 'M', 'S']; // (the tyres that are ticked in a new card)
-  const IMAGES = (key: string, label: string, kind: string) => ({
-    key,
-    label: label + ' (a picture set made under Customization > Picture sets; none: they are drawn)',
-    type: 'imageset',
-    kind,
-    default: ''
-  });
   CARDS.push(
     {
       key: 'weather',
@@ -185,15 +179,13 @@ const HomeGridLib = (function (root: any) {
             ['column', 'In a column']
           ],
           default: 'grid'
-        },
-        IMAGES('weatherSet', 'Pictures of the weather', 'weather'),
-        IMAGES('condSet', 'Icons of the four values', 'conditions')
+        }
       ]
     },
     {
       key: 'tyres',
       label: 'Tyres Available',
-      note: 'Tyres of the weather system with a name of your own, and how many you have. The card is for show: it does not follow a race',
+      note: 'Tyres with a name of your own, and how many you have. The card is for show: it does not follow a race',
       options: [
         ...TYRE_PRESETS.flatMap(([code, name]) => [
           { key: 'on_' + code, label: name, type: 'check', default: TYRES_ON.includes(code), row: code },
@@ -227,8 +219,7 @@ const HomeGridLib = (function (root: any) {
             ['row', 'In a row']
           ],
           default: 'column'
-        },
-        IMAGES('tyreSet', 'Pictures of the tyres', 'tyres')
+        }
       ]
     }
   );
@@ -434,14 +425,14 @@ const HomeGridLib = (function (root: any) {
     return CARDS.filter(c => !c.fixed && (!u.has(c.key) || c.key === now));
   };
 
-  // A number in the other units (1.26.0): a temperature in Celsius or Fahrenheit, a speed in km/h or mph; whole, and inside the limits of the option (the same sums as weather.js).
+  // A number in the other units (1.26.0): a temperature in Celsius or Fahrenheit, a speed in km/h or mph; whole, and inside the limits of the option.
   const convert = (o: SF.HomeCardOption, v: number, to: string) => {
     const n =
       o.unit === 'temp' ? (to === 'imperial' ? (v * 9) / 5 + 32 : ((v - 32) * 5) / 9) : to === 'imperial' ? v * 0.621371 : v / 0.621371;
     return Math.min(o.max!, Math.max(o.min!, Math.round(n)));
   };
   // The value of an option of a board: what was chosen when it is one of the choices, else the default. A "check" is true or false; a "number" is a whole number
-  // inside its limits (its default, in the units of the card, when it was never typed); a "text" is a line of at most `max` characters, a "longtext" the same with new lines kept (1.28.0); a picture set is the id of a set.
+  // inside its limits (its default, in the units of the card, when it was never typed); a "text" is a line of at most `max` characters, a "longtext" the same with new lines kept (1.28.0).
   function optionOf(board: SF.HomeGridBoard | null | undefined, name: string): any {
     // any: the value by the option's type: true or false, a number or a text (callers read it as that)
     const card = info(cardOf(board)),
@@ -451,7 +442,6 @@ const HomeGridLib = (function (root: any) {
     if (o.type === 'check') return typeof v === 'boolean' ? v : o.default;
     if (o.type === 'text') return typeof v === 'string' ? v.trim().slice(0, o.max) : o.default;
     if (o.type === 'longtext') return typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, o.max) : o.default; // (lines stay lines)
-    if (o.type === 'imageset') return typeof v === 'string' && v.length <= 64 ? v : '';
     if (o.type === 'number') {
       const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
       if (typeof n === 'number' && Number.isFinite(n)) return Math.min(o.max!, Math.max(o.min!, Math.round(n)));
@@ -461,7 +451,7 @@ const HomeGridLib = (function (root: any) {
   }
   // The pages that are on in a Shortcuts card, in the order of the list.
   const shortcutsOf = (board: SF.HomeGridBoard | null | undefined) => SHORTCUTS.filter(s => optionOf(board, 'go_' + s.key));
-  // The tyres that are ticked in a Tyres Available card, in the order of the weather system: { code, preset (Soft), name (the name you gave it, else the preset), count }.
+  // The tyres that are ticked in a Tyres Available card, in the order of the compounds: { code, preset (Soft), name (the name you gave it, else the preset), count }.
   const tyresOf = (board: SF.HomeGridBoard | null | undefined) =>
     TYRE_PRESETS.filter(([code]) => optionOf(board, 'on_' + code)).map(([code, preset]) => ({
       code,

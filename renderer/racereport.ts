@@ -2,7 +2,7 @@
 // forum (the podium, the classification with the gaps, the fastest lap and its lane, the closest fight, the laps per lane, the heats); after it a page for
 // every driver, never more than one (the figures as tiles, every lap on the chart of Finalize race results, per lane, through the race, the spread, the lap
 // sheet). Colour or Monochrome: the page is white either way, colour is only in thin lines and pale tints; Monochrome uses no colour at all.
-// Pure: it only builds HTML. report.js puts its own tables (the classification, the heats, the swaps, the tyres) inside it.
+// Pure: it only builds HTML. report.js puts its own tables (the classification and the heats) inside it.
 const RaceReportLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
@@ -667,7 +667,7 @@ const RaceReportLib = (function (root: any) {
       .rn b { font-size: 8.6pt; font-weight: 600; } .rn div > span { font-size: 7.2pt; color: var(--mut); }
       .rp-notes, .rp-lanes, .rp-section { break-inside: avoid; }
       .rp-section { margin-top: 10pt; }
-      /* heats, swaps and the rest of page one (made by report.js) */
+      /* heats and the rest of page one (made by report.js) */
       .rp-heats p { margin: 0; padding: 4pt 6pt; border: .8pt solid var(--line); border-radius: 4pt; font-size: 7.8pt; break-inside: avoid; }
       .rp-heats { display: grid; grid-template-columns: 1fr 1fr; gap: 4pt; }
       .rp-heats > h2 { grid-column: 1 / -1; margin: 0; }

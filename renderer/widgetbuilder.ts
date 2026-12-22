@@ -140,14 +140,12 @@ const WB_VAR_GROUPS = [
   ['Driver', ['name', 'nickname', 'callsign', 'team', 'car', 'lane', 'driver', 'drivers']],
   ['Position', ['position', 'gap', 'champ', 'leader', 'interval', 'classpos']],
   ['Laps & times', ['lap', 'laps', 'laptime', 'last', 'best', 'avg', 'median', 'record', 'speed', 'speedreal', 'fastest', 'trackrecord']],
-  ['Fuel & tyres', ['fuel', 'fuelpct', 'tyre', 'pits', 'pit', 'bop']],
-  ['Penalties & damage', ['penpoints', 'pentime', 'damage', 'damagelevel', 'repairs', 'failure', 'failures']],
+  ['Pits & penalties', ['pits', 'pit', 'penpoints', 'pentime']],
   ['Distance', ['distance', 'distleft', 'lapstogo']],
-  ['Endurance', ['nextdriver', 'swap', 'stint']],
-  ['Race', ['timeleft', 'elapsed', 'flag', 'weather', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
+  ['Race', ['timeleft', 'elapsed', 'flag', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
 ];
 const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
-// Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace, the fuel going down); returns how to put it back
+// Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace); returns how to put it back
 function wbPlayRace(st: any, k: number) {
   // any: the sample race of the preview (Widgets' sample state, untyped)
   const back: any[] = [], // any: a car of the sample race, and what it had before
@@ -155,7 +153,7 @@ function wbPlayRace(st: any, k: number) {
   for (let l = 0; l < 8; l++) {
     const c = st.carByLane?.(l);
     if (!c || !Array.isArray(c.laps)) continue;
-    back.push([c, { n: c.laps.length, last: c.last, total: c.total, best: c.best, fuel: c.fuel }]);
+    back.push([c, { n: c.laps.length, last: c.last, total: c.total, best: c.best }]);
     const base = (c.best || 10200) * (1 + 0.011 * l);
     for (let i = 0; i < k; i++) {
       const lap = Math.round(base + 420 * Math.sin(i * 1.7 + l * 2.3) + 180 * Math.cos(i * 0.9));
@@ -164,13 +162,12 @@ function wbPlayRace(st: any, k: number) {
       c.total = (c.total || 0) + lap;
       c.best = Math.min(c.best || lap, lap);
     }
-    if (typeof c.fuel === 'number') c.fuel = Math.max(0, c.fuel * Math.pow(0.965, k));
   }
   st.now += k * 10200;
   return () => {
     for (const [c, b] of back) {
       c.laps.length = b.n;
-      Object.assign(c, { last: b.last, total: b.total, best: b.best, fuel: b.fuel });
+      Object.assign(c, { last: b.last, total: b.total, best: b.best });
     }
     st.now = now;
   };
@@ -256,7 +253,7 @@ function renderWidgetBuilderEditor(box: any) {
       .join('')}</div></div></div></section>`;
   const imgBody =
     () => `<section class="wb-fold"><header><strong>Picture</strong><span>What it shows when no rule matches</span></header><div class="wb-foldbody"><div class="wb-picrow"><div class="inline">${pic(d.image, 'data-pic="fixed"', 'No picture yet')}</div><label class="wb-field">Fit<select id="wb-fit"><option value="contain"${d.fit === 'contain' ? ' selected' : ''}>Show the whole picture</option><option value="cover"${d.fit === 'cover' ? ' selected' : ''}>Fill the widget (may crop)</option></select></label></div></div></section>
-    <section class="wb-fold"><header><strong>Rules</strong><span>The first rule that is true shows its picture</span></header><div class="wb-foldbody"><p class="wb-hint">Numbers are compared as numbers (position, lap, fuel %…); words without capitals (flag, name…).</p>
+    <section class="wb-fold"><header><strong>Rules</strong><span>The first rule that is true shows its picture</span></header><div class="wb-foldbody"><p class="wb-hint">Numbers are compared as numbers (position, lap, best…); words without capitals (flag, name…).</p>
     <div id="wb-rules">${
       d.rules
         .map(

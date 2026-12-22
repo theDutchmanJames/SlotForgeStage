@@ -1,6 +1,5 @@
 import type { TransferModule } from './transfer.ts';
 import type { createServer as createNetServer } from './server.ts';
-import type { ResourceStore } from './resource-store.ts';
 import type { register as registerPlugins } from './pluginipc.ts';
 import type { create as createStartupFeedback } from './startup-feedback.ts';
 import type { createCollector, createWatcher } from './perfstats.ts';
@@ -19,8 +18,7 @@ let Database: typeof JsonDatabase,
   QR: QrModule,
   transfer: TransferModule,
   backup: BackupModule,
-  LiveShare: any, // any: renderer/liveshare.ts, a script of the page (not a module, and not in this project), so no type of it can be imported here
-  parallel: any; // any: the parallel-port controller (parallelport.ts createController): main hands its methods the page's values as they come, and their parameter types (a pin as a number, a switch as a boolean) do not take unknown values; the methods compare them, so a wrong kind matches nothing
+  LiveShare: any; // any: renderer/liveshare.ts, a script of the page (not a module, and not in this project), so no type of it can be imported here
 const os = require('os');
 // Recent errors and warnings of the main process and the main window, in memory only, for "Save diagnostics" (diagnostics.js)
 const errorLog = require('./diagnostics').createErrorLog();
@@ -74,7 +72,6 @@ let db: JsonDatabase | undefined, // (the JSON database; none on SQLite)
   bulkStorage: any, // any: one of the bulk storages used by method name (bulk-storage.ts JsonBulkStorage or SqliteBulkStorage), which share no class or interface
   lifecycle: StorageLifecycle,
   mainWin: Electron.BrowserWindow | undefined,
-  resourceStore: ResourceStore,
   pluginHost: ReturnType<typeof registerPlugins>;
 let startupClosing = false,
   startupFeedback: ReturnType<typeof createStartupFeedback> | null = null;
@@ -267,12 +264,10 @@ async function createWindow() {
     errorLog.add('PAGE GONE', JSON.stringify(details || {}))
   );
   win.webContents.on('render-process-gone', () => {
-    parallel.shutdown();
     pluginHost?.timing?.reset().catch(() => {});
   });
   win.webContents.on('did-start-navigation', (_event: Electron.Event, _url: string, inPlace: boolean, isMainFrame: boolean) => {
     if (isMainFrame && !inPlace) {
-      parallel.shutdown();
       pluginHost?.timing?.reset().catch(() => {});
     }
   });
@@ -507,8 +502,7 @@ function openLiveWindow() {
 let watch: ReturnType<typeof createWatcher>,
   backgroundOn: (s: SF.Settings | null | undefined) => boolean,
   mainOwner: (e: Electron.IpcMainInvokeEvent) => void,
-  resourceOwner: (e: Electron.IpcMainInvokeEvent) => void,
-  parallelOwner: (e: Electron.IpcMainInvokeEvent) => void;
+  raceOwner: (e: Electron.IpcMainInvokeEvent) => void;
 // the core modules
 function loadCore() {
   // Load application modules only after the small startup window is visible.
@@ -519,11 +513,6 @@ function loadCore() {
   transfer = require('./transfer');
   backup = require('./backup');
   LiveShare = require('./renderer/liveshare.js');
-  parallel = require('./parallelport').createController({
-    onEvent: (event: unknown) => {
-      if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('parallel:event', event);
-    }
-  });
 }
 // the storage lifecycle
 async function openStorage() {
@@ -544,7 +533,7 @@ async function openStorage() {
     await lifecycle.initialize();
     db!.bg = backgroundOn(lifecycle.settings());
     bulkStorage = new (require('./bulk-storage').JsonBulkStorage)(db);
-    records = new (require('./data-repository'))(db, { getResourceStore: () => resourceStore });
+    records = new (require('./data-repository'))(db);
   }
   ipcMain.handle('schema', () => schema);
   // (a request that changes the storage itself comes from the main window only)
@@ -695,22 +684,12 @@ function registerDatabaseHandlers() {
   );
   ipcMain.handle('db:linked', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.linkedLaps(entity, id));
 }
-// resource events, and saving or removing a session
-function registerResourceAndSessionHandlers() {
-  if (!sqliteRuntime) resourceStore = new (require('./resource-store'))(db);
-  lifecycle.resources = resourceStore;
-  resourceOwner = (e: Electron.IpcMainInvokeEvent) => {
+// the race save point and saving or removing a session
+function registerSessionHandlers() {
+  raceOwner = (e: Electron.IpcMainInvokeEvent) => {
     if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
-      throw Error('Resource controls belong to the main app window.');
+      throw Error('Race controls belong to the main app window.');
   };
-  ipcMain.handle('resources:begin', (e: Electron.IpcMainInvokeEvent, id: unknown, context: unknown) => {
-    resourceOwner(e);
-    return resourceStore.begin(id as string, context); // (the page's profile id: another finds no profile)
-  });
-  ipcMain.handle('resources:ledger', (e: Electron.IpcMainInvokeEvent) => {
-    resourceOwner(e);
-    return resourceStore.read();
-  });
   ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
     return records.saveSession(session, laps);
   });
@@ -960,7 +939,6 @@ function registerBackupHandlers() {
       filters: [{ name: 'SlotForge Stage backup', extensions: ['json'] }]
     });
     if (canceled || !filePath) return { saved: false };
-    await resourceStore.idle();
     await lifecycle.idle();
     // (audit 2026-11) the dialog asked about replacing a file that is there: it is moved aside, the backup written, and only then removed (the SQLite export never
     // writes over a file; a backup that fails puts the old file back)
@@ -1012,9 +990,6 @@ function registerBackupHandlers() {
     if (sqliteTestProfile) throw Error('Restore into a separate working copy with the SQLite tools for a test profile.');
     if (pluginHost?.timing?.reservation) throw Error('Finish or leave the race before restoring a backup.');
     await pluginHost?.timing?.reset();
-    await resourceStore.idle();
-    if ((await resourceStore.read()).checkpoint)
-      throw Error('Finish or discard the unfinished resource event before restoring a database backup.');
     if (!pendingRestore) throw new Error('No backup file chosen.');
     if (sqliteRuntime) {
       await lifecycle.idle();
@@ -1075,7 +1050,6 @@ function registerBackupHandlers() {
           ? 'an import or restore is running'
           : '',
     make: async (target: unknown) => {
-      await resourceStore.idle();
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version });
     },
@@ -1227,13 +1201,8 @@ function registerBackupHandlers() {
     if (answer.response !== 1) return { canceled: true };
     await lifecycle.idle();
     idle();
-    await resourceStore.idle();
-    if ((await resourceStore.read()).checkpoint) throw Error('Finish or discard the unfinished resource event before restoring.');
     await require('./storage-activation').requestNativeRestore(app.getPath('userData'), choice.filePaths[0], {
       beforePublish: async () => {
-        idle();
-        if ((await resourceStore.read()).checkpoint)
-          throw Error('An unfinished resource event appeared. Finish or discard it before restoring.');
         idle();
       }
     });
@@ -1280,52 +1249,6 @@ function registerCustomAndPerfHandlers() {
   ipcMain.handle('perf:stats', () => perf.collect());
   ipcMain.handle('settings:get', () => lifecycle.settings());
 }
-// the parallel port
-function registerParallelHandlers() {
-  // A Live Race window or a subframe cannot open a port or drive its pins.
-  parallelOwner = (e: Electron.IpcMainInvokeEvent) => {
-    if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
-      throw Error('Parallel-port access belongs to the main app window.');
-  };
-  ipcMain.handle('parallel:alive', (e: Electron.IpcMainInvokeEvent) => {
-    parallelOwner(e);
-    return parallel.alive();
-  });
-  ipcMain.handle('parallel:state', (e: Electron.IpcMainInvokeEvent) => {
-    parallelOwner(e);
-    return parallel.state();
-  });
-  ipcMain.handle('parallel:check', (e: Electron.IpcMainInvokeEvent, value: unknown) => {
-    parallelOwner(e);
-    return parallel.check(value);
-  });
-  ipcMain.handle('parallel:open', (e: Electron.IpcMainInvokeEvent, value: unknown) => {
-    parallelOwner(e);
-    return parallel.open(value);
-  });
-  ipcMain.handle('parallel:close', (e: Electron.IpcMainInvokeEvent) => {
-    parallelOwner(e);
-    return parallel.close();
-  });
-  ipcMain.handle('parallel:arm', (e: Electron.IpcMainInvokeEvent, on: unknown) => {
-    parallelOwner(e);
-    return parallel.armTests(on);
-  });
-  ipcMain.handle('parallel:test', (e: Electron.IpcMainInvokeEvent, pin: unknown, on: unknown) => {
-    parallelOwner(e);
-    return parallel.test(pin, on);
-  });
-  ipcMain.handle('parallel:race', (e: Electron.IpcMainInvokeEvent, on: boolean | undefined, lanes: number | undefined, lease: unknown) => {
-    parallelOwner(e);
-    if (on && lifecycle.settings().timingHw !== 'parallel') throw Error('Parallel Port is not the timing hardware in use.');
-    return parallel.setRace(on, lanes, lease);
-  });
-  ipcMain.handle('parallel:outputs', (e: Electron.IpcMainInvokeEvent, value: unknown, lease: unknown) => {
-    parallelOwner(e);
-    if (lifecycle.settings().timingHw !== 'parallel') throw Error('Parallel Port is not the timing hardware in use.');
-    return parallel.outputs(value, lease);
-  });
-}
 // an interrupted race, the live race data and the windows
 function registerResumeAndLiveHandlers() {
   // the race save is written in the background (1.60.0): the program does not wait for the disk, a read waits for a save that is on its way
@@ -1359,14 +1282,14 @@ function registerResumeAndLiveHandlers() {
     return awakeId !== null;
   });
   ipcMain.handle('resume:save', (e: Electron.IpcMainInvokeEvent, snap: unknown) => {
-    resourceOwner(e);
+    raceOwner(e);
     return lifecycle.saveResume(snap);
   });
   // (2.5.2) the results could not be saved: they go to a file instead, an export file that Import reads back (the race with its laps, and what it
   // uses when the database can still tell). In Documents\SlotForge Stage rescued results; the folder is shown. -> { saved, path, error }
   ipcMain.handle('results:rescue', async (e: Electron.IpcMainInvokeEvent, session: any, laps: unknown, name: unknown) => {
     // any: untrusted IPC payload
-    resourceOwner(e);
+    raceOwner(e);
     if (!session || typeof session !== 'object' || !Array.isArray(session.standings))
       return { saved: false, error: 'There is no result to save.' };
     const s = JSON.parse(JSON.stringify(session)),
@@ -1430,7 +1353,7 @@ function registerResumeAndLiveHandlers() {
     }
   });
   ipcMain.handle('resume:clear', (e: Electron.IpcMainInvokeEvent) => {
-    resourceOwner(e);
+    raceOwner(e);
     return lifecycle.clearResume();
   });
   ipcMain.on(
@@ -1516,19 +1439,6 @@ function registerSettingsAndNetHandlers() {
       }
       if ('timingHw' in patch && patch.timingHw !== 'plugin' && timing?.connected) await timing.disconnect();
     }
-    if (Object.prototype.hasOwnProperty.call(patch || {}, 'parallelPort')) {
-      parallelOwner(_e);
-      if (parallel.state().connected) throw Error('Disconnect before changing parallel-port assignments.');
-      const P = require('./renderer/parallel'),
-        errors = P.validate(P.config(patch.parallelPort));
-      if (errors.length) throw Error(errors[0].text);
-    }
-    if (
-      parallel.state().race &&
-      (Object.prototype.hasOwnProperty.call(patch || {}, 'parallelPort') ||
-        (Object.prototype.hasOwnProperty.call(patch || {}, 'timingHw') && patch.timingHw !== 'parallel'))
-    )
-      throw Error('Finish or leave the race before changing its parallel-port setup.');
     const s = await lifecycle.updateSettings(patch);
     if (db) db.bg = backgroundOn(s);
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
@@ -1537,7 +1447,7 @@ function registerSettingsAndNetHandlers() {
     return s;
   });
   ipcMain.handle('net:status', () => netStatus());
-  // (2.4.0 review) this process's clock, the one the parallel port and the timing plugin stamp their inputs with: the window measures its offset to it
+  // (2.4.0 review) this process's clock, the one the timing plugin stamps their inputs with: the window measures its offset to it
   ipcMain.handle('clock:now', () => performance.timeOrigin + performance.now());
   ipcMain.handle('net:pair', (e: Electron.IpcMainInvokeEvent) => {
     if (!mainWin || e.sender !== mainWin.webContents) throw Error('Pair a phone from the main app window.');
@@ -1673,7 +1583,6 @@ function startUpdateCheck() {
           const s = lifecycle.settings();
           return {
             inUse: s.timingHw || 'trackmate (default)',
-            dsModel: s.dsType || '',
             slotforgeVirtual: !!s.mgVirtual,
             slotforgeBoard: s.mgBoard || 'mega'
           };
@@ -1712,7 +1621,7 @@ const startupTask = app.whenReady().then(async () => {
         sqliteRuntime = (await require('./sqlite-runtime').open(sqliteTestProfile || selection.directory, {
           profileRoot: profile
         })) as SqliteRuntime;
-        ({ records, bulk: bulkStorage, lifecycle, resources: resourceStore } = sqliteRuntime);
+        ({ records, bulk: bulkStorage, lifecycle } = sqliteRuntime);
       } else db = new Database(path.join(profile, 'slotforge-stage.json'));
     } catch (x: unknown) {
       // (a database that cannot be read or kept is not started with an empty one: the next save would destroy it)
@@ -1743,12 +1652,11 @@ const startupTask = app.whenReady().then(async () => {
     await openStorage();
     registerPluginHandlers();
     registerDatabaseHandlers();
-    registerResourceAndSessionHandlers();
+    registerSessionHandlers();
     registerExportHandlers();
     registerBackupHandlers();
     registerCardHandler();
     registerCustomAndPerfHandlers();
-    registerParallelHandlers();
     registerResumeAndLiveHandlers();
     registerSettingsAndNetHandlers();
     startUpdateCheck();
@@ -1788,9 +1696,7 @@ const shutdown = new Shutdown({
     await backupRunner?.idle(); // (2.4.0 review) a backup that is being made finishes before the storage closes
     await netChain;
     await net.server?.close();
-    parallel?.shutdown();
     await pluginHost?.shutdown();
-    await resourceStore?.idle();
     const storage = lifecycle || sqliteRuntime?.lifecycle;
     if (storage) await storage.shutdown();
     else await db?.writesIdle();
@@ -1809,7 +1715,6 @@ app.on('before-quit', (e: Electron.Event) => {
   updateCheck?.stop(); // (a check or a download in progress is abandoned)
   appWork.stop();
   // Hardware safety is immediate, independent of potentially slow storage.
-  parallel?.shutdown();
   if (quitWaiting) return;
   quitWaiting = true;
   pluginSafety = Promise.resolve().then(() => pluginHost?.timing?.reset());

@@ -52,7 +52,7 @@ test('timing and sharing: no hardware is red, connected is green; a failed backu
   const tm = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true }) });
   assert.deepEqual([tm.lights.timing, tm.sections[1].items[0].title, tm.sections[1].note], ['ok', 'Trackmate connected', 'Counting laps']);
   assert.deepEqual(tm.sections[1].items[0].fix, { go: 'sensors', label: 'Test sensors' });
-  const unused = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true, unused: ['DS Electronics'] }) });
+  const unused = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true, unused: ['SlotForge Mega'] }) });
   assert.equal(unused.sections[1].items[1].level, 'warn');
   const lib = RC.build({ ...next(), chips: chips({ backupFailed: true }) });
   assert.deepEqual([lib.lights.sharing, lib.sections[2].note], ['warn', '']);
@@ -86,29 +86,28 @@ test('the button of the main menu and its drop-down', () => {
   assert(code('renderer/styles.css').includes('html #hmc-start{margin-bottom:16px}'), 'the start card keeps its gap to the cards under it');
 });
 
-test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance are kinds; the sections of the rail; Track Call and the lights together', () => {
+test('the Setup Sheet: six kinds, the Race card is one race, Heats is a kind; the sections of the rail; Track Call and the lights together', () => {
   assert.deepEqual(
     SW.PICKER.kinds.map((k: string[]) => k[0]),
-    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance', 'tokens', 'solo']
-  ); // (2.5.2: and Solo)
+    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo']
+  ); // (2.5.2: and Solo; SlotForge Stage: no Endurance, no Time tokens)
   assert.deepEqual(SW.pick({ sessionType: 'heats' }, { kind: 'race' }), { sessionType: 'race' }, 'Race on a heat setup is one race now');
   assert.equal(SW.pick({ sessionType: 'race' }, { kind: 'heats' }).sessionType, 'heats');
-  assert.equal(SW.pick({ sessionType: 'practice' }, { kind: 'endurance' }).sessionType, 'endurance');
   const S = require('../schema.js').racesetups;
   assert.deepEqual(
     S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
-    ['race:session+length', 'rounds:rounds', 'heats:heats+scoring', 'start:lights+start+call', 'endurance:endurance', 'rules:rules', 'screens:screens', 'service:service', 'advanced:trackmate']
+    ['race:session+length', 'rounds:rounds', 'heats:heats+scoring', 'start:lights+start+call', 'rules:rules', 'screens:screens', 'advanced:trackmate']
   );
   const groupOf = (k: string) => S.fields.find((f: SF.SchemaFieldDef) => f.key === k).group;
   assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);
   assert.deepEqual(['trackCallAction', 'trackCallYellowPower', 'trackCallRedPower', 'trackcallWindow'].map(groupOf), ['call', 'call', 'call', 'call']);
   assert.deepEqual(['points', 'countBy', 'finals'].map(groupOf), ['scoring', 'scoring', 'scoring'], 'the scoring of heats is with the heats');
-  assert.equal(groupOf('pitHold'), 'service');
+  assert.equal(groupOf('pitHold'), 'rules', 'the pit hold serves a penalty: it is with the penalty system');
   const r = SW.rail({ sessionType: 'race', name: 'Club', laps: 50, lightsMin: 1, lightsMax: 5, trackCallAction: 'yellowred' }, { track: { name: 'Club Oval' } });
   assert.equal(r.start.rail, 'Lights 1–5 s · Track Call yellow, then red');
   assert.match(r.race.rail, /^Race · one race · 50 laps/);
   const db = code('renderer/database.js');
   assert(has(db, "e === 'racesetups' ? 'This race in one line' : 'In plain words'"), 'a race setup in one line, with chips');
-  assert(has(db, "slot.innerHTML = '<span>On at the start</span>';"), 'a system and its switch on one row');
+  assert(!db.includes('On at the start'), 'no race-system switches (SlotForge Stage)');
   assert(has(db, 'data-trackpick') && has(db, 'data-quick-key'), 'the tracks as cards, quick picks for the length');
 });

@@ -38,7 +38,6 @@ const ChartWidgetsLib = (function (root: any) {
       name: String(d.name || 'New chart').slice(0, 100),
       note: String(d.note || '').slice(0, 500),
       style,
-      virtual: d.virtual !== false,
       direction: choice(d.direction, ['cw', 'ccw'], 'cw'),
       pace: choice(d.pace, ['median', 'average', 'last', 'track'], 'median'),
       motion: choice(String(d.motion), ['10', '4', '0'], '10'),
@@ -119,7 +118,7 @@ const ChartWidgetsLib = (function (root: any) {
   }
   function model(raw: Record<string, unknown> | null | undefined, S: SF.ChartWidgetState) {
     const d = clean(raw),
-      cars = [...((S.eng || {}).cars || []), ...(d.virtual ? S.eng?.rivals || [] : [])].filter(
+      cars = ((S.eng || {}).cars || []).filter(
         c => d.drivers === 'all' || (d.drivers === 'one' ? c.lane === d.lane : d.lanes.includes(c.lane))
       );
     const last = Math.max(0, ...cars.map(c => (c.laps || []).length)),
@@ -191,8 +190,7 @@ const ChartWidgetsLib = (function (root: any) {
         reference,
         latest,
         points,
-        dq: !!c.dq,
-        virtual: !!c.virtualRival
+        dq: !!c.dq
       };
     });
     const extra = X.styles.includes(d.style) ? X.model(d, series, cars, S) : {};
@@ -416,7 +414,7 @@ const ChartWidgetsLib = (function (root: any) {
       key = raw.id + '|' + JSON.stringify(S.layout?.laneColors || []),
       t = typeof performance !== 'undefined' ? performance.now() : Date.now(),
       old = items.get(key);
-    const cars = [...S.eng.cars, ...(raw.virtual !== false ? S.eng.rivals || [] : [])];
+    const cars = S.eng.cars;
     const count = cars.map(c => c.laps.length).join(',');
     // Check corrections at most four times per second; a clock tick alone never
     // rebuilds statistics. New laps bypass this interval. Snapshots also detect

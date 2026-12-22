@@ -370,7 +370,6 @@ declare namespace SF {
   /** what is unfolded on the review screen (review.ts ui): cars and stints by number, the lap asked to be deleted, the filter and the picked laps */
   interface ReviewUi {
     open: Set<number>;
-    openStints: Set<number>;
     adjust: Set<number>;
     del: string | null;
     filter: string;
@@ -450,40 +449,7 @@ declare namespace SF {
   }
 }
 // The Virtual Rival System page (virtualrivalui.ts)
-declare namespace SF {
-  /** a Virtual Rival System being edited: virtualrival.ts clean() made it, and the form writes its fields by name (virtualrivalui.ts) */
-  type RivalDraft = VirtualRivalProfile & { [field: string]: unknown };
-  /** the Virtual Rival System page while a system is open (virtualrivalui.ts rivalEditor; editor.ts asks it before leaving) */
-  interface RivalEditor {
-    id: string | null;
-    draft: RivalDraft;
-    dirty: boolean;
-    saving?: boolean;
-    sourcePending?: boolean;
-    heat?: string;
-    rail?: string;
-    observer?: ResizeObserver;
-  }
-  /** a recording read for a Virtual Rival: the session, its laps and its track (virtualrivalui.ts readSource) */
-  interface RivalSource {
-    session?: Session | null;
-    laps: Lap[];
-    track: Track | null;
-  }
-}
 // The profiles of Balance of Power and Time Tokens (profiles.ts)
-declare namespace SF {
-  /** a kind of profile: its records, the field of a race setup that chooses one, the settings it holds, and its look (profiles.ts KINDS) */
-  interface ProfileKind {
-    entity: Entity;
-    field: string;
-    keys: string[];
-    title: string;
-    one: string;
-    icon: string;
-    tone: string;
-  }
-}
 // What a plugin may show (plugindisplay.ts): its descriptor and its views, as they come out of the checks
 declare namespace SF {
   /** an input field of a plugin's widget, page or tool, after the checks (plugindisplay.ts fields) */
@@ -539,47 +505,6 @@ declare namespace SF {
     [field: string]: unknown;
   }
 }
-// The Resource Systems' accounts (resources.ts)
-declare namespace SF {
-  /** the resources of a race or an event: the Resource System, its accounts per owner, and what was spent or granted (resources.ts prepare) */
-  interface ResourceState {
-    v: number;
-    runId: string;
-    profile: ResourceSettings & { id: string };
-    champId: string;
-    eventName: string;
-    champName: string;
-    createdAt: string;
-    accounts: Record<string, ResourceAccount>;
-    events: ResourceEvent[];
-    revision: number;
-    /** (the race keeps it as R.resources, a record of its own) */
-    [field: string]: unknown;
-  }
-  /** the stock of one owner (a driver, a car or a team) in one scope (resources.ts account) */
-  interface ResourceAccount {
-    key: string;
-    profileId: string;
-    scope: string;
-    scopeId: string;
-    scopeName: string;
-    createdAt: string;
-    owner: string;
-    ownerId: string;
-    name: string;
-    initial: Record<string, number>;
-    balance: Record<string, number>;
-  }
-  /** a change of an account: what was spent (negative) or granted, and why (resources.ts spend, adjust) */
-  interface ResourceEvent {
-    id: string;
-    account: string;
-    delta: Record<string, number>;
-    reason: string;
-    at: number;
-    heat: number;
-  }
-}
 // Dragging in the Rotation Editor (rotationdrag.ts)
 declare namespace SF {
   /** what a drag picks up: a participant (chip), a place with a participant, or a heat by its grip (rotationdrag.ts sourceOf) */
@@ -615,8 +540,6 @@ declare namespace SF {
     drop?: (from: RotDragFrom, to: RotDragTo) => boolean;
     end?: (changed: boolean) => void;
   }
-}
-declare namespace SF {
 }
 // Race Control, the bar of the race window (racecontrol.ts)
 declare namespace SF {
@@ -694,25 +617,6 @@ declare namespace SF {
   }
 }
 // The pit sensors (pitsensors.ts)
-declare namespace SF {
-  /** a pit sensor covered or free (or a lane without one: direct), as the timing hardware reports it (pitsensors.ts) */
-  interface PitSensorHit {
-    lane: number;
-    on: boolean | null;
-    at?: number;
-    kind?: string;
-    direct?: boolean;
-  }
-  /** what the race window gives the pit sensors: the hardware and its link, the race, the lane map and the clock (pitsensors.ts bind) */
-  interface PitSensorOptions {
-    link: any; // any: the timing hardware's link: each kind (Trackmate, Arduino, parallel port, plugin) has its own events, levels and settings
-    hardware: string;
-    disabled?: boolean;
-    eng: () => Race;
-    map: () => number[];
-    now: () => number;
-  }
-}
 // The words of the system forms with a rail (systemwords.ts)
 declare namespace SF {
   /** the values of a system's form, by setting: every value may be text, and the tables are the rows the form holds while they are edited (systemwords.ts) */
@@ -727,14 +631,4 @@ declare namespace SF {
   }
   /** the words of one kind of system: its describe or its rail (systemwords.ts ENTITIES); each kind gives its own shape */
   type SystemWordsOf = (v: SystemFormValues, ctx: SystemWordsContext) => any; // any: the callers (database.ts, set r7) read the words of every kind of system unchecked
-  /** a piece of a sentence of the words, bold or not (systemwords.ts T and B) */
-  interface SystemWordsBit {
-    t: string;
-    b?: boolean;
-  }
-  /** a note under a section of a system form (systemwords.ts describe: notes) */
-  interface SystemWordsNote {
-    tone: string;
-    parts: SystemWordsBit[];
-  }
 }

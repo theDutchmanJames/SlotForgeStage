@@ -31,15 +31,11 @@ const WidgetDesignLib = (function (root: any) {
     'racelaps',
     'lapstogo',
     'position',
-    'fuel',
-    'tyrelife',
-    'pace',
     'pitstop',
     'speed',
     'distance',
     'distleft',
     'clock',
-    'tokenclock',
     'champpoints',
     'classpoints',
     'classposition',
@@ -48,9 +44,7 @@ const WidgetDesignLib = (function (root: any) {
     'aiolane',
     'aiotiming',
     'aiodriver',
-    'aiopit',
     'aiorace',
-    'aiostrategy',
     'aiohead',
     'aiosectors',
     'aiobestsectors',
@@ -146,15 +140,11 @@ const WidgetDesignLib = (function (root: any) {
     }
   }
   const FIELDS = [
-    ['fuelpct', 'Fuel remaining (%)', 'number'],
-    ['tyrelife', 'Tyre remaining (%)', 'number'],
     ['penpoints', 'Penalty points', 'number'],
-    ['damage', 'Damage points', 'number'],
     ['position', 'Position', 'number'],
     ['laps', 'Completed laps', 'number'],
     ['last', 'Last lap (seconds)', 'number'],
     ['best', 'Best lap (seconds)', 'number'],
-    ['pacedelta', 'Pace difference (%)', 'number'],
     ['pending', 'Unserved pit penalties', 'number'],
     ['inpit', 'In pits', 'boolean'],
     ['driverstatus', 'Driver status', 'text'],
@@ -470,7 +460,7 @@ const WidgetDesignLib = (function (root: any) {
           ) +
           field('Fractional digit size (%)', `<input type="number" min="50" max="100" data-wd-format="fraction" value="${f.fraction}">`) +
           field('Show + for positive values', `<input type="checkbox" data-wd-format="sign" ${f.sign ? 'checked' : ''}>`) +
-          (['clock', 'totaltime', 'pitstop', 'tokenclock'].includes(w.type)
+          (['clock', 'totaltime', 'pitstop'].includes(w.type)
             ? field('Leading minutes (00:00)', `<input type="checkbox" data-wd-format="clock" ${f.clock ? 'checked' : ''}>`)
             : '') +
           '<p class="muted hint">Presentation only. Stored timing precision stays unchanged. Applies to numeric values, not driver names or chart axes. Digital, Pit Wall and LED board clocks keep their own display.</p><button class="btn" data-wd-action="format-reset">Original formatting</button>'
@@ -499,23 +489,16 @@ const WidgetDesignLib = (function (root: any) {
                     ? select(
                         `data-wd-rule="${i}" data-key="value"`,
                         rule.value,
-                        ['Ready', 'On track', 'In pits', 'Paused', 'Finished', 'Retired', 'Disqualified', 'Virtual replay'].map(v => [v, v])
+                        ['Ready', 'On track', 'In pits', 'Paused', 'Finished', 'Retired', 'Disqualified'].map(v => [v, v])
                       )
                     : rule.field === 'flag'
                       ? select(
                           `data-wd-rule="${i}" data-key="value"`,
                           rule.value,
-                          [
-                            'Racing',
-                            'Yellow flag',
-                            'Safety Car',
-                            'Red flag',
-                            'Finished',
-                            'Ready',
-                            'Paused',
-                            'Countdown',
-                            'Heat finished'
-                          ].map(v => [v, v])
+                          ['Racing', 'Yellow flag', 'Red flag', 'Finished', 'Ready', 'Paused', 'Countdown', 'Heat finished'].map(v => [
+                            v,
+                            v
+                          ])
                         )
                       : `<input data-wd-rule="${i}" data-key="value" type="number" step="any" value="${esc(rule.value)}">`
               )}${field('Apply colour to', select(`data-wd-rule="${i}" data-key="target"`, rule.target, TARGETS))}${field('Colour', `<input type="color" data-wd-rule="${i}" data-key="color" value="${rule.color}">`)}<div class="row"><button class="btn" data-wd-action="rule-up" data-index="${i}" ${!i ? 'disabled' : ''}>Move up</button><button class="btn" data-wd-action="rule-down" data-index="${i}" ${i === r.length - 1 ? 'disabled' : ''}>Move down</button><button class="btn" data-wd-action="rule-preview" data-index="${i}">Preview colour</button><button class="btn" data-wd-action="rule-delete" data-index="${i}">Remove</button></div></fieldset>`
@@ -567,7 +550,7 @@ const WidgetDesignLib = (function (root: any) {
       for (const w of sel) {
         const r = cleanRules(w.designRules);
         if (name === 'rule-add' && r.length < 12)
-          r.push({ field: 'fuelpct', op: 'lt', value: '20', target: 'border', color: '#ffbd45', enabled: true });
+          r.push({ field: 'position', op: 'eq', value: '1', target: 'border', color: '#ffbd45', enabled: true });
         if (name === 'rule-delete') r.splice(index, 1);
         const to = name === 'rule-up' ? index - 1 : name === 'rule-down' ? index + 1 : -1;
         if (to >= 0 && to < r.length) [r[index], r[to]] = [r[to], r[index]];

@@ -1,18 +1,13 @@
 'use strict';
-import type { ResourceStore } from './resource-store.ts';
 const { randomUUID } = require('node:crypto');
 const { SqliteCompatibilityReads } = require('./compatibility-read');
 const Repository = require('./sqlite-repository');
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 // Renderer-facing results with the worker's typed mutation/receipt contracts.
 class SqliteAppRepository extends SqliteCompatibilityReads {
-  constructor(
-    client: unknown,
-    { resources, afterSession = async () => {} }: { resources?: ResourceStore; afterSession?: () => Promise<void> } = {}
-  ) {
+  constructor(client: unknown, { afterSession = async () => {} }: { afterSession?: () => Promise<void> } = {}) {
     super(client);
     this.commands = new Repository(client);
-    this.resources = resources;
     this.afterSession = afterSession;
     this.tail = Promise.resolve();
     this.pending = 0;
@@ -118,10 +113,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       laps = json(rows),
       commandId = randomUUID();
     return this.queue(async () => {
-      if (session.resourceRunId && !this.resources) throw Error('Resource storage is not ready.');
-      const id = session.resourceRunId
-        ? await this.resources.saveSession(session, laps)
-        : (await this.commands.saveSession(session, laps, { commandId })).sessionId;
+      const id = (await this.commands.saveSession(session, laps, { commandId })).sessionId;
       await this.afterSession();
       return id;
     });

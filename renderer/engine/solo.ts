@@ -10,22 +10,11 @@ const SoloLib = (function (root: any) {
   const on = (setup: { sessionType?: unknown; solo?: unknown } | null | undefined) =>
     !!setup && (setup.sessionType === 'solo' || setup.solo === true);
   // the setup as the race runs it: a Free practice that knows it is a solo session
-  // (audit 2026-11) no race systems: a Solo setup does not ask for them, and a value left from when it was another kind is not used (one physical car on
-  // two lane entries would otherwise get a full tank and fresh tyres at every lane switch)
+  // (audit 2026-11) no race systems: a Solo setup does not ask for them, and a value left from when it was another kind is not used
   const NO_SYSTEMS = {
-    fuelRules: '',
     penaltySystem: '',
-    damageSystem: '',
-    safetyCar: '',
-    tyreWear: '',
-    weather: '',
-    pushSave: '',
-    resourceSystem: '',
     multiClass: '',
-    bop: '',
-    bopSystem: '',
-    rotation: '',
-    fuel: '' // (follow-up audit: the fuel switch of before the fuel systems)
+    rotation: ''
   };
   const effective = <S extends { sessionType?: unknown } | null | undefined>(setup: S) =>
     setup && setup.sessionType === 'solo' ? { ...setup, ...NO_SYSTEMS, sessionType: 'practice', solo: true } : setup;
@@ -99,8 +88,7 @@ const SoloLib = (function (root: any) {
     );
   }
 
-  const withoutSystems = <S extends object | null | undefined>(setup: S) => (setup ? { ...setup, ...NO_SYSTEMS } : setup); // (audit 2026-11: a Time Token Session asks for no race systems either)
-  const api = { on, effective, withoutSystems, auto, rows, laneOf, next, layout, table, tableHtml };
+  const api = { on, effective, auto, rows, laneOf, next, layout, table, tableHtml };
   root.Solo = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

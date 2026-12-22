@@ -37,14 +37,13 @@ const RecordBookLib = (function (root: any) {
     return Number.isFinite(t) ? fmt('day', { day: 'numeric', month: 'short' }).format(t) : '';
   };
   const daysBetween = (a: string, b: string): number => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / DAY));
-  const RACING = ['race', 'timed', 'endurance', 'heats'];
+  const RACING = ['race', 'timed', 'heats'];
   const KIND = {
     race: 'Race',
     timed: 'Timed race',
     heats: 'Heats',
     practice: 'Practice',
-    qualifying: 'Qualifying',
-    endurance: 'Endurance'
+    qualifying: 'Qualifying'
   };
   const sorted = (st: SF.Standing[] | null | undefined): SF.Standing[] =>
     Array.isArray(st) ? st.slice().sort((a, b) => (Number(a.pos) || 99) - (Number(b.pos) || 99)) : [];
@@ -56,7 +55,7 @@ const RecordBookLib = (function (root: any) {
   // (faster than the record of now) is left out; the record of now (from the laps) ends the list.
   function history(sessions: SF.Session[] | null | undefined, trackId: string, current: SF.RecordBookCurrent) {
     const list = (Array.isArray(sessions) ? sessions : [])
-      .filter(s => s && s.trackId === trackId && s.sessionType !== 'tokens')
+      .filter(s => s && s.trackId === trackId)
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
     const floor = current && Number(current.time) > 0 ? Number(current.time) : 0;
     const out = [];
@@ -116,7 +115,7 @@ const RecordBookLib = (function (root: any) {
   ];
   const KINDS: [string, string, (s: SF.Session) => boolean][] = [
     ['all', 'All', () => true],
-    ['race', 'Races', s => ['race', 'timed', 'endurance'].includes(s.sessionType as string)],
+    ['race', 'Races', s => ['race', 'timed'].includes(s.sessionType as string)],
     ['heats', 'Heats', s => s.sessionType === 'heats'],
     ['practice', 'Practice', s => s.sessionType === 'practice'],
     ['qualifying', 'Qualifying', s => s.sessionType === 'qualifying'],
@@ -145,7 +144,7 @@ const RecordBookLib = (function (root: any) {
             : -Infinity;
     const kind = (KINDS.find(k => k[0] === f.kind) || KINDS[0])[2];
     return (Array.isArray(sessions) ? sessions : [])
-      .filter(s => s && s.sessionType !== 'tokens')
+      .filter(s => !!s)
       .filter(s => !f.track || s.trackId === f.track)
       .filter(s => !f.driver || (s.standings || []).some((x: SF.Standing) => x && x.driverId === f.driver))
       .filter(s => (Date.parse(s.date as string) || 0) >= from)
@@ -210,7 +209,7 @@ const RecordBookLib = (function (root: any) {
   function driver(sessions: SF.Session[] | null | undefined, id: string) {
     const rows: RBRow[] = [];
     for (const s of Array.isArray(sessions) ? sessions : []) {
-      if (!s || s.sessionType === 'tokens') continue;
+      if (!s) continue;
       const x = (s.standings || []).find(r => r && r.driverId === id);
       if (x) rows.push({ s, x });
     }
@@ -386,9 +385,9 @@ const RecordBookLib = (function (root: any) {
   }
 
   // ---- correct a saved result ----
-  // a race, a timed race or an endurance race can be corrected; heats and races scored by points cannot (their order comes from the heats or the points)
+  // a race or a timed race can be corrected; heats and races scored by points cannot (their order comes from the heats or the points)
   const canCorrect = (s: SF.Session | null | undefined): boolean =>
-    !!s && ['race', 'timed', 'endurance'].includes(s.sessionType as string) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
+    !!s && ['race', 'timed'].includes(s.sessionType as string) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
   const timeOf = (x: SF.Standing): number => (typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : Infinity);
   // the standings after the changes: edits = { [index]: { ms, laps, dq } } (time added in ms, laps taken away, out); a new order, the old place kept as wasPos
   function correct(

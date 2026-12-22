@@ -74,10 +74,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   for (const f of s.fields)
     if (f.type === 'ref' || f.type === 'members')
       state.refs[f.ref] = typeof referenceList === 'function' && s.imageFrom !== f.key ? await referenceList(f.ref) : await api.list(f.ref);
-  if (e === 'slotcars') state.refs.tyrewearsystems = await api.list('tyrewearsystems');
   if (e === 'racesetups') state.refs.championships = await api.list('championships'); // (1.71.0: the box Used by in the form of a race setup names the championships that use it)
   if (s.used) state.refs[s.used.entity] = await api.list(s.used.entity); // (1.73.0: the box Used by in the form of a system names the race setups that choose it)
-  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, BoP, tokens, resources): the delete question names
+  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, penalty systems): the delete question names
   // the setups too
   const setupKeys =
     e === 'racesetups' || s.used
@@ -95,8 +94,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => []))) : null;
   if (run !== subRun) return;
   let detailRequest = 0,
-    pagingBusy = false,
-    systemSaveBusy = false;
+    pagingBusy = false;
   const fullItem = async (id: string) => {
     const request = ++detailRequest,
       item = paged ? await api.getRecord!(e, id) : storedItems.find((c: SF.RecordBase) => c.id === id);
@@ -217,7 +215,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             ? `<div class="gd muted">+${i[s.gallery]._catalogueGallery || i[s.gallery].length} more pictures</div>`
             : '');
         return `<article class="gcard${canView ? ' clickable' : ''}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="gimg">${img?._cataloguePicture ? catalogueImage(img, '', frame) : img ? `<img src="${esc(img)}" alt="" style="transform:${Widgets.frameTransform(frame)}">` : noPicture(e, t)}</div>
-      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}${typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.setupHtml(i, { compact: true, id: i.id }) : ''}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></article>`;
+      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></article>`;
       })
       .join('')}</div>`;
   const tableHtml = (items: any, cols: { label: string; get(i: SF.RecordBase): string }[]) =>
@@ -249,18 +247,15 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     dist: (n: number) => Distance.text(n, dUnit())
   });
   const rsCard = (i: any) => {
-    // any: a race setup, read by its fields' keys too (RaceSystems, SetupWords)
+    // any: a race setup, read by its fields' keys too (SetupWords)
     const d = SetupWords.describe(i, rsCtx(i)),
       t = titleOf(e, i);
-    const linked =
-      typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.ITEMS.filter(x => RaceSystems.configured(i, x)) : [];
-    const off = typeof RaceSystems !== 'undefined' ? RaceSystems.clean(i.disabledSystems) : [];
-    const enabled = linked.filter(x => !off.includes(x.key)).length;
+    const penalty = i.penaltySystem ? (state.refs.penaltysystems || []).find((x: SF.RecordBase) => x.id === i.penaltySystem) : null;
     return `<article class="rscard"><div class="rsidentity" data-kind="${esc(i.sessionType)}"><div class="rshead"><span class="rstile">${Icons.svg((SETUP_KIND_ICON as Record<string, string>)[i.sessionType] || 'racesetups', { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(d.kind)}</div><div class="rsname">${esc(t)}</div></div>
       <span class="rsready${d.ready.ok ? '' : ' off'}" title="${esc(d.ready.text)}">${d.ready.ok ? 'Ready' : 'Not ready'}</span></div>
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
       <div class="rsfacts"><div class="rslv"><span class="k">Ends</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
-      <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? `${enabled} on${linked.length > enabled ? ` · ${linked.length - enabled} off` : ''}` : 'None linked'}</span></div>${linked.length ? RaceSystems.setupHtml(i, { compact: true, overview: true, id: i.id }) : `<p class="rslinked-empty">${i.sessionType === 'tokens' ? 'This session uses Time Tokens instead of Race Systems.' : 'A simple session without extra systems.'}</p>`}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      <section class="rslinked" aria-label="Rules of ${esc(t)}"><div class="rslinked-head"><strong>Rules</strong><span>${penalty ? esc(titleOf('penaltysystems', penalty)) : 'No penalty system'}</span></div></section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
   const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as Record<string, string[]>)[e] : null;
@@ -662,30 +657,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       } finally {
         pagingBusy = false;
       }
-    }
-    if (e === 'racesetups' && b.dataset.systemSetup && typeof RaceSystems !== 'undefined') {
-      if (systemSaveBusy || b.disabled) return;
-      const row = items.find((x: SF.RecordBase) => x.id === b.dataset.systemSetup);
-      if (!row) return;
-      systemSaveBusy = true;
-      const switches = [...box.querySelectorAll('[data-system-setup]')].filter(button => !button.disabled);
-      switches.forEach(button => {
-        button.disabled = true;
-      });
-      try {
-        const disabledSystems = RaceSystems.toggle(row.disabledSystems, b.dataset.systemKey, b.dataset.systemOn === '1');
-        await api.update(e, row.id, { disabledSystems });
-        row.disabledSystems = disabledSystems;
-        if (run === subRun && manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
-      } catch (err: unknown) {
-        Dialog.alert('Could not change race system: ' + (err as Error).message);
-      } finally {
-        systemSaveBusy = false;
-        switches.forEach(button => {
-          button.disabled = false;
-        });
-      }
-      return;
     }
     if (b.dataset.rsf) {
       setupFilter = b.dataset.rsf;

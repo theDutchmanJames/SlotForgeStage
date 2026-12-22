@@ -264,24 +264,8 @@ contextBridge.exposeInMainWorld(
     }, // the size of the interface of this window (App Settings > General > Display)
     getSettings: () => call('settings:get'),
     setSettings: patch => call('settings:set', patch),
-    parallelAlive: () => call('parallel:alive'),
-    parallelState: () => call('parallel:state'),
-    parallelCheck: config => call('parallel:check', config),
-    parallelOpen: config => call('parallel:open', config),
-    parallelClose: () => call('parallel:close'),
-    parallelArm: on => call('parallel:arm', on),
-    parallelTest: (pin, on) => call('parallel:test', pin, on),
-    parallelRace: (on, lanes, lease) => call('parallel:race', on, lanes, lease),
-    parallelOutputs: (wants, lease) => call('parallel:outputs', wants, lease),
-    onParallel: f => {
-      const listener = (/** @type {any} */ _e, /** @type {any} */ value) => f(value);
-      ipcRenderer.on('parallel:event', listener);
-      return () => ipcRenderer.removeListener('parallel:event', listener);
-    },
     // a race that is running is kept in a file, so that a crash or a power cut does not lose it (1.9.0)
     perfStats: () => call('perf:stats'), // how the computer and the app are doing (App Settings > General > Performance)
-    resourceBegin: (id, context) => call('resources:begin', id, context),
-    resourceLedger: () => call('resources:ledger'),
     getResume: () => call('resume:get'),
     saveResume: snap => call('resume:save', snap),
     clearResume: () => call('resume:clear'),

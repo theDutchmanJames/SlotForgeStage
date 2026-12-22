@@ -29,19 +29,6 @@ function upgrade(s: WorkingStore) {
 function saved(s: WorkingStore, key?: unknown) {
   return typeof key === 'string' ? s.statement('SELECT sessionId FROM session_finalizations WHERE saveKey=?').get(key) : null;
 }
-function tokenSettings(s: WorkingStore, all: any) {
-  // any: the stored Time Token sessions (checked here)
-  if (!all || typeof all !== 'object' || Array.isArray(all)) return all;
-  const next = structuredClone(all);
-  for (const [id, run] of Object.entries(next) as [string, any][]) {
-    // any: a stored Time Token run (checked here)
-    if (!run?.storageRunId || !Array.isArray(run.data?.closed)) continue;
-    run.data.closed = run.data.closed.filter((stint: { id: string }) => !saved(s, run.storageRunId + ':' + stint.id));
-    if (!run.data.closed.length && Array.isArray(run.data.lanes) && run.data.lanes.every((l: { stint?: unknown } | null) => !l?.stint))
-      delete next[id];
-  }
-  return next;
-}
 function complete(s: WorkingStore, key: unknown, id: string) {
   if (typeof key !== 'string' || !key || key.length > 200) throw Error('Invalid finalization identity.');
   s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, id);
@@ -51,12 +38,6 @@ function complete(s: WorkingStore, key: unknown, id: string) {
 function reconcile(s: WorkingStore) {
   const resume = s.field('@meta', 'raceResume', ['race', 'storageRunId']);
   if (saved(s, resume.value)) s.replace('@meta', 'raceResume', null);
-  const tokens = s.get('@meta', 'settings')?.value?.tokenSessions;
-  if (tokens !== undefined) {
-    const next = tokenSettings(s, tokens);
-    if (JSON.stringify(next) !== JSON.stringify(tokens))
-      require('./sqlite-records').setPath(s, '@meta', 'settings', ['tokenSessions'], next);
-  }
 }
-module.exports = { upgrade, saved, tokenSettings, complete };
+module.exports = { upgrade, saved, complete };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

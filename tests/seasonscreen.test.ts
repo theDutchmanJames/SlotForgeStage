@@ -82,7 +82,7 @@ for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function
 const timers = new Set<ReturnType<typeof setInterval>>(); // (every timer of the app: a race that is dropped by the test, without finishing, would keep its timer)
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: () => void, ms: number) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelimit.js', 'multiclass.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'boardorder.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -217,16 +217,6 @@ const nowMs = () => run<number>('performance.now()');
     say('...and so is the board on this screen (Alex, Kim, Sam) and on another screen', /^1 Alex .* 2 Kim .* 3 Sam /.test(text(board('lbAll'))) && text(viewerBoard({ countOver: 'all' })) === text(board('lbAll'))); }
   run('state.race = null; live = null'); timers.forEach(clearInterval);
 
-  // a car that runs out of fuel and retires (a tank for 1 lap)
-  store.fuelrules = [{ id: 'f2', name: 'Tiny tank', tank: 3, perLap: 2, rate: 10, empty: 'retire' }];
-  await openRace({ ...SRACE, id: 'sp', fuelRules: 'f2' }, ctrack, rows(1, 2, 3), { champ: tag(2) });
-  key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-  { const lane = (d: number) => eng().cars.find((c: SF.Car) => c.driverId === 'd' + d)!.lane;
-    await lapOn(lane(2)); await lapOn(lane(1)); await lapOn(lane(3)); await wait(250);
-    say('everybody has done one lap (Sam first, Alex second, Kim third): the race as it stands is Sam 65, Alex 61, Kim 48', same_(sent.dyn.season.pts, [[0, 61, 43], [1, 65, 40], [2, 48, 33]]));
-    await lapOn(lane(2)); await wait(250); // (Sam's tank does not hold a second lap)
-    say('...Sam runs out of fuel and retires: nothing for his place, Alex 25 (68) and Kim 18 (51) move up, and he keeps the 40 he had', eng().cars.find((c: SF.Car) => c.driverId === 'd2')!.retired === true && same_(sent.dyn.season.pts, [[0, 68, 43], [1, 40, 40], [2, 51, 33]]) && same_(sent.dyn.season.order, [[0, 68], [2, 51], [1, 40]])); }
-  run('state.race = null; live = null'); timers.forEach(clearInterval);
 
   // ---------- a heat race of teams in a championship ----------
   store.teams = [{ id: 'T1', name: 'Red Bulls', drivers: ['d1', 'd2'] }, { id: 'T2', name: 'Blue Moons', drivers: ['d3', 'd4'] }];
@@ -241,14 +231,6 @@ const nowMs = () => run<number>('performance.now()');
     await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
     say('Blue Moons are ahead with two laps, Red Bulls have one: the race as it stands is worth 25 points to the Blue Moons and 18 to the Red Bulls, and the board follows (the name is that of the driver who drives for the team: Kim for the Blue Moons, Alex for the Red Bulls)', same_(sent.dyn.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn.season.order, [[1, 25], [0, 18]]) && /^1 Kim .* 2 Alex /.test(text(board('lbAll'))) && text(viewerBoard({ countOver: 'all' })) === text(board('lbAll')));
   }
-  run('state.race = null; live = null'); timers.forEach(clearInterval);
-  // an Endurance Race of teams in the same championship: the team is the row
-  { const tagT = { id: 'ch2', name: 'Team Cup', round: 1, roundId: 'r1', session: 1, sessionId: 'a1', kind: 'race', share: 100 };
-    await openRace({ name: 'Day race', sessionType: 'endurance', enduranceBy: 'laps', laps: 6, endRule: 'all', swapUnit: 'laps', swapMode: 'every', swapEvery: 2, swapWarn: 1, swapConfirm: 'both', swapSeconds: 0.2, swapNext: 'order', swapGrace: 30, swapLate: 'count', layout: 'CL' }, ctrack, [{ teamId: 'T1', driverId: 'd1', carId: 'c1' }, { teamId: 'T2', driverId: 'd3', carId: 'c2' }], { champ: tagT });
-    key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-    const laneOfT = (i: number) => eng().cars[i].lane;
-    await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
-    say('an Endurance Race of two teams: the teams are the participants, the one with two laps (the Blue Moons) is worth 25 points as it stands and the Red Bulls 18', sent.stat.roster.length === 2 && sent.stat.roster.every((x: SF.RaceEntry) => x.asTeam === true) && same_(sent.dyn.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn.season.order, [[1, 25], [0, 18]])); }
   run('state.race = null; live = null'); timers.forEach(clearInterval);
   store.championships = [CH];
 

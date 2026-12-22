@@ -10,8 +10,8 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   await wait(300);win.setMinimumSize(0,0);win.setContentSize(1200,900);
   const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
   await run(`document.body.innerHTML='<div id="soak" class="canvas" style="width:1100px;height:800px"></div>';window.soakCycle=()=>{
-   const types=['lastlap','pace','tyrelife','textlane','aiolane','clock','bop','currentdriver','fuel','swapsignal'];
-   const widgets=Array.from({length:40},(_,i)=>({...Widgets.newWidget(types[i%types.length],i%8,(i%5)*200,Math.floor(i/5)*90),w:190,h:85,opt:types[i%types.length]==='pace'?{look:'gauge'}:{}}));
+   const types=['lastlap','textlane','aiolane','clock','bestlap','laptime'];
+   const widgets=Array.from({length:40},(_,i)=>({...Widgets.newWidget(types[i%types.length],i%8,(i%5)*200,Math.floor(i/5)*90),w:190,h:85,opt:{}}));
    const layout={ratioW:10,ratioH:7.5,widgets},host=document.getElementById('soak'),nodes=LiveCanvas.build(host,layout,8);
    for(const n of nodes){n.val.innerHTML=Widgets.sampleOf(Widgets.def(n.w.type),n.w.lane,n.w);WidgetView.fit(n,{});}nodes.resize();nodes.dispose();host.replaceChildren();
    if(!nodes.disposed||nodes.some(n=>!n.disposed))throw Error('Undisposed widget');

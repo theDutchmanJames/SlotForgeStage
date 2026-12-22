@@ -156,18 +156,8 @@ declare namespace SF {
     /** how a heat race's result is told (HT.scoreText) */
     finArg: object;
   }
-  /** the conditions of a weather state (weather.ts cleanCond, conditionsFor): temperatures, wind speed and where the wind comes from (degrees) */
-  interface WeatherCond {
-    track: number;
-    air: number;
-    wind: number;
-    dir: number;
-  }
-  /** a car a chart draws (chartextras.ts): the engine's car, or a rival (a comparison-only rival is left out of the order; a virtual rival drives its profile) */
-  interface ChartCar extends Car {
-    comparisonOnly?: boolean;
-    profile?: { end?: string; reference: number; speed: number } | null;
-  }
+  /** a car a chart draws (chartextras.ts): the engine's car */
+  type ChartCar = Car;
   /** a lap of a chart's series (chartwidgets.ts): its time (s; null: not counted, and why) */
   interface ChartPoint {
     lap: number;
@@ -289,14 +279,6 @@ declare namespace SF {
     previousVersion?: string;
     manifest: { name: string; author: string; version: string; license: string; description: string };
   }
-  /** a driver's row of a heat or the final, as the failures are added up from it (failures.ts totalNote; the heat results, engine/heats.ts build) */
-  interface FailHeatRow {
-    failures?: number;
-    failureOut?: string;
-    failureRepairs?: number;
-    failureMs?: number;
-    [field: string]: unknown;
-  }
   /** a press of an adjustment pad that Undo can take back (adjustpad.ts history): before is the number it started from, in the unit of the amount */
   interface AdjustEntry {
     lane: number;
@@ -327,10 +309,6 @@ declare namespace SF {
   interface PluginDisplayPage {
     demand(): void;
     paint(): void;
-  }
-  /** the weather module's view and tyreView, read and wrapped by name at the end of weather.ts */
-  interface WxViewsByName {
-    [key: string]: (...args: any[]) => unknown; // any: forwarded unchanged (each view's own arguments)
   }
   /** a driver's row of one heat (or the final) as a heat race's overall result is worked out from it (engine/heats.ts overallOf: a heat
    * result's row with its heat; a saved race's JSON may lack figures): tm and total are null or missing for a heat without a time */

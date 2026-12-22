@@ -99,21 +99,5 @@ test('a lane stripe follows the widget corner setting instead of imposing a sepa
   assert.equal(F.corner({ w: 100, h: 100 }, { radius: 14 }, 1000), '1.4cqw');
   assert.equal(typeof F.stripeCorner, 'undefined');
 });
-test('tyre and Pace keep text readable while their artwork gives it room', () => {
-  const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8');
-  const TyreW = require('../renderer/tyrewidgets');
-  const PaceW = require('../renderer/pacewidgets');
-  assert.equal(TyreW.pictureScale({}), 55);
-  assert.equal(TyreW.pictureScale({ pictureScale: 4 }), 20);
-  assert.equal(TyreW.pictureScale({ pictureScale: 99 }), 80);
-  assert.equal(PaceW.gaugeScale({}), 55);
-  assert.equal(PaceW.gaugeScale({ gaugeScale: 4 }), 20);
-  assert.equal(PaceW.gaugeScale({ gaugeScale: 99 }), 80);
-  assert.match(TyreW.sample(0, { opt: { look: 'wear' } }), /--tw-media:55%/);
-  assert.match(PaceW.sample(0, { opt: { look: 'gauge' } }), /psbox-gauge.*--ps-media:55%/);
-  assert(css.includes('.twbox2{display:grid;grid-template-rows:minmax(0,var(--tw-media,55%)) auto;'));
-  assert(css.includes('.psbox-gauge{display:grid;grid-template-rows:minmax(0,var(--ps-media,55%)) auto auto;'));
-  assert(!css.includes('font-size:min(1em,8cqmin)'));
-});
 
 console.log('Widget polish: ' + groups + ' groups passed.');

@@ -1,25 +1,18 @@
 // (2026-12, the widget review) The widgets drawn as cells, in the language of the All-in-One cards (allinone.ts, allinone.css): every value as
 // large as its own cell allows, its label small in the corner, a layout per shape, the look of the widget theme.
-// Race: Race Lap Counter, Race Info, Endurance Clock, Race Control Banner, Leaderboard (the classic one), Heat List, Next Heat, Safety Car Target.
-// Car: Damage, Repair Timer, Car Failure, Balance of Power, Push & Save, Class, Class position. Others: Track Record, Stint Timeline, the buttons.
+// Race: Race Lap Counter, Race Info, Race Control Banner, Leaderboard (the classic one), Heat List, Next Heat.
+// Car: Class, Class position. Others: Track Record, the buttons.
 // Only a placed widget is a card. A cell of a row design, a part of a Widget Studio widget and the driver grid keep the plain text of timing.ts:
 // this module gives null for what it does not draw.
 const WidgetCardsLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
-  const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
-  const Dm = () => (typeof module !== 'undefined' ? require!('./damage.js') : root.Damage);
-  const En = () => (typeof module !== 'undefined' ? require!('./endurance.js') : root.Endurance);
   const { esc, isWord } = Aio;
   // The user's own title of the widget being drawn. Above a list it is a row; on the others it takes the place of the first label where that
-  // only names the widget, and stands before it where it says something (how late, what repairs). Title off: no label that only names.
+  // only names the widget, and stands before it where it says something. Title off: no label that only names.
   let own = '',
     bare = false;
-  const NAMES = new Set(
-    ['Damage', 'Repair', 'Car failure', 'Balance of Power', 'Push & Save', 'Class', 'Class position', 'Track record', 'Race laps'].concat(
-      'Safety Car'
-    )
-  );
+  const NAMES = new Set(['Class', 'Class position', 'Track record', 'Race laps']);
   function titled(title: string, off: boolean, draw: () => string | null) {
     own = title;
     bare = off;
@@ -52,7 +45,6 @@ const WidgetCardsLib = (function (root: any) {
   type Cells = Record<string, Cell | null>;
 
   const hex = (c: unknown) => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? String(c) : '');
-  const unit = (n: string | number, u: string) => `${esc(String(n))}<i class="aio-unit">${esc(u)}</i>`;
   const of = (a: number, b: number) => `${a}<i>/ ${b}</i>`;
   const word = (html: string, o: Partial<Cell> = {}): Cell => ({ html, ...o, cls: 'aio-word ' + (o.cls || '') });
   // a cell filled with a colour: the state it stands for
@@ -83,13 +75,6 @@ const WidgetCardsLib = (function (root: any) {
   const pair = (cells: Cells, cut = 1.7, wide: unknown = H, tall: unknown = V) =>
     box({ cells, plans: [wide, wide, tall, tall], cut: [9, cut, 0.5] });
 
-  // what a car has to pit for and when, as a short word: "Any time", "ASAP", "Now", "2 laps"
-  function whenCell(lapsLeft: number | null | undefined, urgent: boolean): { html: string; late: string } {
-    if (lapsLeft === null || lapsLeft === undefined) return { html: urgent ? 'ASAP' : 'Any time', late: '' };
-    if (lapsLeft <= 0) return { html: 'Now', late: lapsLeft < 0 ? `${-lapsLeft} ${lapsLeft === -1 ? 'lap' : 'laps'} late` : '' };
-    return { html: unit(lapsLeft, lapsLeft === 1 ? 'lap' : 'laps'), late: '' };
-  }
-
   // ---- the race ----
   const FLAG =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v19h2.2v-7c3-1 5 1 8 1 2.600 0 3.800-.8 3.800-.8V4.800s-1.200.8-3.800.8c-3 0-5-2-8-1V3z" fill="currentColor"/></svg>';
@@ -99,8 +84,7 @@ const WidgetCardsLib = (function (root: any) {
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 4h4.500v16H5.500zM14 4h4.500v16H14z" fill="currentColor"/></svg>',
     stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="15" rx="1.500" fill="currentColor"/></svg>',
     yellow: FLAG,
-    red: FLAG,
-    sc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8v2.200l1.200.3L19 11.500l2 .9V17h-2a2.200 2.200 0 0 1-4.400 0H9.400A2.200 2.200 0 0 1 5 17H3v-4.600l2-.9 1.800-4 1.200-.3zM8.300 8.800 7.200 11.400h9.600l-1.100-2.600z" fill="currentColor"/></svg>'
+    red: FLAG
   };
   const icon = (key: string, colour: string, ink: string): Cell => ({
     html: '',
@@ -119,7 +103,7 @@ const WidgetCardsLib = (function (root: any) {
   };
   function button(type: string, label: string, o: { on?: boolean; resume?: boolean } = {}) {
     const [colour, ink] = (o.resume ? BUTTONS.start : BUTTONS[type]) || BUTTONS.stop,
-      key = o.resume ? 'start' : /safety/i.test(label) ? 'sc' : type,
+      key = o.resume ? 'start' : type,
       t = twoLines(label);
     return box({
       cells: {
@@ -172,47 +156,6 @@ const WidgetCardsLib = (function (root: any) {
     });
   }
 
-  // the time left as a clock: hours too when there are
-  const timeLeft = (ms: number, h: any): string => (En()?.clock ? En().clock(ms) : h.mmss(ms)); // any: timing.ts's helpers
-  // a progress from day into night with a marker (Endurance Clock)
-  const dayNight = (share: number): Cell => ({
-    html: '',
-    cls: 'aio-dn',
-    own: `<span role="img" aria-label="${Math.round(share * 100)}% of the race"><i style="left:${(share * 100).toFixed(1)}%"></i></span>`
-  });
-  function enduro(S: any, opt: SF.WidgetOptions, t: number, h: any) {
-    // any: the frame of the timing screen; any: what timing.ts worked out for this widget (its own helpers)
-    const limit = h.timeLimit(S.setup),
-      el = Math.max(0, S.eng.elapsed(t)),
-      rl = h.raceLaps(S),
-      cells: Cells = {};
-    let share = 0;
-    if (limit) {
-      const hours = limit > 3600000,
-        one = hours ? 3600000 : 60000,
-        all = Math.ceil(limit / one),
-        left = Math.max(0, limit - el);
-      share = Math.max(0, Math.min(1, el / limit));
-      cells.a = { label: 'Time left', html: esc(timeLeft(left, h)), cls: 'aio-hero' };
-      cells.b = { label: hours ? 'Hour' : 'Minute', html: of(Math.min(all, Math.floor(el / one) + 1), all) };
-    } else if (rl.total) {
-      share = Math.max(0, Math.min(1, rl.most / rl.total));
-      cells.a = { label: 'Lap', html: of(Math.min(rl.most + 1, rl.total), rl.total), cls: 'aio-hero' };
-      cells.b = { label: 'Laps to go', html: String(Math.max(0, rl.total - rl.most)) };
-    } else return null;
-    if (opt.daynight !== false) cells.c = dayNight(share);
-    const top = ['h', [1.6, 'a'], [1, 'b']];
-    return box({
-      cells,
-      plans: [
-        ['v', [1, top], [0.22, 'c']],
-        ['v', [1, top], [0.2, 'c']],
-        ['v', [1.2, 'a'], [0.9, 'b'], [0.3, 'c']],
-        ['v', [1, 'a'], [0.9, 'b'], [0.2, 'c']]
-      ],
-      cut: [4, 1.7, 0.6]
-    });
-  }
   function info(S: any, t: number, h: any) {
     // any: the frame of the timing screen; any: timing.ts's helpers
     const rl = h.raceLaps(S),
@@ -225,8 +168,8 @@ const WidgetCardsLib = (function (root: any) {
     if (rl.total) {
       const left = Math.max(0, rl.total - rl.most);
       cells.b = { label: left === 1 ? 'Lap to go' : 'Laps to go', html: String(left), cls: 'aio-hero' };
-    } else if (time) cells.b = { label: 'Time left', html: esc(timeLeft(Math.max(0, time - S.eng.elapsed(t)), h)), cls: 'aio-hero' };
-    else if (!S.heat) cells.b = word(S.setup.sessionType === 'tokens' ? 'Time tokens' : 'Free practice', { label: 'Session' });
+    } else if (time) cells.b = { label: 'Time left', html: esc(h.mmss(Math.max(0, time - S.eng.elapsed(t)))), cls: 'aio-hero' };
+    else if (!S.heat) cells.b = word('Free practice', { label: 'Session' });
     if (S.heat && S.phase === 'between' && Number(S.heat.breakLeft) > 0)
       cells.c = {
         label: S.heat.final ? 'Next final in' : 'Next heat in',
@@ -237,32 +180,6 @@ const WidgetCardsLib = (function (root: any) {
       col = ['v', [1, 'a'], [1.2, 'b'], [1, 'c']];
     return box({ cells, plans: [row, row, col, col], cut: [9, 1.5, 0.5] });
   }
-  function safetyTarget(m: { value: string; note: string }, details: boolean) {
-    if (m.value === 'DQ' || m.value === 'OUT')
-      return box({ cells: { a: word(m.value, { label: 'Safety Car', cls: 'aio-off' }) }, plans: ['a', 'a', 'a', 'a'], cut: [9, 2, 1] });
-    if (m.value === '—')
-      return box({
-        cells: { a: word(/deployed|off/.test(m.note) ? 'Not out' : '—', { label: 'Safety Car', cls: 'aio-off' }) },
-        plans: ['a', 'a', 'a', 'a'],
-        cut: [9, 2, 1]
-      });
-    const d = /Last lap ([−+][\d.]+) s · (.+)$/.exec(m.note),
-      fast = !!d && /fast/.test(d[2]);
-    return pair(
-      {
-        a: { label: 'Minimum lap', html: esc(m.value.replace(/ s$/, '')), cls: 'aio-hero' },
-        b:
-          d && details
-            ? act(esc(d[1]), fast ? '#e5202e' : '#37c978', fast ? '#fff' : '#14161c', {
-                label: fast ? 'Last lap: too fast' : 'Last lap: OK',
-                cls: fast ? 'aio-st-bad' : 'aio-st-ok'
-              })
-            : null
-      },
-      1.5
-    );
-  }
-
   // ---- heats ----
   type Driver = { lane: number; name: string };
   const laneTile = (lane: number, text: string, h: any) => {
@@ -407,158 +324,6 @@ const WidgetCardsLib = (function (root: any) {
 
   // ---- the car ----
   const contrastOf = (h: any, c: string) => h.contrast(c); // any: timing.ts's helpers
-  function damage(d: any, name: string, opt: SF.WidgetOptions, h: any) {
-    // any: the car's damage (SF.DamageView and its lapsLeft, tone); any: timing.ts's helpers
-    if (!d) return null;
-    const one = (c: Cell) => box({ cells: { a: c }, plans: ['a', 'a', 'a', 'a'], cut: [9, 2, 1] });
-    if (d.out) {
-      const bg = d.out === 'dq' ? '#d62828' : hex(opt.outColor) || '#555b66';
-      return one(act(d.out === 'dq' ? 'DQ' : 'Retired', bg, contrastOf(h, bg), { label: 'Damage', cls: 'aio-word' }));
-    }
-    if (!d.points)
-      return opt.showNone === false
-        ? ''
-        : one(opt.show === 'points' ? { label: 'Damage', html: '0' } : word('None', { label: 'Damage', cls: 'aio-tile aio-st-ok' }));
-    const late = d.lapsLeft !== null && d.lapsLeft < 0,
-      red = late || d.tone === 'red' || d.tone === 'out',
-      bg = red ? hex(opt.redColor) || '#e03131' : d.tone === 'amber' ? hex(opt.amberColor) || '#ffb000' : '',
-      short = name.replace(/ damage$/i, ''),
-      tone = red ? 'aio-st-bad' : '',
-      level = bg
-        ? act(esc(short), bg, contrastOf(h, bg), { label: 'Damage', cls: 'aio-word ' + tone })
-        : word(esc(short), { label: 'Damage' }),
-      points: Cell = bg
-        ? act(String(d.points), bg, contrastOf(h, bg), { label: opt.show === 'points' ? 'Damage' : 'Points', cls: tone })
-        : { label: 'Points', html: String(d.points) };
-    if (opt.show === 'points') return one(points);
-    if (opt.show === 'level') return one(level);
-    return pair({ a: level, b: { label: 'Points', html: String(d.points) } }, 1.5, ['h', [2, 'a'], [1, 'b']]);
-  }
-  function repair(d: any, opt: SF.WidgetOptions, h: any) {
-    // any: the car's damage, as damage(); any: timing.ts's helpers
-    if (!d) return null;
-    const clockOnly = opt.show === 'clock',
-      one = (c: Cell) => box({ cells: { a: c }, plans: ['a', 'a', 'a', 'a'], cut: [9, 2, 1] });
-    if (d.out) return clockOnly ? '' : one(word(d.out === 'dq' ? 'DQ' : 'Out', { label: 'Repair' }));
-    if (d.standLeft !== null) {
-      const bg = hex(opt.standColor) || '#3ddc84',
-        clock = act(Dm().secClock(d.standLeft), bg, contrastOf(h, bg), { label: 'Repairing' });
-      return one(clock);
-    }
-    if (!(d.points > 0) || d.level < 0) return clockOnly ? '' : one(word('None', { label: 'Repair', cls: 'aio-tile aio-st-ok' }));
-    const late = d.lapsLeft !== null && d.lapsLeft < 0,
-      bg = late || d.urgent ? hex(opt.dueColor) || '#e03131' : hex(opt.soonColor) || '#ffb000',
-      tone = late || d.urgent ? 'aio-st-bad' : '',
-      w = whenCell(d.lapsLeft, d.urgent),
-      clock = d.action === 'repair' && d.seconds > 0 ? Dm().secClock(d.seconds * 1000) : '';
-    if (clockOnly) return clock ? one(act(clock, bg, contrastOf(h, bg), { label: 'Repair', cls: tone })) : '';
-    return pair(
-      {
-        a: act(w.html, bg, contrastOf(h, bg), { label: w.late ? `Pit for repair · ${w.late}` : 'Pit for repair', cls: tone }),
-        b: clock ? { label: 'Takes', html: clock } : null
-      },
-      1.5
-    );
-  }
-  function failure(f: any, opt: SF.WidgetOptions, h: any) {
-    // any: the car's failure (engine.ts failureOf); any: timing.ts's helpers
-    if (!f) return null;
-    const one = (c: Cell) => box({ cells: { a: c }, plans: ['a', 'a', 'a', 'a'], cut: [9, 2, 1] });
-    if (f.out) {
-      const bg = f.out === 'dq' ? '#d62828' : hex(opt.outColor) || '#555b66';
-      return one(act(f.out === 'dq' ? 'DQ' : 'Retired', bg, contrastOf(h, bg), { label: 'Car failure', cls: 'aio-word' }));
-    }
-    if (!f.active) {
-      const none = String(opt.noneText ?? '').trim();
-      return opt.showNone === false ? '' : one(word(esc(none || 'None'), { label: 'Car failure', cls: 'aio-tile aio-st-ok' }));
-    }
-    const late = f.lapsLeft !== null && f.lapsLeft < 0,
-      red = late || f.tone === 'red' || f.tone === 'out',
-      standing = f.standLeft !== null,
-      bg = standing ? hex(opt.standColor) || '#3ddc84' : red ? hex(opt.redColor) || '#e03131' : hex(opt.amberColor) || '#ffb000',
-      name: Partial<Cell> & { html: string } = f.name.length > 9 ? twoLines(f.name) : { html: esc(f.name) },
-      lead = act(name.html, bg, contrastOf(h, bg), {
-        label: 'Car failure',
-        cls: `aio-word ${name.cls || ''} ${red && !standing ? 'aio-st-bad' : ''}`,
-        n: name.n
-      });
-    if (opt.show === 'name') return one(lead);
-    const w = whenCell(f.lapsLeft, f.urgent);
-    return pair(
-      {
-        a: lead,
-        b: standing
-          ? { label: 'Repairing', html: Dm().secClock(f.standLeft) }
-          : { label: w.late ? `Pit · ${w.late}` : 'Pit', html: w.html, cls: isWord(w.html) ? 'aio-word' : '' }
-      },
-      1.5
-    );
-  }
-  function balance(pct: number, opt: SF.WidgetOptions, h: any) {
-    // any: timing.ts's helpers
-    const one = (c: Cell) => box({ cells: { a: c }, plans: ['a', 'a', 'a', 'a'], cut: [9, 2, 1] });
-    if (!pct) return opt.showOff === false ? '' : one(word('Off', { label: 'Balance of Power', cls: 'aio-off' }));
-    const bg = pct < 0 ? hex(opt.hinderColor) || '#ff8c00' : hex(opt.helpColor) || '#3ddc84',
-      label = pct < 0 ? 'BoP · held back' : 'BoP · helped',
-      arrow = `<i class="aio-arrow">${pct < 0 ? '▼' : '▲'}</i>`;
-    return one(
-      opt.showPercent === false
-        ? act(pct < 0 ? 'Held back' : 'Helped', bg, contrastOf(h, bg), { label: 'Balance of Power', cls: 'aio-word' })
-        : act(`${arrow}${pct < 0 ? '−' : '+'}${Math.abs(Math.round(pct * 10) / 10)}<i class="aio-unit">%</i>`, bg, contrastOf(h, bg), {
-            label
-          })
-    );
-  }
-  // Push & Save as a badge, or the wear only (the gauge and the bar keep their own drawing: pacewidgets.ts)
-  function pace(p: any, cfg: any, opt: SF.WidgetOptions, h: any) {
-    // any: the pace of the car (pushsave.ts); any: the system's settings; any: timing.ts's helpers
-    if (!p || !cfg) return null;
-    const tyres: Cell | null = cfg.tyres?.on ? { label: 'Tyre wear', html: esc(Ps.multText(p.tyres)) } : null,
-      fuel: Cell | null = cfg.fuel?.on ? { label: 'Fuel use', html: esc(Ps.multText(p.fuel)) } : null;
-    if (opt.look === 'wear')
-      return tyres || fuel
-        ? pair({ a: tyres || fuel, b: tyres ? fuel : null }, 1.5, ['h', [1, 'a'], [1, 'b']], ['v', [1, 'a'], [1, 'b']])
-        : null;
-    if (opt.look && opt.look !== 'badge') return null;
-    const known = p.p !== null && p.p !== undefined,
-      kind = known ? p.kind : 'normal',
-      bg =
-        hex(kind === 'push' ? opt.pushColor : kind === 'save' ? opt.saveColor : opt.normalColor) ||
-        ({ push: '#ff6b6f', save: '#3ecf8e', normal: '#c9ced6' } as Record<string, string>)[kind],
-      wear = opt.showWear !== false,
-      pct = /^([−+-]?[\d.]+)\s*%$/.exec(String(known ? Ps.pctText(p.p) : '')),
-      cells: Cells = {
-        a: act(esc(Ps.kindText(kind)), bg, contrastOf(h, bg), { label: 'Push & Save', cls: 'aio-word' }),
-        b:
-          opt.showPct === false && known
-            ? null
-            : pct
-              ? { label: 'To benchmark', html: unit(pct[1], '%') }
-              : word(esc(Ps.whyText(p.why) || '—'), { cls: 'aio-off' }),
-        c: wear ? tyres : null,
-        d: wear ? fuel : null,
-        e:
-          opt.showRef === true
-            ? { label: p.src ? `Reference: ${Ps.sourceText(p.src)}` : 'Reference lap', html: p.ref > 0 ? (p.ref / 1000).toFixed(3) : '—' }
-            : null
-      },
-      rest = [
-        [1, 'b'],
-        [1, 'c'],
-        [1, 'd'],
-        [1, 'e']
-      ];
-    return box({
-      cells,
-      plans: [
-        ['h', [1.6, 'a'], ...rest],
-        ['v', [1.2, 'a'], [1, ['h', ...rest]]],
-        ['v', [1, 'a'], [0.95, 'b'], [0.95, ['h', [1, 'c'], [1, 'd']]], [0.8, 'e']],
-        ['v', [1, 'a'], ...rest]
-      ],
-      cut: [3, 1.55, 0.5]
-    });
-  }
   function raceClass(type: string, x: any, h: any) {
     // any: the row of the car with its class (multiclass.ts); any: timing.ts's helpers
     if (!x?.className) return null;
@@ -571,50 +336,6 @@ const WidgetCardsLib = (function (root: any) {
       ['h', [1, 'a'], [1.3, 'b']],
       ['v', [1.7, 'a'], [1, 'b']]
     );
-  }
-
-  // ---- the stint timeline: per car who drove when, who is at the wheel and who is next ----
-  function stints(S: any, opt: SF.WidgetOptions, t: number, h: any) {
-    // any: the frame of the timing screen; any: timing.ts's helpers
-    if (!S.eng.endurance) return null;
-    const cars = S.eng.cars.filter((x: SF.Car) => x.en && !x.virtual);
-    if (!cars.length) return null;
-    const el = Math.max(0, S.eng.elapsed(t)),
-      limit = h.timeLimit(S.setup),
-      rl = h.raceLaps(S),
-      // (by time, or by laps in a race of laps: a bar is as long as its share of the whole race)
-      byLaps = !limit && rl.total > 0,
-      cells: Cells = {},
-      plan: unknown[] = ['v'],
-      names = cars.map((x: SF.Car) => x.teamName || x.driverName || '');
-    cars.forEach((x: SF.Car, k: number) => {
-      const all = En().stints(x.en, el, x.laps.length),
-        look = h.swapLook(S, x, t),
-        whole = byLaps ? rl.total : Math.max(limit, el, 1),
-        done = byLaps ? x.laps.length : el,
-        colour = hex(h.laneColour(x.lane)) || '#8f98a3',
-        next = opt.next !== false && look?.next ? h.rosterName(x, look.next) : '',
-        chip = look && En().chipOf ? En().chipOf(S.eng.endurance, look).text : '';
-      const bars = all
-        .map((s: any, j: number) => {
-          // any: a stint (endurance.ts)
-          const size = byLaps ? s.laps : s.ms;
-          const share = (size / whole) * 100,
-            thin = share < 7 && !s.now; // (too short for a name: its length is what it says)
-          return `<i class="aio-tls${s.now ? ' aio-tl-now' : j % 2 ? ' aio-tl-alt' : ''}" style="flex-grow:${Math.max(0.5, share).toFixed(1)}">${thin ? '' : `<b>${esc(h.rosterName(x, s.d) || '?')}</b><small>${s.laps} ${s.laps === 1 ? 'lap' : 'laps'}</small>`}</i>`;
-        })
-        .join('');
-      const rest = Math.max(0, whole - done);
-      cells['t' + k] = driverCell({ lane: x.lane, name: names[k] }, h, { group: 'team', n: nameWidth(names) });
-      cells['l' + k] = {
-        html: '',
-        cls: 'aio-timeline',
-        vars: `--lc:${colour};--li:${h.contrast(colour)}`,
-        own: `<span>${bars}${rest > 0 ? `<i class="aio-tls aio-tl-rest" style="flex-grow:${((rest / whole) * 100).toFixed(1)}">${next ? `<b>${esc(next)}</b><small>${esc(chip || 'next')}</small>` : ''}</i>` : ''}</span>`
-      };
-      plan.push([1, ['h', [1, 't' + k], [3.4, 'l' + k]]]);
-    });
-    return box({ cells, plans: [plan, plan, plan, plan], cut: [9, 2, 1], list: true });
   }
 
   // ---- the leaderboard (the classic one; a row design draws itself: rows.ts) ----
@@ -634,15 +355,7 @@ const WidgetCardsLib = (function (root: any) {
     const grid = rows.map(r => columns.map(c => (c.key === 'gap' && !r.gap && r.pos === 1 ? 'Leader' : o.cell(r, c.key))));
     const widths = columns.map((c, i) => {
       const most = Math.max(...grid.map(g => Math.min(c.name ? LONG : 99, text(g[i]).length)), o.head ? c.head.length * 0.62 : 0);
-      return c.key === 'pos'
-        ? 2.1
-        : c.key === 'flag'
-          ? 1.7
-          : c.key === 'tyres'
-            ? 4.6
-            : c.key === 'pace'
-              ? 6
-              : Math.max(1.6, most * (c.name ? 0.8 : 0.62) + (c.name ? 1.2 : 0.9));
+      return c.key === 'pos' ? 2.1 : c.key === 'flag' ? 1.7 : Math.max(1.6, most * (c.name ? 0.8 : 0.62) + (c.name ? 1.2 : 0.9));
     });
     const tracks = widths.map(w => `minmax(0,${w.toFixed(2)}fr)`).join(' '),
       em = widths.reduce((a, b) => a + b, 0);
@@ -693,18 +406,10 @@ const WidgetCardsLib = (function (root: any) {
     titled,
     button,
     banner,
-    enduro,
     info,
-    safetyTarget,
     heatList,
     nextHeat,
-    damage,
-    repair,
-    failure,
-    balance,
-    pace,
     raceClass,
-    stints,
     leaderboard,
     record,
     raceLaps

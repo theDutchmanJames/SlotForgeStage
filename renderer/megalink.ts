@@ -439,11 +439,11 @@ const SlotMegaLib = (function (root: any) {
       heldTimer: ReturnType<typeof setTimeout> | null = null;
     const QUIET_MS = 400,
       GUARD_MS = 3000;
-    // (1.2.0) a car standing on a finish-line beam: the lanes' state as the board says it (B), for the pit stops and the Service Stop
+    // (1.2.0) a car standing on a finish-line beam: the lanes' state as the board says it (B), for the pit stops that serve a penalty
     let standing: boolean[] = [],
       leaving: (ReturnType<typeof setTimeout> | null)[] = [],
       unsure: boolean[] = [], // (lanes that had a car standing when the link closed: asked again when the board says HELLO)
-      asking: boolean[] = [], // (lanes asked again after a HELLO: the board's report says again that the car stands, for the Service Stop too)
+      asking: boolean[] = [], // (lanes asked again after a HELLO: the board's report says again that the car stands)
       onAt: number[] = []; // (when the board last said a car stands on a lane's beam: the answer to '?' comes just before its HELLO)
     const sensorSubs = new Set<(s: { lane: number; on: boolean; at: number }) => void>();
     const standingChange = (lane: number, on: boolean, at: number) => {
@@ -521,7 +521,7 @@ const SlotMegaLib = (function (root: any) {
     };
     // (1.2.0) the board's sketch reports a car standing on a finish-line beam (B): sketch 1.2.0 or later. null: not known yet (no HELLO)
     L.canHold = () => (L.version ? newerOrSame(L.version.version, '1.2.0') : null);
-    // a car on the finish-line beam of each lane, for the Service Stop (pitsensors.ts): null when the board cannot tell (an older sketch)
+    // a car on the finish-line beam of each lane (the presence of a car; nothing in the app listens to it now): null when the board cannot tell (an older sketch)
     L.onSensor = (f: (s: { lane: number; on: boolean; at: number }) => void) => {
       sensorSubs.add(f);
       return () => sensorSubs.delete(f);

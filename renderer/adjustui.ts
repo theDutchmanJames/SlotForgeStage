@@ -1,9 +1,9 @@
-// The Adjust panel (1.13.0): pick a lane, then use the pads (penalty points, damage points, time, laps, championship points) for that lane, and take the last one back with Undo.
+// The Adjust panel (1.13.0): pick a lane, then use the pads (penalty points, time, laps, championship points) for that lane, and take the last one back with Undo.
 // One builder for both places: the Adjust folder of the Race Director page (it sends a command to the race window) and the Adjust panel on the Race tab of the main window (it adjusts the race itself).
 // What the pads do and look like is in adjustpad.js; this file draws the panel, keeps the lane that is picked and what was done (for Undo), and switches the pads on and off.
 // Built once; update() only changes what changed (a typed amount in the field of a pad stays), and draws the pads again only when the values or the layout in the settings changed.
-// o: { eng (the engine, or a function that gives the current one), lanes: [lane numbers (0...)], phase() (running, paused, ...), now() (the clock of the screen, for the damage system),
-//      penalty() (is there a penalty system), damage() (is there a damage system), champ() (are there championship points), settings() (default: the app settings),
+// o: { eng (the engine, or a function that gives the current one), lanes: [lane numbers (0...)], phase() (running, paused, ...), now() (the clock of the screen),
+//      penalty() (is there a penalty system), champ() (are there championship points), settings() (default: the app settings),
 //      send(group, lane, amount) (the adjustment), refresh() (draw the whole page again; default: update), raceKey() (changes with the race or heat: the lane and Undo start again),
 //      memory ({ lane, hist, key }: kept by the page when it builds the panel again), id (prefix of the ids, default 'adj'), find(id) (default: document.getElementById), title, bind (default true: take the clicks) }
 const AdjustPanel = (() => {
@@ -17,13 +17,11 @@ const AdjustPanel = (() => {
       ? null
       : group === 'points'
         ? c.points
-        : group === 'damage'
-          ? c.dmg || 0
-          : group === 'time'
-            ? Math.round(c.adjMs || 0) / 1000
-            : group === 'laps'
-              ? c.adjLaps || 0
-              : c.adjPoints || 0;
+        : group === 'time'
+          ? Math.round(c.adjMs || 0) / 1000
+          : group === 'laps'
+            ? c.adjLaps || 0
+            : c.adjPoints || 0;
   };
   function build(box: any, o: any) {
     // any: the panel's box; any: its options, read by name (see above)
@@ -40,7 +38,7 @@ const AdjustPanel = (() => {
     function draw() {
       const s = S(),
         lay = AdjustPad.layoutOf(s);
-      box.innerHTML = `${o.title ? `<div class="bophead"><strong>${esc(o.title)}</strong><span class="muted">Penalty points, damage points, time, laps and championship points for one lane</span></div>` : ''}
+      box.innerHTML = `${o.title ? `<div class="bophead"><strong>${esc(o.title)}</strong><span class="muted">Penalty points, time, laps and championship points for one lane</span></div>` : ''}
         <div class="adj-lanes" role="group" aria-label="Choose a lane">${lanes.map((l: number) => `<button type="button" class="btn adj-lane" data-adj-lane="${l}" aria-pressed="false"><strong>Lane ${l + 1}</strong><small></small></button>`).join('')}</div>
         <p class="adj-who" id="${pre}-who" aria-live="polite"></p>
         <div class="adj-pads" id="${pre}-pads">${AdjustPad.padsHtml(s, {})}</div>
@@ -98,11 +96,10 @@ const AdjustPanel = (() => {
       const lay = t.closest('[data-adj-layout]');
       if (lay) layout(lay.dataset.adjLayout);
     }
-    // what the panel can do for this race: false when none of the pads applies (e.g. a practice without penalty or damage system)
+    // what the panel can do for this race: false when none of the pads applies (e.g. a practice without a penalty system)
     function usable() {
-      const eng = getE(),
-        dv = o.damage && o.damage() ? Damage.view(eng, lanes, o.now(), o.phase()) : null;
-      return !!((o.penalty && o.penalty()) || (dv && dv.on) || eng.type === 'race' || eng.type === 'timed');
+      const eng = getE();
+      return !!((o.penalty && o.penalty()) || eng.type === 'race' || eng.type === 'timed');
     }
     function update() {
       if (AdjustPad.signature(S()) !== sig) draw();
@@ -119,8 +116,6 @@ const AdjustPanel = (() => {
       if (mem.lane !== null && !lanes.includes(mem.lane)) mem.lane = null;
       const car = mem.lane === null ? null : eng.cars.find((c: SF.Car) => c.lane === mem.lane),
         canAdj = eng.type === 'race' || eng.type === 'timed';
-      const dv = o.damage && o.damage() ? Damage.view(eng, lanes, o.now(), phase) : null,
-        drow = dv && dv.on && car ? dv.rows.find(r => r.lane === car.lane) : null; // (what the damage panel allows for this lane)
       const champ = !!(o.champ && o.champ());
       box.querySelectorAll('[data-adj-lane]').forEach((b: HTMLButtonElement) => {
         const l = Number(b.dataset.adjLane),
@@ -138,18 +133,10 @@ const AdjustPanel = (() => {
           : 'Choose a lane. The pads act on that lane.';
       box.querySelectorAll('.pad').forEach((p: HTMLElement) => {
         const id = p.dataset.pad;
-        p.hidden =
-          (id === 'points' && !pen) ||
-          (id === 'damage' && !(dv && dv.on)) ||
-          (id !== 'points' && id !== 'damage' && !canAdj) ||
-          (id === 'champ' && !champ);
+        p.hidden = (id === 'points' && !pen) || (id !== 'points' && !canAdj) || (id === 'champ' && !champ);
         p.querySelectorAll('button,input').forEach((el: HTMLInputElement | HTMLButtonElement) => {
           const minus = !!el.dataset && el.dataset.sign === '-1';
-          el.disabled =
-            !on ||
-            !car ||
-            (id === 'points' && (car.dq || (minus && car.points <= 0))) ||
-            (id === 'damage' && (!drow || (minus ? !drow.take : !drow.give)));
+          el.disabled = !on || !car || (id === 'points' && (car.dq || (minus && car.points <= 0)));
         });
       });
       hist.settle((l: number, g: string) => valueOf(eng, l, g), when());

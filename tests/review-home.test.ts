@@ -29,7 +29,7 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
 
 test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
   const home = code('renderer/landing.js');
-  assert(has(home, 'const laneDrivers = allowRival ? allDrivers.filter(d => !d.retired) : drivers;'));
+  assert(has(home, 'const drivers = allDrivers.filter(d => !d.retired);') && has(home, 'if (!t) return drivers;'), 'the lanes offer the drivers who are not retired (no virtual rivals any more)');
   assert(has(home, 'driverId: known(allDrivers.filter(d => !d.retired), r.driverId),'));
 });
 

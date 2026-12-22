@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite');
 const Database = require('../db'), schema = require('../schema');
 const { migrateCopy,openCopy } = require('../sqlite-migration');
 const { WorkingStore,forkCopy } = require('../sqlite-working');
-const Client = require('../sqlite-client'), Repository = require('../sqlite-repository');
+const Client = require('../sqlite-client');
 const image = 'data:image/png;base64,YWJjZA==';
 function data(): any { // any: the legacy database file as JSON: the tests add records of every kind to it
   return {version:1,settings:{theme:'dark',unknown:{keep:true}},drivers:[{id:'d',name:'Driver',picture:image,custom:{club:'A'}}],tracks:[{id:'t',name:'Track'}],
@@ -76,15 +76,15 @@ test('service reset, settings and championship awards are versioned and transact
   assert.equal(s.get('sessions',b).value.champ.awarded,true);
 });
 
-for(const type of ['drivers','slotcars','tracks','laps','raceclasses','resourcesystems','multiclasssystems','virtualrivalsystems','layouts','fuelrules']) {
+for(const type of ['drivers','slotcars','tracks','laps','raceclasses','multiclasssystems','layouts','penaltysystems']) {
   test('cascade parity with JSON for '+type,async (t: import('node:test').TestContext)=>{
-    const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class';source.drivers[0].virtualRivalSystem='vr'; // any: the legacy database as JSON (see data)
-    source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.resourcesystems=[{id:'resource'}];source.multiclasssystems=[{id:'multi',classes:[{id:'class'}],driverClasses:[{driverId:'d',classId:'class'}]}];source.virtualrivalsystems=[{id:'vr'}];source.layouts=[{id:'layout'}];source.fuelrules=[{id:'fuel',paceTrack:'t',paceSource:'track'}];
-    source.racesetups=[{id:'setup',track:'t',resourceSystem:'resource',multiClass:'multi',layout:'layout',layout2:'layout',fuelRules:'fuel'}];source.championships=[{id:'champ',rounds:[{track:'t',picture:image}],roster:[{driver:'d',team:'team'}]}];
+    const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class'; // any: the legacy database as JSON (see data)
+    source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.multiclasssystems=[{id:'multi',classes:[{id:'class'}],driverClasses:[{driverId:'d',classId:'class'}]}];source.layouts=[{id:'layout'}];source.penaltysystems=[{id:'pen',name:'Penalties'}];
+    source.racesetups=[{id:'setup',track:'t',multiClass:'multi',layout:'layout',layout2:'layout',penaltySystem:'pen'}];source.championships=[{id:'champ',rounds:[{track:'t',picture:image}],roster:[{driver:'d',team:'team'}]}];
     const f=fixture(t,source),legacy=new Database(path.join(f.dir,'legacy.json'));legacy.replaceAll(source);const sql=f.store();
     const command=final();const sid=sql.command(command).sessionId;await legacy.saveSessionAsync(command.session,command.laps);
     const lap=sql.sessionLaps(sid)[0].id;
-    const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',resourcesystems:'resource',multiclasssystems:'multi',virtualrivalsystems:'vr',layouts:'layout',fuelrules:'fuel'};
+    const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',multiclasssystems:'multi',layouts:'layout',penaltysystems:'pen'};
     sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as Record<string, string>)[type],expectedRevision:type==='laps'?1:type==='slotcars'?1:0});
     legacy.remove(type,type==='laps'?legacy.data.laps[0].id:(ids as Record<string, string>)[type]);await legacy.saved();
     for(const entity of ['racesetups','teams','championships','multiclasssystems']) {
@@ -130,18 +130,6 @@ test('track deletion removes all laps of deleted sessions even in inconsistent o
   source.laps=[{id:'a',sessionId:'old',trackId:'t',carId:'c',time:10000},{id:'b',sessionId:'old',trackId:'other',carId:'c',time:10001}];
   const s=fixture(t,source).store();s.command({id:'remove',type:'removeRecord',entity:'tracks',recordId:'t',expectedRevision:0});
   assert.equal(s.page('laps').length,0);assert.equal(s.page('sessions').length,0);assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
-});
-
-test('recovery adapters retain resource balances and reject stale checkpoints',async (t: import('node:test').TestContext)=>{
-  const source: any=data();source.resourcesystems=[{id:'p',name:'Supply',owner:'car',scope:'event',tyres:{M:3}}]; // any: the legacy database as JSON (see data)
-  const f=fixture(t,source),c=f.client();await c.openWorking(f.work);const r=new Repository(c),R=require('../renderer/resources');
-  const begin=await r.beginResources('p',{runId:'run'});R.spend(begin.state,{carId:'c'},0,{'tyre:M':1},'Start');
-  const snapshot={v:1,race:{resources:begin.state},eng:{v:1}};
-  await r.checkpoint(snapshot,{commandId:'checkpoint',expectedRevision:begin.revision});
-  await assert.rejects(r.checkpoint(snapshot,{commandId:'stale',expectedRevision:begin.revision}),/version conflict/);
-  await assert.rejects(r.beginResources('p',{runId:'other'}),/unfinished/);
-  await r.clearResources('run',{commandId:'clear',expectedRevision:1});
-  const saved=await r.resources();assert.equal(saved.ledger.checkpoint,null);assert.equal(saved.ledger.history.length,1);
 });
 
 

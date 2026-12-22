@@ -12,7 +12,6 @@ const {
 }: { SqliteStore: typeof SqliteStoreClass; object: typeof objectOf; hash: typeof hashOf } = require('./sqlite-store');
 const { openCopy } = require('./sqlite-migration');
 const CarStats = require('./renderer/carstats');
-const { applyCheckpoint } = require('./resource-checkpoint');
 const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
 const History = require('./sqlite-history');
@@ -26,7 +25,6 @@ const WORKING_SCHEMA = `
   CREATE TABLE field_versions(entity TEXT NOT NULL,id TEXT NOT NULL,path TEXT NOT NULL,version INTEGER NOT NULL,PRIMARY KEY(entity,id,path));
   CREATE TABLE ordinals(entity TEXT PRIMARY KEY,next INTEGER NOT NULL);
   INSERT INTO ordinals SELECT entity,MAX(ordinal)+1 FROM records GROUP BY entity;
-  CREATE TABLE resource_sessions(runId TEXT PRIMARY KEY,sessionId TEXT NOT NULL,fingerprint TEXT);
   INSERT INTO info VALUES('workingFormat','1');`;
 
 function forkCopy(source: string, destination: string) {
@@ -53,16 +51,6 @@ function forkCopy(source: string, destination: string) {
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;');
     db.exec(WORKING_SCHEMA);
-    // Imported resource identities also prevent replay of an already saved run.
-    const store = new SqliteStore(staging);
-    try {
-      for (const row of db.prepare("SELECT id FROM records WHERE entity='sessions'").iterate()) {
-        const run = store.field('sessions', row.id, ['resourceRunId']);
-        if (run.present && run.value) db.prepare('INSERT INTO resource_sessions VALUES(?,?,NULL)').run(run.value, row.id);
-      }
-    } finally {
-      store.close();
-    }
     db.exec('COMMIT');
   } catch (error) {
     try {
@@ -272,20 +260,6 @@ class WorkingStore extends SqliteStore {
   lifecycleDiagnostics() {
     return require('./sqlite-lifecycle').diagnostics(this);
   }
-  resourceState() {
-    return this.transaction(() => ({ ledger: this.ledger(), revision: this.revision('@meta', 'resourceLedger') }));
-  }
-  resourceBegin(profileId: string, context: unknown) {
-    return this.transaction(() => {
-      const ledger = this.ledger();
-      if (ledger.checkpoint) throw Error('Resume or discard the unfinished resource race first.');
-      const profile = this.get('resourcesystems', profileId)?.value;
-      return {
-        state: require('./renderer/resources').prepare(profile, context, ledger),
-        revision: this.revision('@meta', 'resourceLedger')
-      };
-    });
-  }
   revision(entity: string, id: string) {
     return this.statement('SELECT revision FROM revisions WHERE entity=? AND id=?').get(entity, id)?.revision ?? 0;
   }
@@ -448,12 +422,6 @@ class WorkingStore extends SqliteStore {
         case 'deleteSession':
           result = this.deleteSession(input);
           break;
-        case 'resourceCheckpoint':
-          result = this.resourceCheckpoint(input);
-          break;
-        case 'resourceClear':
-          result = this.resourceClear(input);
-          break;
         default:
           if (Object.hasOwn(Records.commands, input.type)) result = Records.commands[input.type](this, input);
           else throw Error('Unsupported storage command.');
@@ -541,41 +509,7 @@ class WorkingStore extends SqliteStore {
       }
     this.checkpoint('counters-written');
   }
-  ledger() {
-    return this.get('@meta', 'resourceLedger', true)?.value || { v: 1, accounts: {}, runs: {}, history: [], checkpoint: null };
-  }
-  expectLedger(expected: number) {
-    version(expected);
-    if (this.revision('@meta', 'resourceLedger') !== expected) throw Error('Resource ledger version conflict. Reload before saving.');
-  }
-  closeResourceRun(ledger: any, runId: string) {
-    // any: the resource ledger as stored, checked field by field below
-    const run = object(ledger.runs) && Object.hasOwn(ledger.runs, runId) && ledger.runs[runId];
-    if (ledger.v !== 1 || !object(run) || !Number.isSafeInteger(run.count) || run.count < 0)
-      throw Error('Invalid or unsupported resource run state.');
-    run.closed = true;
-    ledger.checkpoint = null;
-  }
-  resourceCheckpoint({ snapshot, expectedRevision }: any) {
-    // any: untrusted command, checked field by field below
-    this.expectLedger(expectedRevision);
-    const runId = identity(snapshot?.race?.resources?.runId);
-    if (this.statement('SELECT 1 FROM resource_sessions WHERE runId=?').get(runId)) throw Error('Resource run was already finalized.');
-    this.replace('@meta', 'resourceLedger', applyCheckpoint(this.ledger(), snapshot));
-    this.checkpoint('resources-written');
-    return { revision: this.revision('@meta', 'resourceLedger') };
-  }
-  resourceClear({ runId, expectedRevision }: any) {
-    // any: untrusted command, checked field by field below
-    identity(runId);
-    this.expectLedger(expectedRevision);
-    const next = this.ledger();
-    if (next.checkpoint?.race?.resources?.runId !== runId) throw Error('Resource checkpoint belongs to another run or is already closed.');
-    this.closeResourceRun(next, runId);
-    this.replace('@meta', 'resourceLedger', next);
-    return { revision: this.revision('@meta', 'resourceLedger') };
-  }
-  finalize({ session, laps, resourceCheckpoint, expectedResourceRevision }: any) {
+  finalize({ session, laps }: any) {
     // any: untrusted command, checked field by field below
     if (!object(session) || !Array.isArray(laps) || laps.length > 100000 || laps.some(l => !object(l)))
       throw Error('Invalid session/laps or experimental 100,000 lap command bound exceeded.');
@@ -588,29 +522,6 @@ class WorkingStore extends SqliteStore {
         return { sessionId: prior.sessionId };
       }
     }
-    if (resourceCheckpoint && !session.resourceRunId) throw Error('A resource checkpoint needs a resource run identity.');
-    const fingerprint = hash(canonical({ session, laps, resourceCheckpoint: resourceCheckpoint ?? null }));
-    if (session.resourceRunId) {
-      identity(session.resourceRunId);
-      const old = this.statement('SELECT * FROM resource_sessions WHERE runId=?').get(session.resourceRunId);
-      if (old) {
-        if (old.fingerprint && old.fingerprint !== fingerprint) throw Error('Resource run was already finalized with different content.');
-        if (!this.get('sessions', old.sessionId)) throw Error('Resource run was already finalized and its session deleted.');
-        return { sessionId: old.sessionId };
-      }
-      let ledger = this.ledger();
-      if (resourceCheckpoint || ledger.checkpoint?.race?.resources?.runId === session.resourceRunId) {
-        this.expectLedger(expectedResourceRevision);
-        if (resourceCheckpoint) {
-          if (resourceCheckpoint.race?.resources?.runId !== session.resourceRunId)
-            throw Error('Resource checkpoint does not match this session.');
-          ledger = applyCheckpoint(ledger, resourceCheckpoint);
-        }
-        this.closeResourceRun(ledger, session.resourceRunId);
-        this.replace('@meta', 'resourceLedger', ledger);
-        this.checkpoint('resources-written');
-      }
-    }
     // Caller objects are never mutated. IDs are generated once and preserved by the receipt.
     const s = { ...JSON.parse(JSON.stringify(session)), id: crypto.randomUUID() };
     const rows = laps.map(l => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
@@ -619,7 +530,6 @@ class WorkingStore extends SqliteStore {
     for (const row of rows) this.insert('laps', row);
     this.checkpoint('laps-written');
     this.counters(rows, s, 1);
-    if (session.resourceRunId) this.statement('INSERT INTO resource_sessions VALUES(?,?,?)').run(session.resourceRunId, s.id, fingerprint);
     if (session.saveKey) require('./sqlite-finalization').complete(this, session.saveKey, s.id);
     return { sessionId: s.id };
   }

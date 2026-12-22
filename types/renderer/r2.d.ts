@@ -50,19 +50,17 @@ declare namespace SF {
   /** (merged into SF.ImageSet, types/shared/records.d.ts) a picture set as the Picture sets editor saves it (editor.ts) */
   interface ImageSet {
     kind?: string;
-    steps?: number;
-    images?: any; // any: an array (fuel, by step) or a map by slot key (the other kinds), read and set by a computed key
+    images?: any; // any: a map by slot key, read and set by a computed key
   }
   /** a picture set as the Picture sets editor holds it (editor.ts imgEd.draft): the fields of the record, every one there */
-  type ImageSetDraft = Required<Pick<ImageSet, 'name' | 'kind' | 'steps' | 'images'>>;
+  type ImageSetDraft = Required<Pick<ImageSet, 'name' | 'kind' | 'images'>>;
   /** the picture set being edited (editor.ts imgEd) */
   interface ImageSetEditor extends DraftEditor {
     id: string | null;
     draft: ImageSetDraft;
-    /** the state the Start lights preview shows, and the slot and fuel step the preview of the other kinds shows */
+    /** the state the Start lights preview shows, and the slot the preview of the other kinds shows */
     preview?: string;
     pvSlot?: string;
-    pvFuel?: number;
   }
   /** a race system's card (editor.ts sysCardHtml; audioedit.ts, multiclassui.ts, resourceui.ts, virtualrivalui.ts): facts are [label, value]; a value read from a record may be anything, and is shown as text */
   interface SystemCardSpec {
@@ -457,7 +455,7 @@ declare namespace SF {
     /** the question of the main process: which device (res: its id, '' for none, null when it was dropped) */
     pick?: { list: HwPickDevice[]; res(id: string | null | undefined): void } | null;
   }
-  /** a section of a timing interface's page (hardwareui.ts HardwarePage: dsui.ts) */
+  /** a section of a timing interface's page (hardwareui.ts HardwarePage) */
   interface InterfaceSection {
     id: string;
     title: string;
@@ -485,53 +483,9 @@ declare namespace SF {
     sections: InterfaceSection[];
     footer?: string;
   }
-  /** a car's row of the tyre view, as the Tyre Degradation widget draws it (tyrewidgets.ts; made by tyrewear.ts view, or a made-up one for
-   * the editor) */
-  interface TyreRow {
-    lane?: number;
-    code: string;
-    icon?: string;
-    tyre: string;
-    life: number;
-    /** the life as shown (whole percent) */
-    shown: number;
-    level: string;
-    effect?: number | null;
-    effectText: string;
-    leftText: string;
-    fitting?: unknown;
-    temperature?: { label: string; value: number; multiplier: number } | null;
-  }
-  /** a car's row of the tyre view, as the Available Tyres widget draws it (tyrewidgets.ts setsRowHtml): the sets left of every tyre */
-  interface TyreSetsRow {
-    lane?: number;
-    code: string;
-    own?: string;
-    sets?: Record<string, number> | null;
-    setsStart?: Record<string, number> | null;
-    setsTotal?: number;
-    setsMode?: string;
-    teamName?: string;
-    teamDrivers?: string[];
-    next?: { code: string; kind: string } | null;
-    queued?: string;
-    fitting?: unknown;
-    catalog?: TyreDef[];
-  }
   /** a layout whose saved widget styles widgetdesign.ts reads and writes: widgetStyles is a list of { id, name, style } there (checked by
    * cleanStyles), not the record WidgetLayout names */
   type StyledLayout = Omit<WidgetLayout, 'widgetStyles'> & { widgetStyles?: unknown };
-  /** what Push and Save knows of a lap (pushsave.ts lapEffect: the lap and reference times in ms, the lap's number from 1, and what
-   * happened in it) */
-  interface PushSaveLapFacts {
-    lapMs: number;
-    ref: number;
-    lapNo: number;
-    pit?: boolean;
-    resumed?: boolean;
-    red?: boolean;
-    yellow?: boolean;
-  }
   /** a cell of the Driver stats grid (drivergrid.ts, on the rules of livegrid.ts): where it starts (column, row), its span, and what it shows */
   type DriverGridBoard = GridBoard<{ cell: string; label?: boolean }>;
   /** the grid of the Driver stats page (drivergrid.ts clean; the setting driverGrid) */
@@ -539,53 +493,6 @@ declare namespace SF {
     cols: number;
     rows: number;
     boards: DriverGridBoard[];
-  }
-  /** a formula of App Settings › Calculations (calcbench.ts; the cards of calculationsui.ts) */
-  interface CalcFormula {
-    title: string;
-    equation: string;
-    text: string;
-    worked?: string;
-  }
-  /** a topic of App Settings › Calculations, with its formulas (calcbench.ts) */
-  interface CalcTopic {
-    id: string;
-    title: string;
-    formulas?: CalcFormula[];
-  }
-  /** a formula as calcbench.ts index lists it, to find one by its words */
-  interface CalcIndexEntry {
-    topic: string;
-    topicTitle: string;
-    title: string;
-    text: string;
-  }
-  /** a decoded packet of a DS lap counter, with when it came (dstiming.ts createLink, from dsprotocol.ts) */
-  interface DsEvent {
-    kind: string;
-    action?: string;
-    lane: number;
-    /** the box's lap counter; null from a DS-030, which sends none */
-    counter: number | null;
-    /** the lap time the box measured (tenths of a ms) */
-    timeTicks: number;
-    at: number;
-  }
-  /** what the race page gives the DS adapter (dstiming.ts bind) */
-  interface DsBindOptions {
-    link: any; // any: the DS link (dstiming.ts createLink: its methods are added to it one by one)
-    model?: string;
-    lanes: number;
-    engine(): Race;
-    phase(): string;
-    /** held: the car may be on its way into the pits (race.ts crossCar: { holdDue: true }); o: what the box measured */
-    crossCar(i: number, t: number | undefined, held: boolean, o?: CrossOptions): unknown;
-    onFault(message: string): void;
-    onNotice?(message: string): void;
-    laneAllowed?(lane: number): boolean;
-    pauseCounts?(): boolean;
-    onHeld?(lane: number): void;
-    onIgnored?(lane: number): void;
   }
   /** the lists Home has read, for the setup guide (setupwizard.ts render) */
   interface SetupGuideLists {

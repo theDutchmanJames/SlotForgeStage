@@ -133,11 +133,10 @@ const DbSheet = (() => {
   function describeDriver(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const named = String(v.name || '').trim() !== '',
       cs = String(v.callsign || '').toUpperCase(),
-      virtual = v.driverType === 'virtual',
       flag = ctx && ctx.country ? ctx.country(v.flag) : v.flag || '',
       cls = ctx && ctx.className ? ctx.className(v.raceClass) : '';
     return {
-      pills: [cs, flag, virtual ? 'Virtual rival' : '', cls ? `${cls} by default` : ''].filter(Boolean).map(text => ({ text, tone: '' })),
+      pills: [cs, flag, cls ? `${cls} by default` : ''].filter(Boolean).map(text => ({ text, tone: '' })),
       say: named
         ? [
             { t: v.name, b: true },
@@ -150,17 +149,17 @@ const DbSheet = (() => {
         ? { ok: false, text: 'Give it a name' }
         : v.retired === 'retired'
           ? { ok: false, text: 'Retired' }
-          : { ok: true, text: virtual ? 'Virtual rival' : 'Racing' },
+          : { ok: true, text: 'Racing' },
       notes: {},
       strip: null
     };
   }
-  function railDriver(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
+  function railDriver(v: SF.SheetValues) {
     const cs = String(v.callsign || '').toUpperCase(),
       year = /^\d{4}/.test(String(v.dateOfBirth || '')) ? String(v.dateOfBirth).slice(0, 4) : '';
     return {
       basics: entry(
-        `${cs || 'No callsign'} · ${v.driverType === 'virtual' ? 'virtual' : 'human'}${v.retired === 'retired' ? ' · retired' : ''}`,
+        `${cs || 'No callsign'}${v.retired === 'retired' ? ' · retired' : ''}`,
         '',
         String(v.name || '').trim() ? 'ok' : 'todo'
       ),
@@ -169,14 +168,7 @@ const DbSheet = (() => {
         '',
         v.flag || year ? 'ok' : 'plain'
       ),
-      avatar: entry(v.avatar ? 'Own picture' : 'The lane helmet', '', v.avatar ? 'ok' : 'plain'),
-      virtualrival: entry(
-        v.driverType === 'virtual'
-          ? (ctx && ctx.rivalName ? ctx.rivalName(v.virtualRivalSystem) : '') || 'Choose its Rival Setup'
-          : 'Not a virtual driver',
-        '',
-        v.driverType === 'virtual' ? (v.virtualRivalSystem ? 'ok' : 'todo') : 'plain'
-      )
+      avatar: entry(v.avatar ? 'Own picture' : 'The lane helmet', '', v.avatar ? 'ok' : 'plain')
     };
   }
   const membersOf = (v: SF.SheetValues | null | undefined) =>
@@ -210,13 +202,13 @@ const DbSheet = (() => {
   const describe = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
     e === 'tracks' ? describeTrack(v || {}, ctx) : e === 'drivers' ? describeDriver(v || {}, ctx) : describeTeam(v || {}, ctx);
   const rail = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
-    e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}, ctx) : railTeam(v || {}, ctx);
+    e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}) : railTeam(v || {}, ctx);
 
   // ---- the record from the saved results ----
   // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
   function recordOf(e: string, id: string, sessions: unknown) {
     const out = { races: 0, wins: 0, best: 0, bestTrack: '', laps: 0, first: '', records: 0, holder: '' };
-    const RACES = new Set(['race', 'heats', 'endurance', 'tokens']),
+    const RACES = new Set(['race', 'heats']),
       key = e === 'teams' ? 'teamId' : 'driverId',
       trackBest = new Map();
     for (const s of Array.isArray(sessions) ? sessions : []) {
@@ -495,10 +487,6 @@ const DbSheet = (() => {
         ['', 'Racing'],
         ['retired', 'Retired: kept in the results']
       ]);
-      seg('driverType', () => [
-        ['human', 'Human'],
-        ['virtual', 'Virtual rival']
-      ]);
       const cs = $('f-callsign'),
         cf = field('callsign');
       if (cs && cf) {
@@ -626,7 +614,7 @@ const DbSheet = (() => {
     });
   }
 
-  // ---- lane boxes for a list of numbers in a race setup (Distance of every lane, the swap distances) ----
+  // ---- lane boxes for a list of numbers in a race setup (Distance of every lane) ----
   // key: the field; o: { count(): how many boxes, label(i), color(i) or none, grow (+ and − to add or take away a box) }
   function listBoxes(dlg: HTMLElement, key: string, o: SF.SheetListBoxes) {
     const inp = dlg.querySelector('#f-' + key),

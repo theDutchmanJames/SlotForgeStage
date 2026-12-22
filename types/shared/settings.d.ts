@@ -42,19 +42,8 @@ declare namespace SF {
     soloLane?: Record<string, number>;
     /** per race setup: the car of each lane of a shared-seat race (swapseats.ts laneIds; "" for none) */
     laneCars?: Record<string, string[]>;
-    /** per race setup: a Time Token Session that was not ended (race.ts), carried on when it is opened again */
-    tokenSessions?: Record<string, TokenSessionSetting>;
-    tokenWarnSeconds?: number;
-    tokenWarnColor?: string;
-    tokenOutColor?: string;
-    // Balance of Power on the adjust pad
-    bopLanes?: boolean;
-    bopMode?: string;
-    bopPercent?: number;
-    bopTank?: boolean;
     padLayout?: string;
     padChamp?: number[];
-    padDamage?: number[];
     padLaps?: number[];
     padPoints?: number[];
     padSeconds?: number[];
@@ -73,18 +62,6 @@ declare namespace SF {
     mgDevice?: { vid: number; pid?: number };
     mgLanes?: number;
     mgParts?: { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
-    dsType?: string;
-    /** the DS interface that was connected last (dsui.ts), so it connects by itself */
-    dsDevice?: { vid: number; pid?: number };
-    // (dsSerial: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    /** whether the DS clock counts on while the race is paused (dsui.ts) */
-    dsPause?: 'count' | 'stop';
-    /** (2026-12) Serial Port Sensors (serlinesui.ts): the remembered USB serial adapter, connect it by itself when the app starts (default on) */
-    slDevice?: { vid: number; pid?: number };
-    slAuto?: boolean;
-    /** the pins' lanes, which change counts, DTR and RTS (serlines.ts config) */
-    slConfig?: { lanes?: number[]; edge?: 'any' | 'on' | 'off'; dtr?: boolean; rts?: boolean };
-    // (parallelPort: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** the USB devices the user said are not timing hardware (app.ts, hwdetect.ts idOf) */
     hwIgnored?: string[];
     hwDiagnostics?: boolean;
@@ -109,16 +86,12 @@ declare namespace SF {
     setupHidden?: string[];
     /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
     raceMonitor?: string;
-    /** the race estimates of App Settings › Calculations; read only through pushsave.ts estimatePolicy, which checks it */
-    raceEstimates?: unknown;
     perfLine?: boolean;
     pdfMode?: string;
     /** the pages a results PDF has (database/results.ts) */
     pdfPages?: Record<string, boolean>;
     widgetLayers?: boolean;
     // (garage: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    tyreStints?: boolean;
-    tyreWornRed?: boolean;
     // saving
     autoBackup?: AutoBackupSetting;
     backgroundSave?: boolean;
@@ -128,19 +101,6 @@ declare namespace SF {
   interface HeatEditSetting {
     key: string;
     schedule: HeatSlot[][];
-  }
-  /** a Time Token Session that was not ended (race.ts: settings.tokenSessions; sqlite-finalization.ts drops the stints already saved) */
-  interface TokenSessionSetting {
-    storageRunId: string;
-    setupId: string;
-    trackId: string;
-    savedAt: string;
-    /** the timing plugin it was timed with, if one */
-    timingPlugin?: unknown;
-    /** the session's lanes and stints (tokens.ts serialise) */
-    data: unknown;
-    /** the session had ended and its stints waited for the review */
-    review: boolean;
   }
   /** the first-start guide on its way (setupwizard.ts keep): read field by field by setupwizard.ts progressOf */
   interface SetupGuideSetting {

@@ -26,7 +26,7 @@ test('the projects: erasable TypeScript only, nothing emitted; the renderer is t
   assert.equal(ren.compilerOptions.moduleDetection, 'legacy', 'a renderer file is a script of the page, not a module');
   assert.ok(ren.include.includes('renderer/**/*.ts'));
   const scripts = [...read('renderer/index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(scripts.length > 200 && scripts.every(s => !s.startsWith('../')), 'every script of the page is in the renderer project');
+  assert.ok(scripts.length > 150 && scripts.every(s => !s.startsWith('../')), 'every script of the page is in the renderer project');
   assert.ok(
     !/<script>/.test(read('renderer/index.html')) && !/<script/.test(read('renderer/startup.html')),
     'no script in the pages themselves'
@@ -61,8 +61,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
     'preload.js',
     'update-check.cjs',
     'renderer/index.html',
-    'renderer/startup.html',
-    'native/parallel/SlotForgeParallel.exe'
+    'renderer/startup.html'
   ])
     assert.ok(files.has(f), f);
   if (fs.existsSync(path.join(root, 'node_modules', 'flag-icons')))

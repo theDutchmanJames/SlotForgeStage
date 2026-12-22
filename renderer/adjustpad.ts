@@ -1,4 +1,4 @@
-// The adjust pads (1.12.0): the Race Director adds or takes off penalty points, damage points, race time, laps and championship points with pads that look like [+]  value  [−].
+// The adjust pads (1.12.0): the Race Director adds or takes off penalty points, race time, laps and championship points with pads that look like [+]  value  [−].
 // Every group has its own colour (the minus button is a darker, greyer version of the plus button) and its own list of values, set in App Settings > Race Director.
 // This file holds the rules (the lists, the colours, the text), the markup of one pad and the reading of a click. Pure: no page and no settings store, so it runs in the tests too.
 const AdjustPadLib = (function (root: any) {
@@ -16,17 +16,6 @@ const AdjustPadLib = (function (root: any) {
       whole: true,
       places: 0,
       unit: ['penalty point', 'penalty points']
-    },
-    {
-      id: 'damage',
-      title: 'Damage points',
-      note: 'points on the damage system',
-      key: 'padDamage',
-      defaults: [1, 2, 4],
-      color: '#e5484d',
-      whole: true,
-      places: 0,
-      unit: ['damage point', 'damage points']
     },
     {
       id: 'time',
@@ -277,7 +266,7 @@ const AdjustPadLib = (function (root: any) {
             e.amount =
               Math.sign(moved) === Math.sign(e.amount) && (lastOne || Math.abs(moved) < Math.abs(e.amount))
                 ? Math.round(moved * 1000) / 1000
-                : e.amount; // (what really moved: less than asked when it hit a limit, more than asked with a driver's damage factor; Undo takes back that)
+                : e.amount; // (what really moved: less than asked when it hit a limit; Undo takes back that)
             e.settled = true;
             return true;
           }

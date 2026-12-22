@@ -6,8 +6,8 @@
 //   'boxes' (a list of numbers, 1st, 2nd, 3rd and so on)   'kind' (the picker of a race setup)
 //   'sentence' (1.73.0: two numbers in one line of words, "Every [5] points add [5] seconds": `sentence` = [the word before the first number, its unit, the word between, the unit of the second number],
 //   `with` = the setting of the second number, which has `ui: 'with'` and is drawn by the first)
-//   'cell' (1.74.0: a number that sits in a table of the form, which draws it itself: this control draws nothing)   `third: true` on a switch (three switches share one row)
-//   `{unit}` (1.74.0) as the unit of a sentence, or as the `suffix` of a number: the word that the form has chosen, laps or minutes (syncUnits writes it again when that choice changes)
+//   `third: true` on a switch (three switches share one row)
+//   `{unit}` (1.74.0) as the unit of a sentence, or as the `suffix` of a number: a word the form gives (ctx.unitWord; laps when none)
 // The text of a switch is the label of the setting. A card has a line under its name: the third part of its option ([value, name, line]).
 const FormUILib = (function (root: any) {
   // any: the page's window or Node's globalThis: ListNum is read by name
@@ -103,11 +103,9 @@ const FormUILib = (function (root: any) {
         `<input id="f-${esc(f.id)}" type="text" hidden tabindex="-1" aria-hidden="true" value="${esc(v)}">${hint(f, ctx.hint)}`
     );
   }
-  // the picker of a race setup: what kind of session, one race or heats, and do the teams swap drivers. p: { kinds, formats, swaps: [title, line] } (setupwords.js); now: the answers now
-  // (2.4.0, Setup Sheet) six kinds: Heats and Endurance are kinds of their own (a race in heats, a race with driver swaps); the switch for a team
-  // that swaps drivers is only there for heats. What is stored stays the same (sessionType, enduranceBy).
-  const cardOf = (now: SF.SetupParts) =>
-    now.kind !== 'race' ? now.kind : now.swaps && now.format !== 'heats' ? 'endurance' : now.format === 'heats' ? 'heats' : 'race';
+  // the picker of a race setup: what kind of session, one race or heats. p: { kinds, formats } (setupwords.js); now: the answers now
+  // (2.4.0, Setup Sheet) Heats is a kind of its own (a race in heats). What is stored stays the same (sessionType).
+  const cardOf = (now: SF.SetupParts) => (now.kind !== 'race' ? now.kind : now.format === 'heats' ? 'heats' : 'race');
   function kind(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext & Required<Pick<SF.FormUIContext, 'picker' | 'parts'>>) {
     const p = ctx.picker,
       now = ctx.parts,
@@ -118,9 +116,7 @@ const FormUILib = (function (root: any) {
     return wrap(
       f,
       'fu-kindfield full',
-      `${question(f, ctx.label)}<div class="fu-cards fu-c${p.kinds.length > 4 ? 3 : 4}" role="group" aria-labelledby="ql-${esc(f.id)}" data-ctl="kind">${p.kinds.map((k: string[]) => card('data-kind', k[0], k[1], k[2], at === k[0])).join('')}</div>${hint(f, ctx.hint)}` +
-        `<div class="fu-race" id="fu-race"${at === 'heats' ? '' : ' hidden'}>` +
-        `<button type="button" role="switch" class="fu-sw${now.swaps ? ' on' : ''}" aria-checked="${now.swaps}" aria-labelledby="ql-swaps" aria-describedby="hn-swaps" data-swaps="1"><span class="fu-tg" aria-hidden="true"></span><span class="fu-swt"><b id="ql-swaps">${esc(p.swaps[0])}</b><span class="muted hint" id="hn-swaps">${esc(p.swaps[1])}</span></span></button></div>${hiddenSelect(f, v)}`
+      `${question(f, ctx.label)}<div class="fu-cards fu-c${p.kinds.length > 4 ? 3 : 4}" role="group" aria-labelledby="ql-${esc(f.id)}" data-ctl="kind">${p.kinds.map((k: string[]) => card('data-kind', k[0], k[1], k[2], at === k[0])).join('')}</div>${hint(f, ctx.hint)}${hiddenSelect(f, v)}`
     );
   }
 
@@ -141,10 +137,10 @@ const FormUILib = (function (root: any) {
       `<div class="fu-sent"><span>${esc(w[0])}</span>${box(f, v, w[1])}<span>${esc(w[2])}</span>${p ? box(p.f, p.v, w[3]) : ''}</div>${hint(f, ctx.hint)}`
     );
   }
-  // the second number of a sentence is drawn by the first one, and so is a number that sits in a table (`ui: 'cell'`, 1.74.0: the table draws it, see database.js)
+  // the second number of a sentence is drawn by the first one
   const partOf = () => '';
 
-  const CONTROLS = { seg, cards, switch: switchField, boxes, kind, sentence, with: partOf, cell: partOf };
+  const CONTROLS = { seg, cards, switch: switchField, boxes, kind, sentence, with: partOf };
   const has = (ui: string) => Object.prototype.hasOwnProperty.call(CONTROLS, ui);
   // the whole field: f the setting (with id), v its value, ctx { label, hint, icon(name) -> svg text, picker, parts }
   // a select that has no value (a setting from before the setting existed) holds its first option, as the form always did: the buttons show that one
@@ -168,26 +164,11 @@ const FormUILib = (function (root: any) {
     if (f.ui === 'seg' || f.ui === 'cards')
       Array.from<HTMLElement>(rootEl.querySelectorAll(`[data-pick="${f.id}"]`)).forEach(b => setOn(b, (b.dataset || {}).val === v));
   }
-  // the words of the units, written again after the choice changed: words = { unit: 'laps' | 'minutes', temp: '°C' | '°F', speed: 'km/h' | 'mph' }
-  function syncUnits(rootEl: ParentNode | null | undefined, words: Record<string, string | undefined> | null | undefined) {
-    if (!rootEl || typeof rootEl.querySelectorAll !== 'function' || !words) return;
-    Array.from<HTMLElement>(rootEl.querySelectorAll('[data-unitword]')).forEach(el => {
-      if (words.unit !== undefined) el.textContent = words.unit;
-    });
-    Array.from<any>(rootEl.querySelectorAll('[data-condunit]')).forEach(el => {
-      // any: an element of the form (its unit word is read by a dynamic key)
-      const w = words[(el.dataset || {}).condunit];
-      if (w !== undefined) el.textContent = w;
-    });
-  }
-  // the picker: now = { kind, format, swaps }
-  function syncKind(rootEl: ParentNode | null | undefined, byId: (id: string) => HTMLElement | null, now: SF.SetupParts) {
+  // the picker: now = { kind, format }
+  function syncKind(rootEl: ParentNode | null | undefined, _byId: (id: string) => HTMLElement | null, now: SF.SetupParts) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
     Array.from<HTMLElement>(rootEl.querySelectorAll('[data-kind]')).forEach(b => setOn(b, (b.dataset || {}).kind === cardOf(now)));
     Array.from<HTMLElement>(rootEl.querySelectorAll('[data-format]')).forEach(b => setOn(b, (b.dataset || {}).format === now.format));
-    Array.from(rootEl.querySelectorAll('[data-swaps]')).forEach(b => setOn(b, !!now.swaps, 'aria-checked'));
-    const race = byId('fu-race');
-    if (race) race.hidden = cardOf(now) !== 'heats';
   }
   // the boxes of a list: the numbers of a list as text, the list as text again, the boxes drawn again after a place is added or taken away
   const joinList = (list: string[]) => list.join(', ');
@@ -204,7 +185,6 @@ const FormUILib = (function (root: any) {
     has,
     sync,
     syncKind,
-    syncUnits,
     unitSpan,
     UNIT,
     boxRows,

@@ -32,14 +32,3 @@ test('live and preview Last Laps forward spacing, divider and emphasis settings'
  assert(html.includes('ll-latest'));assert(html.includes('--ll-gap:9'));assert(html.includes('--ll-column-gap:60'));assert(!html.includes('ll-dividers'));
  assert.equal(JSON.stringify(state.eng.cars[0].laps),before);
 });
-test('fuel placements cover all styles/orientations while preserving quantities and tyre geometry',()=>{
- for(const barStyle of ['original','digital','scale'])for(const dir of ['horizontal','vertical'])for(const valuePlacement of ['overlay','above']){
-  const h=W.fuelHtml(96.8,100,{mode:'both',barStyle,dir,valuePlacement,barValues:'both'});
-  assert(h.includes(`data-fuel-placement="${valuePlacement}"`));assert.equal((h.match(/96\.8%<\/strong>/g)||[]).length,1);assert(h.includes('96.8 / 100 L'));
-  assert.equal(h.includes('fg-vertical'),dir==='vertical');
- }
- assert.match(W.fuelHtml(50,100,{mode:'both'}),/class="ftxt">50 L/);
- assert(!W.fuelHtml(50,100,{mode:'bar',barStyle:'digital'}).includes('fg-values'));
- assert(!W.fuelHtml(50,100,{mode:'number',barStyle:'digital'}).includes('fuel-gauge'));
- assert(!W.quantityBarHtml({tyre:true,main:'50%',colour:'#0f0'}).includes('data-fuel-placement'));
-});

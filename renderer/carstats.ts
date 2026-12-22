@@ -73,7 +73,6 @@ const CarStatsLib = (function (root: any) {
   const mileage = (laps: SF.LapFields[] | null | undefined, tracks: SF.Track[] | null | undefined, carId?: string) =>
     mileageOf(carId ? (laps || []).filter(l => l && l.carId === carId) : [], tracks);
   // Everything the Statistics folder works out from the database for one car (1.33.0). laps, sessions and tracks are the lists of the database.
-  // A Time Token Session is a pool of its own (laps with a token flag; its session is no race, so it has no winner) and never counts, as on the Home cards.
   // -> { mileage: { laps, distance }, mileageSince (the same since the last service; all of it for a car that was never serviced), lastDriven (an ISO date, or ''), sessions, wins, deslots,
   //      fastest: { time, trackId, trackName } or null, tracks: [{ trackId, name, laps, best, avg }] (the tracks with a valid lap, the most laps first) }
   // A valid lap is one that counts for records and averages: not invalid, not too slow, not late, no pit stop. A deslot is a lap (without a pit stop) slower than the deslot time of its track (Tracks, Lap time limits).
@@ -86,7 +85,7 @@ const CarStatsLib = (function (root: any) {
     const { S } = libs(),
       id = car && car.id,
       sess = new Map<string, Partial<SF.Session>>((sessions || []).filter(Boolean).map(x => [x.id, x]));
-    const mine = id ? (laps || []).filter((l: SF.LapFields) => l && l.carId === id && !l.token) : [],
+    const mine = id ? (laps || []).filter((l: SF.LapFields) => l && l.carId === id) : [],
       trackOf = (tid: string): Partial<SF.Track> => (tracks || []).find(t => t.id === tid) || {};
     const dateOf = (l: SF.LapFields): string => (l.date || (sess.get(l.sessionId!) || {}).date)!;
     const after = mine.filter(l => afterService(car, l, (sess.get(l.sessionId!) || ({} as Partial<SF.Session>)).date));

@@ -6,7 +6,6 @@ function setResume(store: WorkingStore, { snapshot, expectedRevision }: any) {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || store.revision('@meta', 'raceResume') !== expectedRevision)
     throw Error('Recovery revision conflict. Reload before saving.');
   if (snapshot !== null && !validResume(snapshot)) throw Error('Invalid race recovery snapshot.');
-  if (snapshot?.race?.resources) throw Error('Resource recovery must use its atomic ledger command.');
   if (snapshot && require('./sqlite-finalization').saved(store, snapshot.race.storageRunId))
     return { revision: store.revision('@meta', 'raceResume') };
   store.replace('@meta', 'raceResume', snapshot);

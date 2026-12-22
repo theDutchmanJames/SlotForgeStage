@@ -48,7 +48,6 @@ const sessions = [
     champ: { id: 'ch1', round: 5 }
   }),
   S('s4', '2026-11-12T19:00:00Z', 'heats', 't2', [row(1, 'c', 6000), row(2, 'a', 6100)]),
-  { id: 'tok', date: '2026-11-13T10:00:00Z', sessionType: 'tokens', standings: [] }
 ];
 
 test('the history of a track record: each time it was beaten, a lap taken out of the records left out, the record of now at the end', () => {
@@ -79,7 +78,7 @@ test('the filters: track, driver, kind, period and search; the kinds with counts
   assert.deepEqual(
     R.filter(sessions, {}, now).map((s: SF.Session) => s.id),
     ['s4', 's3', 's2', 's1'],
-    'newest first, no token stints'
+    'newest first'
   );
   assert.deepEqual(
     R.filter(sessions, { track: 't1', driver: 'c' }, now).map((s: SF.Session) => s.id),

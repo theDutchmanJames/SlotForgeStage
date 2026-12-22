@@ -22,8 +22,6 @@ const SUBS = {
   nano: 'SlotForge Nano',
   uno: 'SlotForge Uno',
   mega: 'SlotForge Mega',
-  parallel: 'Parallel Port',
-  ds: 'DS Electronics',
   plugin: 'Plugin interface'
 };
 const entries: SF.SettingsIndexEntry[] = [];
@@ -60,7 +58,7 @@ const body = `// The settings search of App Settings (2.3.0): every section titl
       .replace(/[\\u0300-\\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
-  // where an entry is, in words: "Timing Hardware › DS Electronics"
+  // where an entry is, in words: "Timing Hardware › Trackmate Interface"
   const where = (/** @type {any} */ e) => [PAGE[e.s], SUB[e.hw] || SUB[e.ct]].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' › ');
   const WORDS = ENTRIES.map(e => norm(e.t + ' ' + where(e)).split(' ')); // (the page counts too: "ds pause")
   // every typed word must start a word of the entry; pages first, then sections and settings, then buttons; shorter first

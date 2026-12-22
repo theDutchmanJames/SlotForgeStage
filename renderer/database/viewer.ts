@@ -32,7 +32,7 @@ function openView(e: string, item: any) {
           { label: CAR_TRACKS.label, html: '<div id="vc_byTrack">Calculating…</div>', wide: true, sec: 'tracks' }
         ]
       : []), // (1.30.0 the mileage, 1.33.0 the rest: worked out from the laps when the card is open)
-    ...(e === 'drivers' && item.driverType !== 'virtual' && typeof api.driverProgress === 'function'
+    ...(e === 'drivers' && typeof api.driverProgress === 'function'
       ? [{ label: 'Progress', html: '<div id="vc_progress">Calculating…</div>', wide: true, sec: 'progress' }]
       : []), // (2.3.0: faster and steadier over time, per track and month)
     ...(state.custom[e] || [])

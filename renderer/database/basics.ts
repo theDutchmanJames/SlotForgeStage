@@ -21,16 +21,7 @@ let subRun = 0; // numbers the drawings of the lists and of the results: an answ
 
 // Copy saved configurations, never results or live state. Other system editors
 // own their copy action because they also rebuild round IDs or clean their drafts.
-const COPY_SETUP_ENTITIES = new Set([
-  'racesetups',
-  'fuelrules',
-  'penaltysystems',
-  'damagesystems',
-  'tyrewearsystems',
-  'weathersystems',
-  'safetycarsystems',
-  'pushsavesystems'
-]);
+const COPY_SETUP_ENTITIES = new Set(['racesetups', 'penaltysystems']);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const databaseOrdered = <T>(entity: string, items: T[]) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
@@ -292,24 +283,6 @@ const limitText = (i: SF.RaceSetup) => {
         : i.heatBy === 'distance'
           ? `${dist()} per heat`
           : `${laps(i.laps)} per heat`;
-    case 'endurance':
-      return i.enduranceBy === 'heats'
-        ? i.heatBy === 'time'
-          ? `${mins(i.duration)} per heat`
-          : i.heatBy === 'distance'
-            ? `${dist()} per heat`
-            : `${laps(i.laps)} per heat`
-        : i.enduranceBy === 'laps'
-          ? i.laps === '' || i.laps === undefined
-            ? ''
-            : laps(i.laps)
-          : i.enduranceBy === 'distance'
-            ? dist()
-            : i.duration === '' || i.duration === undefined
-              ? ''
-              : mins(i.duration);
-    case 'tokens':
-      return 'Paid time per lane';
     default:
       return 'No limit';
   }

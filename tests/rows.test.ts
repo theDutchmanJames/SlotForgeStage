@@ -73,7 +73,7 @@ ok('...and when the design was deleted', lb({ design: 'gone' }, [design]).includ
 ok('the space between the columns flows from the widget to the rows too', lb({ design: 'R1', gaps: 0 }, [design]).includes('--rw:985') && !lb({ design: 'R1' }, [design]).includes('--rw') && !lb({ design: 'R1', gaps: 100 }, [design]).includes('--rw'));
 ok('the size of the rows flows from the widget to the rows', lb({ design: 'R1', scale: 50 }, [design]).includes('--rk:0.5') && lb({ design: 'R1' }, [design]).includes('--rk:1') && !lb({ scale: 50 }, [design]).includes('--rk'));
 ok('the old column choices are untouched', lb({ colLast: true }, []).includes('lb-last'));
-ok('the widget has a row design option, and the column options are marked classic', Wd.def('leaderboard').options[0].type === 'rowdesign' && Wd.def('leaderboard').options.filter((o: SF.WidgetOptionSpec) => o.classic).length === 13);
+ok('the widget has a row design option, and the column options are marked classic', Wd.def('leaderboard').options[0].type === 'rowdesign' && Wd.def('leaderboard').options.filter((o: SF.WidgetOptionSpec) => o.classic).length === 10);
 {
   const sc = Wd.def('leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'scale');
   ok('the widget has a size slider for the rows, from 20 to 100 percent, shown only with a row design', sc && sc.type === 'range' && sc.min === 20 && sc.max === 100 && sc.default === 100 && sc.unit === '%' && sc.rowsOnly === true && !sc.classic && Wd.def('leaderboard').options.filter((o: SF.WidgetOptionSpec) => o.rowsOnly).length === 3);
@@ -200,7 +200,7 @@ ok('...more drivers than there are sample names still show something in every ce
     ok('the other cells keep their own values in an ordered board: Kim\'s best lap is still 3.000 and Alex has the gap of the race, not a gap in the order of the board', !!alexGap && board({ orderBy: 'lane' }).includes('>3.000<') && board({ orderBy: 'lane' }).includes('>' + alexGap + '<') && board({ design: 'R1', orderBy: 'lane' }).includes('>3.000<')); }
   ok('the Leaderboard widget has "Order by" (a choice of values, the race position as the standard) and "Best or worst on top" that only shows when a value is chosen', (() => {
     const o = Wd.def('leaderboard').options, by = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderBy'), dir = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderDir');
-    return by && dir && by.type === 'select' && by.default === 'position' && by.rerender === true && by.choices[0][0] === 'position' && by.choices.length === 18 && by.choices.some((c: string[]) => c[0] === 'totaltime') && by.choices.some((c: string[]) => c[0] === 'totaltimeall') && typeof by.hintOf === 'function' && by.hintOf('best').includes('fastest lap')
+    return by && dir && by.type === 'select' && by.default === 'position' && by.rerender === true && by.choices[0][0] === 'position' && by.choices.length === 16 && by.choices.some((c: string[]) => c[0] === 'totaltime') && by.choices.some((c: string[]) => c[0] === 'totaltimeall') && typeof by.hintOf === 'function' && by.hintOf('best').includes('fastest lap')
       && dir.type === 'select' && dir.default === 'best' && dir.choices.map((c: string[]) => c[0]).join() === 'best,worst' && dir.show({}) === false && dir.show({ orderBy: 'position' }) === false && dir.show({ orderBy: 'best' }) === true && !by.classic && !by.rowsOnly && !dir.classic && !dir.rowsOnly;
   })());
 }

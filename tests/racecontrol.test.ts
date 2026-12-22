@@ -216,9 +216,9 @@ test('the engine: a lap given or taken, the red flag, a note; racing resumes aft
   assert.equal(r.calls[0].open, true);
 });
 
-test('race.js: Race Control on the race page (not for a Time Token Session), the race screen without its own controls, the call with its note', () => {
+test('race.js: Race Control on the race page, the race screen without its own controls, the call with its note', () => {
   const race = code('renderer/race.js');
-  assert(has(race, "const rcOn = !tokenSession && typeof RaceControl !== 'undefined';"));
+  assert(has(race, "const rcOn = typeof RaceControl !== 'undefined';"));
   assert(has(race, '<div id="rcbar" class="rc-bar" role="region" aria-label="Race control"></div>'));
   assert(
     has(race, 'rcOn ? Widgets.withoutControls(lay, lanes).layout : lay'),
@@ -233,5 +233,4 @@ test('race.js: Race Control on the race page (not for a Time Token Session), the
   );
   assert(has(race, 'state.settings = await api.setSettings({ raceMonitor: live.rc.size });'), 'the size of the monitor is remembered');
   assert(code('renderer/index.html').includes('<script src="racecontrol.js"></script>'));
-  assert(code('renderer/pitwidgets.js').includes("lapplus: 'A lap given'"), 'the log says what was decided');
 });

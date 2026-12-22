@@ -82,7 +82,6 @@ const SeasonLib = (function (root: any) {
     const list = counted(c, sessions, tag);
     const out: SF.SeasonPast[] = [];
     (Array.isArray(people) ? people : []).forEach((p, i) => {
-      if (p.virtualRival) return;
       let n = 0,
         best: any = null, // any: the best lap (ms): null until one is found (r3 gives null for it)
         valid: (number | null)[] = [],
@@ -163,20 +162,18 @@ const SeasonLib = (function (root: any) {
             ? (st.teams || []).find((x: SF.SeasonStanding) => x.id === p.teamId && !!p.teamId)
             : (st.drivers || []).find((x: SF.SeasonStanding) => x.id === p.driverId && !!p.driverId)) || null
         : null;
-    const list = (Array.isArray(people) ? people : [])
-      .map((p, i) => {
-        const a = entry(live, p),
-          b = entry(before, p),
-          r = rowOf(rows, p);
-        return {
-          i,
-          pos: a ? a.pos : Infinity,
-          rank: r && Number(r.pos) > 0 ? Number(r.pos) : Infinity,
-          now: a ? rounded(a.total) : null,
-          was: b ? rounded(b.total) : null
-        };
-      })
-      .filter(x => !people[x.i].virtualRival);
+    const list = (Array.isArray(people) ? people : []).map((p, i) => {
+      const a = entry(live, p),
+        b = entry(before, p),
+        r = rowOf(rows, p);
+      return {
+        i,
+        pos: a ? a.pos : Infinity,
+        rank: r && Number(r.pos) > 0 ? Number(r.pos) : Infinity,
+        now: a ? rounded(a.total) : null,
+        was: b ? rounded(b.total) : null
+      };
+    });
     list.sort((x, y) => x.pos - y.pos || x.rank - y.rank || x.i - y.i);
     return {
       order: list.map(x => [x.i, x.now]),

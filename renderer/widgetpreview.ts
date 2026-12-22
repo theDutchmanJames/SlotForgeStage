@@ -18,9 +18,7 @@ const WidgetPreviewLib = (function (root: any) {
       playing = scenario === 'play',
       moment = o.moment || 'racing',
       T = Math.max(0, Number(o.t) || 0);
-    const E = dep('engine', 'RaceEngine'),
-      En = dep('endurance', 'Endurance'),
-      D = dep('damage', 'Damage');
+    const E = dep('engine', 'RaceEngine');
     const names = ['James', 'Bjornie', 'Maria', 'Sam', 'Alex', 'Kim', 'Lee', 'Robin'];
     const entries = names.slice(0, n).map((name, lane) => ({
       lane,
@@ -31,16 +29,11 @@ const WidgetPreviewLib = (function (root: any) {
       carName: scenario === 'long' ? 'ScaleAuto Corvette C7.R Limited Championship Edition' : 'GT3 car ' + (lane + 1),
       carMake: 'Car make',
       flag: ['nl', 'de', 'gb', 'us'][lane % 4],
-      tyre: ['S', 'M', 'H', 'SS', 'INT', 'W'][lane % 6],
       participant: 'preview-' + lane,
       teamId: 'team-' + lane,
       teamName: 'Team ' + name,
       raceClass: lane % 2 ? 'prototype' : 'gt3',
-      className: lane % 2 ? 'Prototype' : 'GT3',
-      roster: [
-        { id: 'preview-' + lane, name, nickname: name + ' Racer', callsign: 'P' + (lane + 1) },
-        { id: 'relief-' + lane, name: names[(lane + 1) % 8], nickname: 'Relief ' + (lane + 1), callsign: 'R' + (lane + 1) }
-      ]
+      className: lane % 2 ? 'Prototype' : 'GT3'
     }));
     const eng = E.createRace({
       type: scenario === 'laps' ? 'race' : 'timed',
@@ -50,17 +43,9 @@ const WidgetPreviewLib = (function (root: any) {
       minLap: 100,
       endRule: 'all',
       trackLength: 20,
-      endurance: En.clean({ sessionType: 'endurance', swapEvery: 30, swapWarn: 1, swapGrace: 30 }),
-      damage: D.clean({ ...D.defaults(), failuresOn: true, failFrom: 100, failTo: 100 }),
-      rnd: () => 0.999999,
-      fuel: { on: true, tank: 300, perLap: 2, rate: 2, pitHold: 2000, empty: 'warn' },
-      tyrewear: dep('tyrewear', 'TyreWear').clean({ setsMode: 'car' }),
-      pushsave: dep('pushsave', 'PushSave').clean(dep('pushsave', 'PushSave').defaults()),
-      weather: dep('weather', 'Wx').clean({}, 42),
+      pitHold: 2000,
       penalty: { on: true, perPoint: 5 },
-      safetycar: dep('safetycar', 'SafetyCar').clean({ target: 15 }),
       classPoints: [25, 18, 15],
-      pitControl: { mode: 'manual', seconds: 30 },
       multiclass: dep('multiclass', 'MultiClass').clean({
         display: 'overall',
         classes: [
@@ -88,10 +73,6 @@ const WidgetPreviewLib = (function (root: any) {
       for (let lap = 1; lap <= (history ? 90 : 5); lap++)
         for (let lane = 0; lane < 8; lane++)
           eng.cross(lane, lap * (10000 + lane * 73) + (history ? Math.round(Math.sin(lap * 2.4 + lane) * 160) : 0));
-    eng.cars.forEach((car: SF.Car, lane: number) => {
-      car.bop = [-20, 0, 15][lane % 3];
-      if (lane % 4 && !playing) eng.addDamage(lane, [0, 3, 9, 10][lane % 4], history ? 949000 : 60000);
-    });
     // (2026-12) sector times for the sector widgets: every lap in three, a little different each lap and lane; the lap being driven is in sector 2
     eng.cars.forEach((car: SF.Car, lane: number) => {
       car.sectors = car.laps.map((t: number, k: number) => {
@@ -101,14 +82,11 @@ const WidgetPreviewLib = (function (root: any) {
       });
       car.sectorRun = { start: car.last, at: [car.last + Math.round(3300 + lane * 25), null] };
     });
-    const now = playing ? T : history ? 950000 : scenario === 'swap-soon' ? 1770000 : scenario === 'swap-due' ? 1812000 : 83000;
+    const now = playing ? T : history ? 950000 : 83000;
     if (playing) {
       if (moment === 'yellow') eng.setFlag('yellow', Math.max(0, T - 1));
       if (moment === 'red') eng.setFlag('red', Math.max(0, T - 1));
-      if (moment === 'pit') {
-        eng.pitSensor(0, true, Math.max(0, T - 2500));
-        eng.block(0, Math.max(0, T - 2500));
-      }
+      if (moment === 'pit') eng.block(0, Math.max(0, T - 2500));
       if (moment === 'finished') eng.stop(T);
     }
     if (scenario === 'rows') {
@@ -116,23 +94,9 @@ const WidgetPreviewLib = (function (root: any) {
       eng.cars[3].pending = [{ name: 'Stop and go', seconds: 5 }];
       eng.cars[4].retired = true;
     }
-    if (scenario === 'warning')
-      eng.cars.forEach((c: SF.Car) => {
-        c.fuel = 12;
-        c.twLife = 9;
-      });
-    if (scenario === 'pit') {
-      eng.cars.forEach((_c: SF.Car, i: number) => {
-        eng.pitSensor(i, true, 78000);
-        eng.block(i, 78000);
-      });
-    }
+    if (scenario === 'pit') eng.cars.forEach((_c: SF.Car, i: number) => eng.block(i, 78000));
     if (scenario === 'red') eng.setFlag('red', 80000);
     if (scenario === 'finished') eng.stop(80000);
-    if (!playing) {
-      eng.giveFailure(1, 0, history ? 949000 : 60000);
-      eng.giveFailure(2, 1, history ? 949000 : 60000);
-    }
     eng.tick(now);
     const heat = {
       idx: 1,
@@ -172,21 +136,15 @@ const WidgetPreviewLib = (function (root: any) {
   function state(w: any = {}, options: SF.PreviewOptions = {}) {
     // any: a widget, or a preview's copy of one with its preview context and scenario (read as they are)
     const requested = options.scenario || w.previewScenario;
-    const scenario = ['race', 'laps', 'rows', 'history', 'long', 'warning', 'pit', 'red', 'finished', 'swap-soon', 'swap-due'].includes(
-      requested
-    )
+    const scenario = ['race', 'laps', 'rows', 'history', 'long', 'pit', 'red', 'finished'].includes(requested)
       ? requested
       : ['racelaps', 'lap', 'lapstogo', 'distance', 'distleft', 'info'].includes(w.type)
         ? 'laps'
         : w.type === 'leaderboard'
           ? 'rows'
-          : w.type === 'swapsignal'
-            ? 'swap-due'
-            : w.type === 'swaptimer'
-              ? ['race', 'swap-soon', 'swap-due'][(w.lane || 0) % 3]
-              : ['lastlap', 'racechart'].includes(w.type)
-                ? 'history'
-                : 'race';
+          : ['lastlap', 'racechart'].includes(w.type)
+            ? 'history'
+            : 'race';
     // (2.4.0) a sample race that moves (play) comes in ready, through the options or the editor's preview context
     const played = options.play || (w.previewContext && w.previewContext.play);
     if (!played && !scenarios.has(scenario)) scenarios.set(scenario, context(scenario));
@@ -212,13 +170,8 @@ const WidgetPreviewLib = (function (root: any) {
       (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign)?.style === 'track'
     ) {
       S.track = assets.chartPreviewTrack;
-      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: SF.Car) => c.lane < Number(S.track.lanes)), rivals: [] };
+      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: SF.Car) => c.lane < Number(S.track.lanes)) };
     }
-    if (w.type === 'tokenclock')
-      S.tokens = dep('tokens', 'Tokens').view({
-        ends: Array.from({ length: 8 }, (_, i) => S.now + (i % 3 === 2 ? 45000 : 600000 + i * 60000)),
-        warnMs: 60000
-      });
     if (w.type === 'nextheat') S.phase = 'between';
     // Optional transient state belongs to the preview host, never to saved options.
     const flag = w.previewState;

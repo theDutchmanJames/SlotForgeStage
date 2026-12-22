@@ -32,14 +32,12 @@ function index(s: SF.SqliteWorkSession, entity: string, id: string) {
       'trackName',
       'token',
       'champ',
-      'standings',
-      'virtualRivals',
-      'rivalClassification'
+      'standings'
     ]);
     s.statement('INSERT INTO history_sessions VALUES(?,?,?,?)').run(
       id,
       r.ordinal,
-      value!.sessionType === 'tokens' ? 1 : 0,
+      0, // (the token column: SlotForge Timing's Time Token sessions; always 0 in SlotForge Stage)
       JSON.stringify(H.summary(value))
     );
     for (const carId of new Set<string | undefined>(
@@ -116,7 +114,7 @@ function page(s: SF.SqliteWorkSession, pool: string, value: unknown) {
   const opts = H.options(pool, value);
   return s.transaction(() => {
     const revision = C.revision(s),
-      token = pool === 'tokens' ? 1 : 0;
+      token = 0; // (the token column of the history tables stays from SlotForge Timing's Time Token sessions: always 0 in SlotForge Stage)
     // (2.4.0 review) a page cursor is stale only when sessions, laps or tracks (their names order the record lists) changed
     for (const c of Object.values(opts) as (SF.HistoryCursor | null)[])
       if (c && !C.unchangedSince(s, ['sessions', 'laps', 'tracks'], c.revision)) throw Order.stale();
@@ -159,7 +157,7 @@ function session(s: SF.SqliteWorkSession, pool: string, id: string, value: unkno
   return s.transaction(() => {
     const revision = C.revision(s);
     if (o.revision !== undefined && !C.unchangedSince(s, ['sessions', 'laps'], o.revision)) throw Order.stale(); // (2.4.0 review)
-    if (!s.statement('SELECT 1 FROM history_sessions WHERE id=? AND token=?').get(id, pool === 'tokens' ? 1 : 0)) return null;
+    if (!s.statement('SELECT 1 FROM history_sessions WHERE id=? AND token=0').get(id)) return null;
     if (o.summaryOnly)
       return { revision, session: JSON.parse(s.statement('SELECT summary FROM history_sessions WHERE id=?').get(id).summary) };
     const saved = sessionValue(s, id);

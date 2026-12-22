@@ -4,7 +4,6 @@
 const IconsLib = (function (root: any) {
   // any: the page's global object (window), given Icons below
   const PATHS = {
-    resources: '<path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7 5l10 4v5"/>',
     // Widget option groups, in the same 24px line style as the app icons.
     move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
     text: '<path d="M4 6V4h16v2M12 4v16M8 20h8"/>',
@@ -20,7 +19,6 @@ const IconsLib = (function (root: any) {
     database: '<path d="M4.5 5.5a2 2 0 0 1 2-2h13v14h-13a2 2 0 0 0-2 2zM4.5 19.5a2 2 0 0 1 2-2h13v3h-13a2 2 0 0 1-2-1zM9 7.5h7M9 10.5h5"/>',
     rules: '<path d="M6 3.5h9l4 4v13H6zM15 3.5v4h4M9.5 12h6.5M9.5 15.5h6.5M9.5 8.5h2.5"/>',
     director: '<path d="M5.5 21V3.5M5.5 4.5h13.5l-2.5 4 2.5 4H5.5"/><path d="M9.5 4.5v8M13.5 4.5v8M5.5 8.5h13"/>',
-    tokens: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 4 6 4 8.5s-4 4-4 8.5M16 3.5c0 4.5-4 6-4 8.5s4 4 4 8.5"/>',
     // the tabs that have no tile: a house, a race track with its start line, a paint palette, a cog
     home: '<path d="M3.5 11 12 3.8l8.5 7.2M5.5 9.6V20h13V9.6M10 20v-5.5h4V20"/>',
     // (2.4.0: Find in the main menu) a magnifying glass
@@ -34,14 +32,7 @@ const IconsLib = (function (root: any) {
     racesetups: '<path d="M4 22V4"/><path d="M4 4h14l-2.5 4.5L18 13H4"/>',
     penalty:
       '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-    damage:
-      '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
-    tyre: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/>',
     weather: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6M8 14v6M12 16v6"/>',
-    safetycar:
-      '<path d="M3.5 17v-3.4l1.9-3.9a2 2 0 0 1 1.8-1.2h9.6a2 2 0 0 1 1.8 1.2l1.9 3.9V17"/><path d="M3 17h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M10.5 8.5V6.2h3v2.3M12 3.8v.5"/>',
-    pushsave:
-      '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 17l4-6"/><circle cx="12" cy="17" r="1.2"/><path d="M7 9.5l.9.9M12 6.5v1.3M17 9.5l-.9.9"/>',
     championship:
       '<path d="M7 4h10v5.5a5 5 0 0 1-10 0zM7 6H4v1.5A3 3 0 0 0 7 10.5M17 6h3v1.5a3 3 0 0 1-3 3M12 14.5v3M8 20.5h8M9.5 17.5h5"/><path d="M12 6.2l.8 1.6 1.7.2-1.3 1.2.3 1.7-1.5-.8-1.5.8.3-1.7-1.3-1.2 1.7-.2z"/>',
     rotation:
@@ -68,7 +59,6 @@ const IconsLib = (function (root: any) {
     // the system forms with a rail (1.73.0): a clock (the time rule), a ban (disqualification), steps, lines, a bolt (incidents), a garage (the stop in the pits), the cog of a failure, two parallel jobs, a bin and the "i" of a note
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
-    stairs: '<path d="M4 18h4v-4h4v-4h4V6h4"/>',
     lines: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     garage: '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M10 21v-6h4v6"/>',
@@ -79,7 +69,6 @@ const IconsLib = (function (root: any) {
     // the form of a weather system (1.74.0): a die (a random moment), the wind (the wrong tyres hinder a car) and a thermometer (the conditions on the track)
     dice: '<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>',
     wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>',
-    thermo: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
     // the tyre wear system form (1.75.0): a dial with a needle (what worn tyres do) and a bell (the warnings)
     gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',

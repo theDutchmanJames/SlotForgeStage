@@ -1,7 +1,7 @@
 'use strict';
 // 2.4.0: App Settings › Timing Hardware as a Timing Desk (renderer/hwdesk.js, hwdeskview.js, SlotForgeRestyle.md "Timing Desk"): the overview with the big card and
 // the live lanes, the interfaces as cards with Connect & use, the sections of an interface as tabs, Diagnostics behind a switch, the lane order found by driving
-// a car over each lane, the Forgotten devices, the DS serial settings remembered.
+// a car over each lane, the Forgotten devices.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const D = require('../renderer/hwdesk.js');
@@ -12,18 +12,18 @@ test('how an interface stands, and its card', () => {
   assert.deepEqual(D.standing('trackmate', ctx), { tone: 'use', text: 'In use · connected' });
   assert.deepEqual(D.standing('trackmate', { ...ctx, connected: {} }), { tone: 'warn', text: 'In use · not connected' });
   assert.deepEqual(D.standing('nano', ctx), { tone: 'ready', text: 'Ready · remembered device' });
-  assert.deepEqual(D.standing('ds', { ...ctx, connected: { ds: true } }), { tone: 'ready', text: 'Connected · not counting laps' });
-  assert.deepEqual(D.standing('parallel', ctx), { tone: 'off', text: 'Not set up' });
+  assert.deepEqual(D.standing('mega', { ...ctx, connected: { mega: true } }), { tone: 'ready', text: 'Connected · not counting laps' });
+  assert.deepEqual(D.standing('plugin', ctx), { tone: 'off', text: 'Not set up' });
   const tm = D.cardHtml(D.deviceOf('trackmate'), D.standing('trackmate', ctx));
   assert.match(tm, /class="hd-card use"/);
   assert.doesNotMatch(tm, /data-hd-use/, 'the one in use has no Connect & use');
   const ard = D.cardHtml(D.deviceOf('nano'), D.standing('nano', ctx), { primary: true });
   assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="nano">Connect &amp; use<\/button>/);
-  assert.match(D.soonCard(), /oXigen Digital.*Coming later/s);
+  assert.equal(D.soonCard, undefined, 'no oXigen Digital card (SlotForge Stage)');
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
-    ['trackmate', 'nano', 'uno', 'mega', 'parallel', 'ds', 'serlines', 'plugin'],
-    'no Other page, no oXigen page, no page of the retired SlotForge box'
+    ['trackmate', 'nano', 'uno', 'mega', 'plugin'],
+    'no Other page, no oXigen page, no page of the retired SlotForge box; no DS Electronics, parallel port or serial-port sensors (SlotForge Stage)'
   );
   // (1.1.0) SlotForge Nano, Uno and Mega: one interface (timingHw 'mega'), three entries; mgBoard says which
   assert.equal(D.deviceOf('arduino'), null);
@@ -36,8 +36,9 @@ test('how an interface stands, and its card', () => {
   assert.equal(D.deskId('mega', {}), 'mega');
   assert.equal(D.deskId('mega'), 'mega');
   assert.equal(D.deskId('trackmate', { mgBoard: 'nano' }), 'trackmate');
-  assert.deepEqual(['nano', 'uno', 'mega', 'trackmate', 'ds'].map(D.hwOf), ['mega', 'mega', 'mega', 'trackmate', 'ds']);
-  assert.deepEqual(D.deviceOf('ds').diag, ['guide', 'monitor', 'check'], 'the DS capture tools are Diagnostics');
+  assert.deepEqual(['nano', 'uno', 'mega', 'trackmate', 'plugin'].map(D.hwOf), ['mega', 'mega', 'mega', 'trackmate', 'plugin']);
+  assert.deepEqual(D.deviceOf('trackmate').diag, ['advanced'], 'the Trackmate developer tools are Diagnostics');
+  assert.equal(D.deviceOf('ds'), null);
 });
 
 test('the big card and the live lanes', () => {
@@ -81,7 +82,7 @@ test('finding the lane order: one car over each lane in turn; what changes; a la
   assert.match(D.orderStepsHtml(W), /class="hd-step done"[^]*sensor A[^]*class="hd-step now"/);
 });
 
-test('forgotten devices, and the page: the desk in App Settings, section tabs, Diagnostics, DS serial remembered, retired drivers', () => {
+test('forgotten devices, and the page: the desk in App Settings, section tabs, Diagnostics, retired drivers', () => {
   assert.match(D.forgottenHtml([]), /No forgotten devices/);
   assert.match(
     D.forgottenHtml(['2341:0043'], () => 'Arduino Uno'),
@@ -89,8 +90,7 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
   );
   const app = code('renderer/app.js'),
     view = code('renderer/hwdeskview.js'),
-    rail = code('renderer/generalpage.js'),
-    ds = code('renderer/dsui.js');
+    rail = code('renderer/generalpage.js');
   assert(has(app, 'return renderTimingDesk(box);'));
   assert(!app.includes("['other', 'Other']") && !app.includes('id="hw-use"'), 'no dropdown, no Other page');
   assert(
@@ -106,7 +106,6 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
   assert(has(view, 'state.settings = await api.setSettings({ [dev.map]: r.map });'), 'the lane order is saved as the lane map');
   assert(has(rail, "secTabs: '#hwhero',") && has(rail, "bar.className = 'sr-sectabs';"), 'the sections of an interface as tabs');
   assert(has(rail, 'dev.diag.includes(id)'), 'Diagnostics sections only when switched on');
-  assert(has(ds, 'api.setSettings({ dsSerial: dsc.cfg })') && has(ds, 'state.settings.dsSerial'), 'the DS serial settings are remembered');
   const html = code('renderer/index.html');
   assert(html.includes('hwdesk.js') && html.includes('hwdeskview.js'));
 });

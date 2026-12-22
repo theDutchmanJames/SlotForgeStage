@@ -1,10 +1,10 @@
 // The results of the database (docs/typescript-plan.md, phase 1): a saved session with its standings, and a saved lap. Global types: SF.Session,
 // SF.Standing, SF.Lap. Written from what renderer/race.js saves (raceSavedRows, the session it builds when a race ends) and what the results read.
-// Every field may be missing in an older result; the parts with a shape of their own (rules, weather, resources) are `unknown` until a later
+// Every field may be missing in an older result; the parts with a shape of their own (rules, classes) are `unknown` until a later
 // phase names them.
 declare namespace SF {
   /** the kinds of session ('timed': a timed race of an older version, still read) */
-  type SessionType = 'practice' | 'qualifying' | 'race' | 'timed' | 'heats' | 'endurance' | 'tokens' | 'solo';
+  type SessionType = 'practice' | 'qualifying' | 'race' | 'timed' | 'heats' | 'solo';
 
   /** a row of the standings of a session: a driver (or a team) and their car */
   interface Standing {
@@ -14,7 +14,7 @@ declare namespace SF {
     driverName?: string;
     carId?: string;
     carName?: string;
-    /** the lane, from 0 (saved since 2.5.4; a heat race and Solo have none). A Time Token session saves it from 1. */
+    /** the lane, from 0 (saved since 2.5.4; a heat race and Solo have none). */
     lane?: number | null;
     laps?: Num | null;
     /** the best lap (ms) */
@@ -35,21 +35,16 @@ declare namespace SF {
     dnf?: boolean;
     teamId?: string;
     teamName?: string;
-    /** a team that raced as one (its drivers swap) */
+    /** a team that raced as one */
     asTeam?: boolean;
     /** a heat race: the number of the participant */
     participant?: number;
     raceClass?: string;
-    virtualRival?: boolean;
     /** a race by distance: the metres driven */
     meters?: number;
     sector?: number;
     sectorName?: string;
-    bopNote?: string;
-    damageNote?: string;
-    failureNote?: string;
-    tyreNote?: string;
-    /** the rest (pit stops, tyres, damage, failures, plugin results, swaps): read with a check */
+    /** the rest (pit stops, plugin results): read with a check */
     [extra: string]: unknown;
   }
 
@@ -65,7 +60,6 @@ declare namespace SF {
   interface HeatResult {
     heat: number;
     final?: unknown;
-    weatherNote?: string;
     rows: HeatResultRow[];
     [extra: string]: unknown;
   }
@@ -115,7 +109,7 @@ declare namespace SF {
   interface NewSession extends SessionFields {
     id?: string;
   }
-  /** a saved session: a race, a qualifying, a practice, Time Tokens or Solo */
+  /** a saved session: a race, a qualifying, a practice or Solo */
   interface Session extends SessionFields {
     id: string;
   }
@@ -139,7 +133,6 @@ declare namespace SF {
     endedBy?: string;
     champ?: ChampTag;
     correction?: Correction[];
-    weatherNote?: string;
     solo?: boolean;
     resumed?: number;
     audioSetId?: string;
@@ -147,7 +140,6 @@ declare namespace SF {
     readOnly?: boolean;
     multiclass?: unknown;
     rulesSnapshot?: unknown;
-    virtualRivals?: unknown;
     [extra: string]: unknown;
   }
 

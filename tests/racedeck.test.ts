@@ -11,14 +11,6 @@ const race = R('renderer/race.js'),
   html = R('renderer/index.html');
 (global as Record<string, unknown>).window = global;
 const D = require('../renderer/racedeck.js');
-/** a stand-in page element of the racing systems test (its document.createElement) */
-interface DeckFakeNode {
-  tag: string;
-  children: DeckFakeNode[];
-  className: string;
-  textContent: string;
-  classList: { contains(c: string): boolean };
-}
 
 test('the desk is loaded after the lane cards and mounted only with the lane cards on', () => {
   assert.ok(html.indexOf('lanecards.js') < html.indexOf('racedeck.js') && html.includes('<script src="racedeck.js"></script>'));
@@ -27,8 +19,10 @@ test('the desk is loaded after the lane cards and mounted only with the lane car
   assert.ok(race.indexOf('DirFolder.bind(host)') < race.indexOf('live.deck = RaceDeck.mount'), 'after the panels are built');
 });
 
-test('every tab of the desk is a folder of the race screen', () => {
+test('every tab of the desk is a folder of the race screen (none is left after the clean-up: the folders were of the removed race systems)', () => {
   for (const [id] of D.TABS) assert.ok(race.includes(`folderHtml('${id}'`), id);
+  assert.equal(D.TABS.length, 0);
+  assert.ok(!/racesystems\.js/.test(html), 'the race systems page is gone');
 });
 
 test('without a real page (the screen tests, a stand-in document) the desk does nothing', () => {
@@ -49,75 +43,10 @@ test('the styles: the Race Director box sits in the grid, the lanes follow their
   assert.ok(css.includes('html .rt-folders.rd-on>.dirfolder.rd-gone{display:none}'));
 });
 
-test('a racing system says its state in a part of its own (the desk shows a dot), and "needs Fuel" stays', () => {
-  const S = require('../renderer/racesystems.js');
-  const made = [];
-  (global as Record<string, unknown>).document = {
-    createElement: (tag: string) => {
-      const e = {
-        tag,
-        children: [] as DeckFakeNode[],
-        dataset: {},
-        attrs: {},
-        className: '',
-        textContent: '',
-        classList: {
-          set: new Set(),
-          toggle(c: string, on: boolean) {
-            on ? this.set.add(c) : this.set.delete(c);
-          },
-          contains(c: string) {
-            return this.set.has(c);
-          }
-        },
-        setAttribute(k: string, v: string) {
-          (this.attrs as Record<string, string>)[k] = v;
-        },
-        appendChild(c: DeckFakeNode) {
-          this.children.push(c);
-        }
-      };
-      made.push(e);
-      return e;
-    }
-  };
-  const grid = {
-      children: [] as DeckFakeNode[],
-      appendChild(c: DeckFakeNode) {
-        this.children.push(c);
-      }
-    },
-    host = { innerHTML: '', querySelector: () => grid, hidden: false };
-  let on = true;
-  const eng = {
-    status: 'running',
-    systemsOf: () => ({
-      fuel: { available: true, enabled: true, effective: true },
-      pushsave: { available: true, enabled: on, effective: false }
-    }),
-    systemEnabled: () => on
-  };
-  const p = S.build(host, { eng: () => eng, send() {} });
-  const [fuel, ps] = grid.children;
-  assert.equal(fuel.textContent, 'Fuel');
-  assert.equal(fuel.children[0].className, 'ss-state');
-  assert.equal(fuel.children[0].textContent, ' · On');
-  assert.equal(ps.children[0].textContent, ' · On (needs Fuel)');
-  assert.equal(ps.classList.contains('ss-need'), true);
-  const before = made.length;
-  p.update();
-  assert.equal(made.length, before, 'nothing is made again while the state stays');
-  on = false;
-  p.update();
-  assert.equal(ps.children.at(-1)!.textContent, ' · Off');
-  assert.equal(ps.classList.contains('ss-need'), false);
-  delete (global as Record<string, unknown>).document;
-});
-
 test('the Race Director page of Live Race has the same desk, with its own commands', () => {
   const lv = R('renderer/liveview.js');
   assert.match(lv, /useCards && typeof RaceDeck !== 'undefined'\s*\? RaceDeck\.mount\(body, \{\s*page: 'director'/);
-  assert.match(lv, /tyreNext: \(lane, code\) => send\(\{ type: 'tyrenext', lane, tyre: code \}\)/);
+  assert.ok(!lv.includes('tyrenext'), 'no tyre command on the page');
   assert.match(lv, /if \(deck\) deck\.update\(\);/);
   assert.ok(css.includes('html #lv-dir>.lv-ctl.rd-strip{'));
   assert.ok(

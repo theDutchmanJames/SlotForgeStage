@@ -1,14 +1,13 @@
 const assert=require('node:assert/strict');
-const A=require('../renderer/allinone'),W=require('../renderer/widgets'),T=require('../renderer/timing'),E=require('../renderer/engine'),Share=require('../renderer/liveshare'),Tw=require('../renderer/tyrewear'),Ps=require('../renderer/pushsave');
+const A=require('../renderer/allinone'),W=require('../renderer/widgets'),T=require('../renderer/timing'),E=require('../renderer/engine'),Share=require('../renderer/liveshare');
 const entries=[{lane:0,driverName:'James',driverId:'a',carName:'NSR Mosler MT900R'},{lane:1,driverName:'Bjornie',driverId:'b',carName:'NSR Corvette'}];
-const fuel={on:true,tank:100,perLap:2,rate:2,pitHold:2000,empty:'warn'};
 const race=(extra={})=>{const e=E.createRace({type:'race',laps:65,minLap:100,entries,...extra});e.start(0);for(let lap=1;lap<=5;lap++){e.cross(0,lap*10000);e.cross(1,lap*10300);}return e;};
 const context=(eng: SF.Race,now: string | number | boolean=55000,more: Record<string, unknown>={})=>({raceId:'aio',eng,now,phase:eng.status,setup:{name:'Club night',sessionType:'race',laps:65},track:{name:'Club track'},layout:{widgets:[],laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity,...more});
 const view=(e: SF.Race,t: number,more?: Record<string, unknown>)=>Share.makeShared(context(e,t,more));
 const draw=(e: SF.Race,type: string,opt={},now=55000,more={},lane=0)=>T.content({...W.newWidget(type,lane,0,0),opt},view(e,now,more)).html;
 let count=0;const test=(name: string,fn: () => void)=>{fn();count++;console.log('ok   '+name);};
 test('eight registered cards, sensible samples, presets and no outer title by default',()=>{
- assert.equal(A.DEFINITIONS.length,10);assert.equal(new Set(W.REGISTRY.map((x: SF.WidgetKind)=>x.type)).size,W.REGISTRY.length);
+ assert.equal(A.DEFINITIONS.length,8);assert.equal(new Set(W.REGISTRY.map((x: SF.WidgetKind)=>x.type)).size,W.REGISTRY.length);
  for(const [type,label] of A.DEFINITIONS){const d=W.def(type),w=W.newWidget(type,0,0,0);assert.equal(d.label,label);assert.equal(d.group,'All-in-One');assert.equal(w.showTitle,false);assert(W.sampleOf(d,0,w).includes('aio-content'));assert(draw(race(),type).includes('aio-content'));if(d.perLane)assert.equal(draw(race(),type,{},55000,{},7),'');}
  assert.equal(A.clean({preset:'compact'}).avatar,false);assert.equal(A.clean({preset:'detailed'}).last,true);assert.equal(A.clean({preset:'compact',avatar:true}).avatar,true);assert.equal(A.applyPreset({avatar:false},'standard').avatar,true);assert.equal(A.clean({arrangement:'bad'}).arrangement,'auto');
 });
@@ -24,26 +23,6 @@ test('driver identity is escaped; avatar and car can be independently hidden',()
  const e=race({entries:[{...entries[0],driverName:'<script>x</script>',carName:'<b>car</b>'}]});
  const h=draw(e,'aiolane');assert(h.includes('&lt;script&gt;'));assert(!h.includes('<script>'));assert(h.includes('&lt;b&gt;'));
  const off=draw(e,'aiolane',{avatar:false,car:false});assert(!off.includes('class="aio-avatar"'));assert(!off.includes('&lt;b&gt;'));
-});
-test('enabled and disabled fuel/tyre/pace slots keep the same structure',()=>{
- const e=race({fuel,tyrewear:Tw.clean({}),pushsave:Ps.clean({})});
- const before=draw(e,'aiodriver');assert(before.includes('aio-meter'));assert(!before.includes('<b>Off</b>'));
- for(const k of ['fuel','tyrewear','pushsave'])assert(e.setSystem(k,false,55000));
- const off=draw(e,'aiodriver');assert.equal((off.match(/<b>Off<\/b>/g)||[]).length,3);assert.equal((off.match(/class="aio-cell/g)||[]).length,(before.match(/class="aio-cell/g)||[]).length);
- const hidden=draw(e,'aiodriver',{fuel:false,tyres:false,pace:false});assert(!/Fuel|Tyres|Push &amp; Save/.test(hidden));
- e.setSystem('fuel',true,55000);assert(!/Fuel lasts<\/small><b>Off/.test(draw(e,'aiostrategy')));
-});
-test('custom compounds retain their name and range; missing history is explicit',()=>{
- const cfg=Tw.clean({tyres:{C_1234567890ABCDEF:{name:'Club endurance',icon:'M',cls:'dry',wear:.125,bonus:0,cliff:30,hind:0}}});
- const e=race({fuel,tyrewear:cfg,entries:[{...entries[0],tyre:'C_1234567890ABCDEF'}]});assert(draw(e,'aiodriver').includes('Club endurance'));
- assert(/Fuel lasts<\/small><b>[\d.]+<i class="aio-unit">laps<\/i>/.test(draw(e,'aiostrategy')));
- const fresh=E.createRace({type:'race',fuel,entries});assert(draw(fresh,'aiostrategy',{},0).includes('learning 0/3'));
-});
-test('pit hold, additive penalties and paused clocks use authoritative stop state',()=>{
- const e=race({fuel,pitControl:{mode:'manual',seconds:30,waitReturn:true}});e.pitSensor(0,true,60000);e.block(0,60000);e.tick(62000);e.cars[0].pending.push({kind:'stopgo',seconds:5});e.tick(62000);
- const h=draw(e,'aiopit',{},63000);assert(h.includes('Service stop'));assert(h.includes('s penalty')||h.includes('>Penalty<'));
- e.pause(64000);assert.equal(draw(e,'aiopit',{},65000),draw(e,'aiopit',{},95000));
- const plain=race({fuel});plain.block(0,60000);assert(draw(plain,'aiopit',{},61000).includes('Pit time elapsed'));
 });
 test('Race Overview (2026-12): the flag block, the countdown and clock, the race, the leader with the gap, the fastest lap, every car on the line',()=>{
  const e=race(),h=draw(e,'aiorace',{},55000,{bestAll:10000,bestAllName:'James'});
@@ -64,7 +43,7 @@ test('Race Overview (2026-12): the flag block, the countdown and clock, the race
  assert(!/<script/i.test(draw(race({entries:[{...entries[0],driverName:'<script>x</script>'},entries[1]]}),'aiorace')),'the leader is escaped');
 });
 test('main and serialized shared screens agree for all eight cards, with no race mutation',()=>{
- const e=race({fuel,tyrewear:Tw.clean({}),pushsave:Ps.clean({}),pitControl:{mode:'manual',seconds:30}}),ctx=context(e),v=Share.viewer();
+ const e=race(),ctx=context(e),v=Share.viewer();
  // (2026-12: sector times reach the second screen too)
  e.cars.forEach((c: SF.Car,i: number)=>{c.sectors=c.laps.map((t: number)=>[Math.round(t*.3)+i,Math.round(t*.35),t-Math.round(t*.3)-i-Math.round(t*.35)]);c.sectorRun={start:c.last,at:[c.last+1000+i,null]};});
  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),ctx.now);
@@ -80,19 +59,6 @@ test('a second screen shows a sector at the beam, with the clock times of a real
  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),ctx.now);
  for(const type of ['sector1','sector2','sector3','aiosectors']){const w=W.newWidget(type,0,0,0);assert.equal(T.content(w,v.shared(ctx.now)).html,T.content(w,Share.makeShared(ctx)).html,type);}
  assert.equal(T.content(W.newWidget('sector1',0,0,0),v.shared(ctx.now)).html,'2.346','the sector of the lap being driven, not of the last lap');
-});
-test('driver release state reaches Pit Card and Builder on both screens',()=>{
- const e=race({fuel,pitControl:{mode:'driver',seconds:30}});
- e.pitSensor(0,true,60000);e.block(0,60000);e.tick(62000);
- for(const [at,covered,want] of [[63000,false,'RETURN'],[64000,true,'GO']]) {
-  e.pitSensor(0,covered,at);e.tick(at);
-  const ctx=context(e,at),main=Share.makeShared(ctx),v=Share.viewer();
-  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),at);
-  const shared=v.shared(at),w=W.newWidget('aiopit',0,0,0),html=T.content(w,main).html;
-  assert(html.includes('Service stop'));assert(html.includes(want));assert.equal(html,T.content(w,shared).html);
-  assert.equal(T.composeValues(main,e.cars[0],at).service,want);
-  assert.equal(T.composeValues(shared,shared.carByLane(0),at).service,want);
- }
 });
 test('Head to Head: the fight for a place or two lanes, the gap between them and who is closing',()=>{
  const four=[...entries,{lane:2,driverName:'Maria',driverId:'c',carName:'Audi'}];
@@ -140,9 +106,9 @@ test('(2.6.1 review) the leader that has just crossed the line has not lapped th
  assert.equal(at.length,2);assert(at.every(x=>x<=0.5001),'no car past the share of the session gone: '+at);assert(Math.max(...at)>0.49,'the car with most laps at the share: '+at);
 });
 test('(2026-12) the cells: every value of Lane Card, Timing Bar, Driver Dashboard and Best Sectors is a choice, and the rooms always fill the card',()=>{
- const e=race({fuel});
+ const e=race();
  // the user's own choice, in the place of the standard value
- const h=draw(e,'aiolane',{cell1:'best',cell2:'fuel'});assert(h.includes('>Best lap<')&&h.includes('>Fuel<'));assert(!h.includes('>Laps<')&&!h.includes('>Gap to leader<'));
+ const h=draw(e,'aiolane',{cell1:'best',cell2:'last'});assert(h.includes('>Best lap<')&&h.includes('>Last lap<'));assert(!h.includes('>Laps<')&&!h.includes('>Gap to leader<'));
  // an unknown choice is the standard one; every choice draws in every slot
  assert.deepEqual(A.cellsOf('aiolane',{cell1:'nonsense'}),{cell1:'laps',cell2:'gap'});
  for(const type of ['aiolane','aiotiming','aiodriver','aiobestsectors'])for(const [key,label] of A.CHOICES){
@@ -152,7 +118,7 @@ test('(2026-12) the cells: every value of Lane Card, Timing Bar, Driver Dashboar
  }
  // a card made before: its switches say what its cells show; a preset takes the choices back
  assert.equal(A.cellsOf('aiolane',{gap:false}).cell2,'none');assert.equal(A.cellsOf('aiotiming',{gapTo:'ahead'}).cell1,'ahead');
- assert.equal(A.cellsOf('aiodriver',{preset:'compact'}).cell4,'none');assert.equal(A.cellsOf('aiodriver',{preset:'compact',cell4:'best'}).cell4,'best');
+ assert.equal(A.cellsOf('aiodriver',{preset:'compact'}).cell4,'ahead');assert.equal(A.cellsOf('aiodriver',{preset:'compact',cell4:'best'}).cell4,'best');
  assert.deepEqual(A.cellsOf('aiobestsectors',{ideal:false}),{cell0:'none',cell1:'none',cell2:'best'});
  assert.equal(A.applyPreset({cell1:'best'},'standard').cell1,undefined);
  // in every shape the cells that are there cover the card, none over another, whatever is left out
@@ -164,27 +130,11 @@ test('(2026-12) the cells: every value of Lane Card, Timing Bar, Driver Dashboar
  // the shape of a card, by its own widths
  assert.equal(A.shapeOf(340,175,'auto',175,'aiolane').shape,'square');assert.equal(A.shapeOf(680,254,'auto',254,'aiolane').shape,'standard');assert.equal(A.shapeOf(300,400,'wide',400,'aiolane').shape,'wide');
 });
-test('(2026-12) a state shows only when it says something; Pit & Service says what to do next',()=>{
- const e=race({fuel,pitControl:{mode:'manual',seconds:30}});
+test('(2026-12) a state shows only when it says something',()=>{
+ const e=race();
  for(const [type] of A.DEFINITIONS)assert(!/>Live<|On track/.test(draw(e,type)),type+': no Live badge');
- assert(draw(e,'aiopit').includes('>Stay out<'));
- e.cars[1].pending.push({kind:'stopgo',seconds:10});const p=draw(e,'aiopit',{},55000,{},1);assert(p.includes('Pit<span class="aio-why">: penalty</span>')&&p.includes('<b>0:10</b>'),'a penalty asks for the pits');
- e.pitSensor(0,true,60000);e.block(0,60000);e.tick(62000);assert(draw(e,'aiolane',{},63000).includes('>In pits<'));assert(/aio-due[^>]*>In pits</.test(draw(e,'aiodriver',{},63000)));
+ e.block(0,60000);e.tick(62000);assert(draw(e,'aiolane',{},63000).includes('>In pits<'));assert(/aio-due[^>]*>In pits</.test(draw(e,'aiodriver',{},63000)));
  const r=race();r.retire(1,55000);assert(draw(r,'aiolane',{},55000,{},1).includes('>Retired<'));
- // fuel for less than a lap is a stop now; fuel that lasts to the finish is not
- const low={status:'On track',fuel:{percent:2,value:'2%'},tyres:{percent:null,value:'Off'},range:{laps:.8,value:'≈ 0.8 laps'},penalty:{value:'CLEAR'},service:{value:'—'}};
- assert(A.html('aiopit',{...low,togo:10}).includes(': fuel'));assert(A.html('aiopit',{...low,togo:0}).includes('Stay out'));
- // what cannot wait comes first; a failure counts as a repair; no tyres left is no reason to stop; a race that is over asks nothing
- const base={...low,fuel:{percent:60},range:{laps:30},togo:20};
- assert(A.html('aiopit',{...low,togo:10,range:{laps:.3},repair:{tone:'warn',when:'Pit in 5 laps'}}).includes(': fuel'));
- assert(A.html('aiopit',{...base,repair:{tone:'bad',when:'Pit now',why:'repair'}}).includes('repair · </span>Pit now<'));
- assert(A.html('aiopit',{...base,tyres:{percent:0,value:'0%',level:'out'}}).includes(': tyres'));
- assert(A.html('aiopit',{...base,tyres:{percent:0,value:'0%',level:'out',none:true}}).includes('Stay out'));
- const Fl=require('../renderer/failures'),F=Fl.defaults(),fr=race({damage:require('../renderer/damage').clean({name:'d',failuresOn:'on',failures:F.list},0)});
- if(fr.giveFailure&&fr.giveFailure(0,0,55000))assert(draw(fr,'aiopit').includes('Pit<span'),'a failure asks for the pits');else assert.fail('no failure could be given');
- const over=race({fuel});over.stop(55000);assert(draw(over,'aiopit').includes('>Finished<'));
- assert(!/aria-label="[^"]*" onclick/.test(A.html('aiopit',{...base,tyres:{percent:50,value:'50%',name:'S" onclick="x<b>'}})));
- for(const [text,want] of [['stops 0 of 1, dry tyres 1 of 2','0<i>/ 1</i>'],['dry tyres 1 of 2','1<i>/ 2</i>'],['did not keep the rule','Not kept'],['done','Done']])assert(A.html('aiopit',{...base,mandatory:text}).includes(want),text);
  // Best Sectors: the best lap stays when the ideal lap is switched off, also on a narrow card
  assert(!/--dq:none/.test(A.html('aiobestsectors',{best:'4.1',sec:{any:true,best:[null,null,null]}},{ideal:false})));
  // a long first and last name stands on two lines; a short one on one

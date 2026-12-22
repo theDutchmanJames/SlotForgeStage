@@ -95,7 +95,6 @@ declare namespace SF {
     driverId?: string;
     teamId?: string;
     asTeam?: boolean;
-    virtualRival?: boolean;
   }
   /** where a championship's season is read from: the JSON database or the SQLite store (season-read.ts read; jsonSource makes the JSON one) */
   interface SeasonReadSource {

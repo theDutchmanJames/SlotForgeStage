@@ -9,17 +9,7 @@ const AMBIENT_HELP =
 // Audio folders that belong to a racing system carry that system's colour. The
 // other commentator folders stay neutral: they describe the race, rather than a rule.
 const AUDIO_SYSTEM_TONE = {
-  'Pit and fuel': 'fuel',
-  'Balance of Power': 'bop',
-  Endurance: 'endurance',
-  Damage: 'damage',
-  'Car Failures': 'damage',
-  Weather: 'weather',
-  'Tyre wear': 'tyrewear',
-  Penalties: 'penalty',
-  Flags: 'safetycar',
-  Safety: 'safetycar',
-  'Time tokens': 'tokens'
+  Penalties: 'penalty'
 };
 const audioSystemTone = (name: string) =>
   (AUDIO_SYSTEM_TONE as Record<string, string>)[name] || (AudioCalls.TONES as Record<string, string>)[name] || '';
@@ -207,7 +197,6 @@ function drawAudioSetEditor(box: HTMLElement) {
       <div class="row ambopts"><label>Volume (percent) <input type="number" ${at('vol')} min="0" max="100" step="5" value="${vol}" placeholder="100" style="width:5.5em"></label>
         <label>Start after (seconds) <input type="number" ${at('delay')} min="0" max="30" step="0.1" value="${delay}" placeholder="0" style="width:5.5em"></label>
         ${o.includes('who') ? `<label>Played for <select ${at('who')}><option value="">every car</option><option value="leader"${cc.who === 'leader' ? ' selected' : ''}>only the leader</option><option value="close"${cc.who === 'close' ? ' selected' : ''}>only cars close together</option></select></label>${cc.who === 'close' ? `<label>closer than (seconds) <input type="number" ${at('near')} min="0.1" max="60" step="0.1" value="${cc.near > 0 ? cc.near : ''}" placeholder="3" style="width:5.5em"></label>` : ''}` : ''}
-        ${o.includes('cut') ? `<label><input type="checkbox" ${at('cut')}${cc.cut === false ? '' : ' checked'}> stop it when the car leaves the pits</label>` : ''}
         ${o.includes('fade') ? `<label><input type="checkbox" ${at('redPause')}${cc.redPause ? ' checked' : ''}> Fade to silence under red; resume on green</label><label>Fade in (seconds) <input type="number" ${at('fadein')} min="0" max="30" step="0.5" value="${cc.fadeIn === undefined ? '' : cc.fadeIn}" placeholder="2" style="width:5.5em"></label><label>Fade out (seconds) <input type="number" ${at('fadeout')} min="0" max="30" step="0.5" value="${cc.fadeOut === undefined ? '' : cc.fadeOut}" placeholder="3" style="width:5.5em"></label>` : ''}</div>${def.cool ? coolHtml(def) : ''}</div></fieldset>`;
   };
   const ambHtml = () => {
@@ -724,18 +713,11 @@ function drawAudioSetEditor(box: HTMLElement) {
     }
     if (t.dataset.audioSetting) {
       const k = t.dataset.audioSetting;
-      if (k === 'serviceCountdown')
-        d[k] = t.value
-          .split(/[,;\s]+/)
-          .map(Number)
-          .filter((n: number) => Number.isFinite(n) && n > 0 && n <= 300)
-          .join(',');
-      else if (k === 'summaryMode') d[k] = t.value === 'time' ? 'time' : 'laps';
+      if (k === 'summaryMode') d[k] = t.value === 'time' ? 'time' : 'laps';
       else {
         const spec = (AudioCalls.SETTINGS as Record<string, number[]>)[k] || [1, 0.1, 30];
         d[k] = Sound.bounded(t.value, ...(spec as [number, number, number]));
         if (k === 'spokenDecimals') d[k] = Math.round(d[k]);
-        if (k === 'fuelLow' || k === 'fuelReset') d.fuelReset = Math.max(d.fuelLow + 1, d.fuelReset);
       }
       step();
       return renderAudioSetEditor(box);
@@ -763,16 +745,13 @@ function drawAudioSetEditor(box: HTMLElement) {
       return renderAudioSetEditor(box);
     }
     if (t.dataset.ambopt) {
-      // an option of an ambient sound: volume (percent), start after (seconds), which cars, how close, stop at the pit exit; empty = the usual
+      // an option of an ambient sound: volume (percent), start after (seconds), which cars, how close; empty = the usual
       const [k, id] = t.dataset.ambopt.split(':'),
         cc = d.calls[id],
         v = Number(t.value),
         none = t.value === '' || !Number.isFinite(v);
       if (k === 'redPause') cc.redPause = t.checked;
-      else if (k === 'cut') {
-        if (t.checked) delete cc.cut;
-        else cc.cut = false;
-      } else if (k === 'who') {
+      else if (k === 'who') {
         if (t.value === 'leader' || t.value === 'close') cc.who = t.value;
         else {
           delete cc.who;

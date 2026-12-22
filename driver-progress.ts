@@ -5,7 +5,7 @@ import type { WorkingStore } from './sqlite-working.ts';
 // Pure: it is given the laps of one driver (JSON storage reads them from its list, SQLite from its lap index) and works out the figures.
 //   best: the fastest clean lap of the month; average and median: of the clean laps that are no slower than 130% of that best (a crash or a deslot
 //   is not "pace"); consistency: 100% minus the spread of those laps (their standard deviation as a share of the average), so steadier = higher.
-// A clean lap: a real time, not invalid, not too slow, not after the paid time (tokens), not with a pit stop, not a Time Token lap.
+// A clean lap: a real time, not invalid, not too slow, not late, not with a pit stop (the token flag of a SlotForge Timing lap is still respected).
 const PACE = 1.3;
 // (2.4.0 review) the smallest of a list without spreading it: Math.min(...list) stops above about 120 000 laps
 const least = (list: number[]) => list.reduce((m: number, t: number) => (t < m ? t : m), Infinity);

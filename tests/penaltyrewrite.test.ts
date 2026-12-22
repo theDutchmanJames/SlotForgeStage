@@ -33,10 +33,10 @@ r=race(tiers);r.start(0);r.addPoints(0,1,100);r.assign(0,0,101);r.addPoints(0,2,
 ok('a special penalty with the same text remains independent',r.cars[0].pending.length===2&&r.cars[0].pending[0].seconds===15&&r.cars[0].pending[1].seconds===10);
 r=race(tiers);r.start(0);r.addPoints(0,1,100);r.block(0,1000);r.tick(10000);r.unblock(0,11000);r.addPoints(0,2,12000);
 ok('completed lower tiers remain served and a later tier requires its own stop',r.cars[0].served.length===1&&r.cars[0].served[0].seconds===8&&r.cars[0].pending.length===1&&r.cars[0].pending[0].seconds===15);
-r=createRace({type:'race',laps:99,entries:[{lane:0,driverName:'A'}],penalty:tiers,fuel:{on:false,pitHold:2000},pitControl:{mode:'manual',seconds:30,waitReturn:false}});r.start(0);r.addPoints(0,1,100);r.block(0,1000);r.tick(34000);r.addPoints(0,2,35000);
-ok('an in-progress tier extends to the new duration without restarting service',r.cars[0].pending.length===1&&r.cars[0].pitHold.extraMs===15000&&r.cars[0].served.length===0);
-r.tick(48000);
-ok('replacement completes after normal service plus the higher duration',r.cars[0].served.length===1&&r.cars[0].served[0].seconds===15&&r.cars[0].served[0].servedAt===48000);
+r=race(tiers);r.start(0);r.addPoints(0,1,100);r.block(0,1000);r.tick(5000);r.addPoints(0,2,5000);r.tick(12000);
+ok('a tier that grows while the car stands on the sensor serves the new duration (no Service Stop: the stop counts from when the car stopped)',r.cars[0].pending.length===1&&r.cars[0].pending[0].seconds===15&&r.cars[0].served.length===0);
+r.tick(16000);
+ok('...and is served once the car has stood for the higher duration',r.cars[0].served.length===1&&r.cars[0].served[0].seconds===15&&r.cars[0].served[0].servedAt===16000);
 r=race(tiers);r.start(0);r.addPoints(0,3,100);r.addPoints(0,-3,101);r.addPoints(0,1,102);
 ok('correcting points and recrossing a lower tier does not add a shorter duplicate stop',r.cars[0].pending.length===1&&r.cars[0].pending[0].seconds===15);
 

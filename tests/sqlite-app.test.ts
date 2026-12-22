@@ -38,15 +38,14 @@ test('test profile selection refuses normal data, unmarked, packaged and invalid
  await r.lifecycle.shutdown();fs.writeFileSync(path.join(profile,'working','working.sqlite'),'bad database');await assert.rejects(Runtime.open(profile));assert.equal(fs.readFileSync(path.join(profile,'working','working.sqlite'),'utf8'),'bad database');
 });
 
-test('application resource finalization stays idempotent and recovery survives runtime reopen',async (t: import('node:test').TestContext)=>{
- const {runtime:r,profile}=await fixture(t),Resources=require('../renderer/resources'),Engine=require('../renderer/engine');
- const supply=await r.records.add('resourcesystems',{name:'Supplies',...Resources.clean({owner:'car',tyres:{M:3}})});
- const state=await r.resources.begin(supply.id,{runId:'resource-race'}),engine=Engine.createRace({type:'race',laps:10,resources:state,entries:[{lane:0,driverId:'old',carId:'car',tyre:'M'}]});engine.start(0);
- const snap={v:1,race:{resources:structuredClone(engine.resources)},eng:engine.snapshot(1000),phase:'paused'};await r.lifecycle.saveResume(snap);await r.lifecycle.shutdown();
+test('application finalization stays idempotent and recovery survives runtime reopen',async (t: import('node:test').TestContext)=>{
+ const {runtime:r,profile}=await fixture(t),Engine=require('../renderer/engine');
+ const engine=Engine.createRace({type:'race',laps:10,entries:[{lane:0,driverId:'old',carId:'car'}]});engine.start(0);
+ const snap={v:1,race:{storageRunId:'app-race',setup:{id:'race'}},eng:engine.snapshot(1000),phase:'paused'};await r.lifecycle.saveResume(snap);await r.lifecycle.shutdown();
  const reopened=await Runtime.open(profile);try{
-  assert.equal((await reopened.lifecycle.resume()).race.resources.runId,'resource-race');
-  const ids=await Promise.all([reopened.records.saveSession({resourceRunId:'resource-race',standings:[]},[]),reopened.records.saveSession({resourceRunId:'resource-race',standings:[]},[])]);
-  assert.equal(ids[0],ids[1]);assert.equal((await reopened.records.list('sessions')).length,1);assert.equal(await reopened.lifecycle.resume(),null);assert.equal((await reopened.resources.read()).history.length,1);
+  assert.equal((await reopened.lifecycle.resume()).race.storageRunId,'app-race');
+  const ids=await Promise.all([reopened.records.saveSession({saveKey:'app-race',standings:[]},[]),reopened.records.saveSession({saveKey:'app-race',standings:[]},[])]);
+  assert.equal(ids[0],ids[1]);assert.equal((await reopened.records.list('sessions')).length,1);assert.equal(await reopened.lifecycle.resume(),null);
  }finally{await reopened.lifecycle.shutdown();}
 });
 

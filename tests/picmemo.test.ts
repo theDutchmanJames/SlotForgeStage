@@ -4,7 +4,6 @@ const path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const PM = require(R + 'renderer/picmemo.js');
 const Wd = require(R + 'renderer/widgets.js');
-const WW = require(R + 'renderer/weatherwidgets.js');
 let fails = 0;
 const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const pic = (n: number, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
@@ -83,24 +82,6 @@ const big = pic(6000), frame = { zoom: 1.5 };
   say('...the picture grid of a set (pick) gives the same text as a pair', e === Wd.lightsHtml(2, pics, '') && e.split('<image ').length === 6);
   const plain = Wd.lightsHtml(3), plain2 = Wd.lightsHtml(3, null, '#0f0');
   say('without pictures the lights are the circles they were (also in a colour)', plain.includes('<circle') && !plain.includes('<image') && plain2.includes('fill:#0f0') && plain === Wd.lightsHtml(3));
-}
-{ const imgs = Array.from({ length: 10 }, (_, i) => pic(4000, String.fromCharCode(70 + i)));
-  const opt = { mode: 'images', steps: 10, stepImages: imgs };
-  const a = Wd.fuelHtml(87.3, 100, opt), b = Wd.fuelHtml(87.1, 100, opt), c = Wd.fuelHtml(81, 100, opt);
-  say('the fuel picture: filling up by a tenth of a litre gives the very same text (it used to change with every tenth and put the picture in the page again)', a === b && a.includes('class="fuelimg"'));
-  say('...the same picture (the same step of the tank) is the same text, a fuller tank is another picture', a === c && Wd.fuelHtml(99, 100, opt) !== a && Wd.fuelHtml(99, 100, opt).includes(imgs[0]) && a.includes(imgs[1]));
-  say('...the words of the picture follow the picture, not the litres', !a.includes('87') && /alt="Fuel about \d+%"/.test(a) && a !== Wd.fuelHtml(50, 100, opt));
-  { const same = Array.from({ length: 10 }, () => pic(4000, 'Z')), o2 = { mode: 'images', steps: 10, stepImages: same };
-    const h1 = Wd.fuelHtml(95, 100, o2), h2 = Wd.fuelHtml(15, 100, o2);
-    say('...when the same picture is used for several steps the words still follow the step', h1 !== h2 && h1.includes('Fuel about 100%') !== h2.includes('Fuel about 100%') && count('fuel') >= 1); }
-  say('...a full tank and an empty tank say 100% and 0%', /Fuel about 100%/.test(Wd.fuelHtml(100, 100, opt)) && /Fuel about 0%/.test(Wd.fuelHtml(0, 100, opt)));
-  say('...the bar and the number are as they were', Wd.fuelHtml(87.5, 120, { mode: 'both' }).includes('class="ffill"') && Wd.fuelHtml(87.5, 120, { mode: 'number' }).includes('87.5 L'));
-}
-{ const w1 = WW.icon('cond', 'winddir', { winddir: big }, 90, false), w2 = WW.icon('cond', 'winddir', { winddir: big }, 180, false);
-  say('a wind direction picture: the direction turns the picture, another direction is another text', w1 !== w2 && w1.includes('rotate(270deg)') && w2.includes('rotate(0deg)'));
-  WW.icon('tyre', 'S', { S: big }, 0, false); say('...and the pictures are kept', WW.picSite.list.length >= 3);
-  const a = WW.icon('tyre', 'S', { S: big }, 0, false), b = WW.icon('tyre', 'S', { S: big }, 0, false);
-  say('a tyre or weather picture from a set: the same text again', a === b && a.includes('class="wxic"') && a.includes(big) && WW.icon('tyre', 'S', { S: big }, 0, true) !== a);
 }
 
 
@@ -190,19 +171,15 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 // ---- 1.60.8: the other picture widgets use the links too, and the pictures of the start lights are made ready before the race ----
 { PM.setLinks(true); PM.clearLinks(); made.length = 0; gone.length = 0;
   const A = 'data:image/png;base64,' + b64(7000, 3), B = 'data:image/jpeg;base64,' + b64(7001, 5), C = 'data:image/png;base64,' + b64(7002, 7), D = 'data:image/png;base64,' + b64(7003, 9);
-  Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
+  Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; });
   const live = (h: string) => /src="blob:test\/\d+"/.test(h) && !h.includes('base64') && h.length < 1500;
   const av = Wd.avatarHtml(A, { frame: {} }), car = Wd.avatarHtml(B, { frame: { zoom: 1.5 }, avatarMirror: true }), logo = Wd.imageHtml(C, 'cover'), logo2 = Wd.imageHtml(C), fl = Wd.flagImgHtml(D, 'Green flag', true);
   say('a driver avatar, a slotcar picture, an image or logo and a race flag picture are written with a short link, not with the picture', live(av) && live(car) && live(logo) && live(fl));
   say('...the rest of the text is as it was (the frame, the mirror, the fit, the words)', av.startsWith('<span class="avframe"><img class="avimg" src="blob:') && car.includes('scaleX(-1)') && logo.includes('object-fit:cover') && fl.includes('alt="Green flag"') && fl.includes('scaleX(-1)') && logo2.includes('class="flagimg"') && !logo2.includes('object-fit'));
   say('...a picture is made into a file once, however many widgets show it (the cover and the plain image share one file)', made.length === 4 && (logo.match(/blob:test\/\d+/) || [])[0] === (logo2.match(/blob:test\/\d+/) || [])[0]);
   say('...the same call again gives the very same text and no new file', Wd.avatarHtml(A, { frame: {} }) === av && Wd.flagImgHtml(D, 'Green flag', true) === fl && made.length === 4);
-  const imgs = Array.from({ length: 4 }, (_, i) => 'data:image/png;base64,' + b64(7100 + i, 11 + i)), fu = Wd.fuelHtml(95, 100, { mode: 'images', steps: 4, stepImages: imgs }), fu2 = Wd.fuelHtml(5, 100, { mode: 'images', steps: 4, stepImages: imgs });
-  say('the fuel picture is a link, and each step of the tank has its own', live(fu) && live(fu2) && fu !== fu2 && /class="fuelimg"/.test(fu) && /alt="Fuel about 100%"/.test(fu));
-  const t1 = WW.icon('tyre', 'S', { S: A }, 0, false), t2 = WW.icon('state', 'rain', { rain: B }, 0, true), t3 = WW.icon('cond', 'winddir', { winddir: C }, 90, false);
-  say('a tyre, a weather and a wind picture of a set are links too, with their class and turn', live(t1) && live(t2) && live(t3) && t1.includes('class="wxic"') && t2.includes('class="flagimg"') && t3.includes('rotate(270deg)'));
   const small = 'data:image/png;base64,AAAA';
-  say('a small picture and a picture with an address stay as they were', Wd.avatarHtml(small, {}).includes('src="' + small + '"') && Wd.imageHtml('x.png').includes('src="x.png"') && Wd.flagImgHtml(small, '', false).includes(small) && WW.icon('tyre', 'S', { S: small }, 0, false).includes(small));
+  say('a small picture and a picture with an address stay as they were', Wd.avatarHtml(small, {}).includes('src="' + small + '"') && Wd.imageHtml('x.png').includes('src="x.png"') && Wd.flagImgHtml(small, '', false).includes(small));
   // a link that is let go must not stay in a text that was made with it
   PM.clearLinks(); made.length = 0; gone.length = 0; PM.MAX_LINKS = 2;
   const urlOf = (h: string) => h.match(/blob:test\/\d+/)![0], alive = (h: string) => !gone.includes(urlOf(h));
@@ -228,7 +205,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
     PM.clearLinks(); PM.once(gs, [big], bt);
     say('...and when they change again it is made again, the old one is replaced (not kept next to it) and its size is taken off', nb === 2 && gs.list.length === 1 && gs.chars === 500, JSON.stringify([nb, gs.list.length, gs.chars]));
   }
-  PM.setLinks(true); PM.clearLinks(); Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
+  PM.setLinks(true); PM.clearLinks(); Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; });
 }
 { // the pictures of the start lights, in the order they are needed
   const P = (n: number) => 'data:image/png;base64,' + b64(6100 + n, 50 + n), off = P(0), on = P(1), off2 = P(2), on3 = P(3), green = P(4);
@@ -258,9 +235,8 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 }
 { // the widget code asks for the links where the picture goes into the text, and the race windows hand over the picture sets
   const { flat, has } = require('./source.cjs');
-  const wid = fs.readFileSync(R + 'renderer/widgets.js', 'utf8'), wxw = fs.readFileSync(R + 'renderer/weatherwidgets.js', 'utf8'), cv = fs.readFileSync(R + 'renderer/canvas.js', 'utf8'), race = fs.readFileSync(R + 'renderer/race.js', 'utf8'), lv = fs.readFileSync(R + 'renderer/liveview.js', 'utf8');
-  say('every picture of the widgets goes into the text as link(...): the avatar and slotcar picture, the image, the race flag picture, the fuel picture', ['avimg', 'flagimg', 'fuelimg'].every(c => new RegExp('<img class="' + c + '" src="\\$\\{esc\\(link\\(').test(wid)) && (wid.match(/src="\$\{esc\(link\(/g) || []).length === 4);
-  say('...and the weather and tyre pictures (weatherwidgets.js)', /<img class="\$\{cls\}" src="\$\{esc\(link\(src\)\)\}"/.test(wxw) && /const link = src => \(PM && typeof PM\.link === 'function' \? PM\.link\(src\) : src\)/.test(wxw));
+  const wid = fs.readFileSync(R + 'renderer/widgets.js', 'utf8'), cv = fs.readFileSync(R + 'renderer/canvas.js', 'utf8'), race = fs.readFileSync(R + 'renderer/race.js', 'utf8'), lv = fs.readFileSync(R + 'renderer/liveview.js', 'utf8');
+  say('every picture of the widgets goes into the text as link(...): the avatar and slotcar picture, the image, the race flag picture', ['avimg', 'flagimg'].every(c => new RegExp('<img class="' + c + '" src="\\$\\{esc\\(link\\(').test(wid)) && (wid.match(/src="\$\{esc\(link\(/g) || []).length === 3);
   say('the page builder makes the lights ready after the widgets are built, with the picture sets it is given', has(cv, 'Widgets.prepareLights(layout,o.imageSets)') && flat(cv).indexOf('nodes.push(n)') < flat(cv).indexOf('Widgets.prepareLights(layout,o.imageSets)')); // (compared without spaces, see source.cjs)
   say('the race screen and the second screen hand over the picture sets', has(race, "LiveCanvas.build(ui('canvas'), rcOn ? Widgets.withoutControls(lay, lanes).layout : lay, lanes, { onButton: type => actions[type](), imageSets })") && has(lv, '{ maxH: 0, imageSets: V.stat().imageSets }'));
 }

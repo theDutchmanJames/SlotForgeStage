@@ -1,22 +1,22 @@
 // Database › Statistics (2.5.5, SlotForgeRestyle.md "Statistics"): the figures of the club, of a car and of a track, worked out from the saved races and laps.
 // The driver's figures are the Record Book's (RecordBook.driver and RecordBook.profile); this module counts cars and tracks the same way:
-//  - a session is a race when its kind is race, timed, endurance or heats: only those give wins, podiums and places (practice and qualifying count as
-//    races driven, as on the driver page); a Time Token Session is a pool of its own and never counts (Token Records);
+//  - a session is a race when its kind is race, timed or heats: only those give wins, podiums and places (practice and qualifying count as
+//    races driven, as on the driver page);
 //  - a lap counts when it has a time and is not invalid; the averages, the lane figures, the fastest laps and the record's history use only clean laps (no
 //    pit lap, red-flag lap or lap marked too slow); a lap taken out of the track records stays out of the record's history, one taken out of the personal
 //    bests out of the fastest drivers.
 // Pure functions, so they can be tested without a screen.
 const ClubStatsLib = (function (root: any) {
   // any: the page's window (or Node's globalThis), where the module is set
-  const RACING = ['race', 'timed', 'endurance', 'heats'];
+  const RACING = ['race', 'timed', 'heats'];
   interface Row {
     s: SF.Session;
     x: SF.Standing;
   }
   const isRace = (s: SF.Session) => RACING.includes(String(s.sessionType));
-  const counted = (s: SF.Session | null | undefined) => !!s && s.sessionType !== 'tokens';
+  const counted = (s: SF.Session | null | undefined) => !!s;
   const place = (x: SF.Standing) => (x.dq ? 0 : Number(x.pos) || 0);
-  const lapOk = (l: SF.LapFields | null | undefined) => !!l && Number(l.time) > 0 && !l.invalid && !l.token;
+  const lapOk = (l: SF.LapFields | null | undefined) => !!l && Number(l.time) > 0 && !l.invalid;
   const clean = (l: SF.LapFields) => lapOk(l) && !l.pit && !l.redFlag && !l.tooSlow;
   const byDate = (a: { date?: string }, b: { date?: string }) => String(a.date || '').localeCompare(String(b.date || ''));
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);

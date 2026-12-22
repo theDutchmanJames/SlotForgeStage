@@ -1,4 +1,4 @@
-// Race engine basics: time formatting, the fuel, yellow-flag and penalty settings of a race, and which laps count.
+// Race engine basics: time formatting, the pit hold, yellow-flag and penalty settings of a race, and which laps count.
 // Plain functions without race state; renderer/engine.js (the race) and renderer/engine/heats.js use them.
 // (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
 // until then they are untyped (the race object R is any)
@@ -19,58 +19,10 @@ const RaceEngineBasicsLib = (function (root: any) {
     return (neg && (m || Number(t)) ? '-' : '') + (m ? m + ':' + t.padStart(6, '0') : t); // (-0.4 ms rounds to 0.000, without a minus)
   }
 
-  // Fuel and pit settings from a race setup (missing or empty values get their defaults).
   const num = (v: unknown, d: number): number =>
     v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
-  // rule: the fuel rule chosen in the setup (none = no fuel); track supplies the optional
-  // shared Fuel reference lap. Without a rule the old inline setup fields still work.
-  function fuelConfig(setup: any, rule?: any, track?: Partial<SF.Track> | null) {
-    // any: a race setup as saved; any: its fuel rule as saved (both read by name, defaults for what is missing)
-    const pitHold = num(setup.pitHold, 2) * 1000;
-    if (rule) {
-      // targetLap/maxExtra/maxSaving belonged to Fuel Systems before 1.87. Keep a saved
-      // old rule behaving exactly as it did, but do not apply that retired calculation to a
-      // new Track or Manual reference. Push & Save owns new pace-related fuel changes.
-      const legacyPace = rule.legacyPace === true || (rule.paceSource === undefined && num(rule.targetLap, 0) > 0);
-      const paceSource = rule.paceSource === 'track' || rule.paceSource === 'manual' ? rule.paceSource : 'constant';
-      const target = legacyPace
-        ? num(rule.targetLap, num(rule.paceManual, 0))
-        : paceSource === 'track'
-          ? num(track && track.targetLap, 0)
-          : paceSource === 'manual'
-            ? num(rule.paceManual, 0)
-            : 0;
-      return {
-        on: true,
-        tank: num(rule.tank, 120),
-        perLap: num(rule.perLap, 2),
-        rate: num(rule.rate, 10),
-        paceSource,
-        paceTarget: target * 1000,
-        legacyPace,
-        target: legacyPace ? target * 1000 : 0,
-        extra: legacyPace ? num(rule.maxExtra, 25) / 100 : 0,
-        saving: legacyPace ? Math.min(1, num(rule.maxSaving, 30) / 100) : 0,
-        empty: ['retire', 'stop', 'warn'].includes(rule.empty) ? rule.empty : 'retire',
-        pitHold
-      };
-    }
-    const on = setup.fuel === 'on';
-    return {
-      on,
-      tank: num(setup.fuelTank, 120),
-      perLap: num(setup.fuelPerLap, 1),
-      rate: num(setup.fuelRate, 10),
-      paceSource: 'constant',
-      paceTarget: 0,
-      legacyPace: false,
-      target: 0,
-      extra: 0,
-      saving: 0,
-      empty: ['retire', 'stop', 'warn'].includes(setup.fuelEmpty) ? setup.fuelEmpty : 'retire',
-      pitHold
-    };
-  }
+  // how long a car stands on the sensor before it is in the pits (ms), from the race setup's pit hold time (seconds; it serves the penalties)
+  const pitHoldOf = (setup: { pitHold?: unknown } | null | undefined) => num(setup && setup.pitHold, 2) * 1000;
   // The yellow flag target lap time of a race setup: retained as a pure legacy
   // reader for old backups; Race Settings no longer supplies it to a new race.
   function yellowConfig(setup: { yellowTarget?: unknown; yellowPoints?: unknown } | null | undefined) {
@@ -78,13 +30,6 @@ const RaceEngineBasicsLib = (function (root: any) {
       target = Math.round(num(s.yellowTarget, 0) * 1000);
     return { target, points: target > 0 ? Math.floor(num(s.yellowPoints, 1)) : 0 };
   }
-  // Retained only for a Fuel System saved before 1.87. New systems use a fixed amount;
-  // Push & Save applies its own multiplier when it is enabled.
-  const fuelUse = (F: SF.FuelSettings, lapMs: number) => {
-    if (!F.target || !(lapMs > 0)) return F.perLap;
-    const factor = Math.min(1 + (F.extra || 0), Math.max(1 - (F.saving || 0), F.target / lapMs));
-    return Math.round(F.perLap * factor * 1e6) / 1e6;
-  };
 
   // ---- penalties ----
   // system: a penalty system record (or nothing). Points turn into time by "every X points add Y seconds" or by a steps table.
@@ -93,8 +38,7 @@ const RaceEngineBasicsLib = (function (root: any) {
     const s = system || {},
       n = (v: string | number | null | undefined, d: number) =>
         v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v);
-    if (!system)
-      return { on: false, mode: 'every', every: 5, seconds: 5, steps: [], rules: null, dq: 0, dqUnserved: false, types: [], fuelPoints: 0 };
+    if (!system) return { on: false, mode: 'every', every: 5, seconds: 5, steps: [], rules: null, dq: 0, dqUnserved: false, types: [] };
     // special penalties (Drivethrough, Stop-and-Go...): what they cost in points, how long to stand still, what leaving early and never serving add
     const types = (Array.isArray(s.types) ? s.types : [])
       .filter((t: SF.PenaltyTypeSaved) => t && String(t.name || '').trim())
@@ -144,8 +88,7 @@ const RaceEngineBasicsLib = (function (root: any) {
       ruleMode: s.ruleMode || '',
       dq: s.dqOn === 'off' ? 0 : Math.max(0, n(s.dqPoints, 0)),
       dqUnserved: s.dqUnserved === 'on',
-      types,
-      fuelPoints: Math.max(0, Math.round(n(s.fuelPoints, 0)))
+      types
     };
   }
   // New ladders use the highest reached row as the total consequence. This is deliberately
@@ -181,7 +124,7 @@ const RaceEngineBasicsLib = (function (root: any) {
     );
   // 1.67.0: what a leaderboard that counts over all heats remembers of a participant after a heat: the lap times that count (the average and the median are made of them, in ms rounded to 3 decimals),
   // the metres (m: of this heat, or not a number when the heat does not know them; dn counts the heats that did, n all heats, so the total is only told when every heat knew its metres)
-  // 1.68.0: a short text that changes whenever something that is in the result of a race changes (laps, a finish, penalties, corrections, sectors, the other damage that puts a car out): a leaderboard that counts over the rounds makes its order again only then
+  // 1.68.0: a short text that changes whenever something that is in the result of a race changes (laps, a finish, penalties, corrections, sectors): a leaderboard that counts over the rounds makes its order again only then
   const stampOf = (race: SF.Race) =>
     race.cars
       .map((c: SF.Car) =>
@@ -191,8 +134,6 @@ const RaceEngineBasicsLib = (function (root: any) {
           c.total,
           c.dq ? 1 : 0,
           c.retired ? 1 : 0,
-          c.dmgOut ? 1 : 0,
-          c.failOut ? 1 : 0,
           c.points,
           c.specialLaps,
           c.adjMs,
@@ -217,13 +158,12 @@ const RaceEngineBasicsLib = (function (root: any) {
     };
   };
 
-  // cfg: { type: practice|qualifying|race|timed, laps, duration (minutes), endRule: all|leader, minLap, fuel: fuelConfig(...), entries: [...] }
+  // cfg: { type: practice|qualifying|race|timed, laps, duration (minutes), endRule: all|leader, minLap, pitHold (ms: pitHoldOf), entries: [...] }
   const api = {
     fmtTime,
     num,
-    fuelConfig,
+    pitHoldOf,
     yellowConfig,
-    fuelUse,
     penaltyConfig,
     penaltyEffects,
     penaltyMs,

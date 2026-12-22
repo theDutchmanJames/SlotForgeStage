@@ -16,12 +16,12 @@ interface SoloTestRow {
 test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.on({ sessionType: 'solo' }), true);
   assert.equal(So.on({ sessionType: 'practice' }), false);
-  const eff = So.effective({ sessionType: 'solo', name: 'Evening test', soloSwitch: 'auto', fuelRules: 'f1', penaltySystem: 'p1' });
+  const eff = So.effective({ sessionType: 'solo', name: 'Evening test', soloSwitch: 'auto', multiClass: 'm1', penaltySystem: 'p1' });
   assert.equal(eff.sessionType, 'practice');
   assert.equal(eff.solo, true);
   assert.equal(eff.name, 'Evening test');
   assert.equal(eff.soloSwitch, 'auto');
-  assert.equal(eff.fuelRules, '', 'audit 2026-11: a race system left from another kind is not used');
+  assert.equal(eff.multiClass, '', 'audit 2026-11: a race system left from another kind is not used');
   assert.equal(eff.penaltySystem, '');
   assert.equal(So.on(So.effective({ sessionType: 'solo' })), true);
   const race = { sessionType: 'race' };
@@ -31,7 +31,7 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   const f = require('../schema.js').racesetups.fields;
   assert.deepEqual(
     f.find((x: SF.SchemaFieldDef) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
-    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance', 'tokens', 'solo']
+    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo']
   );
   const sw = f.find((x: SF.SchemaFieldDef) => x.key === 'soloSwitch');
   assert.equal(sw.default, 'button');
@@ -96,7 +96,7 @@ test('Home, the race, the second screen and the results are wired', () => {
   assert(has(home, 'data-solo-lane="${l}"'), 'the lane it starts on');
   assert(has(home, '...(solo ? { soloLane: soloStart } : {}),'));
   const race = code('renderer/race.js');
-  assert(has(race, 'Solo.effective(Shootout.effective(Endurance.effective(r.setup)))'));
+  assert(has(race, 'Solo.effective(Shootout.effective(RL.scoring(RL.effective(r.setup))))'));
   assert(has(race, 'if (live.soloSwitch) return live.soloSwitch();'), 'the call button switches the lane');
   assert(has(race, "if (k === 'tab' && live.soloSwitch) {"), 'and Tab');
   assert(has(race, 'if (live.soloLast >= 0) eng.cars[i].started = false;'), 'a lap never runs across a switch');

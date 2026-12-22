@@ -14,7 +14,7 @@ const RowsLib = (function (root: any) {
 
   // colours a row can take on, strongest first
   const STATES = [
-    ['out', 'Out of the race (retired, disqualified, out of fuel)', '#4a4a4a', '#bbbbbb'],
+    ['out', 'Out of the race (retired, disqualified)', '#4a4a4a', '#bbbbbb'],
     ['pit', 'In the pits', '#1e5fa8', '#ffffff'],
     ['pen', 'Has a penalty to serve', '#a33a00', '#ffffff'],
     ['leader', 'Leader', '#b8860b', '#ffffff']
@@ -181,7 +181,7 @@ const RowsLib = (function (root: any) {
 
   // which colour state a car is in: out, pit, pen, leader or '' (none)
   function stateOf(car: SF.Car, pos: string | number) {
-    if (car.dq || car.retired || car.outOfFuel) return 'out';
+    if (car.dq || car.retired) return 'out';
     if (car.blockAt !== null && car.blockAt !== undefined) return 'pit';
     if (car.pending && car.pending.length) return 'pen';
     if (pos === 1 && car.laps && car.laps.length) return 'leader';

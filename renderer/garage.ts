@@ -102,7 +102,7 @@ const GarageLib = (function (root: any) {
     });
     return best + 1;
   }
-  const RACES = new Set(['race', 'heats', 'endurance', 'tokens']);
+  const RACES = new Set(['race', 'heats']);
   // the figures of every driver, car and track from the saved sessions: races, wins, the best lap, when last raced; a track's record and who holds it
   function statsOf(sessions: unknown) {
     const drivers = new Map(),
@@ -190,8 +190,7 @@ const GarageLib = (function (root: any) {
       ['archived', 'Archived', (i: SF.Slotcar, c: GarageCtx) => c.archived(i)]
     ],
     drivers: [
-      ['racing', 'Racing', (i: SF.Driver) => !i.retired && i.driverType !== 'virtual'],
-      ['virtual', 'Virtual rivals', (i: SF.Driver) => i.driverType === 'virtual'],
+      ['racing', 'Racing', (i: SF.Driver) => !i.retired],
       ['retired', 'Retired', (i: SF.Driver) => !!i.retired],
       ['all', 'All', () => true]
     ],
@@ -302,14 +301,11 @@ const GarageLib = (function (root: any) {
         ]
       };
     if (e === 'drivers') {
-      const eye =
-        i.driverType === 'virtual'
-          ? 'Virtual rival'
-          : s.wins
-            ? `${s.wins} ${s.wins === 1 ? 'win' : 'wins'} · ${Math.round((100 * s.wins) / s.races)} %`
-            : s.races
-              ? 'No wins yet'
-              : 'New driver';
+      const eye = s.wins
+        ? `${s.wins} ${s.wins === 1 ? 'win' : 'wins'} · ${Math.round((100 * s.wins) / s.races)} %`
+        : s.races
+          ? 'No wins yet'
+          : 'New driver';
       return {
         eye: i.nickname ? `“${i.nickname}” · ${eye}` : eye,
         stats: [
@@ -354,17 +350,7 @@ const GarageLib = (function (root: any) {
               : null;
       return [left, right];
     }
-    if (e === 'drivers')
-      return [
-        i.retired
-          ? ['Retired', 'off']
-          : i.driverType === 'virtual'
-            ? ['Virtual rival', 'rival']
-            : !(ctx.stat(i) || {}).races
-              ? ['No races yet', '']
-              : null,
-        null
-      ];
+    if (e === 'drivers') return [i.retired ? ['Retired', 'off'] : !(ctx.stat(i) || {}).races ? ['No races yet', ''] : null, null];
     if (e === 'tracks')
       return [
         i.lanes > 0 ? [`${i.lanes} ${Number(i.lanes) === 1 ? 'lane' : 'lanes'}`, ''] : null,
@@ -435,8 +421,6 @@ const GarageLib = (function (root: any) {
       n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
       const raced = items.filter((i: any) => (ctx.stat(i) || {}).races).length; // any: a record of the list
       if (raced) n(count(raced), 'have raced');
-      const v: number = items.filter((i: any) => i.driverType === 'virtual').length; // any: a record of the list
-      if (v) n(count(v), v === 1 ? 'virtual rival' : 'virtual rivals');
     } else if (e === 'tracks') {
       n(count(items.length), items.length === 1 ? 'track' : 'tracks');
       const most = items.find((i: any) => i.id === ctx.most); // any: a record of the list
@@ -466,7 +450,7 @@ const GarageLib = (function (root: any) {
     teams: [
       'team',
       'No teams yet',
-      "A team is two or more drivers who share a car in an endurance race or a heat race with driver swaps. Their laps and results add up under the team's name.",
+      "A team is two or more drivers who take turns in a heat race. Their laps and results add up under the team's name.",
       'Add a team'
     ]
   };

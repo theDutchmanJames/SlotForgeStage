@@ -77,7 +77,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...a Total Time widget that is set to "this race or heat" counts all the heats here (a board that counts over all heats has totals), and "both" shows both', show(S, 'totaltime', 'Kim', { scope: 'heat' }) === '23.000' && show(S, 'totaltime', 'Kim', { scope: 'both' }) === '9.000<small class="rn">23.000 in all</small>' && show(S, 'totaltime', 'Sam', { scope: 'both' }) === '–<small class="rn">26.500 in all</small>');
   ok('...without penalties it leaves the penalties out', show(S, 'totaltime', 'Sam', { penalties: 'without' }) === '26.500');
   ok('what cannot be added up is the car on track: the lap that runs for Kim (9 s since the start of the heat, no lap in the lap clock of a car that has crossed once)', show(S, 'laptime', 'Kim') === T.content({ type: 'laptime', lane: 0, opt: {} }, S).html);
-  ok('...and a dash for a driver who is not racing', show(S, 'laptime', 'Sam') === '–' && show(S, 'fuel', 'Sam') === '–' && show(S, 'penalty', 'Sam') === '–');
+  ok('...and a dash for a driver who is not racing', show(S, 'laptime', 'Sam') === '–' && show(S, 'penalty', 'Sam') === '–');
   ok('Personal Best Lap of a driver who is not racing is his own (the best is from the database, not from the heats)', show(mkS(q3, { personalBest: (id: string) => (id === 'd1' ? 5300 : Infinity) }), 'recordlap', 'Sam') === '5.300');
   ok('without points in the race (the heats are counted by laps) Championship Points is a dash', show(S, 'champpoints', 'Sam') === '–');
   ok('a state that is not a heat race, or has no roster, no prior list or no order, has no overall view (the board shows the race as it was)', T.overallState(mkS(q3, { heat: null })) === null && T.overallState(mkS(q3, { roster: null })) === null && T.overallState(mkS(q3, { heat: heatInfo({ order: [] }) })) === null && T.overallState(mkS(q3, { heat: heatInfo({ order: undefined }) })) === null);
@@ -196,16 +196,16 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const cls = (fn: (q: SF.Race) => void) => { const q = heat3(); fn(q); return (T.content({ type: 'leaderboard', opt: { design: 'rs', countOver: 'all' } }, mkS(q, { rowDesigns: [dS] })).html.match(/rrow-(?!bg)[a-z]+/g) || []).join(); };
   const kim = (q: SF.Race) => q.cars.find((c) => c.participant === 2)!, alex = (q: SF.Race) => q.cars.find((c) => c.participant === 0)!;
   ok('the rows are coloured by state: the leader of the overall result (Sam, who is not racing), and nothing for the others', cls(() => {}) === 'rrow-leader,rrow-plain,rrow-plain');
-  ok('...a car that is out (retired, disqualified, out of fuel) is out, one in the pits is in the pits, one with a penalty to serve has the penalty colour', cls((q) => { kim(q).retired = true; }) === 'rrow-leader,rrow-out,rrow-plain' && cls((q) => { kim(q).dq = true; }) === 'rrow-leader,rrow-out,rrow-plain' && cls((q) => { kim(q).outOfFuel = true; }) === 'rrow-leader,rrow-out,rrow-plain'
+  ok('...a car that is out (retired, disqualified) is out, one in the pits is in the pits, one with a penalty to serve has the penalty colour', cls((q) => { kim(q).retired = true; }) === 'rrow-leader,rrow-out,rrow-plain' && cls((q) => { kim(q).dq = true; }) === 'rrow-leader,rrow-out,rrow-plain'
     && cls((q) => { alex(q).blockAt = 3; }) === 'rrow-leader,rrow-plain,rrow-pit' && cls((q) => { alex(q).pending = [{ kind: 'drivethrough' } as SF.PendingPenalty]; }) === 'rrow-leader,rrow-plain,rrow-pen');
   // a row design in a race that is not a race of heats
   const dR = { id: 'rd2', ...D2, widgets: dS.widgets }, Snh = mkS(q3, { heat: null, rowDesigns: [dR] });
   ok('a row design that is set to count over all heats, in a race without heats, is the board as it was', T.content({ type: 'leaderboard', opt: { design: 'rd2', countOver: 'all' } }, Snh).html === T.content({ type: 'leaderboard', opt: { design: 'rd2' } }, Snh).html && strip(T.content({ type: 'leaderboard', opt: { design: 'rd2', countOver: 'all' } }, Snh).html).includes('Kim'));
   // the classic table: what a car on track has and a driver who is not on track has not
   const table = (S_: unknown, opt: Record<string, unknown>) => strip(T.content({ type: 'leaderboard', opt: { countOver: 'all', ...opt } }, S_).html);
-  const fq = (() => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', fuel: E.fuelConfig({ pitHold: 0 }, { tank: 10, perLap: 3, rate: 5, empty: 'retire' }), entries: H.entries().map((e) => ({ ...e })) }); q.start(100000); finish(q, [[0, 4000]]); return q; })();
-  const tf = table(mkS(fq), { colFuel: true, colCurrent: true, colLast: true });
-  ok('the classic table with fuel, current lap and last lap: the car on track has them, a driver who is not on track has dashes', /Sam 4 5\.500 8\.000 – – /.test(tf) && /Kim 3 4\.000 4\.000 [\d.]+ [\d.]+ L/.test(tf));
+  const fq = (() => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e) => ({ ...e })) }); q.start(100000); finish(q, [[0, 4000]]); return q; })();
+  const tf = table(mkS(fq), { colCurrent: true, colLast: true });
+  ok('the classic table with current lap and last lap: the car on track has them, a driver who is not on track has dashes', /Sam 4 5\.500 8\.000 – 2 /.test(tf) && /Kim 3 4\.000 4\.000 [\d.]+ \+1 lap/.test(tf));
   // Distance: the metres of the heats before, added to the metres of the car on track
   const dprior = (f: (x: ReturnType<typeof priorOf>[number]) => object) => priorOf(H).map((x) => (x.p === 1 ? f(x) : x));
   ok('Distance of a driver who is not on track: a dash when he has not raced, a dash when his heats had no metres, the total when they had', show(mkS(q3, { prior: priorOf(H).filter((x) => x.p !== 1) }), 'distance', 'Sam') === '–' && show(mkS(q3), 'distance', 'Sam') === '–' && /^25(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })) }), 'distance', 'Sam')));
@@ -215,11 +215,6 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...a driver who raced in no heat yet but in the rounds has the time of the rounds, one who raced in neither has a dash', show(mkS(q3, { past: [pastS], heat: noBefore }), 'totaltime', 'Sam') === '10.500' && show(mkS(q3, { heat: noBefore }), 'totaltime', 'Sam') === '–');
   ok('Distance of a driver who is not on track adds up the heats and the rounds (25 m + 40 m), the rounds alone when he raced in no heat; a dash when the heats or the rounds have no metres', /^65(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })), past: [pastS] }), 'distance', 'Sam')) && /^40(\.0+)? m$/.test(show(mkS(q3, { prior: priorOf(H).filter((x) => x.p !== 1), past: [pastS] }), 'distance', 'Sam'))
     && show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })), past: [pastNoDist] }), 'distance', 'Sam') === '–' && show(mkS(q3, { prior: dprior((x) => ({ ...x })), past: [pastS] }), 'distance', 'Sam') === '–');
-  // the Tyre life column of the classic table: the car on track has its tyres, a driver who is not on track has a dash
-  const TW = require('../renderer/tyrewear.js');
-  const qt = (() => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', tyrewear: TW.clean({}), entries: H.entries().map((e) => ({ ...e, tyre: 'S' })) }); q.start(100000); finish(q, [[0, 4000]]); return q; })();
-  const lbt = T.content({ type: 'leaderboard', opt: { countOver: 'all', colTyres: true } }, mkS(qt)).html;
-  ok('the classic table with the Tyre life column: the two cars on track have their tyres, the driver who is not on track a dash (and nothing breaks)', (lbt.match(/class="lb-tyres"><span class="twcell/g) || []).length === 2 && (lbt.match(/class="lb-tyres">–</g) || []).length === 1);
 }
 // ---- the heat that runs, in a race that is compared by distance ----
 { const sc = { heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps', compareBy: 'distance' }, Hd = E.createHeatRace({ participants: people, schedule: sched, points: [], lanes: 2, finals: 'none', ...E.scoringOf(sc), resultBy: 'laps' });

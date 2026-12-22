@@ -431,12 +431,7 @@ const SettingsRail = (() => {
     // (2.4.0, Settings Hub) the pages that were tabs or views of another page
     sharing: { lead: 'Phones, tablets and other computers that follow the race.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
     packs: { lead: 'Named collections of layouts, widgets and more, with versions.' },
-    calculations: {
-      lead: 'How pace is measured and what every racing system adds.',
-      tabs: '.calc-rail button',
-      tabsLabel: 'Topics',
-      body: '.calc-content'
-    },
+    calculations: { lead: 'The calculators for drag racing.' },
     network: { lead: 'Phones, tablets and other computers on your network.', tabs: '.connections-tabs > .tab', tabsLabel: 'Connections' },
     // (2.4.0, "Timing Desk") the interfaces in the rail; the sections of an interface as tabs under its big card; Diagnostics only when it is switched on
     hardware: {

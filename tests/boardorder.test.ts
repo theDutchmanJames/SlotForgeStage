@@ -13,8 +13,8 @@ const names = (l: OrderRow[]) => l.map(x => x.car.n).join('');
 const by = (vals: Record<string, unknown>, opt: { orderBy: string; orderDir?: string }) => B.order(rows(), opt, (x: OrderRow) => vals[x.car.n]);
 
 // ---- the values ----
-ok('the list starts with the race position (the standard) and has the values of the race: laps, lap times, points, penalty, damage, fuel, pits, speed, lane, name',
-  B.KEYS[0].key === 'position' && ['best', 'last', 'avg', 'median', 'record', 'laps', 'totaltime', 'totaltimeall', 'speed', 'champ', 'penpoints', 'pentime', 'damage', 'pits', 'fuel', 'lane', 'name'].every(k => B.KEYS.some((x: BoardKey) => x.key === k)) && B.KEYS.length === 18);
+ok('the list starts with the race position (the standard) and has the values of the race: laps, lap times, points, penalty, pits, speed, lane, name',
+  B.KEYS[0].key === 'position' && ['best', 'last', 'avg', 'median', 'record', 'laps', 'totaltime', 'totaltimeall', 'speed', 'champ', 'penpoints', 'pentime', 'pits', 'lane', 'name'].every(k => B.KEYS.some((x: BoardKey) => x.key === k)) && B.KEYS.length === 16);
 ok('every value has a label and a hint line for what comes on top, and a key is used once', B.KEYS.every((k: BoardKey) => k.label && k.top) && new Set(B.KEYS.map((k: BoardKey) => k.key)).size === B.KEYS.length && B.CHOICES.length === B.KEYS.length && B.CHOICES.every((c: string[]) => c.length === 2));
 ok('the choice for the end on top is Best first (the standard) or Worst first', B.DIRECTIONS.map((d: string[]) => d[0]).join() === 'best,worst' && B.DIRECTIONS.map((d: string[]) => d[1]).join() === 'Best first,Worst first');
 ok('a setting that is not one of the values is the race position, and any direction but "worst" is "best" (a damaged or imported file never breaks a board)',
@@ -30,8 +30,7 @@ ok('a time: the fastest first (Best first is the standard)', names(by({ A: 9000,
 ok('...and Worst first turns it round', names(by({ A: 9000, B: 7000, C: 8000, D: 6000 }, { orderBy: 'best', orderDir: 'worst' })) === 'ACBD');
 ok('laps and points: the most first (Best first), the fewest first with Worst first', names(by({ A: 3, B: 5, C: 4, D: 1 }, { orderBy: 'laps' })) === 'BCAD' && names(by({ A: 3, B: 5, C: 4, D: 1 }, { orderBy: 'laps', orderDir: 'worst' })) === 'DACB'
   && names(by({ A: 10, B: 25, C: 18, D: 0 }, { orderBy: 'champ' })) === 'BCAD');
-ok('penalty and damage points: the fewest first (Best first), the most first with Worst first (a board of who needs a talking-to)', names(by({ A: 3, B: 0, C: 8, D: 1 }, { orderBy: 'penpoints' })) === 'BDAC' && names(by({ A: 3, B: 0, C: 8, D: 1 }, { orderBy: 'penpoints', orderDir: 'worst' })) === 'CADB'
-  && names(by({ A: 2, B: 2, C: 0, D: 5 }, { orderBy: 'damage' })) === 'CABD');
+ok('penalty points: the fewest first (Best first), the most first with Worst first (a board of who needs a talking-to)', names(by({ A: 3, B: 0, C: 8, D: 1 }, { orderBy: 'penpoints' })) === 'BDAC' && names(by({ A: 3, B: 0, C: 8, D: 1 }, { orderBy: 'penpoints', orderDir: 'worst' })) === 'CADB');
 ok('a disqualified car (infinity points) is the worst there is: last with Best first, first with Worst first', names(by({ A: Infinity, B: 0, C: 4, D: 1 }, { orderBy: 'penpoints' })) === 'BDCA' && names(by({ A: Infinity, B: 0, C: 4, D: 1 }, { orderBy: 'penpoints', orderDir: 'worst' })) === 'ACDB');
 ok('cars with the same value keep their race order (a tie is never shuffled)', names(by({ A: 5, B: 5, C: 5, D: 5 }, { orderBy: 'laps' })) === 'ABCD' && names(by({ A: 5, B: 9, C: 5, D: 9 }, { orderBy: 'laps' })) === 'BDAC' && names(by({ A: 5, B: 9, C: 5, D: 9 }, { orderBy: 'laps', orderDir: 'worst' })) === 'ACBD');
 ok('...the race order is the place in the race (pos), not where the row happens to stand in the list', names(B.order(rows().reverse(), { orderBy: 'laps' }, () => 5)) === 'ABCD' && names(B.order(rows().reverse(), { orderBy: 'laps' }, (x: OrderRow) => (x.car.n === 'C' ? 9 : 5))) === 'CABD');

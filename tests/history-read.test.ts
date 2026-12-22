@@ -20,24 +20,24 @@ function fixture(t: import('node:test').TestContext,mutate: (db: HistoryFixtureD
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-history-')),db: HistoryFixtureDb=new Database(path.join(dir,'source.json'));
  db.data.tracks=Array.from({length:45},(_,i)=>({id:'t'+i,name:'Track '+i,length:20+i,lanes:2,deslotTime:9,picture:'data:image/png;base64,AAAA',trackDesign:{large:'omit'}}));
  db.data.drivers=[{id:'d',name:'Driver',avatar:'data:image/png;base64,AAAA'}];db.data.slotcars=[{id:'c',model:'Car',scale:'1:32',serviceDate:'2026-10-03',picture:'data:image/png;base64,AAAA'}];
- db.data.sessions=Array.from({length:27},(_,i)=>({id:'s'+i,setupName:'Race '+i,date:'2026-10-04',sessionType:i===0?'tokens':'race',trackId:'t0',trackName:'Track 0',standings:[{pos:1,driverId:'d',driverName:'Driver',carId:'c',carName:'Car',laps:240,best:5000,total:1200000}],paddockDelivery:{state:'pending',payload:{bulky:'private'}}}));
+ db.data.sessions=Array.from({length:27},(_,i)=>({id:'s'+i,setupName:'Race '+i,date:'2026-10-04',sessionType:'race',trackId:'t0',trackName:'Track 0',standings:[{pos:1,driverId:'d',driverName:'Driver',carId:'c',carName:'Car',laps:240,best:5000,total:1200000}],paddockDelivery:{state:'pending',payload:{bulky:'private'}}}));
  db.data.laps=Array.from({length:240},(_,i)=>({id:'l'+i,sessionId:'s26',trackId:'t'+i%45,carId:'c',driverId:'d',time:5000+i,lapNumber:i+1,lane:1,heat:1,date:'2026-10-04',pit:i%13===0,invalid:i%19===0,noTrackRecord:i%19===0,noPersonalBest:i%19===0}));
- db.data.laps.push({id:'token',token:true,sessionId:'s0',trackId:'t0',driverId:'',time:4000,lapNumber:1});(mutate)(db);db.saveNow();
+ (mutate)(db);db.saveNow();
  const copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);
  t.after(async()=>{store.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});return {dir,db,store,repo,work};
 }
 const withoutRevision=(p: any)=>{p=structuredClone(p);delete p.revision;for(const k of ['sessions','tracks','personal'])if(p[k]?.next)delete p[k].next.revision;return p;}; // any: dynamic key (a history page, its parts read by name)
 test('bounded history pages match both backends, retain record order, and omit media/delivery payloads',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);
- for(const pool of ['racing','tokens']){const a=repo.historyPage(pool),b=store.historyPage(pool);assert.deepEqual(withoutRevision(a),withoutRevision(b));assert.ok(!JSON.stringify(b).includes('base64'));assert.ok(!JSON.stringify(b).includes('paddockDelivery'));}
+ for(const pool of ['racing']){const a=repo.historyPage(pool),b=store.historyPage(pool);assert.deepEqual(withoutRevision(a),withoutRevision(b));assert.ok(!JSON.stringify(b).includes('base64'));assert.ok(!JSON.stringify(b).includes('paddockDelivery'));}
  const a=repo.historyPage('racing'),b=store.historyPage('racing');assert.equal(b.sessions.items.length,12);assert.equal(b.tracks.items.length,40);
  assert.deepEqual(withoutRevision(repo.historyPage('racing',{sessions:a.sessions.next,tracks:a.tracks.next})),withoutRevision(store.historyPage('racing',{sessions:b.sessions.next,tracks:b.tracks.next})));
- assert.equal(store.historyPage('tokens').personal.items.length,0);
+ for(const reader of [repo,store])assert.throws(()=>reader.historyPage('tokens'),/Invalid history/,'(SlotForge Stage) there is no Token Records pool');
 });
 test('selected session statistics use all laps while lap pages and complete PDF request differ',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);
  for(const offset of [0,100,200]){const a=repo.historySession('racing','s26',{offset}),b=store.historySession('racing','s26',{offset});assert.deepEqual(withoutRevision(a),withoutRevision(b));assert.equal(b.laps.length,offset===200?40:100);assert.equal(b.total,240);assert.ok(b.figures[0].avg>5100);assert.ok(!('paddockDelivery' in b.session));}
- assert.equal(store.historySession('racing','s26',{exportAll:true}).laps.length,240);assert.equal(store.historySession('tokens','s26'),null);
+ assert.equal(store.historySession('racing','s26',{exportAll:true}).laps.length,240);assert.throws(()=>store.historySession('tokens','s26'),/Invalid history/);
 });
 test('stored car statistics preserve existing calculations including pits, service dates and missing tracks',(t: import('node:test').TestContext)=>{
  const {repo,store,db}=fixture(t,(db)=>{db.data.laps.push({id:'unknown',carId:'c',sessionId:'s1',trackId:'deleted',time:9900,lapNumber:1},{id:'late',carId:'c',sessionId:'s1',trackId:'t0',time:11000,late:true});});
@@ -66,10 +66,6 @@ test('large car histories avoid argument-spread limits',()=>{
  const H=require('../history-read');function* laps(){for(let i=0;i<200000;i++)yield {carId:'c',trackId:'t',sessionId:'s',time:5000,lapNumber:i};}
  const result=H.carDetails({id:'c'},laps(),()=>({name:'Track',length:20}),()=>null,0);assert.equal(result.tracks[0].laps,200000);assert.equal(result.mileage.distance,4000000);
 });
-test('Virtual Rival winners survive light summaries',(t: import('node:test').TestContext)=>{
- const {repo,store}=fixture(t,(db)=>{Object.assign(db.data.sessions[26],{virtualRivals:[{driverId:'v',driverName:'Virtual',carName:'Replay',pos:1,laps:250}],rivalClassification:[{driverId:'v',virtualRival:true,pos:1},{driverId:'d',physicalPos:1,pos:2}]});});
- for(const reader of [repo,store]){const p=reader.historyPage('racing');assert.equal(p.sessions.items[0].standings[0].driverName,'Virtual');const s=reader.historySession('racing','s26');assert.equal(s.session.rivalClassification.length,2);}
-});
 test('record ties retain earliest saved eligibility and per-driver records do not collide on delimiters',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t,(db)=>{db.data.laps=[{id:'a',trackId:'t0',driverId:'one|two',sessionId:'s26',time:1000},{id:'b',trackId:'t0|one',driverId:'two',sessionId:'s26',time:1000},{id:'c',trackId:'t0',driverId:'one|two',sessionId:'s26',time:1000},{id:'d',trackId:'t0',time:0}];});
  for(const reader of [repo,store]){const p=reader.historyPage('racing');assert.equal(p.personal.items.length,2);assert.ok(p.tracks.items.some((l: { id: string })=>l.id==='a'));assert.ok(!p.tracks.items.some((l: { id: string })=>l.id==='c'||l.id==='d'));}
@@ -86,7 +82,7 @@ test('older sessions without standings remain openable and deleting a session re
  const {repo,store,db}=fixture(t,(db)=>{delete db.data.sessions[25].standings;});
  for(const reader of [repo,store])assert.deepEqual(reader.historySession('racing','s25').session.standings,[]);
  store.command({id:'remove',type:'deleteSession',sessionId:'s26',expectedRevision:0});db.removeSession('s26');
- assert.equal(store.historySession('racing','s26'),null);assert.deepEqual(withoutRevision(repo.historyPage('racing')),withoutRevision(store.historyPage('racing')));assert.equal(store.carStatistics('c').wins,24);
+ assert.equal(store.historySession('racing','s26'),null);assert.deepEqual(withoutRevision(repo.historyPage('racing')),withoutRevision(store.historyPage('racing')));assert.equal(store.carStatistics('c').wins,25);
 });
 
 test('SQL lap pages read only the requested rows, use the ordered index and preserve ties and complete figures',(t: import('node:test').TestContext)=>{
@@ -107,9 +103,9 @@ test('summary dependencies update geometry and scale, while names and car counte
  function edit(entity: string,id: string,patch: Record<string, unknown>){store.command({id:'edit-'+entity+'-'+store.revision(entity,id),type:'updateRecord',entity,recordId:id,expectedRevision:store.revision(entity,id),patch});db.update(entity,id,patch);}
  edit('tracks','t0',{name:'Renamed track'});edit('drivers','d',{name:'Renamed driver'});edit('slotcars','c',{model:'Renamed car'});assert.equal(read,0);assert.equal(sessionReads,0,'irrelevant edits must not load old session bodies either');
  assert.deepEqual(withoutRevision(store.historySession('racing','s26')),withoutRevision(repo.historySession('racing','s26')));
- read=0;edit('tracks','t0',{length:40,laneLengths:[42,44]});assert.equal(read,241,'racing and token sessions share the changed track');
+ read=0;edit('tracks','t0',{length:40,laneLengths:[42,44]});assert.equal(read,240,'the sessions on the changed track are read again');
  assert.deepEqual(withoutRevision(store.historySession('racing','s26')),withoutRevision(repo.historySession('racing','s26')));
- read=0;edit('slotcars','c',{scale:'1:24'});assert.equal(read,241);
+ read=0;edit('slotcars','c',{scale:'1:24'});assert.equal(read,240);
  assert.deepEqual(withoutRevision(store.historySession('racing','s26')),withoutRevision(repo.historySession('racing','s26')));
  read=0;sessionReads=0;store.command({id:'new-race',type:'finalizeSession',session:{trackId:'t0',sessionType:'race',standings:[{driverId:'d',carId:'c'}]},laps:[{carId:'c',driverId:'d',trackId:'t0',time:7000,lane:1}]});assert.equal(read,1,'mileage updates must not recalculate all previous races');assert.equal(sessionReads,1,'only the new session body is needed');
 });
@@ -137,14 +133,14 @@ test('existing and older-writer databases rebuild detail projections atomically 
  const reopened=new WorkingStore(work);try{assert.deepEqual(reopened.historySession('racing','s26'),before);assert.deepEqual(fs.readFileSync(db.file),source);}finally{reopened.close();}
 });
 
-test('native backup restore retains complete token and team history and full exports',(t: import('node:test').TestContext)=>{
+test('native backup restore retains complete team history and full exports',(t: import('node:test').TestContext)=>{
  const {store,dir}=fixture(t,(db)=>{db.data.sessions[26].standings[0].asTeam=true;db.data.sessions[26].standings[0].teamId='team';db.data.laps.forEach((l: SF.LapFields)=>{l.teamId='team';});});
- const expected=store.historySession('racing','s26',{exportAll:true}),tokens=store.historySession('tokens','s0');
+ const expected=store.historySession('racing','s26',{exportAll:true}),first=store.historySession('racing','s0');
  const backup=path.join(dir,'backup'),restored=path.join(dir,'restored');store.backupSnapshot(backup);require('../sqlite-bulk').restore(backup,restored);
  const reopened=new WorkingStore(restored);try{
   // (2.4.0 review) the content is the same; the revision has the restore's new epoch, so no earlier cursor is taken for it
   const same=(a: { revision: unknown },b: { revision: unknown })=>{assert.notEqual(a.revision,b.revision);assert.deepEqual({...a,revision:null},{...b,revision:null});};
-  same(reopened.historySession('racing','s26',{exportAll:true}),expected);same(reopened.historySession('tokens','s0'),tokens);assert.equal(reopened.historySession('racing','s25',{offset:500}).laps.length,0);}finally{reopened.close();}
+  same(reopened.historySession('racing','s26',{exportAll:true}),expected);same(reopened.historySession('racing','s0'),first);assert.equal(reopened.historySession('racing','s25',{offset:500}).laps.length,0);}finally{reopened.close();}
 });
 
 const roundedCar=(value: unknown)=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='number'?Math.round(v*1e7)/1e7:v));
@@ -153,7 +149,7 @@ function sameCars(f: ReturnType<typeof fixture>){for(const id of ['c','other','e
 function carFixture(t: import('node:test').TestContext){return fixture(t,(db)=>{
  db.data.slotcars.push({id:'other',model:'Other'},{id:'empty',model:'Unused'});
  db.data.tracks[0].laneLengths=[22.13,23.57];db.data.tracks[1].name=db.data.tracks[0].name;
- db.data.laps=Array.from({length:1503},(_,i)=>({id:'many'+i,carId:i%5===0?'other':'c',trackId:i%7===0?'deleted':'t'+i%3,sessionId:i%31===0?undefined:'s'+i%27,time:i%19===0?'Infinity':4000+i%123,lane:i%2+1,date:i%3===0?'2026-10-02':undefined,pit:i%13===0,invalid:i%17===0,tooSlow:i%23===0,late:i%29===0,token:i%37===0}));
+ db.data.laps=Array.from({length:1503},(_,i)=>({id:'many'+i,carId:i%5===0?'other':'c',trackId:i%7===0?'deleted':'t'+i%3,sessionId:i%31===0?undefined:'s'+i%27,time:i%19===0?'Infinity':4000+i%123,lane:i%2+1,date:i%3===0?'2026-10-02':undefined,pit:i%13===0,invalid:i%17===0,tooSlow:i%23===0,late:i%29===0}));
 });}
 
 test('car totals merge many interleaved sessions, orphan laps, dates and unknown tracks without changing rules',(t: import('node:test').TestContext)=>{
@@ -262,7 +258,7 @@ test('shared session figures group once and retain team, missing-ID, scale and o
  laps.push({time:5000},{driverId:'d0',time:6000,sessionId:null},{driverId:'d0',time:7000,sessionId:'race'});
  const standings=[...Array.from<unknown, SF.Standing>({length:24},(_,i)=>({driverId:'d'+i,carId:'a',pits:i,penaltyPoints:i*2})),{asTeam:true,teamId:'team0',carId:'a'},{asTeam:true,teamId:'team1',carId:'b'},{asTeam:true,teamId:'',carId:'a'},{carId:'a'},{driverId:'d0',carId:'b'},{driverId:'d0',carId:'a',pits:100}];
  const session={id:'race',trackId:'track',standings};
- const expected=standings.map((x: SF.Standing)=>({...Stats.figures(Stats.ownLaps(x,laps).filter((l: { sessionId?: string | null })=>l.sessionId===undefined||l.sessionId===session.id),track,cars.find(c=>c.id===x.carId)?.scale),pits:x.pits,pitTime:x.pitTime,penalty:x.penaltyPoints,tyres:undefined}));
+ const expected=standings.map((x: SF.Standing)=>({...Stats.figures(Stats.ownLaps(x,laps).filter((l: { sessionId?: string | null })=>l.sessionId===undefined||l.sessionId===session.id),track,cars.find(c=>c.id===x.carId)?.scale),pits:x.pits,pitTime:x.pitTime,penalty:x.penaltyPoints}));
  let walks=0;const iterable={[Symbol.iterator]:function*(){walks++;yield* laps;}};
  const actual=Stats.forSession(session,iterable,[track],cars);assert.equal(walks,1);assert.deepEqual(actual,expected);
  actual[0].avg=-1;assert.notEqual(actual.at(-1).avg,-1,'rows cannot share mutable result objects');

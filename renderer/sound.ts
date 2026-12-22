@@ -51,7 +51,6 @@ const SoundLib = (function (root: any) {
       ambDuckLevel: 35,
       ambMax: 6,
       ...A.catalogue.cleanSettings({}),
-      serviceCountdown: '10,5',
       summaryMode: 'laps',
       calls
     };
@@ -62,11 +61,6 @@ const SoundLib = (function (root: any) {
     const d = defaultSet(saved && saved.name),
       copy = JSON.parse(JSON.stringify(saved || {}));
     const replacements = {
-      '{driver} is out on fresh {tyre} tyres': '{driver}, fresh {tyre} tyres fitted',
-      '{driver}, the damage is repaired, you can go': '{driver}, damage repair complete',
-      '{driver} is fixed, you can go': '{driver}, failure repair complete',
-      'It is raining! Wet tyres': 'It is raining. The track is wet',
-      'Dry weather, back to normal tyres': 'Dry weather, the track is dry again',
       '{driver} wins the race!': '{driver} leads the provisional results',
       'Victory for {driver}': 'Provisional first place for {driver}'
     };
@@ -96,12 +90,9 @@ const SoundLib = (function (root: any) {
         'finished',
         'heatend',
         'finalend',
-        'outoffuel',
-        'tyreworn',
         'disqualified',
         'hardwarelost',
         'hardwareback',
-        'serviceready',
         'resultsfinal',
         'finalwinner'
       ]);
@@ -109,8 +100,7 @@ const SoundLib = (function (root: any) {
       const cc = d.calls[c.id];
       cc.on =
         essential.has(c.id) ||
-        (name !== 'Essential' &&
-          (c.defaultOn !== false || ['penaltyconsequence', 'serviceearly', 'tyreunavailable', 'tyrefallback'].includes(c.id))) ||
+        (name !== 'Essential' && (c.defaultOn !== false || c.id === 'penaltyconsequence')) ||
         (name === 'Broadcast' && !['trackmatelost', 'trackmateback'].includes(c.id));
       if (!URGENT.includes(c.id) && name === 'Broadcast' && !(cc.cooldown > 0)) {
         cc.cooldown = 20;
@@ -597,8 +587,7 @@ const SoundLib = (function (root: any) {
         );
     }
     const key = ambKey(vars, facts),
-      events = [event]; // (the conditions of the weather come with a state: weatherconditions:wet is "the conditions are said, and it is wet")
-    if (event === 'weatherconditions' && vars && vars.weather) events.push('weatherconditions:' + vars.weather);
+      events = [event];
     A.AMBIENT.forEach((def: (typeof Announcer.AMBIENT)[number]) => {
       if ((def.stop || []).some((e: string) => events.includes(e)) && (set.calls![def.id] || {}).cut !== false)
         ambCut(def.id, def.loop ? 'loop' : key);
@@ -673,8 +662,6 @@ const SoundLib = (function (root: any) {
         URGENT.includes(callId) ||
         [
           'resultsfinal',
-          'serviceready',
-          'serviceearly',
           'disqualified',
           'penaltyconsequence',
           'penaltyupgrade',

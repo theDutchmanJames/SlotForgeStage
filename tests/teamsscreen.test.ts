@@ -61,7 +61,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = (api as Record<string, unknown>)[k]; if (typeof f === 'function') (api as Record<string, unknown>)[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelimit.js', 'multiclass.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'boardorder.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -153,10 +153,9 @@ const phase = () => run<string>('live.phase');
   const options = (rowHtml: string, k: string) => { const m = new RegExp('<select data-k="' + k + '"[^>]*>(.*?)</select>').exec(rowHtml); return m ? [...m[1].matchAll(/<option value="([^"]*)"( selected)?(?: disabled)?>([^<]*)</g)].map(x => ({ v: x[1], sel: !!x[2], t: x[3] })) /* (2.5.2: a driver on another lane is disabled, grey) */ : null; };
 
   // 1.10.1: the Team choice is only there in a session that has teams (an Endurance Race in one go, or heats whose participants are teams)
-  const enduSetup = { sessionType: 'endurance', enduranceBy: 'laps', laps: 10 };
   const lanes3 = (h: string) => (h.match(/class="lane[^"]*threesel[^"]*" data-row/g) || []).length;
   let hh = await home({}, [{ driverId: 'd1', carId: 'c1' }, { driverId: '', carId: '' }]);
-  let r0 = rowsOf(hh)[0];
+  const r0 = rowsOf(hh)[0];
   say('a normal race has no Team choice, even with teams in the database: a driver and a car on every lane, every driver offered', !hh.includes('data-k="teamId"') && r0.includes('data-k="driverId"') && r0.includes('data-k="carId"') && options(r0, 'driverId')!.length === 5 && options(r0, 'driverId')!.some(o => o.t === 'Lee') && rowsOf(hh).length === 2);
   say('...and the row keeps the two flexible columns (driver and car side by side, no third column)', lanes3(hh) === 0 && hh.includes('class="lane" data-row="0"'));
   hh = await home({}, [{ driverId: 'd1', carId: 'c1', teamId: 'T1' }, { driverId: 'd3', carId: 'c2', teamId: 'T1' }]);
@@ -166,29 +165,8 @@ const phase = () => run<string>('live.phase');
   run('state.race = null; live = null');
   hh = await home({ sessionType: 'heats', track: 't4', heatBy: 'laps', laps: 3, heatPlan: 'manual', heats: 2, resultBy: 'laps', participants: 'drivers' }, [{ driverId: 'd1', carId: 'c1', teamId: 'T1' }, { driverId: 'd2', carId: 'c2' }, { driverId: 'd3', carId: 'c3' }]);
   say('heats with drivers as the participants have no Team choice either', !hh.includes('data-k="teamId"') && rowsOf(hh).every((r: string) => r.includes('data-k="driverId"')) && lanes3(hh) === 0);
-  hh = await home(enduSetup, [{ driverId: '', carId: 'c1' }, { driverId: '', carId: '' }]);
-  r0 = rowsOf(hh)[0];
-  say('an Endurance Race in one go has a Team choice on every lane, before the starting driver and the car, with nothing chosen to begin with', rowsOf(hh).every((r: string) => options(r, 'teamId') && r.indexOf('data-k="teamId"') < r.indexOf('data-k="driverId"') && r.indexOf('data-k="driverId"') < r.indexOf('data-k="carId"')) && options(r0, 'teamId')!.map(o => o.t).join() === '(choose a team),Red Bulls,Blue Moons,Shared,Empty' && options(r0, 'teamId')!.filter(o => o.sel).map(o => o.v).join() === '');
-  say('...and its rows have three equal columns, so Team, Driver and Slotcar sit side by side (the class threesel)', lanes3(hh) === 2);
-  { const css = require('fs').readFileSync(__dirname + '/../renderer/styles.css', 'utf8'), plain = (css.match(/\.lane\{[^}]*\}/) || [''])[0], three = (css.match(/\.lane\.threesel\{[^}]*\}/) || [''])[0];
-    say('...in the stylesheet: a plain lane is a label and two flexible columns, a lane with a Team choice a label and three (so none of the three is pushed into the narrow last column)', /grid-template-columns:110px 1fr 1fr auto/.test(plain) && /grid-template-columns:110px 1fr 1fr 1fr auto/.test(three) && css.indexOf('.lane.threesel') > css.indexOf('.lane{')); }
-  hh = await change(0, 'teamId', 'T1');
-  say('a team for the lane: it is saved with the row, and the starting driver is one of the team (none chosen yet)', assignments()[0].teamId === 'T1' && assignments()[0].driverId === '' && options(rowsOf(hh)[0], 'driverId')!.filter(o => o.v).map(o => o.t).join() === 'Alex,Sam' && options(rowsOf(hh)[0], 'teamId')!.find(o => o.sel)!.t === 'Red Bulls');
-  hh = await change(0, 'driverId', 'd2'); hh = await change(0, 'teamId', 'T3');
-  say('a team that has the starting driver keeps him (Sam is in Shared too)', assignments()[0].driverId === 'd2' && assignments()[0].teamId === 'T3');
-  hh = await change(0, 'teamId', 'T2');
-  say('a team that does not have the starting driver clears him', assignments()[0].driverId === '' && assignments()[0].teamId === 'T2');
-  hh = await change(0, 'teamId', '');
-  say('no team again: the team is taken off the row (not left empty in it)', !('teamId' in assignments()[0]));
-  hh = await home(enduSetup, [{ driverId: 'd1', carId: 'c1', teamId: 'T1' }, { driverId: '', carId: 'c2', teamId: 'T2' }]);
-  say('an Endurance Race with a team and a car on every lane has nothing in the way of starting it', !hh.includes('<ul class="issues">'));
-  await clickHome({ id: 'start' }); const startedE = JSON.parse(run<string>('JSON.stringify(state.race)'));
-  say('Start gives the race the team of every lane', startedE.rows.map((x: LaneRow) => x.teamId).join() === 'T1,T2' && startedE.rows[0].driverId === 'd1');
-  run('state.race = null; live = null');
   hh = await home({}, [{ driverId: 'd1', carId: 'c1', teamId: 'T9' }, { driverId: 'd2', carId: 'c2', teamId: 'T1' }]);
   say('a team that was deleted since is taken off the row; the driver stays', !hh.includes('data-k="teamId"') && options(rowsOf(hh)[0], 'driverId')!.find(o => o.sel)!.t === 'Alex');
-  hh = await home(enduSetup, [{ driverId: 'd1', carId: 'c1', teamId: 'T9' }, { driverId: '', carId: 'c2', teamId: 'T1' }]);
-  say('...also in an Endurance Race: the lane has no team any more and says it needs one (the other lane keeps its team)', !options(rowsOf(hh)[0], 'teamId')!.some(o => o.sel && o.v) && options(rowsOf(hh)[1], 'teamId')!.find(o => o.sel)!.t === 'Red Bulls' && hh.includes('Lane 1 needs a team and a car.'));
 
   // ---------- the Home tab: teams as the participants of a heat race ----------
   const heatsSetup = (over?: object) => ({ sessionType: 'heats', track: 't4', heatBy: 'laps', laps: 3, heatPlan: 'manual', heats: 2, resultBy: 'laps', participants: 'teams', teamDriver: 'order', ...over });

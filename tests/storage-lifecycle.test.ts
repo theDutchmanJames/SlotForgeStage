@@ -51,12 +51,6 @@ test('changed recovery sidecar prevents publishing a working fork',async (t: imp
 test('SQLite diagnostics do not reconstruct the catalogue or recovery contents',async (t: import('node:test').TestContext)=>{
  const {work,lifecycle}=await fixture(t);await lifecycle.shutdown();const store=new WorkingStore(work);try{store.get=()=>{throw Error('No record reconstruction for diagnostics');};const stats=store.lifecycleDiagnostics();assert.equal(stats.backend,'sqlite');assert(stats.database.physicalBytes>0);assert.equal(stats.save.persistentRecovery,true);assert(!JSON.stringify(stats).includes('YWJjZA'));}finally{store.close();}
 });
-test('resource and ordinary recovery share one queue, with resource priority and complete clear',async()=>{
- let ordinary: ReturnType<typeof snap> | null=snap('old'),resource: { v: number; race: { resources: { runId: string } }; eng: { v: number } } | null={v:1,race:{resources:{runId:'run'}},eng:{v:1}},calls: string[]=[];
- const service=await new StorageLifecycle({settings:()=>({}),pending:()=>false,idle:async()=>{},resume:async()=>ordinary,clearResume:async()=>{ordinary=null;calls.push('ordinary');return true;}},{resources:{read:async()=>({checkpoint:resource}),clear:async()=>{resource=null;calls.push('resources');},idle:async()=>{}}}).initialize();
- assert.equal((await service.resume()).race.resources.runId,'run');await service.clearResume();assert.deepEqual(calls,['resources','ordinary']);assert.equal(await service.resume(),null);await service.shutdown();
-});
-
 
 test('JSON failed recovery deletion is reported and its snapshot remains recoverable',async (t: import('node:test').TestContext)=>{
  const {db,lifecycle}=await fixture(t,'json');const unlink=fs.promises.unlink;
@@ -69,10 +63,8 @@ test('SQLite rejected settings command leaves cache and durable settings unchang
  await assert.rejects(lifecycle.updateSettings({theme:'lost'}),/Write refused/);assert.deepEqual(lifecycle.settings(),before);assert.deepEqual((await client.snapshot('@meta','settings',true)).record.value,before);
  client.command=command;await lifecycle.updateSettings({theme:'dark'});assert.equal(lifecycle.settings().theme,'dark');
 });
-test('SQLite rejects resource snapshots on ordinary recovery command without modifying records',async (t: import('node:test').TestContext)=>{
+test('SQLite rejects a malformed recovery snapshot without modifying records',async (t: import('node:test').TestContext)=>{
  const {lifecycle,client}=await fixture(t),before=await lifecycle.resume();
- await assert.rejects(client.command({id:'bad-resource',type:'setRaceResume',expectedRevision:0,snapshot:{v:1,race:{resources:{}},eng:{}}}),/atomic ledger/);
- assert.deepEqual(await lifecycle.resume(),before);
  await assert.rejects(client.command({id:'bad-shape',type:'setRaceResume',expectedRevision:0,snapshot:{v:1,race:[],eng:{}}}),/Invalid race/);
  assert.deepEqual(await lifecycle.resume(),before);
 });

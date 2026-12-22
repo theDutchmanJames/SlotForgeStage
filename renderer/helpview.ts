@@ -39,7 +39,6 @@ const HelpViewLib = (function (root: any) {
         'heatplan',
         'rotation',
         'teams',
-        'endurance',
         'heatresults',
         'heatfinals',
         'totaltime'
@@ -48,36 +47,11 @@ const HelpViewLib = (function (root: any) {
     [
       'systems',
       'Race Systems',
-      [
-        'fuel',
-        'tyrewear',
-        'tyretemperature',
-        'customtyres',
-        'weather',
-        'pushsave',
-        'safetycar',
-        'damage',
-        'carfailures',
-        'penaltytiers',
-        'bop',
-        'servicestop',
-        'resources',
-        'resourcerecovery',
-        'multiclass',
-        'classlabels',
-        'classpoints',
-        'virtualrivals',
-        'rivalracing',
-        'tokens',
-        'championships',
-        'championshippoints',
-        'systemforms',
-        'systemformsmore'
-      ]
+      ['penaltytiers', 'systemforms', 'multiclass', 'classlabels', 'classpoints', 'championships', 'championshippoints']
     ],
     ['widgets', 'Race screens & widgets', []],
     ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages', 'parallel', 'timingplugins']],
+    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages', 'timingplugins']],
     ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
     [
       'settings',
@@ -112,20 +86,10 @@ const HelpViewLib = (function (root: any) {
     ['database/results', 'recordbook', 'Open Results and Records'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
-    ['setup/fuel', 'fuel', 'Open Fuel Systems'],
     ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],
-    ['setup/damage', 'damage', 'Open Damage Systems'],
-    ['setup/safetycar', 'safetycar', 'Open Safety Car Systems'],
-    ['setup/tyrewear', 'tyrewear', 'Open Tyre Wear Systems'],
-    ['setup/weather', 'weather', 'Open Weather Systems'],
-    ['setup/pushsave', 'pushsave', 'Open Push & Save Systems'],
     ['setup/rotation', 'rotation', 'Open Rotation Setups'],
     ['setup/championships', 'championships', 'Open Championships'],
-    ['setup/bop', 'bop', 'Open Balance of Power'],
-    ['setup/tokens', 'tokens', 'Open Time Tokens'],
-    ['setup/virtualrivals', 'virtualrivals', 'Open Virtual Rival Systems'],
     ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
-    ['setup/resources', 'resources', 'Open Resource Systems'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
     ['custom/rows', 'custom', 'Open the Leaderboard Editor'],
     ['custom/charts', 'charteditor', 'Open the Chart Editor'],
@@ -157,7 +121,7 @@ const HelpViewLib = (function (root: any) {
       [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as Record<string, string>)[tab]]: sub
     };
   };
-  // a page as a key: "setup/fuel", "database/drivers", "rules"
+  // a page as a key: "setup/penalties", "database/drivers", "rules"
   const pageKey = (st: SF.HelpPageState | null | undefined) =>
     !st || !st.tab
       ? ''
@@ -190,27 +154,20 @@ const HelpViewLib = (function (root: any) {
   ROUTE_LABEL.pluginrules = 'Open Race Setups';
   // the groups on the Help home: an icon, a colour and what is in it
   const GROUP_LOOK: Record<string, string[]> = {
-    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, endurance, teams'],
-    systems: ['fuel', 'green', 'Fuel, tyres, weather, damage, penalties, safety car, classes, championships'],
+    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, teams'],
+    systems: ['penalty', 'green', 'Penalties, classes, championships'],
     widgets: ['screen', 'yellow', 'Layouts, leaderboard rows, charts, widgets and their looks'],
     audio: ['say', 'purple', 'Calls, the commentary booth, sounds, themes and pictures'],
-    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, DS, Arduino, the parallel port'],
+    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards, timing plugins'],
     results: ['star', 'orange', 'The record book, starting a race, the race screen, the Race Director'],
     settings: ['database', 'teal', 'Drivers, cars, tracks, backups, import and export'],
     network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
   };
   const RELATED = {
-    fuel: ['servicestop', 'pushsave', 'calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
-    tyrewear: ['customtyres', 'tyretemperature', 'servicestop'],
-    hardware: ['parallel', 'arduino', 'slotforgemega'],
+    hardware: ['arduino', 'slotforgemega', 'timingplugins'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
-  function fuelExample(tank: string | number, burn: string | number, rate: string | number) {
-    const v = [tank, burn, rate].map(x => (typeof x === 'string' && x.trim() === '' ? NaN : Number(x)));
-    if (v.some(x => !Number.isFinite(x) || x <= 0) || v[0] > 10000 || v[1] > 1000 || v[2] > 1000) return null;
-    return { laps: v[0] / v[1], seconds: v[0] / v[2] };
-  }
   function create(source: SF.HelpSource) {
     const topics = source.folders(),
       byId = new Map<string, SF.HelpFolder>(topics.map((t): [string, SF.HelpFolder] => [t.id, t]));
@@ -239,8 +196,7 @@ const HelpViewLib = (function (root: any) {
       query: '',
       mobile: false,
       opened: new Set(),
-      articleOpened: new Set(),
-      fuel: { tank: 100, burn: 2, rate: 10 }
+      articleOpened: new Set()
     };
     function search(query: string) {
       const q = normal(String(query || '').slice(0, 200)),
@@ -284,7 +240,7 @@ const HelpViewLib = (function (root: any) {
         const hits = search(q);
         const sets = source.settings ? source.settings(q).slice(0, 4) : [];
         state.settings = sets;
-        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “fuel”, “sensor” or “layout”.</p>'}${
+        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “penalty”, “sensor” or “layout”.</p>'}${
           sets.length
             ? `<h4>Settings</h4><div class="help-sets">${sets.map((e: SF.SettingsHit, i: number) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
             : ''
@@ -297,19 +253,6 @@ const HelpViewLib = (function (root: any) {
         id = t.id,
         g = groupOf(id);
       let content = `<div class="help-plain"><b>In plain words</b><p>${esc(t.note)}.</p></div><div class="help-article-body">${t.body}</div>`;
-      if (id === 'fuel')
-        content = `<div class="help-plain"><b>In plain words</b><p>Cars use virtual fuel as they race. The tank size and consumption determine how far they can go; the refuel speed determines how long a stop takes.</p></div><h4>Try a base-fuel example</h4><div class="help-example"><div class="help-fields">${[
-          ['tank', 'Tank size · litres', 10000],
-          ['burn', 'Use per lap · litres', 1000],
-          ['rate', 'Refuel speed · litres/s', 1000]
-        ]
-          .map(
-            ([key, label, max]) =>
-              `<label>${label}<input type="number" data-help-fuel="${key}" min="0.1" max="${max}" step="0.1" value="${state.fuel[key]}"></label>`
-          )
-          .join(
-            ''
-          )}</div><div class="help-fuel-result" aria-live="polite">${fuelResult()}</div><p class="help-note">Learning example only. Race settings are not changed. Push &amp; Save and other active modifiers can change actual consumption.</p></div>${state.drawer && state.page === 'fuel' ? '' : `<div class="help-actions">${route('fuel', 'Open Fuel Systems')}</div>`}${more(t, 'How the settings work together')}`;
       if (id === 'laphighlights')
         content = `<div class="help-plain"><b>In plain words</b><p>A short inward glow shows that a lap registered. Green celebrates a personal best; purple celebrates a track record. You can change these colours.</p></div><h4>See the difference</h4><div class="help-example"><div class="help-lap-demo"><small>LAP TIME · LANE 1</small><strong>8.402</strong></div><div class="help-actions">${[
           ['lap', 'Lap recorded'],
@@ -335,7 +278,7 @@ const HelpViewLib = (function (root: any) {
         x
           ? `<button type="button" class="help-step ${dir}" data-help-topic="${x}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${esc(byId.get(x)!.title)}</button>`
           : '<span></span>';
-      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as Record<string, string[]>)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
+      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as Record<string, string[]>)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
     }
     // (2.4.0, SlotForgeRestyle.md "Help Desk") the Help home: your first race (ticked from your data), what you read lately, a tile per group
     function homeHtml() {
@@ -397,17 +340,10 @@ const HelpViewLib = (function (root: any) {
         start = Math.max(0, at - 45);
       return (start ? '…' : '') + text.slice(start, start + 190) + (text.length > start + 190 ? '…' : '');
     }
-    function fuelResult() {
-      const r = fuelExample(state.fuel.tank, state.fuel.burn, state.fuel.rate),
-        fmt = (n: number) => Number(n.toFixed(1)).toLocaleString();
-      return r
-        ? `<div><small>Base range · tank ÷ use</small><strong>${fmt(r.laps)} laps</strong></div><div><small>Empty to full · tank ÷ rate</small><strong>${fmt(r.seconds)} seconds</strong></div>`
-        : 'Enter a positive value within each field’s range.';
-    }
     function html() {
       if (state.drawer)
         return `<section class="help-hub help-drawer-in" aria-label="Help"><header class="help-dhead"><label class="help-search help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-search maxlength="200" placeholder="Search Help" value="${esc(state.query)}" aria-controls="help-reader"></label><button type="button" class="btn ghost sm" data-help-close aria-label="Close Help">Esc</button></header><div id="help-reader" class="help-reader">${reader()}</div><footer class="help-dfoot"><span><kbd>F1</kbd> help for this page</span>${state.locked ? '' : '<button type="button" class="btn sm" data-help-full>Open in Help ↗</button>'}</footer></section>`;
-      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “tyres” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
+      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “heats” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
     }
     function render(box: HTMLElement, options: SF.HelpRenderOptions = {}) {
       box.innerHTML = html();
@@ -481,12 +417,6 @@ const HelpViewLib = (function (root: any) {
           state.query = (e.target as HTMLInputElement).value.slice(0, 200);
           repaint();
         }
-        const key = (e.target as HTMLInputElement)?.dataset?.helpFuel;
-        if (['tank', 'burn', 'rate'].includes(key!)) {
-          state.fuel[key!] = (e.target as HTMLInputElement).value;
-          const result = box.querySelector('.help-fuel-result');
-          if (result) result.innerHTML = fuelResult();
-        }
       };
       box.onkeydown = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && (e.target as HTMLInputElement)?.hasAttribute?.('data-help-search')) {
@@ -508,7 +438,7 @@ const HelpViewLib = (function (root: any) {
     }
     return { html, render, search, groups, select, state };
   }
-  const api = { create, plain, normal, fuelExample, ROUTES, ROUTE_LABEL, PAGE_LIST, PAGE_HELP, pageKey, topicOfPage, GROUP_LOOK };
+  const api = { create, plain, normal, ROUTES, ROUTE_LABEL, PAGE_LIST, PAGE_HELP, pageKey, topicOfPage, GROUP_LOOK };
   root.HelpView = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

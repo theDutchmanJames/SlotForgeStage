@@ -4,7 +4,7 @@ async function renderMultiClass(box: HTMLElement) {
   const [profiles, defs, setups, cars, allDrivers] = await Promise.all(
     ['multiclasssystems', 'raceclasses', 'racesetups', 'slotcars', 'drivers'].map(e => api.list(e as SF.Entity))
   );
-  const drivers = allDrivers.filter(d => d.driverType !== 'virtual');
+  const drivers = allDrivers;
   const M = MultiClass,
     icon = (n: string) => Icons.svg(n, { size: 18 });
   async function removeClass(id: string) {

@@ -127,7 +127,6 @@ function renderChartForm(box: HTMLElement) {
   })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
     'Compare',
     `<div id="chart-metric">${select('metric', 'Value', ChartWidgets.METRICS)}</div>` +
-      toggle('virtual', 'Include virtual rivals') +
       select('drivers', 'Drivers', [
         ['all', 'All active lanes'],
         ['selected', 'Selected lanes'],
@@ -156,7 +155,7 @@ function renderChartForm(box: HTMLElement) {
       ['10', 'Balanced · up to 10 updates / second'],
       ['4', 'Economy · up to 4 updates / second'],
       ['0', 'Crossings only']
-    ])}<p class="muted">Estimated position only. Cars wait near the line when overdue. Pauses freeze movement; pits and finishes stop it. Virtual rivals use their replay timing. Reduced-motion preferences use crossings only. Editor previews are static.</p></div><div id="chart-box-options">${select(
+    ])}<p class="muted">Estimated position only. Cars wait near the line when overdue. Pauses freeze movement; pits and finishes stop it. Reduced-motion preferences use crossings only. Editor previews are static.</p></div><div id="chart-box-options">${select(
       'whisker',
       'Whiskers',
       [

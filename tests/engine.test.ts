@@ -1,4 +1,4 @@
-const { createRace, fmtTime, fuelConfig, fuelUse, penaltyConfig } = require('../renderer/engine.js');
+const { createRace, fmtTime, penaltyConfig, pitHoldOf } = require('../renderer/engine.js');
 let fails = 0;
 /** A car's place in a race's gap list (engine.ts R.gapInfo: null for a car without one). */
 type GapInfo = ReturnType<SF.Race['gapInfo']>[number];
@@ -105,7 +105,7 @@ function R0Good(r: SF.Race) { return r.goodLaps(r.cars[0]).length; }
     { name: 'Drivethrough', kind: 'drivethrough', cost: 3, extra: 1, unserved: 10 }, { name: 'Stop-and-Go 5', kind: 'stopgo', seconds: 5, cost: 5, extra: 2, unserved: 8 }, { name: '', kind: 'stopgo' }] };
   const P = penaltyConfig(sys);
   ok('penalty types are read (blank names dropped)', P.types.length === 2 && P.types[1].seconds === 5 && P.types[0].kind === 'drivethrough');
-  const mk = (o: Record<string, unknown>) => { const r = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: P, fuel: { pitHold: 2000 }, ...o, entries: E(2) }); r.start(0); return r; };
+  const mk = (o: Record<string, unknown>) => { const r = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: P, pitHold: 2000, ...o, entries: E(2) }); r.start(0); return r; };
   let r = mk({});
   ok('a special penalty needs enough points', r.assign(0, 0, 100) === false && r.cars[0].pending.length === 0);
   r.addPoints(0, 4, 200);
@@ -129,28 +129,6 @@ function R0Good(r: SF.Race) { return r.goodLaps(r.cars[0]).length; }
   ok('review: an invalid lap leaves the best lap and averages', r.setInvalid(0, 1, true) && r.cars[0].best === 5000 && r.goodLaps(r.cars[0]).join() === '5000,6000' && r.setInvalid(0, 1, false) && r.cars[0].best === 4000);
   ok('review: removing a lap from the records only keeps the race as driven', r.removeLap(0, 0, false) && r.cars[0].laps.length === 3 && r.cars[0].removed.join() === '0' && r.cars[0].total === 15000);
   ok('review: removing a lap and recalculating takes it out of the race', r.removeLap(0, 1, true) && r.cars[0].laps.join() === '5000,6000' && r.cars[0].total === 11000 && r.cars[0].best === 5000 && r.cars[0].removed.join() === '0');
-}
-
-// fuel rules: use follows the lap time, within limits
-{
-  const rule = { tank: 20, perLap: 2, targetLap: 7.3, maxExtra: 25, maxSaving: 30, empty: 'retire', rate: 10 };
-  const F = fuelConfig({ pitHold: 2 }, rule);
-  ok('fuel rule: read from the rule, pit hold from the setup', F.on && F.tank === 20 && F.perLap === 2 && F.target === 7300 && F.extra === 0.25 && F.saving === 0.3 && F.pitHold === 2000);
-  ok('a lap at the target time uses the normal amount', fuelUse(F, 7300) === 2);
-  ok('a quicker lap uses more (target / lap time)', Math.abs(fuelUse(F, 7000) - 2 * 7300 / 7000) < 1e-5);
-  ok('...but never more than the limit above', fuelUse(F, 3000) === 2.5);
-  ok('a slower lap uses less', Math.abs(fuelUse(F, 8000) - 2 * 7300 / 8000) < 1e-5);
-  ok('...but never less than the limit below, however slow', fuelUse(F, 60000) === 1.4);
-  ok('without a target lap time every lap uses the same', fuelUse(fuelConfig({}, { ...rule, targetLap: '' }), 3000) === 2);
-  ok('the limits are the percentages the user types', fuelUse(fuelConfig({}, { ...rule, maxExtra: 50, maxSaving: 10 }), 1000) === 3 && fuelUse(fuelConfig({}, { ...rule, maxExtra: 50, maxSaving: 10 }), 99000) === 1.8);
-  const r = createRace({ type: 'race', laps: 9, minLap: 100, fuel: F, entries: E(1) }); r.start(0);
-  r.cross(0, 7300); r.cross(0, 14300); // 7.3 s then 7.0 s
-  ok('in the race each lap takes the fuel of its own lap time', Math.abs(r.cars[0].fuel - (20 - 2 - 2 * 7300 / 7000)) < 1e-5);
-  const r2 = createRace({ type: 'race', laps: 9, minLap: 100, fuel: fuelConfig({}, { ...rule, tank: 2.2, empty: 'retire' }), entries: E(1) }); r2.start(0);
-  r2.cross(0, 9000); // a slow lap needs only about 1.62 litres: 2.2 is enough, 0.58 left
-  ok('a slow lap leaves fuel in the tank that a fast lap would have used', Math.abs(r2.cars[0].fuel - (2.2 - 2 * 7300 / 9000)) < 1e-5 && !r2.cars[0].outOfFuel);
-  r2.cross(0, 15000); // 6 s needs 2.5 litres, only 0.58 left
-  ok('a lap that needs more than is left runs the tank dry', r2.cars[0].outOfFuel && r2.cars[0].retired);
 }
 
 // race by laps, end when every car has finished
@@ -236,82 +214,44 @@ R.pause(46000); ok('live lap time stops while paused', R.lapElapsed(0, 99999) ==
 R.stop(47000); ok('flags clear when the race ends', R.flag === '' && R.status === 'finished');
 ok('no flags before the start', (() => { const X = createRace({ type: 'race', laps: 2, entries: E(1) }); X.setFlag('red', 0); return X.flag === '' && X.status === 'ready'; })());
 ok('time format', fmtTime(5231) === '5.231' && fmtTime(65231) === '1:05.231' && fmtTime(null) === '–');
-// ---- fuel and pit stops ----
-const fcfg = (o: Record<string, unknown> = {}) => fuelConfig({ fuel: 'on', fuelTank: 3, fuelPerLap: 1, fuelRate: 1, fuelEmpty: 'retire', pitHold: 2, ...o });
-const fr = (o?: Record<string, unknown>, laps = 50) => { const r = createRace({ type: 'race', laps, endRule: 'all', minLap: 100, fuel: fcfg(o), entries: E(2) }); r.start(0); return r; };
-ok('fuel settings: defaults when empty', (c => c.on === false && c.tank === 120 && c.perLap === 1 && c.rate === 10 && c.empty === 'retire' && c.pitHold === 2000)(fuelConfig({})));
-ok('fuel settings: from the setup', (c => c.on && c.tank === 50 && c.perLap === 0.5 && c.rate === 4 && c.empty === 'stop' && c.pitHold === 3000)(fuelConfig({ fuel: 'on', fuelTank: 50, fuelPerLap: 0.5, fuelRate: 4, fuelEmpty: 'stop', pitHold: 3 })));
-R = fr();
-ok('the tank starts full and every lap uses fuel', R.cars[0].fuel === 3 && (R.cross(0, 1000), R.cars[0].fuel === 2) && R.fuelOf(0, 1000) === 2);
-R.cross(0, 2000); R.cross(0, 3000);
-ok('a car with an empty tank cannot complete another lap: it retires', R.cross(0, 4000) === false && R.cars[0].retired && R.cars[0].done && R.cars[0].laps.length === 3 && R.cars[0].outOfFuel);
-ok('...and the events record the fuel warning, empty tank and retirement', R.events.map((e: SF.RaceEvent) => e.type).join() === 'fuelwarning,outoffuel,retired');
-R.cross(1, 1500);
+// ---- retired cars, and pit stops (they serve the penalties: a car that stands on the sensor) ----
+ok('the pit hold time of a setup, in ms (2 s by default)', pitHoldOf({}) === 2000 && pitHoldOf({ pitHold: 3 }) === 3000 && pitHoldOf(null) === 2000);
+const fr = (laps = 50) => { const r = createRace({ type: 'race', laps, endRule: 'all', minLap: 100, pitHold: 2000, entries: E(2) }); r.start(0); return r; };
+R = fr(); lap(R, 0, [1000, 2000, 3000]); R.retire(0, 3500); R.cross(1, 1500);
 const st = R.standings();
 ok('retired cars rank behind the others, with gap "Out"', st[0].index === 1 && st[1].index === 0 && st[1].gap === 'Out');
-let RS = fr({ fuelEmpty: 'stop' }); lap(RS, 0, [1000, 2000, 3000]);
-ok('stop mode: laps no longer count, but the car is not out', RS.cross(0, 4000) === false && RS.cross(0, 5000) === false && RS.cars[0].laps.length === 3 && !RS.cars[0].retired && !RS.cars[0].done && RS.cars[0].outOfFuel);
-let RW = fr({ fuelEmpty: 'warn' }); lap(RW, 0, [1000, 2000, 3000, 4000, 5000]);
-ok('warning mode: laps keep counting with an empty tank', RW.cars[0].laps.length === 5 && RW.cars[0].fuel === 0 && RW.cars[0].outOfFuel && !RW.cars[0].retired);
-const PS = { name: 'P', timeRule: 'every', everyPoints: 5, everySeconds: 5, fuelPoints: 2 };
-const frp = (o: Record<string, unknown>, pen: Record<string, unknown> | null = PS) => { const r = createRace({ type: 'race', laps: 50, endRule: 'all', minLap: 100, fuel: fcfg(o), penalty: pen ? penaltyConfig(pen) : undefined, entries: E(2) }); r.start(0); return r; };
-ok('fuel penalty: the penalty system reads the points (none by default)', penaltyConfig({ fuelPoints: 3 }).fuelPoints === 3 && penaltyConfig({}).fuelPoints === 0 && penaltyConfig(null).fuelPoints === 0);
-let RP = frp({ fuelEmpty: 'warn' }); lap(RP, 0, [1000, 2000, 3000]);
-ok('fuel penalty: laps with fuel give no points', RP.cars[0].points === 0 && !RP.cars[0].outOfFuel);
-lap(RP, 0, [4000, 5000]);
-ok('fuel penalty: the car carries on, every lap on empty adds the points', RP.cars[0].laps.length === 5 && !RP.cars[0].retired && RP.cars[0].points === 4 && RP.cars[1].points === 0);
-ok('...and the events say so', RP.events.filter((e: SF.RaceEvent) => e.type === 'penalty').length === 2 && RP.events.some((e: SF.RaceEvent) => e.type === 'outoffuel'));
-ok('...the points turn into time through the penalty system (4 points = none yet, 5 = 5 s)', RP.penMs(RP.cars[0]) === 0 && (lap(RP, 0, [6000]), RP.cars[0].points === 6 && RP.penMs(RP.cars[0]) === 5000));
-{ const mk = (endRule: string) => { const r = createRace({ type: 'race', laps: 4, endRule, minLap: 100, fuel: fcfg({ fuelEmpty: 'warn' }), penalty: penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 1, fuelPoints: 1 }), entries: E(2) }); r.start(0); lap(r, 0, [1000, 2000, 3000, 4000]); return r; };
-  const rl = mk('leader'), ra = mk('all');
-  ok('a car disqualified by fuel points on its last lap has not finished: no place, and the race does not end as "lead car finished"', rl.cars[0].dq && rl.cars[0].place === 0 && rl.finished === 0 && rl.status === 'running' && ra.cars[0].place === 0 && ra.finished === 0 && rl.cars[0].laps.length === 4); }
-let RN = frp({ fuelEmpty: 'warn' }, null); lap(RN, 0, [1000, 2000, 3000, 4000, 5000]);
-ok('fuel penalty without a penalty system: laps count, no points, no error', RN.cars[0].laps.length === 5 && RN.cars[0].points === 0);
-let RQ = frp({ fuelEmpty: 'warn' }, { ...PS, fuelPoints: 0 }); lap(RQ, 0, [1000, 2000, 3000, 4000, 5000]);
-ok('a penalty system with no fuel points gives none', RQ.cars[0].points === 0);
-let RZ = frp({ fuelEmpty: 'stop' }); lap(RZ, 0, [1000, 2000, 3000, 4000, 5000]);
-ok('fuel points only apply when the car carries on (not when laps stop counting)', RZ.cars[0].points === 0 && RZ.cars[0].laps.length === 3);
-let RE = createRace({ type: 'race', laps: 9, endRule: 'all', minLap: 100, fuel: fcfg({ fuelTank: 2 }), entries: E(2) }); RE.start(0);
-lap(RE, 0, [1000, 2000, 3000]); lap(RE, 1, [1000, 2000, 3000, 4000]);
+let RE = createRace({ type: 'race', laps: 9, endRule: 'all', minLap: 100, entries: E(2) }); RE.start(0);
+lap(RE, 0, [1000, 2000, 3000]); lap(RE, 1, [1000, 2000, 3000, 4000]); RE.retire(0, 4100); RE.retire(1, 4200);
 ok('retired cars count as done, so the race ends when every car is finished or retired', RE.cars[0].retired && RE.cars[1].retired && RE.status === 'finished');
-let R0 = createRace({ type: 'race', laps: 50, minLap: 100, entries: E(1) }); R0.start(0); lap(R0, 0, [1000, 2000, 3000, 4000, 5000]);
-ok('fuel off: nothing changes', R0.cars[0].laps.length === 5 && !R0.cars[0].retired && R0.fuelOf(0, 5000) === null);
-
-// pit stops
-R = fr({ fuelEmpty: 'stop' }); lap(R, 0, [1000, 2000, 3000]);
-ok('stopping on the sensor counts as a crossing (here ignored: no fuel)', R.block(0, 5000) === true && R.cars[0].blockAt === 5000 && R.cars[0].laps.length === 3);
+R = fr(); lap(R, 0, [1000, 2000, 3000]);
+ok('stopping on the sensor counts as a crossing', R.block(0, 5000) === true && R.cars[0].blockAt === 5000 && R.cars[0].laps.length === 4);
 R.tick(6000); ok('no pit stop before the sensor was blocked long enough', R.cars[0].pit === null);
 R.tick(7000); ok('the pit stop starts after the hold time (2 s)', R.cars[0].pit && R.cars[0].pit.start === 7000 && R.events.some((e: SF.RaceEvent) => e.type === 'pitstart'));
-ok('refuelling runs at the set speed from the start of the stop (1 L/s)', R.fuelOf(0, 8000) === 1 && R.fuelOf(0, 8500) === 1.5);
-ok('...and stops when the tank is full', R.fuelOf(0, 20000) === 3);
 ok('the pit time is live while stopped', (p => p.live && p.ms === 3000)(R.pitTime(0, 8000)));
 R.unblock(0, 9000);
-ok('driving off ends the stop: refuelled amount, duration measured from blocking the sensor', (l => l.duration === 4000 && l.refuelled === 2 && l.at === 5000)(R.cars[0].lastPit) && R.cars[0].fuel === 2 && R.cars[0].pits.length === 1 && R.cars[0].outlap);
-ok('...the car counts laps again and the outlap ends', R.cross(0, 10000) === true && R.cars[0].fuel === 1 && !R.cars[0].outlap && R.cars[0].laps.length === 4 && !R.cars[0].outOfFuel);
+ok('driving off ends the stop: duration measured from blocking the sensor', (l => l.duration === 4000 && l.at === 5000)(R.cars[0].lastPit) && R.cars[0].pits.length === 1 && R.cars[0].outlap);
+ok('...the car counts laps again and the outlap ends', R.cross(0, 10000) === true && !R.cars[0].outlap && R.cars[0].laps.length === 5);
 ok('the last stop stays available as the pit time', (p => !p.live && p.ms === 4000)(R.pitTime(0, 12000)));
-R = fr(); lap(R, 0, [1000]); R.block(0, 2000); R.unblock(0, 3000);
-ok('a block shorter than the hold time is no pit stop', R.cars[0].pits.length === 0 && R.cars[0].blockAt === null && R.cars[0].fuel === 1 && R.pitTime(0, 3000) === null);
-R = fr(); lap(R, 0, [1000]); R.block(0, 2000); R.tick(4000);
+R = fr(); lap(R, 0, [1000]); R.block(0, 2000, true); R.unblock(0, 3000);
+ok('a block shorter than the hold time is no pit stop', R.cars[0].pits.length === 0 && R.cars[0].blockAt === null && R.pitTime(0, 3000) === null);
+R = fr(); lap(R, 0, [1000]); R.block(0, 2000, true); R.tick(4000);
 R.pause(5000); R.resume(9000); R.tick(9100);
-ok('a paused race does not count pit time or refuelling', R.cars[0].blockAt === 6000 && R.cars[0].pit.start === 8000 && Math.abs(R.fuelOf(0, 9100) - 2.1) < 1e-9);
-R = fr(); lap(R, 0, [1000]); R.block(0, 2000); R.tick(4000); R.stop(5000);
+ok('a paused race does not count pit time', R.cars[0].blockAt === 6000 && R.cars[0].pit.start === 8000);
+R = fr(); lap(R, 0, [1000]); R.block(0, 2000, true); R.tick(4000); R.stop(5000);
 ok('ending the race closes a pit stop in progress', R.cars[0].blockAt === null && R.cars[0].pits.length === 1 && R.cars[0].pits[0].duration === 3000);
-ok('pit stops only happen while racing', (() => { const r = createRace({ type: 'race', laps: 5, fuel: fcfg(), entries: E(1) }); return r.block(0, 100) === false; })());
-R0 = createRace({ type: 'race', laps: 50, minLap: 100, entries: E(1) }); R0.start(0); R0.block(0, 1000); R0.tick(3500); R0.unblock(0, 4000);
-ok('pit stops are timed even with fuel off (for drive-through penalties later)', R0.cars[0].pits.length === 1 && R0.cars[0].pits[0].duration === 3000 && R0.cars[0].pits[0].refuelled === 0);
+ok('pit stops only happen while racing', (() => { const r = createRace({ type: 'race', laps: 5, entries: E(1) }); return r.block(0, 100) === false; })());
+let R0 = createRace({ type: 'race', laps: 50, minLap: 100, entries: E(1) }); R0.start(0); R0.block(0, 1000, true); R0.tick(3500); R0.unblock(0, 4000);
+ok('without a pit hold time in the config a stop starts after 2 s', R0.cars[0].pits.length === 1 && R0.cars[0].pits[0].duration === 3000);
 // ---- the lap with a pit stop is marked (1.0.0): the figures of Results leave it out ----
-{ R = fr({ fuelEmpty: 'stop' }); lap(R, 0, [1000, 2000, 3000]);
+{ R = fr(); lap(R, 0, [1000, 2000, 3000]);
   ok('a car that never pitted has no pit laps', R.cars[0].pitLaps.length === 0 && R.cars[1].pitLaps.length === 0);
-  R.block(0, 5000); R.tick(7000); R.unblock(0, 9000);
+  R.block(0, 5000, true); R.tick(7000); R.unblock(0, 9000);
   ok('the lap in which the car stood in the pits is marked when the car crosses the line (the 4th lap, number 3 from 0)', R.cross(0, 10000) === true && R.cars[0].pitLaps.length === 1 && R.cars[0].pitLaps[0] === 3);
   ok('...and the lap after it is a normal lap again', R.cross(0, 11000) === true && R.cars[0].pitLaps.length === 1 && R.cars[0].laps.length === 5);
   R.removeLap(0, 1, true);
   ok('removing an earlier lap from the race moves the mark with its lap', R.cars[0].pitLaps.length === 1 && R.cars[0].pitLaps[0] === 2);
   R.removeLap(0, 2, true);
   ok('removing the pit lap itself takes the mark away', R.cars[0].pitLaps.length === 0);
-  { const r = createRace({ type: 'race', laps: 50, minLap: 100, entries: E(1) }); r.start(0); r.block(0, 1000); r.tick(3500); r.unblock(0, 4000); r.cross(0, 5000);
-    const had = r.cars[0].pitLaps.length; r.restartCar(0, 6000);
-    ok('a new stint on the lane (time tokens) starts without marks (and the stop was marked before, even with fuel off)', had === 1 && r.cars[0].pitLaps.length === 0); }
 }
 // ---- the yellow flag target lap time (0.99.0) ----
 {
@@ -370,9 +310,6 @@ ok('pit stops are timed even with fuel off (for drive-through penalties later)',
   ok('the laps that are too fast are marked: laps 2, 3 and 4 (lap 1 began at the start, before the yellow flag at 1.000, so it is free)', r.cars[0].yellowFast.join() === '1,2,3');
   r.removeLap(0, 1, true);
   ok('taking a lap out of the race moves the marks (the mark of the lap that went is gone, the later ones move up)', r.cars[0].yellowFast.join() === '1,2' && r.cars[0].laps.length === 3);
-  // the new stint on a lane starts clean
-  r = mk(); r.setFlag('yellow', 1000); lap(r, 0, [2000, 4000]); r.restartCar(0, 5000);
-  ok('a new stint on a lane (time tokens) starts without marks', r.cars[0].yellowFast.length === 0);
   // the race ends: the yellow period is over
   r = mk(); r.setFlag('yellow', 1000); r.stop(2000);
   ok('the end of the race clears the flag and the yellow period', r.flag === '' && r.yellowAt === null);

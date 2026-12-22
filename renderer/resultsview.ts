@@ -93,7 +93,6 @@ const ResultsView = (() => {
     if (key === 'best') return c.best === null || c.best === undefined ? null : c.best;
     if (key === 'average') return average(c);
     if (key === 'consistency') return spread(c);
-    if (c.virtualRival && ['heatpoints', 'champpoints', 'penalties'].includes(key)) return null;
     if (key === 'heatpoints') return pointsFrom(ctx.heatPoints, c, 'heat');
     if (key === 'champpoints') return pointsFrom(ctx.season, c, 'championship');
     if (key === 'penalties') return c.points || 0;
@@ -171,7 +170,7 @@ const ResultsView = (() => {
         colour = /^#[0-9a-f]{3,8}$/i.test(lane.bg || '') ? lane.bg : '#4c9aff',
         facts = x.facts.filter(Boolean),
         featured = facts[0] || { key: 'laps', value: value(eng, c, 'laps', ctx, x) };
-      return `<article class="result-card${c.dq ? ' dq' : ''}" style="--lane-stripe:${escText(colour)}"><header class="result-cardhead"><span class="result-ident">${avatar(c)}${position(x)}</span><div><strong>${escText(c.driverName)}</strong>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : c.virtualRival ? (c.comparisonOnly ? 'Virtual · comparison' : 'Virtual competitor') : 'Lane ' + (c.lane + 1)}</span></div></header><div class="result-summary"><div class="result-feature"><span>${escText(label(featured.key))}</span><strong>${escText(show(featured.key, featured.value, x))}</strong></div>${facts
+      return `<article class="result-card${c.dq ? ' dq' : ''}" style="--lane-stripe:${escText(colour)}"><header class="result-cardhead"><span class="result-ident">${avatar(c)}${position(x)}</span><div><strong>${escText(c.driverName)}</strong>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : 'Lane ' + (c.lane + 1)}</span></div></header><div class="result-summary"><div class="result-feature"><span>${escText(label(featured.key))}</span><strong>${escText(show(featured.key, featured.value, x))}</strong></div>${facts
         .slice(1)
         .map(
           (f: { key: string; value: string | number | null }) =>
@@ -191,7 +190,7 @@ const ResultsView = (() => {
         facts = x.facts.filter(Boolean),
         primary = facts[0] || { key: 'laps', value: value(eng, c, 'laps', ctx, x) },
         tone = podiumTone(n);
-      return `<article class="results-spotlight results-spotlight-${tone}${featured ? ' results-spotlight-featured' : ''}" style="--lane-stripe:${escText(colour)}"><header class="results-spotlight-head"><span class="result-ident">${avatar(c)}${position(x)}</span><div><p>${placeWord(n)}</p><h2>${escText(c.driverName)}</h2>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : c.virtualRival ? (c.comparisonOnly ? 'Virtual · comparison' : 'Virtual competitor') : 'Lane ' + (c.lane + 1)}</span></div></header><div class="results-spotlight-summary"><div class="result-feature"><span>${escText(label(primary.key))}</span><strong>${escText(show(primary.key, primary.value, x))}</strong></div>${facts
+      return `<article class="results-spotlight results-spotlight-${tone}${featured ? ' results-spotlight-featured' : ''}" style="--lane-stripe:${escText(colour)}"><header class="results-spotlight-head"><span class="result-ident">${avatar(c)}${position(x)}</span><div><p>${placeWord(n)}</p><h2>${escText(c.driverName)}</h2>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : 'Lane ' + (c.lane + 1)}</span></div></header><div class="results-spotlight-summary"><div class="result-feature"><span>${escText(label(primary.key))}</span><strong>${escText(show(primary.key, primary.value, x))}</strong></div>${facts
         .slice(1)
         .map(
           (f: { key: string; value: string | number | null }) =>
@@ -210,7 +209,7 @@ const ResultsView = (() => {
         ? [win]
         : []
       : win
-        ? [win, ...rows.filter((x: any) => x !== win && !x.car.comparisonOnly && !x.car.dq && !x.car.retired).slice(0, 2)] // any: a row of the standings, with its facts
+        ? [win, ...rows.filter((x: any) => x !== win && !x.car.dq && !x.car.retired).slice(0, 2)] // any: a row of the standings, with its facts
         : [];
     const podiumHtml = podium.length
       ? `<section class="results-podium results-podium-${podium.length}">${podium.map((x, i) => spotlight(x, i + 1, i === 0)).join('')}</section>`

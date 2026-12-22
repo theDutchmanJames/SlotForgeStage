@@ -20,13 +20,15 @@ test('every kind: a title, a lead, what it adds and the New button that clicks t
 });
 
 test('the ready-made starts show only when the page asks, and give a copy of their values', () => {
-  assert.doesNotMatch(EC.html('fuelrules', { proxy: 'add' }), /data-ec-start/);
-  const html = EC.html('fuelrules', { proxy: 'add', starts: true });
+  assert.doesNotMatch(EC.html('penaltysystems', { proxy: 'add' }), /data-ec-start/);
+  const html = EC.html('penaltysystems', { proxy: 'add', starts: true });
   assert.equal((html.match(/data-ec-start="/g) || []).length, 3);
-  const a = EC.startOf('fuelrules', 0);
-  a.tank = 1;
-  assert.equal(EC.startOf('fuelrules', 0).tank, 100, 'a copy: the form may change it');
-  assert.equal(EC.startOf('fuelrules', 9), null);
+  const a = EC.startOf('penaltysystems', 0),
+    was = JSON.stringify(a);
+  a.name = 'changed';
+  assert.equal(JSON.stringify(EC.startOf('penaltysystems', 0)), was, 'a copy: the form may change it');
+  assert.equal(EC.startOf('penaltysystems', 9), null);
+  assert.equal(EC.startOf('fuelrules', 0), null, 'no Fuel Systems (SlotForge Stage)');
   assert.equal(EC.startOf('rotation', 0), null, 'the pages with their own editor have no starts');
 });
 
@@ -48,12 +50,3 @@ test('every start fills in fields its form has, with values the form offers', ()
   }
 });
 
-test('the fuel starts say what their numbers give (a tank divided by the use per lap, the refuel from empty)', () => {
-  const laps = (i: number) => EC.startOf('fuelrules', i).tank / EC.startOf('fuelrules', i).perLap,
-    fill = (i: number) => EC.startOf('fuelrules', i).tank / EC.startOf('fuelrules', i).rate;
-  assert.equal(laps(0), 20);
-  assert.equal(laps(1), 40);
-  assert.equal(fill(1), 20);
-  assert.match(EC.KINDS.fuelrules.starts[0].say, /20 laps/);
-  assert.match(EC.KINDS.fuelrules.starts[1].say, /40 laps.*20 seconds/);
-});

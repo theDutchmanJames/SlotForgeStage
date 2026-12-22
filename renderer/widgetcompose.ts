@@ -38,8 +38,6 @@ const WidgetComposeLib = (function (root: any) {
   const ICONS = {
     flag: '⚑',
     trophy: '🏆',
-    fuel: '⛽',
-    tyre: '◉',
     clock: '◷',
     pit: '⚒',
     warning: '⚠',
@@ -55,22 +53,9 @@ const WidgetComposeLib = (function (root: any) {
     'Driver & car': '#69bcd2',
     'Position & timing': '#82aaf6',
     'Race progress': '#b4bdc9',
-    Fuel: '#50be7b',
-    Tyres: '#b896ec',
-    'Push & Save': '#d46c9c',
-    'Pits & penalties': '#e1b65d',
-    Weather: '#77b5df',
-    'Other systems': '#de966f'
+    'Pits & penalties': '#e1b65d'
   };
   const EXTRA = [
-    ['tyrelife', 'Tyre life remaining', 'Tyres', 'number', '%', 68],
-    ['tyrelaps', 'Estimated tyre laps remaining', 'Tyres', 'number', 'laps', 23],
-    ['pace', 'Push & Save state', 'Push & Save', 'text', '', 'Normal'],
-    ['pacedelta', 'Pace difference', 'Push & Save', 'number', '%', 0.4],
-    ['fuelmult', 'Fuel consumption multiplier', 'Push & Save', 'number', '×', 1.22],
-    ['tyremult', 'Tyre wear multiplier', 'Push & Save', 'number', '×', 1.35],
-    ['service', 'Service stop status', 'Pits & penalties', 'text', '', 'Not in pits'],
-    ['serviceprogress', 'Service stop progress', 'Pits & penalties', 'number', '%', 40],
     ['inpit', 'In pits', 'Pits & penalties', 'boolean', '', false],
     ['driverstatus', 'Driver status', 'Driver & car', 'text', '', 'On track'],
     ['gaplaps', 'Gap to leader (estimated laps)', 'Position & timing', 'text', '', '+0.2 laps'],
@@ -87,8 +72,6 @@ const WidgetComposeLib = (function (root: any) {
     avg: 's',
     median: 's',
     record: 's',
-    fuel: 'L',
-    fuelpct: '%',
     penpoints: '',
     pentime: 's',
     pits: '',
@@ -100,9 +83,6 @@ const WidgetComposeLib = (function (root: any) {
     champ: '',
     speed: 'km/h',
     speedreal: 'km/h',
-    damage: '',
-    repairs: '',
-    failures: '',
     lapstogo: 'laps',
     sessionrecord: 's',
     trackrecord: 's',
@@ -111,19 +91,11 @@ const WidgetComposeLib = (function (root: any) {
   const group = (k: string) =>
     /^(name|nickname|callsign|team|car|lane)$/.test(k)
       ? 'Driver & car'
-      : /^(fuel)/.test(k)
-        ? 'Fuel'
-        : /^(tyre)/.test(k)
-          ? 'Tyres'
-          : /^(pen|pit)/.test(k)
-            ? 'Pits & penalties'
-            : /weather|temp|wind/.test(k)
-              ? 'Weather'
-              : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
-                ? 'Race progress'
-                : /^(damage|repair|failure|nextdriver|swap|stint|bop)/.test(k)
-                  ? 'Other systems'
-                  : 'Position & timing';
+      : /^(pen|pit)/.test(k)
+        ? 'Pits & penalties'
+        : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
+          ? 'Race progress'
+          : 'Position & timing';
   function catalog(scope = 'lane') {
     const W = widgets(),
       rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS];
@@ -387,14 +359,6 @@ const WidgetComposeLib = (function (root: any) {
           children: [val('laptime', 'Current lap'), val('gap', 'Gap to leader'), val('best', 'Best lap')]
         })
       ];
-    else if (kind === 'strategy')
-      children = [
-        b('row', {
-          children: [b('bar', { key: 'fuelpct', label: 'Fuel' }), b('ring', { key: 'tyrelife', label: 'Tyre life' })]
-        }),
-        b('component', { component: 'pace', height: 150 }),
-        val('service', 'Service stop', 'support')
-      ];
     else if (kind === 'race')
       children = [
         val('session', 'Race'),
@@ -447,20 +411,13 @@ const WidgetComposeLib = (function (root: any) {
                 value('leader', 'leader', 'LEADER', { x: 5, y: 65, w: 90, h: 30 }),
                 value('left', 'timeleft', 'TIME LEFT', { x: 70, y: 5, w: 25, h: 55 })
               ]
-            : kind === 'strategy'
-              ? [
-                  value('name', 'name', '', { x: 5, y: 2, w: 90, h: 20 }),
-                  value('fuel', 'fuelpct', 'FUEL %', { x: 3, y: 28, w: 29, h: 65 }),
-                  value('tyres', 'tyrelife', 'TYRES %', { x: 35, y: 28, w: 29, h: 65 }),
-                  value('pace', 'pace', 'PUSH & SAVE', { x: 67, y: 28, w: 30, h: 65 })
-                ]
-              : [
-                  value('name', 'name', '', { x: 5, y: 4, w: 65, h: 26 }),
-                  value('position', 'position', 'POSITION', { x: 75, y: 4, w: 20, h: 40 }),
-                  value('car', 'car', '', { x: 5, y: 32, w: 65, h: 16 }, 'support'),
-                  value('laps', 'laps', 'LAPS', { x: 5, y: 55, w: 35, h: 40 }),
-                  value('best', 'best', 'BEST LAP', { x: 45, y: 55, w: 50, h: 40 })
-                ];
+            : [
+                value('name', 'name', '', { x: 5, y: 4, w: 65, h: 26 }),
+                value('position', 'position', 'POSITION', { x: 75, y: 4, w: 20, h: 40 }),
+                value('car', 'car', '', { x: 5, y: 32, w: 65, h: 16 }, 'support'),
+                value('laps', 'laps', 'LAPS', { x: 5, y: 55, w: 35, h: 40 }),
+                value('best', 'best', 'BEST LAP', { x: 45, y: 55, w: 50, h: 40 })
+              ];
     return clean({ root: { id: 'canvas', kind: 'free', frame: full, children } });
   }
   function find(doc: { root: SF.ComposeBlock }, id: string) {

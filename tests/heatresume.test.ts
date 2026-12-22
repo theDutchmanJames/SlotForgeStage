@@ -13,8 +13,6 @@ interface HeatResumeSnap {
   where: string;
   phase?: string;
   stopNow?: boolean;
-  wxHeat: number;
-  wxSeed: number;
   race: { schedule: unknown; setup: { name: string }; byTeam?: boolean };
   eng: { cars: SF.Car[] } | null;
   heat: { phase: string; laps: SF.NewLap[]; drivers: string[]; teamHist: string[][]; state: { idx: number; results: unknown[]; schedule: unknown; finalPlan: { name: string }[]; picks: Record<string, SF.HeatSlot[]> } };
@@ -22,7 +20,7 @@ interface HeatResumeSnap {
 /** The file that keeps a running race (the stand-in of api.saveResume): the save, and how often it was written and cleared. */
 interface HeatResumeKept { snap: HeatResumeSnap | null; saves: number; clears: number }
 /** The engine of the race screen (live.engine()), the parts read here. */
-interface HeatResumeEngine { cars: SF.Car[]; resumes: number; status: string; wxPlan: unknown }
+interface HeatResumeEngine { cars: SF.Car[]; resumes: number; status: string }
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
@@ -42,7 +40,7 @@ const keyListeners = new Set(); const document = { addEventListener(t: string, f
 const store: any = { // any: test fake (the database: its records are read and changed below by the name of their list)
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
-  slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
+  slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [HeatResumeSaved, SF.NewLap[]][] = [], writes = [];
 const sent: SF.ScreenTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
@@ -65,7 +63,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelimit.js', 'multiclass.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'boardorder.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: unknown) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -78,7 +76,7 @@ const eng = () => run<HeatResumeEngine>('live.engine()'), same_ = (a: unknown, b
 
 (async () => {
   await wait(50); ctx.__sent = sent;
-  const hset = (over?: Record<string, unknown>) => ({ id: 'hr1', name: 'Heat night', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 3, resultBy: 'laps', fuelRules: '', lightsMin: 0, lightsMax: 0, endRule: 'all', layout: '', ...over });
+  const hset = (over?: Record<string, unknown>) => ({ id: 'hr1', name: 'Heat night', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 3, resultBy: 'laps', lightsMin: 0, lightsMax: 0, endRule: 'all', layout: '', ...over });
   const plan3 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 0, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]];
   const track = store.tracks[0];
   const lapOn = async (lane: number) => { key(String(lane + 1)); await wait(60); };
@@ -224,21 +222,6 @@ const eng = () => run<HeatResumeEngine>('live.engine()'), same_ = (a: unknown, b
     await startHeat(); await bothLaps(2); await until(() => phase() === 'finished', 8000); await wait(250);
     say('...the result names the driver of every heat', saved.length === 1 && saved[0][0].heatResults[0].rows.some((x) => x.driverName === 'Red Bulls (Alex)') && saved[0][0].heatResults[1].rows.some((x) => x.driverName === 'Red Bulls (Sam)') && saved[0][0].heatResults[2].rows.some((x) => x.driverName === 'Red Bulls (Kim)'));
     run('state.race = null; live = null'); store.teams = [];
-  }
-
-  // ---------- the weather of the heat that was interrupted goes on ----------
-  {
-    store.weathersystems = [{ id: 'w9', name: 'Random rain', unit: 'laps', startMode: 'random', startFrom: 1, startTo: 6, rainMode: 'random', rainMin: 1, rainMax: 6, cloudyFor: 1, clearingFor: 1, react: 2, wetPoints: 2, dryPoints: 2, sameInHeats: 'new' }];
-    kept.snap = null as HeatResumeSnap | null; saved.length = 0;
-    await open(hset({ id: 'hr4', weather: 'w9', laps: 8 }));
-    await startHeat(); await bothLaps(1); await until(() => phase() === 'between', 100).catch(() => {});
-    await wait(200);
-    const plan0 = JSON.stringify(eng().wxPlan), seed0 = kept.snap!.wxHeat;
-    say('the seed of the weather of the race that is racing is kept', Number.isFinite(seed0) && seed0 > 0 && kept.snap!.wxSeed > 0 && seed0 !== kept.snap!.wxSeed);
-    run('live.alive = false; clearInterval(live.timers); clearInterval(live.breakTimer); (live.sim || []).forEach(clearTimeout); document.removeEventListener("keydown", live.key)'); run('state.race = null; live = null');
-    await homeView(); await click({ id: 'resumego' }); await wait(80);
-    say('...and the race that comes back has the same forecast (not a new random one)', JSON.stringify(eng().wxPlan) === plan0 && plan0.length > 20);
-    run('clearInterval(live.timers); clearInterval(live.breakTimer); (live.sim || []).forEach(clearTimeout); document.removeEventListener("keydown", live.key)'); run('state.race = null; live = null'); store.weathersystems = [];
   }
 
   reachedEnd = true;

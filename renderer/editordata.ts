@@ -118,7 +118,7 @@
           first;
         const items = [];
         do {
-          const page: any = await api.editorRead!(kind, kind === 'rival-laps' ? 'laps' : 'sessions', { ...options, cursor }); // any: wire data (a page of db:editor-read)
+          const page: any = await api.editorRead!(kind, 'sessions', { ...options, cursor }); // any: wire data (a page of db:editor-read)
           first ||= page;
           items.push(...page.items);
           cursor = page.next;

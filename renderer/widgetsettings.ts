@@ -176,7 +176,7 @@ const WidgetSettings = (() => {
     const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
       t = Frame.typography(w);
     const composite = /^aio/.test(w.type),
-      picture = composite || ['pace', 'tyrelife', 'avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
+      picture = composite || ['avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
       special = ['racechart', 'leaderboard'].includes(w.type);
     const { ap, ty } = tools(w, layout, selection, a, t);
     const colours = (key: string, label: string) =>
@@ -220,7 +220,7 @@ const WidgetSettings = (() => {
             : ty('mode', 'Text sizing', ['auto', 'manual']) +
               (t.mode === 'manual'
                 ? ty('valueSize', 'Primary value size') +
-                  (composite || ['pace', 'tyrelife'].includes(w.type) ? ty('supportSize', 'Supporting text size') : '') +
+                  (composite ? ty('supportSize', 'Supporting text size') : '') +
                   (composite ? ty('labelSize', 'Label size') : '')
                 : '') +
               (t.mode === 'manual' ? ty('shrink', 'Shrink to fit') : '') +
@@ -461,9 +461,9 @@ const WidgetSettings = (() => {
   // the widget's own options that are look, not content (besides every colour and every size slider); only from a widget of the same kind
   const LOOK_OPTS = new Set(
     (
-      'style lightStyle flagStyle barStyle look tyreLook wxLook imageSet flagMirror imageMirror avatarMirror carMirror dir thick segments valuePlacement direction arrow ' +
-      'badgeBold badgeItalic lapColours columnDivider rowGap columnGap latestLap flagColour warnColour arrangement iconLayout layout tone fit glow dim ' +
-      'design fill daynight flash'
+      'style lightStyle flagStyle imageSet flagMirror imageMirror avatarMirror carMirror dir direction arrow ' +
+      'badgeBold badgeItalic lapColours columnDivider rowGap columnGap latestLap flagColour arrangement iconLayout layout tone fit ' +
+      'design fill'
     ).split(' ')
   );
   // what a saved style leaves to the widget: the size of the picture, and the choice of a picture set or a row design (a link to something else of this

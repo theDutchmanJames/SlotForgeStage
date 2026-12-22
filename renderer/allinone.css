@@ -319,7 +319,6 @@
 /* (the fastest lap of the race) */
 .aio-cell.aio-fast{background:var(--tc-best,#a44bf5);color:var(--tc-best-ink,#fff)}
 /* a bar along the bottom of the cell, thick enough to read from a distance */
-.aio-bar>b{--high:56cqh;--wide:88cqw;transform:translateY(calc(var(--ty) - 13%))}
 .aio-cell>u{position:absolute;left:0;right:0;bottom:0;height:max(5px,20cqh);margin:0;border-radius:0;overflow:hidden;background:var(--track);text-decoration:none}
 .aio-cell>u::after{content:'';position:absolute;inset:0;right:calc(100% - var(--p,0%));background:var(--b,currentColor)}
 /* the place; the driver */
@@ -348,20 +347,16 @@
 .aio-icon-above.aio-pic strong{--room:(100cqw - 8cqh)}
 /* a state (In pits, Retired), what to do next, and the tiles with how urgent they are */
 .aio-cell.aio-state{background:#14161c;color:#ffd34d}
-.aio-st-ok{--st:#37c978;--on-st:#14161c}.aio-st-warn{--st:#ffb020;--on-st:#14161c}.aio-st-bad{--st:#e5202e;--on-st:#fff}.aio-st-idle{--st:transparent;--on-st:currentColor}
+.aio-st-ok{--st:#37c978;--on-st:#14161c}.aio-st-warn{--st:#ffb020;--on-st:#14161c}.aio-st-bad{--st:#e5202e;--on-st:#fff}
 .aio-cell.aio-act{background:var(--st);color:var(--on-st)}
-.aio-cell.aio-act.aio-st-idle{background:var(--cell);color:var(--cink)}
 .aio-tile::before{content:'';position:absolute;left:0;top:0;bottom:0;width:max(4px,3.5cqw);background:var(--st)}
 .aio-tile>small{left:max(9px,7cqw)}
 .aio-tile>b{--wide:84cqw;margin-left:3.5cqw}.aio-tile.aio-word>b{--high:56cqh;--wide:78cqw}
 /* (on a square or tall card the word alone, large: what for stands in the label) */
 .aio-cell>small .aio-why{display:none}
 .aio-box:is([data-shape=square],[data-shape=tall]) .aio-cell>small .aio-why{display:inline}
-.aio-box:is([data-shape=square],[data-shape=tall]) .aio-act.aio-for>b{--n:3}
 .aio-box:is([data-shape=square],[data-shape=tall]) .aio-act>b .aio-why{display:none}
 /* Push & Save; the sectors (their colours: Timing Colours, below) */
-.aio-push{--aio-ps:#ff5a67}.aio-normal{--aio-ps:#c7cfd8}.aio-save{--aio-ps:#65d6a3}
-.aio-cell.aio-chip{background:var(--aio-ps);color:#14161c}
 .aio-cell.aio-sector:not(.aio-tc-run,.aio-tc-none){background:var(--c);color:var(--on)}
 .aio-cell.aio-tc-run{background:color-mix(in srgb,var(--cink) 12%,var(--cell));box-shadow:inset 0 0 0 max(1px,.25cqw) color-mix(in srgb,var(--cink) 45%,transparent)}
 .aio-cell.aio-tc-run>u{height:max(4px,10cqh);background:none}
@@ -382,23 +377,19 @@
 .lw.wt-endurance .aio-place>b{transform:translateX(-4%)}
 .lw.wt-endurance .aio-box[data-aio-p="1"] .aio-cells{--place:#d8a21a;--pink:#0c1a2e}
 .lw.wt-endurance .aio-hero{box-shadow:inset 0 clamp(-9px,-4cqh,-3px) 0 #d8a21a}
-.lw.wt-endurance .aio-hero.aio-bar{box-shadow:none}
-.lw.wt-endurance .aio-bar>u::after{-webkit-mask:repeating-linear-gradient(90deg,#000 0 8.6cqw,transparent 8.6cqw 10cqw);mask:repeating-linear-gradient(90deg,#000 0 8.6cqw,transparent 8.6cqw 10cqw)}
 
 /* --- Night Race: cells of dark glass edged in neon (the Neon edge touch), the figures as light (the Glow touch) */
 .lw.wt-nightrace .aio-cells{--cell:rgba(8,8,24,.5);--cink:#fff;--hero:rgba(8,8,24,.62);--place:rgba(8,8,24,.7);--num:'SF Chakra Petch','Segoe UI',sans-serif;--word:var(--num);--small:var(--num);--nw:.58;--ww:.66;--slant:normal;--heavy:700;--gc:#8ee8ff;--track:rgba(255,255,255,.1);--lab:clamp(min(10px,24cqh),min(15cqh,9cqw),27px)}
 .lw.wt-nightrace .aio-cell>small{letter-spacing:.12em;font-weight:600;color:var(--lab-ink,#9fefff);opacity:1}
 .lw.wt-nightrace .aio-hero{--nl:#ff2bd6}.lw.wt-nightrace .aio-place{--nl:#fff}
-.lw.wt-nightrace .aio-act,.lw.wt-nightrace .aio-tile{--nl:var(--st)}.lw.wt-nightrace .aio-st-idle{--nl:#00f0ff}
-.lw.wt-nightrace .aio-chip{--nl:var(--aio-ps)}.lw.wt-nightrace .aio-sector:not(.aio-tc-run,.aio-tc-none){--nl:var(--c)}.lw.wt-nightrace .aio-fast{--nl:var(--tc-best,#a44bf5)}
+.lw.wt-nightrace .aio-act,.lw.wt-nightrace .aio-tile{--nl:var(--st)}
+.lw.wt-nightrace .aio-sector:not(.aio-tc-run,.aio-tc-none){--nl:var(--c)}.lw.wt-nightrace .aio-fast{--nl:var(--tc-best,#a44bf5)}
 .lw.wt-nightrace.wt-x-tubes .aio-cell:not(.aio-who-cell,.aio-hist,.aio-note-cell){box-shadow:inset 0 0 0 max(1px,.14cqw) color-mix(in srgb,var(--nl,#00f0ff) 70%,transparent)}
 .lw.wt-nightrace.wt-x-glow .aio-cell>b{text-shadow:0 0 .06em #fff,0 0 .3em var(--nl,#00f0ff)}
 .lw.wt-nightrace.wt-x-glow .aio-id strong{text-shadow:0 0 .06em #fff,0 0 .35em rgba(255,255,255,.8);overflow:visible}
-.lw.wt-nightrace .aio-cell.aio-act:not(.aio-st-idle){background:color-mix(in srgb,var(--st) 34%,rgba(8,8,24,.6));color:#fff}
-.lw.wt-nightrace .aio-cell.aio-chip{background:color-mix(in srgb,var(--aio-ps) 22%,rgba(8,8,24,.6));color:#fff}
+.lw.wt-nightrace .aio-cell.aio-act{background:color-mix(in srgb,var(--st) 34%,rgba(8,8,24,.6));color:#fff}
 .lw.wt-nightrace .aio-cell.aio-sector:not(.aio-tc-run,.aio-tc-none){background:color-mix(in srgb,var(--c) 26%,rgba(8,8,24,.6));color:color-mix(in srgb,var(--c) 45%,#fff)}
 .lw.wt-nightrace .aio-cell.aio-fast{background:color-mix(in srgb,var(--tc-best,#a44bf5) 40%,rgba(8,8,24,.6));color:#fff}
-.lw.wt-nightrace .aio-bar>u::after{box-shadow:0 0 12px var(--b);-webkit-mask:repeating-linear-gradient(100deg,#000 0 5cqw,transparent 5cqw 6.4cqw);mask:repeating-linear-gradient(100deg,#000 0 5cqw,transparent 5cqw 6.4cqw)}
 
 /* --- Heritage: the printed programme: cream boxes ruled in navy ink (double with the Printed sheet touch), the place in a roundel, typed
    figures (the Typewriter touch) */
@@ -413,23 +404,20 @@
 .lw.wt-heritage .aio-id .aio-avatar{box-shadow:0 0 0 max(2px,2cqh) #fbf5e6,0 0 0 max(3px,4cqh) #1d2a44}
 .lw.wt-heritage .aio-cell>u{left:max(5px,2cqw);right:max(5px,2cqw);bottom:max(5px,3cqh);height:max(5px,17cqh);box-shadow:inset 0 0 0 1px #1d2a44}
 .lw.wt-heritage .aio-cell.aio-tc-run>u{height:max(4px,10cqh);box-shadow:none}
-.lw.wt-heritage .aio-cell.aio-act:not(.aio-st-idle,.aio-st-bad){color:#1d2a44}.lw.wt-heritage .aio-cell.aio-act.aio-st-bad{color:#fbf5e6}
+.lw.wt-heritage .aio-cell.aio-act:not(.aio-st-bad){color:#1d2a44}.lw.wt-heritage .aio-cell.aio-act.aio-st-bad{color:#fbf5e6}
 .lw.wt-heritage .aio-cell.aio-sector:not(.aio-tc-run,.aio-tc-none){background:color-mix(in srgb,var(--c) 24%,#fbf5e6);color:#1d2a44}
 .lw.wt-heritage .aio-cell.aio-fast{background:color-mix(in srgb,var(--tc-best,#a44bf5) 24%,#fbf5e6);color:#1d2a44}
-.lw.wt-heritage .aio-cell.aio-chip{background:color-mix(in srgb,var(--aio-ps) 45%,#fbf5e6);color:#1d2a44}
 .lw.wt-heritage .aio-cell.aio-tc-run{background:#fbf5e6}
 .lw.wt-heritage .aio-tile::before{left:max(4px,1.6cqw);top:max(4px,1.6cqw);bottom:max(4px,1.6cqw)}
 .lw.wt-heritage .aio-tile>small{left:max(12px,9cqw)}
 
 /* --- Grand Prix TV: dark blocks with white figures, the large value and the place on white, the large value with the red edge */
 .lw.wt-grandprix .aio-cells{--cell:#15151e;--cink:#fff;--hero:#fff;--hink:#15151e;--place:#fff;--pink:#15151e;--num:'SF Titillium','Segoe UI',sans-serif;--word:var(--num);--small:var(--num);--nw:.55;--ww:.64;--slant:normal;--r:2px;--gc:#ffd34d;--track:rgba(255,255,255,.14);--lab:clamp(min(10px,24cqh),min(16cqh,10cqw),29px)}
-.lw.wt-grandprix .aio-hero.aio-bar{--track:rgba(0,0,0,.14)}
 :where(.lw.wt-grandprix) .aio-cell>b{font-weight:900}
 .lw.wt-grandprix .aio-hero::before{content:'';position:absolute;left:0;top:0;bottom:0;width:max(4px,2.6cqw);background:#e10600}
 .lw.wt-grandprix .aio-hero>small{left:max(9px,4.4cqw)}
 .lw.wt-grandprix .aio-hero>b{--wide:88cqw;margin-left:2.4cqw}
 .lw.wt-grandprix .aio-hero.aio-gap>b{color:inherit}
-.lw.wt-grandprix .aio-bar>u::after{-webkit-mask:repeating-linear-gradient(90deg,#000 0 4.2cqw,transparent 4.2cqw 5cqw);mask:repeating-linear-gradient(90deg,#000 0 4.2cqw,transparent 4.2cqw 5cqw)}
 /* (a text colour of the user's own, or a state that colours the widget (a design rule, a lane that is out of Time Tokens): every cell in the widget's own text colour, on a tint of it) */
 :is(.lw[data-ws-fill] .aio-box,.lw .aio-box[data-own]) .aio-cells.aio-cells.aio-cells{--lab-ink:currentColor;--disc:none;--cell:color-mix(in srgb,currentColor 10%,transparent);--cink:currentColor;--hero:color-mix(in srgb,currentColor 16%,transparent);--hink:currentColor;--place:color-mix(in srgb,currentColor 22%,transparent);--pink:currentColor;--gc:currentColor;--track:color-mix(in srgb,currentColor 18%,transparent)}
 
@@ -454,7 +442,7 @@
 .aio-cell.aio-won{background:#f2c230;color:#1a1500;opacity:1}
 .lw.wt-nightrace .aio-cell.aio-won{--nl:#ffd36b;background:color-mix(in srgb,#ffc83d 38%,rgba(8,8,24,.6));color:#fff}
 /* (a flat cell: the label keeps its size, so the value gives way to it) */
-@container (max-height:52px){.aio-cell>small~b{--high:54cqh;translate:0 13%}.aio-bar>small~b{--high:50cqh;translate:0 8%}.aio-lines>small~b{--high:33cqh;translate:0 10%}}
+@container (max-height:52px){.aio-cell>small~b{--high:54cqh;translate:0 13%}.aio-lines>small~b{--high:33cqh;translate:0 10%}}
 /* the chequered flag */
 .aio-cell.aio-chq{background:repeating-conic-gradient(#fff 0 25%,#15151e 0 50%) 0 0/50cqmin 50cqmin}
 .aio-cell.aio-act.aio-chq{background:repeating-conic-gradient(#fff 0 25%,#15151e 0 50%) 0 0/9cqmin 9cqmin}
@@ -467,21 +455,7 @@
 .aio-driver.aio-lines>b{--high:36cqh}
 .aio-driver>small{left:calc(min(100cqh,24cqw) + 4px)}
 /* the race from day into night (Endurance Clock) */
-.aio-dn>span{position:relative;display:block;width:100%;height:100%;background:linear-gradient(90deg,#f6c453 0%,#9fc4ff 42%,#2b3f73 62%,#0b1430 100%)}
-.aio-dn i{position:absolute;top:0;bottom:0;width:max(4px,1cqw);background:#fff;box-shadow:0 0 0 max(1px,.25cqw) #0c1a2e;transform:translateX(-50%)}
 /* the stints of a car: who drove when, as long as it lasted; the one at the wheel in the lane colour, the rest of the race open */
-.aio-cell.aio-timeline{background:var(--track);place-items:stretch}
-.aio-timeline>span{display:flex;gap:max(2px,.5cqw);width:100%;height:100%}
-.aio-tls{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4cqh;padding:0 max(4px,1.2cqw);overflow:hidden;font-style:normal;line-height:1;white-space:nowrap;background:color-mix(in srgb,var(--lc) 45%,#fff);color:#14161c}
-.aio-tls:empty{padding:0}
-.aio-tls b{font-family:var(--word);font-weight:var(--heavy);font-style:var(--wslant);text-transform:uppercase;font-size:min(42cqh,5.2cqw);overflow:hidden;text-overflow:ellipsis}
-.aio-tls small{font-family:var(--small);font-weight:700;font-size:min(24cqh,3.2cqw);opacity:.8;overflow:hidden;text-overflow:ellipsis}
-.aio-tl-alt{background:color-mix(in srgb,var(--lc) 28%,#fff)}
-.aio-tl-now{background:var(--lc);color:var(--li);box-shadow:inset 0 0 0 max(2px,3cqh) #fff;min-width:24cqw}
-.aio-tl-rest{background:none;color:inherit;opacity:.8;min-width:0}
-.lw.wt-nightrace .aio-tls{background:color-mix(in srgb,var(--lc) 40%,rgba(8,8,24,.6));color:#fff}
-.lw.wt-nightrace .aio-tl-now{background:color-mix(in srgb,var(--lc) 75%,rgba(8,8,24,.6));box-shadow:inset 0 0 0 max(1px,2cqh) #fff,inset 0 0 12px rgba(255,255,255,.5)}
-.lw.wt-nightrace .aio-tl-rest{background:none}
 
 /* --- the leaderboard: every row fills its share of the widget (--rows), one text size for the whole board (--em: the width of a row in
    characters), so the columns line up. A row in its lane colour with the place on its plate, the driver on the colour, the figures on tiles. */

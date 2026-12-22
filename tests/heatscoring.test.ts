@@ -1,7 +1,7 @@
 // 1.65.0: the scoring choices of heats follow the limit. Heats limited by a time count the most laps (or the furthest distance), then the lowest total time; heats limited by laps or a distance
 // count the lowest total time, then laps (as before); Points stays everywhere. The setup, the old setups, the engine, the words and the choices in the form.
 const fs = require('fs'), os = require('os'), path = require('path');
-const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), E = require('../renderer/engine.js'), Ht = require('../renderer/heats.js');
+const RL = require('../renderer/racelimit.js'), E = require('../renderer/engine.js'), Ht = require('../renderer/heats.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
 /** A row of the overall result of a heat race (H.overall() of renderer/engine.js), with the fields this test reads. */
 interface HeatScoringRow {
@@ -34,8 +34,8 @@ interface HeatScoringRace {
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- which heats have the choice of their own ----
-ok('heats limited by a time (also the heats of an Endurance Race) have their own scoring choice, the other heats and races do not',
-  RL.isTimeHeats({ sessionType: 'heats', heatBy: 'time' }) && RL.isTimeHeats({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }) && !RL.isTimeHeats({ sessionType: 'heats', heatBy: 'laps' }) && !RL.isTimeHeats({ sessionType: 'heats', heatBy: 'distance' })
+ok('heats limited by a time have their own scoring choice, the other heats and races do not (SlotForge Stage: no Endurance Race)',
+  RL.isTimeHeats({ sessionType: 'heats', heatBy: 'time' }) && !RL.isTimeHeats({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }) && !RL.isTimeHeats({ sessionType: 'heats', heatBy: 'laps' }) && !RL.isTimeHeats({ sessionType: 'heats', heatBy: 'distance' })
   && !RL.isTimeHeats({ sessionType: 'heats' }) && !RL.isTimeHeats({ sessionType: 'race', raceBy: 'time' }) && !RL.isTimeHeats({ sessionType: 'endurance', enduranceBy: 'time', heatBy: 'time' }) && !RL.isTimeHeats(null) && !RL.isTimeHeats(undefined));
 { const a: Partial<SF.RaceSetup> = { sessionType: 'heats', heatBy: 'time', resultBy: 'points' }, b: Partial<SF.RaceSetup> = { sessionType: 'heats', heatBy: 'time', resultBy: 'laps' }, c: Partial<SF.RaceSetup> = { sessionType: 'heats', heatBy: 'time', resultBy: 'time' }, d: Partial<SF.RaceSetup> = { sessionType: 'heats', heatBy: 'time' };
   ok('a setup from before 1.65.0 keeps what it counted by: points stay points, total laps (also "total race time", which counted laps in heats of a time) stay total laps', RL.upgradeScoring(a) === true && a.resultByTime === 'points' && RL.upgradeScoring(b) === true && b.resultByTime === 'laps'
@@ -53,10 +53,12 @@ ok('heats limited by a time (also the heats of an Endurance Race) have their own
     && RL.scoring({ sessionType: 'heats', heatBy: 'time', resultByTime: 'rubbish' }).resultByTime === 'laps' && RL.scoring({ sessionType: 'heats', heatBy: 'time', resultByTime: 'rubbish' }).resultBy === 'laps');
   const keep = { sessionType: 'heats', heatBy: 'laps', resultBy: 'time' };
   ok('...any other setup is given back as it is', RL.scoring(keep) === keep && RL.scoring(null) === null && RL.scoring(undefined) === undefined); }
-{ const raw = { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', resultByTime: 'points', resultBy: 'laps' }, e = En.effective(raw);
-  ok('the setup as the race screen and Home work with it: heats of a time, also those of an Endurance Race, and not the others', e.sessionType === 'heats' && e.ofType === 'endurance' && e.resultBy === 'points'
-    && En.effective({ sessionType: 'heats', heatBy: 'time', resultByTime: 'points', resultBy: 'laps' }).resultBy === 'points' && En.effective({ sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' }).resultBy === 'laps'
-    && En.effective({ sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }).resultBy === 'time' && En.effective({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).resultBy === 'points'); }
+{ const eff = (x: Record<string, unknown>) => RL.scoring(RL.effective(x)); // (the race screen and Home: race.ts and landing.ts; it was Endurance.effective)
+  ok('the setup as the race screen and Home work with it: heats of a time, and not the others; a Race of a time is a Timed race', eff({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).sessionType === 'timed'
+    && eff({ sessionType: 'heats', heatBy: 'time', resultByTime: 'points', resultBy: 'laps' }).resultBy === 'points' && eff({ sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' }).resultBy === 'laps'
+    && eff({ sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }).resultBy === 'time' && eff({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).resultBy === 'points'); }
+{ const src = require('./source.cjs').code('renderer/race.js'), home = require('./source.cjs').code('renderer/landing.js');
+  ok('...and the race screen and Home really use it', /Shootout\.effective\(RL\.scoring\(RL\.effective\(r\.setup\)\)\)/.test(src) && /RL\.scoring\(RL\.effective\(rawSetup\)\)/.test(home)); }
 
 // ---- the settings of the engine ----
 { const sc = E.scoringOf({ heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps' }), sd = E.scoringOf({ heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps', compareBy: 'distance' });
@@ -203,14 +205,14 @@ const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf 
 const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaFieldDef) => shown(f, vals)).map((f: SF.SchemaFieldDef) => f.key);
 { const rt = field('resultByTime'), rb = field('resultBy');
   ok('heats of a time have their own choice: most laps (or the furthest distance), then the lowest total time first (the standard), total laps, points', !!rt && rt.type === 'select' && rt.default === 'lapstime' && rt.options.map((o: string[]) => o[0]).join() === 'lapstime,laps,points' && rt.group === 'scoring' && /then total time/.test(rt.options[0][1]) && /with equal laps, the lowest total time/.test(rt.options[0][2]) && rt.ui === 'cards' && rt.offer.join() === 'points,lapstime,laps'); // (1.70.0: cards, with the longer words in a line under the name; 2.4.0: in Points and finals)
-  ok('...it is shown for heats of a time, also those of an Endurance Race, and for no other race', shown(rt, { sessionType: 'heats', heatBy: 'time' }) && shown(rt, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }) && !shown(rt, { sessionType: 'heats', heatBy: 'laps' }) && !shown(rt, { sessionType: 'heats', heatBy: 'distance' })
-    && !shown(rt, { sessionType: 'race', raceBy: 'time' }) && !shown(rt, { sessionType: 'practice' }) && !shown(rt, { sessionType: 'endurance', enduranceBy: 'time' }));
+  ok('...it is shown for heats of a time, and for no other race', shown(rt, { sessionType: 'heats', heatBy: 'time' }) && !shown(rt, { sessionType: 'heats', heatBy: 'laps' }) && !shown(rt, { sessionType: 'heats', heatBy: 'distance' })
+    && !shown(rt, { sessionType: 'race', raceBy: 'time' }) && !shown(rt, { sessionType: 'practice' }));
   ok('heats of laps or a distance keep their own: total time then laps, points, and total laps for the setups that have it; and they do not get the choice of a time', shown(rb, { sessionType: 'heats', heatBy: 'laps' }) && shown(rb, { sessionType: 'heats', heatBy: 'distance' }) && shown(rb, { sessionType: 'heats' })
-    && shown(rb, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'laps' }) && !shown(rb, { sessionType: 'heats', heatBy: 'time' }) && !shown(rb, { sessionType: 'race', raceBy: 'laps' }) && rb.options.map((o: string[]) => o[0]).join() === 'laps,points,time' && rb.default === 'laps');
+    && !shown(rb, { sessionType: 'heats', heatBy: 'time' }) && !shown(rb, { sessionType: 'race', raceBy: 'laps' }) && rb.options.map((o: string[]) => o[0]).join() === 'laps,points,time' && rb.default === 'laps');
   ok('...its words: the lowest total time (1.69.0: it was "Total time, then laps"), and the hint says that a heat that is not finished ranks below the finished ones, by laps', /^Lowest total time/.test(rb.options.find((o: string[]) => o[0] === 'time')[1]) && /Lowest total time/.test(rb.hint) && /by laps/.test(rb.hint) && !/heats limited by laps or distance/.test(rb.options.find((o: string[]) => o[0] === 'time')[1]));
   ok('Points stay everywhere: the points per position and the fastest lap bonus show in heats of a time when they count points, in heats of laps or a distance when they count points, and for no other choice',
     ['points', 'fastestBonus'].every(k => shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'points' }) && shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'points' }) && shown(field(k), { sessionType: 'heats', heatBy: 'distance', resultBy: 'points' })
-      && shown(field(k), { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', resultByTime: 'points' }) && shown(field(k), { sessionType: 'heats', resultBy: 'points' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' })
+      && shown(field(k), { sessionType: 'heats', resultBy: 'points' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' })
       && !shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'laps' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'laps' }) && !shown(field(k), { sessionType: 'race' })));
   ok('the choice that matches the limit is the only one in the form: heats of a time show "Overall result counted by" once (the new one), heats of laps show it once (the old one)', keys({ sessionType: 'heats', heatBy: 'time' }).filter((k: string) => /^resultBy/.test(k)).join() === 'resultByTime' && keys({ sessionType: 'heats', heatBy: 'laps' }).filter((k: string) => /^resultBy/.test(k)).join() === 'resultBy'
     && keys({ sessionType: 'race', raceBy: 'time' }).filter((k: string) => /^resultBy/.test(k)).length === 0);
@@ -223,7 +225,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-'));
   fs.writeFileSync(f, JSON.stringify({ version: '1.64.0', racesetups: [{ id: 'a', name: 'Points night', sessionType: 'heats', heatBy: 'time', duration: 3, resultBy: 'points' }, { id: 'b', name: 'Laps night', sessionType: 'heats', heatBy: 'time', duration: 3, resultBy: 'laps' },
     { id: 'c', name: 'Lap heats', sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'time' }, { id: 'd', name: 'Race', sessionType: 'race', raceBy: 'laps', laps: 10 }, { id: 'e', name: 'Endu', sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', resultBy: 'points' }] }));
   const d = new Database(f), by = (id: string) => d.data.racesetups.find((r: SF.RaceSetup) => r.id === id);
-  ok('a database from before 1.65.0: heats of a time keep what they counted by (points, or total laps)', by('a').resultByTime === 'points' && by('b').resultByTime === 'laps' && by('e').resultByTime === 'points');
+  ok('a database from before 1.65.0: heats of a time keep what they counted by (points, or total laps)', by('a').resultByTime === 'points' && by('b').resultByTime === 'laps' && !('resultByTime' in by('e'))); // (SlotForge Stage: an old Endurance Race is left as it was)
   ok('...the other setups are the same as they were (no new choice)', !('resultByTime' in by('c')) && by('c').resultBy === 'time' && !('resultByTime' in by('d')) && by('a').resultBy === 'points');
   d.add('racesetups', { name: 'New', sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime' }); d.saveNow();
   const d2 = new Database(f);

@@ -7,7 +7,7 @@ declare namespace SF {
     beforeResume?: boolean;
   }
 
-  /** the options of a crossing (engine.ts R.cross; race.ts crossCar passes them on, from dstiming.ts or a Trackmate sensor) */
+  /** the options of a crossing (engine.ts R.cross; race.ts crossCar passes them on, from a Trackmate sensor or another timing interface) */
   interface CrossOptions {
     /** a Trackmate sensor: the car may be on its way into the pits */
     holdDue?: boolean;
@@ -23,31 +23,8 @@ declare namespace SF {
     resume?: boolean;
   }
 
-  /** the Random Flags of a race as the engine keeps them (engine.ts RN) */
-  interface RandomFlagState {
-    plan: { at: number; len: number }[] | null;
-    unit: string;
-    i: number;
-    /** the flag that is up now because of the plan */
-    up: { yEl: number; liftAt: number | null; n: number; note?: string } | null;
-    lastEnd: number;
-    soon: boolean;
-    warnedFor: number;
-  }
 
-  /** what fitting tyres in a stop did (engine.ts twFit) */
-  interface TyreFit {
-    none?: boolean;
-    asked?: string;
-    tyre: string;
-    said?: Record<string, unknown> | null;
-    sets?: number;
-    last?: string;
-  }
 
-  /** a Virtual Rivals entry of a race setup: SF.VirtualRivalEntry (types/renderer/r3.d.ts), by the name engine.ts and race.ts still use
-   * (they are not in the sets whose review this fixed; use VirtualRivalEntry there when they are next typed, and delete this) */
-  type RivalEntry = VirtualRivalEntry;
 
   /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, Virtual Rivals and Resources add) */
   interface RaceScreenEngine extends Race {
@@ -164,21 +141,6 @@ declare namespace SF {
     enabled?: boolean;
   }
 
-  /** an Endurance stint as the result saves it (race.ts raceSavedRows stintsOf) */
-  interface SavedStint {
-    driverId: string;
-    driverName: string;
-    laps: number;
-    ms: number;
-    /** the race clock (ms) at its start and end */
-    from: number;
-    to: number;
-    by: string;
-    meters?: number;
-    /** a heat race: the heat, and the final it was */
-    heat?: number;
-    final?: string;
-  }
 
   /** who of each team drives in a heat (heats.ts driversForHeat): the rosters and what was driven before */
   interface HeatDriverPick {
@@ -237,14 +199,13 @@ declare namespace SF {
   interface SetupParts {
     kind: string;
     format: string;
-    swaps: boolean;
   }
   /** what formui.ts field is told besides the setting: its words, and for the picker and a sentence what they need */
   interface FormUIContext {
     label?: string;
     hint?: string;
     icon?: (name: string) => string;
-    picker?: { kinds: string[][]; icons?: Record<string, string>; swaps: string[] };
+    picker?: { kinds: string[][]; icons?: Record<string, string> };
     parts?: SetupParts;
     partner?: { f: FormUISetting; v?: number };
     unitWord?: string;

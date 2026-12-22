@@ -3,7 +3,7 @@
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems'],
+    tracks: ['sessions', 'championships'],
     drivers: ['sessions', 'teams', 'championships', 'multiclasssystems'],
     slotcars: ['sessions'],
     laps: ['sessions'],
@@ -41,15 +41,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     d.racesetups.forEach((r: SF.RaceSetup) => {
       if (r.track === id) r.track = '';
     });
-    d.fuelrules.forEach((f: SF.FuelRule) => {
-      if (f.paceTrack === id) {
-        f.paceTrack = '';
-        f.paceSource = 'constant';
-      }
-    });
-    d.virtualrivalsystems.forEach((v: { trackId?: string }) => {
-      if (v.trackId === id) v.trackId = '';
-    }); // (the replay keeps its laps; the editor asks for a recording with a track again)
   }
   if (entity === 'tracks')
     d.championships.forEach((c: { rounds?: { track?: string }[] }) =>
@@ -115,7 +106,7 @@ function merge(
     if (Object.hasOwn(row, 'driverName') && name !== undefined) next.driverName = name;
     return next;
   };
-  // (2.4.0 review) every driver link of a result (team members, stints, best lap by, class and heat rows, virtual rivals), as an export follows them
+  // (2.4.0 review) every driver link of a result (team members, best lap by, class and heat rows), as an export follows them
   const T = require('./transfer'),
     linked = (entity: string, row: unknown) =>
       T.refsOf(entity, row).filter((r: { entity: string; get(): unknown }) => r.entity === 'drivers' && r.get() === fromId);
@@ -129,8 +120,7 @@ function merge(
     if (linked('sessions', s).length) {
       // (2.4.0 review) copies, never changed in place (a failed merge puts the session's own fields back)
       const copy: Record<string, unknown> = {};
-      for (const k of ['standings', 'classStandings', 'heatResults', 'virtualRivals', 'rivalClassification', 'multiclass'])
-        if (s[k] !== undefined) copy[k] = structuredClone(s[k]);
+      for (const k of ['standings', 'classStandings', 'heatResults', 'multiclass']) if (s[k] !== undefined) copy[k] = structuredClone(s[k]);
       linked('sessions', copy).forEach((r: { set(v: unknown): void }) => r.set(intoId));
       Object.assign(s, copy);
     }

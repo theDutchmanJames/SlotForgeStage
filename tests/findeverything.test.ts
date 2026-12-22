@@ -44,7 +44,7 @@ const D = {
     }
   ],
   layouts: [{ id: 'l1', name: 'Club night TV', widgets: [{}] }],
-  systems: [{ e: 'fuelrules', sub: 'fuel', label: 'Fuel System', list: [{ id: 'f1', name: 'Club fuel' }] }],
+  systems: [{ e: 'penaltysystems', sub: 'penalties', label: 'Penalty System', list: [{ id: 'p1', name: 'Club penalties' }] }],
   help: [{ id: 'find', title: 'Find (Ctrl K)', note: 'Every driver' }],
   pages: [{ t: 'Tracks', w: 'Database', go: { tab: 'database', sub: 'tracks' } }],
   actions: [
@@ -188,7 +188,7 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()) });'));
   assert(has(mb, "if (ev.key === 'Tab') {"));
   assert(has(mb, "if (a.id === 'races') {"));
-  assert(has(mb, "return to({ focusSession: x.id, resultsSub: x.tokens ? 'tokens' : 'racing', tab: 'database', sub: 'results' });"));
+  assert(has(mb, "return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });"));
   assert(has(mb, "if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });"));
   assert(has(mb, "const r = await api.backupMake({ kind: 'hand', note: 'Made from Find' });"));
   assert(has(mb, 'Help.view().select(x.id);'));

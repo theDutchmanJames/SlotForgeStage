@@ -33,7 +33,7 @@
     radial-gradient(9% max(2px,.1cqw) at 88% 100%,#fff,color-mix(in srgb,var(--wt-tube) 80%,transparent) 45%,transparent)}
 .lw.wt-b-nightrace-leader.wt-b-nightrace-leader{--wt-leader:'LEADER'}
 .lw.wtb-nightrace[data-wt-k=clock]{--wt-tube:#00f0ff}
-.lw.wtb-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=tokenclock],[data-wt-k=fastlap]){--wt-tube:#ff2bd6}
+.lw.wtb-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=fastlap]){--wt-tube:#ff2bd6}
 .lw.wtb-nightrace:is([data-wt-k=lights],[data-wt-k=red]){--wt-tube:#ff3b5c}
 .lw.wtb-nightrace:is([data-wt-k=flag],[data-wt-k=start]){--wt-tube:#19e07a}
 .lw.wtb-nightrace[data-wt-lane]{--wt-tube:var(--lanec,#00f0ff)}

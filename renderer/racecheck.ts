@@ -24,7 +24,7 @@ const RaceCheckLib = (function (root: any) {
     if (/heat plan|every heat|each heat/i.test(t)) return { go: 'home', label: 'Adjust the plan' };
     if (/\bcar\b|cars?\b.*(used|choose)|slotcar/i.test(t)) return { go: 'home', label: 'Choose a car' };
     if (/team/i.test(t)) return { go: 'home', label: 'Choose the teams' };
-    if (/driver|rival/i.test(t)) return { go: 'home', label: 'Choose the drivers' };
+    if (/driver/i.test(t)) return { go: 'home', label: 'Choose the drivers' };
     if (/class/i.test(t)) return { go: 'home', label: 'Choose the classes' };
     return { go: 'home', label: 'Show on Home' };
   }
@@ -56,7 +56,7 @@ const RaceCheckLib = (function (root: any) {
     else {
       const issues = (o.issues || []).filter(Boolean);
       issues.forEach((t: string) => race.push({ level: 'bad', title: String(t), fix: fixOf(t) }));
-      const rowsBad = issues.some((t: string) => /driver|car|team|rival|class/i.test(t));
+      const rowsBad = issues.some((t: string) => /driver|car|team|class/i.test(t));
       if (!rowsBad && o.entries)
         race.push({
           level: 'ok',

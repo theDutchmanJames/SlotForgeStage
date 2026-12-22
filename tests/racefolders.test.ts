@@ -1,5 +1,5 @@
 // 1.15.0: the Race tab as folders (like the Race Director page): the order and the colours of the folders, the Track actions cards (Lap, Pit, Call), the Penalties folder, a closed folder that stays closed,
-// and the Time token session's folders, against a stand-in for the app window.
+// against a stand-in for the app window (SlotForge Stage: no Time Token Session).
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
@@ -55,7 +55,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelimit.js', 'multiclass.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'boardorder.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -73,21 +73,19 @@ const btn = (arr: string, i: number) => run<FakeButton>(`live.${arr}[${i}].b`);
 
 (async () => {
   await wait(50); ctx.__sent = sent;
-  store.damagesystems = [{ id: 'dm1', name: 'Standard', stop: 'overlap', deslotPoints: 1, latePoints: 1, earlyPoints: 1, levels: [{ name: 'Light damage', from: 3, seconds: 0.2, urgency: 'whenever', within: 0, action: 'repair' }], incidents: [{ name: 'Contact', points: 2 }, { name: 'Hard crash', points: 4 }] }];
   store.penaltysystems = [{ id: 'p1', name: 'Standard', everyPoints: 5, everySeconds: 5, types: [{ name: 'Drivethrough', kind: 'drivethrough', cost: 2 }] }];
-  store.weathersystems = [{ id: 'w1', name: 'Showers', unit: 'laps', startMode: 'point', startAt: 2, rainMode: 'fixed', rainFor: 3, cloudyFor: 1, clearingFor: 1, react: 2, wetPoints: 2, dryPoints: 2 }];
-  const full = (over?: object) => ({ id: 'rf1', name: 'Everything', sessionType: 'race', laps: 6, endRule: 'all', layout: '', fuelRules: 'f1', bop: 'on', penaltySystem: 'p1', damageSystem: 'dm1', weather: 'w1', pitHold: 0.1, ...over });
+  const full = (over?: object) => ({ id: 'rf1', name: 'Everything', sessionType: 'race', laps: 6, endRule: 'all', layout: '', penaltySystem: 'p1', pitHold: 0.1, ...over });
   const track = store.tracks[0];
 
   // ---------- a race with everything: the folders, in the order and the colours of the Race Director page ----------
   await openRace(full(), track, rows(1, 2));
   const f = folders();
-  say('the Race tab has the folders of the Race Director page, in its order: Track actions, Adjust, Penalties, Balance of Power, Damage, Weather, Tyre Change (1.32.0: in every race)', f.map(x => x.id).join() === 'track,adjust,penalties,bop,damage,weather,tyre');
-  say('...with the colours: green, plain, yellow, white, red, blue, purple', f.map(x => x.tone).join() === 'green,plain,yellow,white,red,blue,purple');
+  say('the Race tab has the folders of the Race Director page, in its order: Track actions, Adjust, Penalties (SlotForge Stage: no Balance of Power, Damage, Weather or Tyre Change)', f.map(x => x.id).join() === 'track,adjust,penalties');
+  say('...with the colours: green, plain, yellow', f.map(x => x.tone).join() === 'green,plain,yellow');
   say('...each folder has an id of its own on the Race tab, and they are open to begin with', f.every(x => x.dom === 'fd-' + x.id && x.open));
   const html = E('racehost').innerHTML;
   say('the old flat cards and buttons are gone: no Adjust button, no button strips, no cards around the panels', !/id="(adjbtn|lapbtns|pitbtns|callbtns|penbtns)"/.test(html) && !/class="card (boppanel|tkpanel)/.test(html) && !html.includes('class="card boppanel adjpanel"'));
-  say('the panels are inside their folders (the panel of a folder has no card of its own)', ['boppanel', 'dmpanel', 'wxpanel', 'typanel'].every(id => new RegExp(`<div class="df-body">[^]*id="${id}" class="boppanel"`).test(html)) && html.includes('id="adjpanel" class="boppanel adjpanel"') && html.includes('id="penpanel"'));
+  say('the panels are inside their folders (the panel of a folder has no card of its own)', !/id="(boppanel|dmpanel|wxpanel|typanel)"/.test(html) && html.includes('id="adjpanel" class="adjpanel"') && html.includes('id="penpanel"'));
   say('Calls stay above race controls; the final check has its own page before those controls', html.indexOf('id="calls"') > 0 && html.indexOf('id="calls"') < html.indexOf('data-dirf="track"') && html.includes('id="review"') && html.indexOf('id="review"') < html.indexOf('data-dirf="track"'));
   say('the keys are said on the page, as before', html.includes('Ctrl + number (or the Call button)'));
 
@@ -136,23 +134,16 @@ const btn = (arr: string, i: number) => run<FakeButton>(`live.${arr}[${i}].b`);
   run('state.race = null; live = null'); saved.length = 0;
 
   // ---------- a folder that is closed stays closed ----------
-  run("DirFolder.shut.add('track'); DirFolder.shut.add('weather')");
+  run("DirFolder.shut.add('track'); DirFolder.shut.add('penalties')");
   await openRace(full({ id: 'rf2' }), track, rows(1, 2));
-  say('a folder you closed stays closed when the next race is drawn, the others are open', folders().filter(x => !x.open).map(x => x.id).join() === 'track,weather');
+  say('a folder you closed stays closed when the next race is drawn, the others are open', folders().filter(x => !x.open).map(x => x.id).join() === 'track,penalties');
   run('DirFolder.shut.clear()');
   run('state.race = null; live = null'); saved.length = 0;
 
   // ---------- only the folders the race needs ----------
-  await openRace(full({ id: 'rf3', sessionType: 'practice', duration: 5, fuelRules: '', bop: '', penaltySystem: '', damageSystem: '', weather: '' }), track, rows(1, 2));
-  say('a practice without systems has the Track actions, the Adjust folder (hidden, there is nothing to adjust) and the Tyre Change folder only', folders().map(x => x.id).join() === 'track,adjust,tyre' && E('fd-adjust').hidden === true && !E('racehost').innerHTML.includes('id="penpanel"') && !run('live.penPanel'));
+  await openRace(full({ id: 'rf3', sessionType: 'practice', duration: 5, penaltySystem: '' }), track, rows(1, 2));
+  say('a practice without systems has the Track actions and the Adjust folder (hidden, there is nothing to adjust) only', folders().map(x => x.id).join() === 'track,adjust' && E('fd-adjust').hidden === true && !E('racehost').innerHTML.includes('id="penpanel"') && !run('live.penPanel'));
   say('...and no penalty system: no penalty folder, no penalty buttons anywhere', !E('racehost').innerHTML.includes('Penalty point +1') && run('live.penBtns') === undefined);
-  run('state.race = null; live = null'); saved.length = 0;
-
-  // ---------- the Time Token Session ----------
-  await openRace({ id: 'rf4', name: 'Tokens', sessionType: 'tokens', layout: '' }, store.tracks[1], rows(1, 2));
-  const ft = folders();
-  say('a Time Token Session has Track actions (green) and Time tokens (teal): no Adjust, no pit buttons', ft.map(x => x.id + ':' + x.tone).join() === 'tokens:teal,track:green' && run('live.pitBtns.length') === 0 && run('live.callBtns.length') === 4);
-  say('...the lane controls of the tokens are in their folder', E('racehost').innerHTML.includes('id="tokenpanel" class="tkpanel"') && !!run('live.tkPanel'));
   run('state.race = null; live = null'); saved.length = 0;
 
   reachedEnd = true;

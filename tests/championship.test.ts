@@ -30,14 +30,14 @@ const json = (x: unknown) => JSON.parse(JSON.stringify(x)), same = (a: unknown, 
 
 // the race setups and tracks the examples use
 const setups = [{ id: 'sp', name: 'Practice 5 min', sessionType: 'practice', track: 't1' }, { id: 'sq', name: 'Qualifying 5 min', sessionType: 'qualifying', track: 't1' }, { id: 'sr', name: 'Club Night heat', sessionType: 'race', track: 't1' },
-  { id: 'sh', name: 'Heats', sessionType: 'heats' }, { id: 'st', name: 'Timed', sessionType: 'timed' }, { id: 'se', name: 'Day race', sessionType: 'endurance' }, { id: 'sk', name: 'Tokens', sessionType: 'tokens' }];
+  { id: 'sh', name: 'Heats', sessionType: 'heats' }, { id: 'st', name: 'Timed', sessionType: 'timed' }, { id: 'se', name: 'Day race', sessionType: 'endurance' }, { id: 'sk', name: 'Solo', sessionType: 'solo' }];
 const tracks = [{ id: 't1', name: 'Brands Hatch', lanes: 4 }, { id: 't2', name: 'Kidney Bean', lanes: 2 }];
 const ctx = { setups, tracks };
 
 // ---------- the kind of a session ----------
-ok('a practice is Practice, a qualifying is Qualifying, a race, a timed race, heats and an Endurance Race are Race', C.kindOf(setups[0]) === 'practice' && C.kindOf(setups[1]) === 'qualifying' && ['sr', 'sh', 'st', 'se'].every(id => C.kindOf(setups.find(s => s.id === id)) === 'race'));
-ok('...a Time Token Session, a setup that is none, or no setup is none of them', C.kindOf(setups[6]) === '' && C.kindOf({ sessionType: 'nonsense' }) === '' && C.kindOf(null) === '' && C.kindOf(undefined) === '');
-ok('...a setup as the race window sees it (an Endurance Race has ofType) is judged by what it really is', C.kindOf({ sessionType: 'heats', ofType: 'endurance' }) === 'race' && C.kindOf({ sessionType: 'race', ofType: 'practice' }) === 'practice');
+ok('a practice is Practice, a qualifying is Qualifying, a race, a timed race and heats are Race', C.kindOf(setups[0]) === 'practice' && C.kindOf(setups[1]) === 'qualifying' && ['sr', 'sh', 'st'].every(id => C.kindOf(setups.find(s => s.id === id)) === 'race'));
+ok('...a Solo session, a retired Endurance Race or Time Token Session (SlotForge Stage), a setup that is none, or no setup is none of them', C.kindOf(setups[6]) === '' && C.kindOf(setups.find(s => s.id === 'se')) === '' && C.kindOf({ sessionType: 'tokens' }) === '' && C.kindOf({ sessionType: 'nonsense' }) === '' && C.kindOf(null) === '' && C.kindOf(undefined) === '');
+ok('...a setup as the race window sees it (it may have ofType) is judged by what it really is', C.kindOf({ sessionType: 'heats', ofType: 'shootout' }) === 'qualifying' && C.kindOf({ sessionType: 'race', ofType: 'practice' }) === 'practice');
 ok('the labels: Practice, Qualifying, Race', C.KIND_LABEL.practice === 'Practice' && C.KIND_LABEL.qualifying === 'Qualifying' && C.KIND_LABEL.race === 'Race' && C.KINDS.join() === 'practice,qualifying,race');
 ok('the share of a race is 100, 50 or 0; anything else is 100', C.shareOf(50) === 50 && C.shareOf('50') === 50 && C.shareOf(0) === 0 && C.shareOf(75) === 100 && C.shareOf(25) === 100 && C.shareOf(33) === 100 && C.shareOf('x') === 100 && C.shareOf(undefined) === 100);
 
@@ -133,8 +133,8 @@ const drove = (round: string, sess: string, date: string, id = 'c1') => ({ id: '
 // ---------- loading a session ----------
 ok('the track of a session is the track of the round, else the track of the race setup; a track that is gone is none', C.trackFor({ track: 't2' }, setups[0], tracks) === 't2' && C.trackFor({ track: '' }, setups[0], tracks) === 't1' && C.trackFor({ track: 'gone' }, setups[0], tracks) === 't1' && C.trackFor({ track: '' }, setups[3], tracks) === '' && C.trackFor(null, null, tracks) === '');
 ok('a session that can be raced has no problems', C.sessionProblems(champ, 0, 0, ctx).length === 0);
-ok('...no race setup, a race setup that was deleted, a Time Token Session and no track each say so', /Round 1, session 1 has no race setup/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{}] }] }), 0, 0, ctx)[0])
-  && /its race setup was deleted/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'gone' }] }] }), 0, 0, ctx)[0]) && /Time Token Session, which can not be part of a championship/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'sk' }] }] }), 0, 0, ctx)[0])
+ok('...no race setup, a race setup that was deleted, a Solo session and no track each say so', /Round 1, session 1 has no race setup/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{}] }] }), 0, 0, ctx)[0])
+  && /its race setup was deleted/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'gone' }] }] }), 0, 0, ctx)[0]) && /Solo session, which can not be part of a championship/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'sk' }] }] }), 0, 0, ctx)[0])
   && /Round 1, session 1 has no track/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'sh' }] }] }), 0, 0, ctx)[0]) && C.sessionProblems(C.clean({ rounds: [{ track: 't2', sessions: [{ setup: 'sh' }] }] }), 0, 0, ctx).length === 0 && C.sessionProblems(champ, 5, 0, ctx).length === 1);
 { const bad = C.problems(champ, ctx);
   ok('the list of problems: an empty round is one, and a round with a deleted track says it falls back on the race setup', bad.length === 1 && /Round 3 has no sessions/.test(bad[0]) && C.problems(C.clean({ rounds: [{ track: 'gone', sessions: [{ setup: 'sr' }] }] }), ctx).some((t: string) => /its track was deleted/.test(t)) && C.problems(C.clean({}), ctx)[0] === 'It has no rounds yet.'); }
@@ -154,7 +154,7 @@ ok('...no race setup, a race setup that was deleted, a Time Token Session and no
   ok('...the track of the round wins over the track of the race setup', C.active(raw, [C.setRound(champ, 1, { track: 't2' }).rec], setups, tracks, 'sr').track === 't2');
   ok('...another race setup is chosen: a normal race', C.active(raw, [champ], setups, tracks, 'sp') === null && C.active(raw, [champ], setups, tracks, '') === null);
   ok('...a session that was loaded for another race setup than the one that is chosen now does not count, also when the session now has this race setup', C.active({ ...raw, setupId: 'sr' }, [C.setSession(champ, 1, 2, { setup: 'sp' }).rec], setups, tracks, 'sp') === null);
-  ok('...nothing loaded, a championship that is gone, a session that is gone, a session that was given another race setup, a Time Token Session, junk: a normal race', C.active(null, [champ], setups, tracks, 'sr') === null && C.active(raw, [], setups, tracks, 'sr') === null && C.active({ ...raw, sessionId: 'zz' }, [champ], setups, tracks, 'sr') === null && C.active({ ...raw, roundId: 'zz' }, [champ], setups, tracks, 'sr') === null
+  ok('...nothing loaded, a championship that is gone, a session that is gone, a session that was given another race setup, a Solo session, junk: a normal race', C.active(null, [champ], setups, tracks, 'sr') === null && C.active(raw, [], setups, tracks, 'sr') === null && C.active({ ...raw, sessionId: 'zz' }, [champ], setups, tracks, 'sr') === null && C.active({ ...raw, roundId: 'zz' }, [champ], setups, tracks, 'sr') === null
     && C.active(raw, [C.setSession(champ, 1, 2, { setup: 'sp' }).rec], setups, tracks, 'sr') === null && C.active({ champId: 'c1', roundId: 'r4', sessionId: 'd1', setupId: 'sk' }, [C.setSession(champ, 3, 0, { setup: 'sk' }).rec], setups, tracks, 'sk') === null && C.active('x', [champ], setups, tracks, 'sr') === null && C.active(raw, undefined, setups, tracks, 'sr') === null); }
 
 // ---------- in the database ----------

@@ -230,8 +230,6 @@ declare namespace SF {
     wrong: (number | null)[];
     swap: { lane: number; lit: number; sensor: number | null } | null;
     pit: boolean[];
-    pitLit: (number | null)[];
-    pitSel: number | null;
     call: number | null;
     power: { off: boolean; on: boolean };
   }
@@ -304,17 +302,12 @@ declare namespace SF {
    * weather or the next tyre does */
   interface RaceDeckOptions {
     page?: string;
-    eng(): Race;
     lanes: number[];
     title?: string;
     sub?: string;
-    now(): number;
-    phase(): string;
     elapsed?(): number;
     trkCards?(): RaceDeckTrackCard[];
     color(lane: number): string;
-    weather(state: string): unknown;
-    tyreNext(lane: number, code: string): unknown;
   }
   /** the update check as main reports it (update-check: status, check, download ...; update-ui.ts state): this copy, the newest release with its
    * file and notes, a download that runs, and the switch of the check at start */
@@ -345,29 +338,6 @@ declare namespace SF {
     appName?: string;
     keeps?: string;
   }
-  /** a line of the Needs Attention or Recent Events widget (pitwidgets.ts attention, recent): the lane (-1: the race), who, what kind, its words; an alert
-   * has its priority, an event its race time and its place in the list */
-  interface PitWidgetRow {
-    lane: number;
-    name: string;
-    category: string;
-    title: string;
-    detail: string;
-    priority?: number;
-    raceMs?: number | null;
-    sequence?: number;
-  }
-  /** a lane's row of the damage panel (damage.ts view): who, the points, the words on the chip and under it, its colour, and whether points can be given or taken */
-  interface DamageViewRow {
-    lane: number;
-    who: string;
-    points: number;
-    chip: string;
-    kind: string;
-    note: string;
-    give: boolean;
-    take: boolean;
-  }
   /** what the penalty panel is told (penaltyui.ts build; race.ts, liveview.ts): the engine and the drivers (or how to get them now), the penalty
    * system, the phase, and where a button press goes */
   interface PenaltyPanelOptions {
@@ -386,56 +356,4 @@ declare namespace SF {
   }
   /** a layout as backdrop.ts reads it, or nothing: its background picture and the filters on it, as saved (an imported layout's too: checked as they are read) */
   type BackdropOwner = { bgImage?: unknown; bgFit?: unknown; bgBlur?: unknown; bgBrightness?: unknown; bgSaturation?: unknown } | null | undefined;
-  /** what the weather panel is told (weatherui.ts build; race.ts, liveview.ts): the engine (or how to get it now), the lanes, the phase and the clock,
-   * where a weather button goes, and whether it has its own row of buttons */
-  interface WeatherPanelOptions {
-    eng: Race | (() => Race);
-    lanes: number[];
-    phase(): string;
-    now?: () => number;
-    send(state: string): unknown;
-    buttons?: boolean;
-  }
-  /** what the Tyre Change panel is told (tyreui.ts build; race.ts, liveview.ts): the engine, the lanes, the phase and the clock, what the race has
-   * (tyre wear, limited sets, weather), and where a tyre choice goes */
-  interface TyrePanelOptions {
-    eng: Race | (() => Race);
-    lanes: number[];
-    phase(): string;
-    now?: () => number;
-    wear?: boolean;
-    sets?: boolean;
-    weather?: boolean;
-    setTyre(lane: number, code: string, save: boolean): unknown;
-    queue?(lane: number, code: string): unknown;
-  }
-  /** what widgets.ts quantityBarHtml draws (a fuel or tyre gauge): every part has a default */
-  interface QuantityBarParts {
-    style?: string;
-    vert?: boolean;
-    th?: number;
-    size?: number;
-    colour?: string;
-    warning?: number;
-    message?: string;
-    main?: string;
-    detail?: string;
-    segments?: number | string;
-    glow?: boolean;
-    label?: string;
-    header?: string;
-    tyre?: boolean;
-    scaleLabels?: string[];
-    reserve?: boolean;
-    placement?: string;
-  }
-  /** a driver's row of a heat or the final, as the damage is added up from it (damage.ts totalNote; the heat results, engine/heats.ts
-   * build): a row without damage has none of these fields; damageOut is 'dq' or 'retired' */
-  interface DamageHeatRow {
-    damagePoints?: number;
-    damageOut?: string;
-    repairs?: number;
-    repairMs?: number;
-    [field: string]: unknown;
-  }
 }

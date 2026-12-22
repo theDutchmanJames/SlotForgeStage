@@ -140,8 +140,7 @@ const MultiClassLib = (function (root: any) {
         .filter((h: SF.HeatPlace[]) => h.length)
     );
   }
-  const out = (c: { dq?: unknown; retired?: unknown; damageOut?: unknown; dmgOut?: unknown; failOut?: unknown }) =>
-    !!(c.dq || c.retired || c.damageOut || c.dmgOut || c.failOut);
+  const out = (c: { dq?: unknown; retired?: unknown }) => !!(c.dq || c.retired);
   function decorate(rows: any, p: SF.MultiClassProfile | null | undefined, measure: any) {
     // any: a standings list (a race's, or a heat event's rows), read loosely and spread; any: gives laps, time and best (bestMode: by the best lap) of a row
     if (!p) return rows;
@@ -149,7 +148,7 @@ const MultiClassLib = (function (root: any) {
     return rows.map((x: any) => {
       // any: a row of the standings list (see above)
       const c = x.car || x,
-        cls = !c.virtualRival && p.classes.find((k: SF.MultiClassProfileClass) => k.id === (c.raceClass || x.raceClass));
+        cls = p.classes.find((k: SF.MultiClassProfileClass) => k.id === (c.raceClass || x.raceClass));
       if (!cls) return x;
       const a = by.get(cls.id) || [];
       by.set(cls.id, a);
@@ -203,9 +202,6 @@ const MultiClassLib = (function (root: any) {
             c.done,
             c.dq,
             c.retired,
-            c.dmgOut,
-            c.failOut,
-            c.outOfFuel,
             c.points,
             c.adjMs,
             c.adjLaps,
@@ -352,7 +348,7 @@ const MultiClassLib = (function (root: any) {
       ...s,
       classScope: id,
       standings: source
-        .filter((r: { raceClass?: string; virtualRival?: unknown }) => r.raceClass === id && !r.virtualRival)
+        .filter((r: { raceClass?: string }) => r.raceClass === id)
         .map((r: { classPos?: number }, i: number) => ({ ...r, pos: r.classPos || i + 1 }))
     };
   }

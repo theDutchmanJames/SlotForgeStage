@@ -1,7 +1,7 @@
-// A race uses the same crossing, pit, flag and power actions as the other timing interfaces.
-const ParallelRaceLib = (function (root: any) {
-  // any: the page's global object (window, or globalThis in Node): ParallelRace is set on it
-  function bind(o: SF.ParallelRaceOptions) {
+// A timing plugin in a race (race.ts: LinkRace.bind): its crossings, pit inputs, lights and power, through the same actions as the other timing interfaces.
+const LinkRaceLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): LinkRace is set on it
+  function bind(o: SF.LinkRaceOptions) {
     const L = o.link;
     let closed = false,
       lease: unknown = null,
@@ -95,7 +95,7 @@ const ParallelRaceLib = (function (root: any) {
         if (version !== connectionVersion && enabled() && L.connected && lease === null) acquire();
       }
     }
-    const off = L.on((e: SF.ParallelEvent) => {
+    const off = L.on((e: SF.LinkEvent) => {
       if (!enabled() || lease === null) return;
       const phase = o.phase(),
         i = carOf(e.lane);
@@ -110,12 +110,12 @@ const ParallelRaceLib = (function (root: any) {
         }
         return;
       }
-      if (e.type === 'hit') o.crossCar(i, e.at, e.shared === true && !o.tokens);
-      else if (!o.tokens && (e.type === 'block' || (e.type === 'pit' && e.in))) {
+      if (e.type === 'hit') o.crossCar(i, e.at, e.shared === true);
+      else if (e.type === 'block' || (e.type === 'pit' && e.in)) {
         blocked.add(e.lane);
         if (e.type === 'block') o.holdCar(i, e.at);
         else o.blockCar(i, e.at);
-      } else if (!o.tokens && (e.type === 'free' || (e.type === 'pit' && !e.in))) {
+      } else if (e.type === 'free' || (e.type === 'pit' && !e.in)) {
         blocked.delete(e.lane);
         o.unblockCar(i, e.at);
       }
@@ -157,8 +157,8 @@ const ParallelRaceLib = (function (root: any) {
     };
   }
   const api = { bind };
-  root.ParallelRace = api;
+  root.LinkRace = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })(typeof window !== 'undefined' ? window : globalThis);
-declare var ParallelRace: typeof ParallelRaceLib;
+declare var LinkRace: typeof LinkRaceLib;

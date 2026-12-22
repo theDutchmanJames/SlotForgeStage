@@ -1,8 +1,7 @@
 'use strict';
 const C = require('./catalogue-read'),
   Stats = require('./renderer/stats'),
-  CarStats = require('./renderer/carstats'),
-  Rival = require('./renderer/virtualrival');
+  CarStats = require('./renderer/carstats');
 const TRACK = [
   'id',
   'name',
@@ -32,9 +31,10 @@ function noMedia(value: unknown): any {
 }
 function summary(s: SF.Session) {
   s = { ...s, standings: Array.isArray(s.standings) ? s.standings : [] };
-  const winner = (Rival.savedStandings(s) || []).find((x: SF.Standing) => x.pos === 1) || (s.standings || [])[0];
+  const rows: SF.Standing[] = s.standings || [],
+    winner = rows.find(x => x.pos === 1) || rows[0];
   return {
-    ...pick(s, ['id', 'date', 'setupName', 'sessionType', 'trackId', 'trackName', 'token', 'champ']),
+    ...pick(s, ['id', 'date', 'setupName', 'sessionType', 'trackId', 'trackName', 'champ']),
     standings: winner ? [pick(winner, ['pos', 'driverId', 'driverName', 'carName', 'best', 'laps', 'total', 'dq', 'retired'])] : [],
     historySummary: true
   };
@@ -43,7 +43,7 @@ function options(
   pool: string,
   value: any = {} // any: untrusted IPC payload (the cursors, checked here)
 ) {
-  if (!['racing', 'tokens'].includes(pool) || !value || typeof value !== 'object') throw Error('Invalid history query.');
+  if (pool !== 'racing' || !value || typeof value !== 'object') throw Error('Invalid history query.');
   const result: Record<string, SF.HistoryCursor | null> = {};
   for (const section of ['sessions', 'tracks', 'personal']) {
     const cursor = value[section] ?? null;
@@ -131,7 +131,7 @@ function carDetails(
     if (len > 0) target.distance = (target.distance || 0) + len;
   }
   for (const l of laps) {
-    if (!l || l.carId !== car.id || l.token) continue;
+    if (!l || l.carId !== car.id) continue;
     const date = dateOf(l.sessionId),
       at = Date.parse(l.date || date),
       track: Partial<SF.Track> = trackOf(l.trackId) || {},
@@ -183,18 +183,16 @@ function jsonGet(db: SF.JsonDatabaseHandle, entity: string, id: unknown, keys: s
 }
 function jsonPage(db: SF.JsonDatabaseHandle, pool: string, value: unknown) {
   const opts: Record<string, SF.HistoryCursor | null> = options(pool, value),
-    revision = C.jsonRevision(db),
-    token = pool === 'tokens';
+    revision = C.jsonRevision(db);
   for (const c of Object.values(opts) as (SF.HistoryCursor | null)[]) if (c) checkRevision(c.revision, revision);
   // (audit 2026-11) by the date of the race, newest first (an imported old race is not the newest); added later first within the same moment
   const sessions = db.data.sessions
-    .filter((s: SF.Session) => (s.sessionType === 'tokens') === token)
     .map((s: SF.Session, i: number) => [summary(s), i, String(s.date || '')])
     .sort((a: [unknown, number, string], b: [unknown, number, string]) => (a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : b[1] - a[1]))
     .map((x: [ReturnType<typeof summary>, number, string]) => x[0]);
   const maps = { tracks: new Map<string, SF.Lap>(), personal: new Map<string, SF.Lap>() };
   for (const l of db.data.laps) {
-    if (!!l.token !== token || !Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
+    if (!Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
     for (const kind of ['tracks', 'personal']) {
       if (l[kind === 'tracks' ? 'noTrackRecord' : 'noPersonalBest'] || (kind === 'personal' && !l.driverId)) continue; // (audit 2026-11: a Guest has no personal best in either list)
       const key = JSON.stringify(kind === 'tracks' ? [l.trackId || ''] : [l.trackId || '', l.driverId || '']),
@@ -248,11 +246,11 @@ function jsonSession(db: SF.JsonDatabaseHandle, pool: string, id: string, value:
   const o = detailOptions(value),
     revision = C.jsonRevision(db);
   checkRevision(o.revision, revision);
-  const found = db.data.sessions.find((s: SF.Session) => s.id === id && (s.sessionType === 'tokens') === (pool === 'tokens'));
+  const found = db.data.sessions.find((s: SF.Session) => s.id === id);
   if (!found) return null;
   if (o.summaryOnly) return { revision, session: summary(found) };
   const session: SF.Session = sessionValue(found),
-    laps = db.data.laps.filter((l: SF.LapFields) => l.sessionId === id && !!l.token === (pool === 'tokens')).sort(lapOrder);
+    laps = db.data.laps.filter((l: SF.LapFields) => l.sessionId === id).sort(lapOrder);
   const related = refs((...args: [string, unknown, string[]]) => jsonGet(db, ...args), laps, [session]);
   return {
     revision,

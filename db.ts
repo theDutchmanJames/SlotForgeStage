@@ -426,53 +426,19 @@ class Database {
       d[name] = d[name] || [];
       d.customFields[name] = d.customFields[name] || [];
     }
-    // older race setups had their fuel settings inside the setup: turn them into a fuel rule
     for (const r of d.racesetups) {
-      if (r.fuel === 'on' && !r.fuelRules) {
-        const rule = {
-          id: crypto.randomUUID(),
-          custom: {},
-          name: `${r.name || 'Race setup'} fuel`,
-          tank: r.fuelTank ?? 120,
-          perLap: r.fuelPerLap ?? 1,
-          paceSource: 'constant',
-          paceTrack: '',
-          paceManual: '',
-          empty: r.fuelEmpty || 'retire',
-          rate: r.fuelRate ?? 10
-        };
-        d.fuelrules.push(rule);
-        r.fuelRules = rule.id;
-      }
       if (r.firstLap === undefined) r.firstLap = 'skip'; // new in 0.32: the lap from the grid is not counted
       RaceLimit.upgrade(r); // new in 1.62.0: the session type Timed race is a Race limited by a time
       RaceLimit.upgradeScoring(r); // new in 1.65.0: heats limited by a time keep what they counted by (laps or points) in their own setting
       if (r.trackCallAction === undefined) Object.assign(r, legacyTrackCall(r.trackcall));
       if (r.trackCallYellowPower === undefined) r.trackCallYellowPower = 'on';
       if (r.trackCallRedPower === undefined) r.trackCallRedPower = 'on';
-      // These two per-setup overrides were deliberately retired. Safety Car now
-      // owns Yellow behaviour, and Adjust pads use the App Settings values.
+      // These per-setup overrides were deliberately retired: Adjust pads use the App Settings values.
       ['trackcall', 'lightsAfter', 'yellowTarget', 'yellowPoints', 'padPoints', 'padDamage', 'padSeconds', 'padLaps', 'padChamp'].forEach(
         k => {
           delete r[k];
         }
       );
-      ['fuel', 'fuelTank', 'fuelPerLap', 'fuelEmpty', 'fuelRate'].forEach(k => {
-        delete r[k];
-      });
-    }
-    // Fuel Systems before 1.87 calculated a different consumption for faster and slower
-    // laps. Preserve that established race behaviour while exposing the old target as the
-    // new Manual reference. New Fuel Systems use a fixed amount; Push & Save owns all new
-    // pace-related fuel variation.
-    for (const f of d.fuelrules) {
-      if (f.paceSource === undefined) {
-        const target = Number(f.targetLap);
-        f.paceSource = Number.isFinite(target) && target > 0 ? 'manual' : 'constant';
-        f.paceTrack = '';
-        f.paceManual = Number.isFinite(target) && target > 0 ? target : '';
-        if (Number.isFinite(target) && target > 0) f.legacyPace = true;
-      }
     }
     // new in 1.30.0: the laps since the last service. A car from before that has had no service yet, so every lap it has driven counts.
     for (const c of d.slotcars) if (!Number.isFinite(c.lapsSinceService)) c.lapsSinceService = CarStats.sinceOf(c);

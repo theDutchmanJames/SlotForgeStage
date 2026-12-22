@@ -1,5 +1,5 @@
 'use strict';
-// 2.4.0 review: the parallel port's and the timing plugin's input times are stamped with the main process's clock; the window measures its offset to
+// 2.4.0 review: the timing plugin's input times are stamped with the main process's clock; the window measures its offset to
 // that clock (the quickest of a few round trips) instead of assuming both processes started their clocks at the same wall-clock moment.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -41,9 +41,9 @@ test('without the main process (a browser) a stamp is taken as before', async ()
 test('the main process answers with its clock and both clients use the offset', () => {
   assert.ok(has(code('main.js'), "ipcMain.handle('clock:now', () => performance.timeOrigin + performance.now());"));
   assert.ok(has(code('preload.js'), "mainClock: () => call('clock:now'),"));
-  for (const f of ['renderer/parallelclient.js', 'renderer/timingpluginclient.js']) {
+  for (const f of ['renderer/timingpluginclient.js']) {
     assert.ok(has(code(f), 'MainClock.sync(api);'), f);
     assert.ok(/MainClock\.toLocal\(e(vent)?\.at\)/.test(code(f)), f);
   }
-  assert.ok(code('renderer/index.html').indexOf('mainclock.js') < code('renderer/index.html').indexOf('parallelclient.js'));
+  assert.ok(code('renderer/index.html').indexOf('mainclock.js') < code('renderer/index.html').indexOf('timingpluginclient.js'));
 });

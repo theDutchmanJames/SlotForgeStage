@@ -7,7 +7,6 @@ const ReportLib = (function (root: any) {
   const HT = typeof module !== 'undefined' ? require!('./heats.js') : root.Heats;
   const ST = typeof module !== 'undefined' ? require!('./stats.js') : root.Stats;
   const IC = typeof module !== 'undefined' ? require!('./icons.js') : root.Icons;
-  const VR = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
   const SO = typeof module !== 'undefined' ? require!('./engine/solo.js') : root.Solo; // (2.5.2: Solo, by lane and car)
   const SS = typeof module !== 'undefined' ? require!('./heats/swapseats.js') : root.SwapSeats; // (2.5.0: Swap Seats, the cars of the lanes)
   const RR = typeof module !== 'undefined' ? require!('./racereport.js') : root.RaceReport; // (2.4.0: the look of the race report on paper)
@@ -21,9 +20,7 @@ const ReportLib = (function (root: any) {
     qualifying: 'Qualifying',
     race: 'Race',
     timed: 'Timed race',
-    heats: 'Heat-based race',
-    endurance: 'Endurance Race',
-    tokens: 'Time Token Session'
+    heats: 'Heat-based race'
   };
   const dateText = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
@@ -45,10 +42,10 @@ const ReportLib = (function (root: any) {
       .filter(g => g.cols.length);
   }
 
-  // What goes in the PDF. options (all optional, everything is in when it is left out): results (the table), heats (the summary of the heats and finals), tyres (the tyre stints of a race with Tyre Wear; tyreWorn: the laps on worn out tyres end the bar in red), laps (the page with every lap time),
+  // What goes in the PDF. options (all optional, everything is in when it is left out): results (the table), heats (the summary of the heats and finals), laps (the page with every lap time),
   // columns (the keys of the columns of the table, as Stats.SESSION_COLUMNS names them; the default is the ones that are on until turned off).
   // tracks and cars (the lists from the database) give the length and scale for the speeds; unit ('kmh' or 'mph', the setting speedUnit) is the unit they are written in; distUnit ('m' or 'ft', the setting distanceUnit, 1.27.0) is the one of the distance.
-  const DEFAULT_OPTIONS = { results: true, heats: true, tyres: true, laps: true, drivers: true, mode: 'colour' }; // (2.4.0: drivers, a page for every driver; mode, 'colour' or 'mono')
+  const DEFAULT_OPTIONS = { results: true, heats: true, laps: true, drivers: true, mode: 'colour' }; // (2.4.0: drivers, a page for every driver; mode, 'colour' or 'mono')
   // One cell of the results table. plain: as text (CSV, a message), else as HTML (the PDF, the web page). (2.3.0: shared by both)
   function cellMaker({ session, figs, cols, unit, distUnit, finArg }: SF.ReportCellArgs, plain: boolean) {
     const e = plain ? (v: string | number | null | undefined) => String(v ?? '') : esc,
@@ -64,9 +61,7 @@ const ReportLib = (function (root: any) {
             e(x.driverName) +
             (ST.outText(x) ? ` (${ST.outText(x)})` : '') +
             (ST.adjustedText(x) ? ` (adjusted: ${e(ST.adjustedText(x))})` : '') +
-            (ST.notesText(x) ? ` (${e(ST.notesText(x))})` : '') +
-            (ST.driversText(x, distUnit) ? ` (drivers: ${e(ST.driversText(x, distUnit))})` : '') +
-            (ST.enduranceText(x, distUnit) ? ` (${e(ST.enduranceText(x, distUnit))})` : '')
+            (ST.driversText(x, distUnit) ? ` (drivers: ${e(ST.driversText(x, distUnit))})` : '')
           );
         case 'team':
           return e(x.teamName || '');
@@ -128,7 +123,6 @@ const ReportLib = (function (root: any) {
             ? `<p class="sub">${esc(HT.scoringText(session.scoring, pts))}</p>`
             : '') +
           (fin ? `<p class="sub">${esc(HT.finalsSaid(session.finals))}</p>` : '') +
-          (ST.weatherText(session) ? `<p class="sub">${esc(ST.weatherText(session))}</p>` : '') +
           (ST.resumeText(session) ? `<p class="sub">${esc(ST.resumeText(session))}</p>` : '') +
           (ST.checkedText && ST.checkedText(session) ? `<p class="sub">${esc(ST.checkedText(session))}</p>` : '') +
           (ST.compareText(session) ? `<p class="sub">${esc(ST.compareText(session))}</p>` : '');
@@ -140,7 +134,7 @@ const ReportLib = (function (root: any) {
             .map(
               (h: any) =>
                 // any: a heat of the saved session, read loosely by the heats and stats modules
-                `<p><b>${esc(HT.raceName(h))}</b>${ST.weatherText(h) ? ` (${esc(ST.weatherText(h))})` : ''}: ${h.rows.map((r: any) => `${esc(r.pos)}. ${ST.isHeatWinner(session, r) ? cup + ' ' : ''}${esc(r.driverName)}${r.carName && session.laneCars ? ' in ' + esc(r.carName) : ''} (${esc(r.laps)} laps${ST.sectorText(r) ? ' + ' + esc(ST.sectorText(r)) : ''}${esc(ST.heatTimeText(session, r))}${pts ? ', ' + esc(r.points) + ' pts' + (r.bonus ? ' incl. ' + esc(r.bonus) + ' for the fastest lap' : '') : ''}${ST.adjustedText(r) ? ', adjusted: ' + esc(ST.adjustedText(r)) : ''}${ST.notesText(r) ? ', ' + esc(ST.notesText(r)) : ''})`).join(' &middot; ')}</p>` // any: a row of that heat (see above)
+                `<p><b>${esc(HT.raceName(h))}</b>: ${h.rows.map((r: any) => `${esc(r.pos)}. ${ST.isHeatWinner(session, r) ? cup + ' ' : ''}${esc(r.driverName)}${r.carName && session.laneCars ? ' in ' + esc(r.carName) : ''} (${esc(r.laps)} laps${ST.sectorText(r) ? ' + ' + esc(ST.sectorText(r)) : ''}${esc(ST.heatTimeText(session, r))}${pts ? ', ' + esc(r.points) + ' pts' + (r.bonus ? ' incl. ' + esc(r.bonus) + ' for the fastest lap' : '') : ''}${ST.adjustedText(r) ? ', adjusted: ' + esc(ST.adjustedText(r)) : ''})`).join(' &middot; ')}</p>` // any: a row of that heat (see above)
             )
             .join('') +
           (SS && SS.cars(session).length ? '<h2>Lane cars</h2>' + SS.carsTable(session, esc, (ms: number) => E.fmtTime(ms)) : '');
@@ -154,22 +148,6 @@ const ReportLib = (function (root: any) {
             ((session.standings || [])[0]?.driverName || 'All') + ', all laps'
           )
         : '';
-    const stintSheet =
-      !opt.results || !ST.stintLines(session, distUnit).length
-        ? ''
-        : '<h2>Driver swaps</h2>' +
-          ST.stintLines(session, distUnit)
-            .map(
-              (g: { team: string; stints: { n: number; text: string }[] }) =>
-                `<p><b>${esc(g.team)}</b>: ${g.stints.map((q: { n: number; text: string }) => `${esc(q.n)}. ${esc(q.text)}`).join('; ')}</p>`
-            )
-            .join('');
-    const tyreSheet =
-      !opt.tyres || !ST.tyreStints(session, distUnit).length
-        ? ''
-        : '<h2>Tyre stints</h2>' +
-          ST.tyreStintsHtml(session, { distUnit, worn: !!opt.tyreWorn }) +
-          `<p class="sub">${esc(ST.tyreStintsNote(session))}</p>`;
     const groups = lapGroups(session, laps);
     const lapPages = groups
       .map(g => {
@@ -195,33 +173,26 @@ const ReportLib = (function (root: any) {
       })
       .join('');
     // (2.4.0, SlotForgeRestyle.md "Race Report PDF") page one: the head, the podium, the classification, the race notes and the laps per lane, then the
-    // heats, swaps and tyres; then a page for every driver; then every lap time when it is chosen. Colour or Monochrome (opt.mode).
+    // heats; then a page for every driver; then every lap time when it is chosen. Colour or Monochrome (opt.mode).
     const mono = opt.mode === 'mono',
-      racing = session.sessionType !== 'tokens' && !!RR,
+      racing = !!RR,
       rows = session.standings || [],
       F = racing ? RR.facts(session, laps, figs) : null,
       drivers =
         racing && opt.drivers
           ? rows
               .map((x: SF.Standing, i: number) => ({ x, i }))
-              .filter(({ x, i }: { x: SF.Standing; i: number }) => !x.virtual && F.per[i] && F.per[i].list.length)
+              .filter(({ i }: { x: SF.Standing; i: number }) => F.per[i] && F.per[i].list.length)
           : [];
     const meta = `${esc((LABEL as Record<string, string>)[session.sessionType as string] || '')} &middot; ${esc(session.trackName || '')} &middot; ${esc(dateText(session.date))}${session.endedBy ? ' &middot; ' + esc(session.endedBy) : ''}${rows.length ? ` &middot; ${rows.length} ${rows.length === 1 ? 'driver' : 'drivers'}` : ''}`;
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(session.setupName)}</title><style>
       ${RR ? RR.css(mono) : '@page { size: A4; margin: 15mm; } thead { display: table-header-group; } .page2 { page-break-before: always; }'}
-      .tys-row { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ccc; page-break-inside: avoid; } .tys-head { color: #666; font-size: 8pt; padding-bottom: 2px; }
-      .tys-nm { flex: none; width: 70px; font-weight: bold; padding-top: 4px; } .tys-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .tys-grp { font-size: 8pt; color: #666; }
-      .tys-strip { display: flex; gap: 3px; } .tys-seg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-      .tys-bar { position: relative; height: 22px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 8.5pt; font-weight: bold; overflow: hidden; white-space: nowrap; box-sizing: border-box; padding: 0 3px; border: 1px solid #999; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .tys-bar span { position: relative; z-index: 1; } .tys-worn { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #e5484d 0 4px, #a01e24 4px 8px); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .tys-end { font-size: 8pt; color: #555; text-align: right; white-space: nowrap; } .tys-ok { color: #1c7d52; } .tys-warn { color: #a36a00; } .tys-crit, .tys-bad { color: #c0262d; font-weight: bold; }
-      .tys-sum { flex: none; width: 170px; display: grid; grid-template-columns: 34px 52px 1fr; gap: 2px 6px; font-size: 9pt; text-align: right; padding-top: 4px; } .tys-head .tys-sum { padding-top: 0; } .tys-head .tys-sum b { font-weight: normal; white-space: nowrap; }
     </style></head><body class="${mono ? 'pdf-mono' : 'pdf-colour'}">${RR ? RR.defs(mono) : ''}
       <main class="rp-page1">${RR ? RR.head({ session, kicker: 'Race report' + ((LABEL as Record<string, string>)[session.sessionType as string] ? ' · ' + (LABEL as Record<string, string>)[session.sessionType as string] : ''), title: session.setupName || 'Race', sub: meta, right: '<span class="rp-mark"><!--SF-PDF-WORDMARK--></span>' }) : `<h1>${esc(session.setupName)}</h1><p class="meta">${meta}</p>`}
       ${racing && opt.results ? RR.podium(session, rows, figs) : ''}
-      ${standings ? '<section class="rp-class"><h2>' + ((session.virtualRivals as unknown[] | undefined)?.length ? 'Physical-field standings' : 'Results') + '</h2>' + standings + '</section>' : ''}
+      ${standings ? '<section class="rp-class"><h2>Results</h2>' + standings + '</section>' : ''}
       ${racing && opt.results ? RR.middle(F, rows, session, mono) : ''}
-      <div class="rp-extra">${opt.results && VR ? VR.historyHtml(session) : ''}${opt.results ? (typeof module !== 'undefined' ? require!('./multiclass.js') : MultiClass).resultsHtml(session.classStandings || [], session.multiclass) : ''}${heatSummary ? `<section class="rp-heats">${heatSummary}</section>` : ''}${soloSheet && opt.results ? `<section class="rp-section">${soloSheet}</section>` : ''}${stintSheet ? `<section class="rp-section">${stintSheet}</section>` : ''}${tyreSheet ? `<section class="rp-section">${tyreSheet}</section>` : ''}</div>
+      <div class="rp-extra">${opt.results ? (typeof module !== 'undefined' ? require!('./multiclass.js') : MultiClass).resultsHtml(session.classStandings || [], session.multiclass) : ''}${heatSummary ? `<section class="rp-heats">${heatSummary}</section>` : ''}${soloSheet && opt.results ? `<section class="rp-section">${soloSheet}</section>` : ''}</div>
       <footer class="rp-foot"><span>Made with SlotForge Stage</span><span>${drivers.length ? `Page 1 · a page for every driver follows (${drivers.length})` : ''}</span></footer></main>
       ${drivers.map(({ x, i }: { x: SF.Standing; i: number }) => RR.driverPage({ session, x, i, rows, fig: figs[i], F, count: drivers.length, raceTitle: session.setupName || 'Race', mono })).join('')}
       ${

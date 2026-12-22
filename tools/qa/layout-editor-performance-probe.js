@@ -19,7 +19,7 @@ async function setup(flat=false){
  renderEditor();await document.fonts.ready;await next();await next();
  if(flat){const style=document.createElement('style');style.id='qa-flat';style.textContent='#canvas,#canvas * ,#canvas *::before,#canvas *::after{box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important}';document.head.append(style);}
  else document.getElementById('qa-flat')?.remove();
- const index=state.editing.draft.widgets.findIndex(w=>w.type==='slotcarpic'||w.type==='carpic'||w.type==='pace');
+ const index=state.editing.draft.widgets.findIndex(w=>w.type==='slotcarpic'||w.type==='carpic'||w.type==='bestlap');
  const w=state.editing.draft.widgets[index<0?0:index];state.editing.sel=[w];renderEditor();for(let i=0;i<8;i++)await next();
  const el=document.querySelector('#canvas .lw[data-i="'+state.editing.draft.widgets.indexOf(w)+'"]');
  return {w,el};

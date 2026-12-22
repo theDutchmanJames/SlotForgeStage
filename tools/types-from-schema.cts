@@ -16,20 +16,10 @@ const NAMES = {
   drivers: 'Driver',
   teams: 'Team',
   racesetups: 'RaceSetup',
-  fuelrules: 'FuelRule',
   penaltysystems: 'PenaltySystem',
-  damagesystems: 'DamageSystem',
-  tyrewearsystems: 'TyreWearSystem',
-  safetycarsystems: 'SafetyCarSystem',
-  pushsavesystems: 'PushSaveSystem',
-  weathersystems: 'WeatherSystem',
   layouts: 'Layout',
   raceclasses: 'RaceClass',
-  bopsystems: 'BopSystem',
-  tokensystems: 'TokenSystem',
-  resourcesystems: 'ResourceSystem',
   multiclasssystems: 'MultiClassSystem',
-  virtualrivalsystems: 'VirtualRivalSystem',
   audiosets: 'AudioSet',
   customwidgets: 'CustomWidget',
   imagesets: 'ImageSet',
@@ -80,7 +70,7 @@ function typeOf(f: SF.SchemaFieldDef, where = '') {
     case 'gallery':
       return 'unknown[]';
     default:
-      return 'unknown'; // (the editors of their own: fuel maths, penalty rules, weather timelines, ...)
+      return 'unknown'; // (the editors of their own: penalty rules, tables, ...)
   }
 }
 const comment = (s: string | null | undefined) =>

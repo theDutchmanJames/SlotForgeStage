@@ -32,18 +32,6 @@ function openForm(e: string, item?: any, preset?: any) {
     for (let i = fields.length - 1; i >= 0; i--)
       if (!fields[i].custom && hide.includes(fields[i].key) && !has(fields[i].key)) fields.splice(i, 1);
   }
-  if (e === 'slotcars') {
-    const f = fields.find(f => f.key === 'tyreCompound');
-    if (f) {
-      const choices = new Map(f.options);
-      for (const system of state.refs.tyrewearsystems || [])
-        for (const tyre of Wx.withTyres(system.tyres).TYRES.filter((t: SF.TyreDef) => t.custom))
-          choices.set(tyre.code, `${tyre.name} — ${system.name}`);
-      if (item?.tyreCompound && !choices.has(item.tyreCompound))
-        choices.set(item.tyreCompound, 'Previously selected custom tyre (system unavailable)');
-      f.options = [...choices];
-    }
-  }
   // a track saved before the lane length modifier shows what it always did: calculated as a loop (or what version 0.60.0's track shape said)
   const legacyTrackCall =
     item && item.trackCallAction === undefined
@@ -66,30 +54,23 @@ function openForm(e: string, item?: any, preset?: any) {
     f.custom
       ? customStart[f.id]
       : item
-        ? e === 'pushsavesystems' && f.key === 'mode' && item.mode === undefined
-          ? 'legacy'
-          : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallAction'
-            ? legacyTrackCall[0]
-            : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallYellowPower'
-              ? legacyTrackCall[1]
-              : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallRedPower'
-                ? legacyTrackCall[2]
-                : e === 'slotcars' && f.key === 'lapsSinceService'
-                  ? CarStats.sinceOf(item)
-                  : e === 'slotcars' && f.key === 'lapsDriven'
-                    ? CarStats.lapsDriven(item)
-                    : e === 'slotcars' && f.key === 'servicesDone'
-                      ? CarStats.servicesOf(item)
-                      : e === 'tracks' && f.key === 'laneModifier'
-                        ? Speed.modifier(item)
-                        : e === 'tracks' && f.key === 'netTurns' && item.netTurns === undefined
-                          ? f.default
-                          : e === 'damagesystems' &&
-                              f.type === 'number' &&
-                              (item[f.key] === undefined || item[f.key] === '') &&
-                              typeof Damage !== 'undefined'
-                            ? (((Damage.clean({}) || {}) as Record<string, unknown>)[f.key] ?? item[f.key]) // (2.4.0: a value never saved shows what the race uses, as the rail says)
-                            : item[f.key]
+        ? e === 'racesetups' && legacyTrackCall && f.key === 'trackCallAction'
+          ? legacyTrackCall[0]
+          : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallYellowPower'
+            ? legacyTrackCall[1]
+            : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallRedPower'
+              ? legacyTrackCall[2]
+              : e === 'slotcars' && f.key === 'lapsSinceService'
+                ? CarStats.sinceOf(item)
+                : e === 'slotcars' && f.key === 'lapsDriven'
+                  ? CarStats.lapsDriven(item)
+                  : e === 'slotcars' && f.key === 'servicesDone'
+                    ? CarStats.servicesOf(item)
+                    : e === 'tracks' && f.key === 'laneModifier'
+                      ? Speed.modifier(item)
+                      : e === 'tracks' && f.key === 'netTurns' && item.netTurns === undefined
+                        ? f.default
+                        : item[f.key]
         : preset && !f.custom && preset[f.key] !== undefined
           ? preset[f.key]
           : f.default;
@@ -110,21 +91,6 @@ function openForm(e: string, item?: any, preset?: any) {
       : PT_DEFAULTS.map(t => ({ ...t }));
   // A record from before the ladder keeps its old rule until the user deliberately adds a level.
   let prules = Array.isArray(item && item.rules) ? item.rules.map((r: SF.FormDraftRow) => ({ ...r })) : item ? null : [];
-  const dmDef = Damage.defaults(); // (a new damage system starts with the examples: light, medium, heavy and critical damage)
-  let dlevels = Array.isArray(item && item.levels) ? item.levels.map((x: SF.FormDraftRow) => ({ ...x })) : item ? [] : dmDef.levels,
-    dincs = Array.isArray(item && item.incidents) ? item.incidents.map((x: SF.FormDraftRow) => ({ ...x })) : item ? [] : dmDef.incidents,
-    cfails = Array.isArray(item && item.failures) ? item.failures.map((x: SF.FormDraftRow) => ({ ...x })) : item ? [] : dmDef.failures;
-  let tt = TyreWear.Temperature.clean(
-      item?.temperature,
-      Wx.withTyres(item?.tyres).TYRES.map((x: SF.TyreDef) => x.code)
-    ),
-    ttSelected = 'M';
-  let twt = TyreWear.cleanTyres(item && item.tyres),
-    twm = TyreWear.cleanMult(item && item.mult),
-    tws = TyreWear.withTyres(twt).cleanSets(item && item.sets),
-    twsel = 'S',
-    twShownUnit = (item && item.unit) || TyreWear.DEFAULTS.unit; // (a tyre wear system: the tyre table, the weather table and the tyre whose grip curve is shown; a new one starts as the Standard system)
-  let wxhFocus = { state: 'wet', cls: 'dry' }; // the cell whose real fuel consequence is explained below the weather effect map
   let gal = Array.isArray(item && item[s.gallery]) ? [...item[s.gallery]] : [],
     galSel: number | null = null;
   const memF = fields.find(f => f.type === 'members');
@@ -149,17 +115,15 @@ function openForm(e: string, item?: any, preset?: any) {
       }
     );
   };
-  // Race Setups (1.70.0): the three answers that the Session type used to give at once (kind, format, swaps) and the list of the points in boxes
+  // Race Setups (1.70.0): the answers that the Session type used to give at once (kind, format) and the list of the points in boxes
   const fieldOf = (k: string) => fields.find(f => !f.custom && f.key === k);
   const startParts =
     e === 'racesetups' && fieldOf('sessionType')
       ? SetupWords.parts({
-          sessionType: val(fieldOf('sessionType')),
-          enduranceBy: fieldOf('enduranceBy') ? val(fieldOf('enduranceBy')) : ''
+          sessionType: val(fieldOf('sessionType'))
         })
       : null;
-  let raceMemory =
-    startParts && startParts.kind === 'race' ? { format: startParts.format, swaps: startParts.swaps } : { format: 'one', swaps: false }; // (what the race was before another kind was chosen, so Race comes back as it was)
+  let raceMemory = startParts && startParts.kind === 'race' ? { format: startParts.format } : { format: 'one' }; // (what the race was before another kind was chosen, so Race comes back as it was)
   const places: Record<string, string[]> = {}; // the numbers of a list that is shown in boxes, by setting
   fields
     .filter(f => f.ui === 'boxes')
@@ -167,50 +131,21 @@ function openForm(e: string, item?: any, preset?: any) {
       const l = FormUI.listOf(val(f));
       places[f.id] = l.length ? l : FormUI.listOf(f.default);
     }); // (a setup that has no list yet counts the standard one, as the race does: its boxes show it)
-  // A weather system (1.74.0): the words of the units follow the form (laps or minutes; Celsius and km/h or Fahrenheit and mph), and its two tables are drawn from the values of the numbers they hold
-  const wxWords = (get: (k: string) => unknown) =>
-    e === 'weathersystems'
-      ? {
-          unit: get('unit') === 'time' ? 'minutes' : 'laps',
-          temp: get('units') === 'imperial' ? '°F' : '°C',
-          speed: get('units') === 'imperial' ? 'mph' : 'km/h'
-        }
-      : null;
-  const startWords = wxWords((k: string) => {
-    const g = fieldOf(k);
-    return g ? val(g) : undefined;
-  });
   const valueOf = (k: string) => {
     const g = fieldOf(k);
     const x: unknown = g ? val(g) : '';
     return x === undefined || x === null ? '' : x;
   };
-  const psNow = (get: (k: string) => unknown) =>
-    PushSave.presetOf(Object.fromEntries(['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => [k, get(k)]))); // (a push and save system: the ready-made system whose four wear numbers the form holds, '' = its own numbers)
   const one = (f: SF.DbFormField) =>
-    (e === 'racesetups' && f.key === 'disabledSystems'
-      ? `<div class="field full" data-key="disabledSystems"><label>${esc(f.label)}</label><input type="hidden" id="f-disabledSystems" value="${esc(val(f) || '')}"><div id="f-system-switches"></div><small class="muted">${esc(f.hint)}</small></div>`
-      : fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
-          psKey: e === 'pushsavesystems' ? psNow(valueOf) : '',
-          pieces,
-          types,
-          prules,
-          members,
-          dlevels,
-          dincs,
-          cfails,
-          tt,
-          twt,
-          twm,
-          tws,
-          twsel,
-          twunit: (item && item.unit) || TyreWear.DEFAULTS.unit,
-          wxhFocus,
-          parts: startParts,
-          words: startWords,
-          value: valueOf,
-          partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
-        })) + frameBlock(f);
+    fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
+      pieces,
+      types,
+      prules,
+      members,
+      parts: startParts,
+      value: valueOf,
+      partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
+    }) + frameBlock(f);
   // a schema with groups: the fields in collapsible sections with a coloured header, in the order of the groups (fields without a group of their own, such as your own fields, go last)
   const live = fields; // (a retired group's fields are already out of the form, above)
   const defs: Omit<SF.DbFormGroup, 'fields'>[] | null =
@@ -221,7 +156,7 @@ function openForm(e: string, item?: any, preset?: any) {
         { id: '_more', title: 'More', note: '', fields: live.filter(f => !defs.some(g => g.id === f.group)) }
       ].filter(g => g.fields.length)
     : null;
-  // Race Setups (1.71.0) and the Penalty and Damage systems (1.73.0): the form has a rail, and its sections are made of the groups (Advanced holds four of them); see schema.js, rail
+  // Race Setups (1.71.0) and the Penalty systems (1.73.0): the form has a rail, and its sections are made of the groups (Advanced holds four of them); see schema.js, rail
   const railDefs = groups && Array.isArray(s.rail) && s.rail.length ? s.rail : null;
   const sections: SF.DbFormSection[] | null = railDefs
     ? railDefs
@@ -262,11 +197,10 @@ function openForm(e: string, item?: any, preset?: any) {
       const c = id && (state.refs.raceclasses || []).find(x => x.id === id);
       return c ? titleOf('raceclasses', c) : '';
     },
-    rivalName: (id: string) => ((state.refs.virtualrivalsystems || []).find(x => x.id === id) || {}).name || '',
     members: () => members
   };
   let sheetUpdate: ReturnType<typeof DbSheet.wire> | null = null;
-  const rsBoxes: ReturnType<typeof DbSheet.listBoxes>[] = []; // (a race setup: the lane boxes over Distance of every lane and the swap distances)
+  const rsBoxes: ReturnType<typeof DbSheet.listBoxes>[] = []; // (a race setup: the lane boxes over Distance of every lane)
   const tileName = (v: SF.SystemFormValues) =>
     e === 'racesetups'
       ? (SETUP_KIND_ICON as Record<string, string>)[v.sessionType as string] || 'racesetups'
@@ -343,55 +277,6 @@ function openForm(e: string, item?: any, preset?: any) {
     <p class="error" id="err" role="alert"></p>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="cancel">Cancel</button></div></form>`;
   const getValue = (k: string) => byId('f-' + k)?.value;
-  const markWxHinderProfile = () => {
-    if (e !== 'weathersystems') return;
-    const now = wxHinderPresetOf(getValue);
-    dlg.querySelectorAll('[data-wxhprofile]').forEach((b: HTMLElement) => {
-      const on = b.dataset && b.dataset.wxhprofile === now;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  };
-  const drawWxHinderPreview = () => {
-    if (e !== 'weathersystems') return;
-    const box = byId('wx-hinder-preview');
-    if (box) box.innerHTML = wxHinderPreview(getValue, wxhFocus);
-    markWxHinderProfile();
-  };
-  const drawSystemSwitches = () => {
-    if (e !== 'racesetups' || typeof RaceSystems === 'undefined') return;
-    const el = byId('f-system-switches');
-    if (!el) return;
-    const draft = { disabledSystems: getValue('disabledSystems') };
-    RaceSystems.ITEMS.forEach(x => {
-      (draft as Record<string, unknown>)[x.setup] = getValue(x.setup);
-    });
-    el.innerHTML = RaceSystems.setupHtml(draft);
-    // (2.4.0, Setup Sheet) one row per system: its switch "On at the start" goes next to the system that is chosen, so one row says both (the row of
-    // switches under them is then empty and hidden; Balance of Power is a switch itself)
-    if (!el.querySelectorAll || typeof el.appendChild !== 'function' || !dlg.querySelector) return;
-    [...el.querySelectorAll('[data-system-key]')].forEach(b => {
-      const item = RaceSystems.ITEMS.find(x => x.key === b.dataset.systemKey),
-        row = item ? dlg.querySelector(`.field[data-key="${item.setup}"]`) : null;
-      // (a system that is hidden on this computer, or not chosen, has nothing to switch: its switch goes)
-      if (!row || row.hidden || (row.closest && row.closest('[hidden]'))) {
-        if (b.disabled) b.remove();
-        return;
-      }
-      let slot = row.querySelector('.rs-onstart');
-      if (!slot) {
-        slot = document.createElement('span');
-        slot.className = 'rs-onstart';
-        (row.querySelector('.ss-ctl') || row).appendChild(slot);
-      }
-      slot.hidden = !getValue(item!.setup) || (item!.key === 'bop' && getValue('bop') !== 'on');
-      slot.innerHTML = '<span>On at the start</span>';
-      slot.appendChild(b);
-    });
-    const left = el.querySelectorAll('[data-system-key]').length;
-    const host = dlg.querySelector('.field[data-key="disabledSystems"]');
-    if (host) host.hidden = !left;
-  };
   const drawTrackPreview = () => {
     if (e !== 'racesetups') return;
     const box = byId('f-track-preview');
@@ -455,63 +340,6 @@ function openForm(e: string, item?: any, preset?: any) {
       row.appendChild(q);
     });
   };
-  // Fuel Systems can borrow the deliberately entered reference lap from a Track. Keep the
-  // selected Track and its current value visible together so a missing reference is obvious.
-  const drawFuelTrackPreview = () => {
-    if (e !== 'fuelrules') return;
-    const box = byId('f-paceTrack-preview');
-    if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === getValue('paceTrack'));
-    if (!track) {
-      box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>Choose a track</b><small>Its Fuel reference lap time will appear here.</small></p>`;
-      return;
-    }
-    const target = Number(track.targetLap);
-    const lap = Number.isFinite(target) && target > 0 ? `${target} seconds` : 'No Fuel reference lap time yet';
-    box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>${esc(track.name || 'Unnamed track')}</b><small${target > 0 ? '' : ' class="warn"'}>${esc(lap)}</small></p>`;
-  };
-  // Safety Car Systems may show a Track as a visual reference only. The explicit
-  // button copies its saved target into the draft; merely selecting a Track never
-  // changes a race rule.
-  const drawSafetyTrackPreview = () => {
-    if (e !== 'safetycarsystems') return;
-    const box = byId('f-safetyTrack-preview');
-    if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === getValue('safetyTrack'));
-    if (!track) {
-      box.innerHTML = `<span>${Icons.svg('safetycar', { size: 18, stroke: 1.8 })}</span><p><b>Choose a reference Track</b><small>Its saved Fuel reference lap will appear here.</small></p>`;
-      return;
-    }
-    const target = Number(track.targetLap),
-      has = Number.isFinite(target) && target > 0;
-    box.innerHTML = `<span>${Icons.svg('safetycar', { size: 18, stroke: 1.8 })}</span><p><b>${esc(track.name || 'Unnamed track')}</b><small${has ? '' : ' class="warn"'}>${esc(has ? `Reference lap: ${target} seconds` : 'No Fuel reference lap time yet')}</small></p>${has ? `<button type="button" class="btn" data-sctarget="${target}">Use ${esc(String(target))} s</button>` : ''}`;
-  };
-  const drawFuelMath = (v: SF.SystemFormValues) => {
-    if (e !== 'fuelrules') return;
-    const box = byId('fuel-math');
-    if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === v.paceTrack) || null;
-    const F = RaceEngine.fuelConfig({}, v, track),
-      laps = F.perLap > 0 ? F.tank / F.perLap : null,
-      fill = F.rate > 0 ? F.tank / F.rate : null;
-    const text = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''));
-    const lapEl = byId('fuel-math-laps'),
-      fillEl = byId('fuel-math-fill'),
-      note = byId('fuel-math-note');
-    if (lapEl) lapEl.textContent = laps === null ? 'No fuel used' : `${text(laps)} ${laps === 1 ? 'lap' : 'laps'}`;
-    if (fillEl) fillEl.textContent = fill === null ? 'Does not refuel' : `${text(fill)} ${fill === 1 ? 'second' : 'seconds'}`;
-    if (note)
-      note.textContent =
-        F.paceSource === 'track'
-          ? F.paceTarget > 0
-            ? `Legacy Push & Save reference: ${text(F.paceTarget / 1000)} seconds from ${track && track.name ? track.name : 'this track'}.`
-            : 'Set a Fuel reference lap time on this Track to complete the reference.'
-          : F.paceSource === 'manual'
-            ? F.paceTarget > 0
-              ? `Legacy Push & Save reference: manual ${text(F.paceTarget / 1000)} seconds.`
-              : 'Enter a manual reference time to complete the reference.'
-            : "Base fuel use is fixed per lap. Legacy Push & Save uses each driver's best lap; current Push & Save uses App Settings > Calculations. Enabled racing effects can still change consumption.";
-  };
   const drawTrackCallSummary = () => {
     if (e !== 'racesetups') return;
     const box = byId('f-trackCallSummary-summary');
@@ -530,16 +358,6 @@ function openForm(e: string, item?: any, preset?: any) {
         : '';
     box.innerHTML = `<b>${esc((words as Record<string, string>)[action] || words.yellowred)}</b>${power ? `<small>${esc(power)}</small>` : ''}`;
   };
-  // the ready-made push and save system whose four wear numbers the form holds is marked (1.76.0)
-  const markPs = () => {
-    if (e !== 'pushsavesystems') return;
-    const k = psNow(getValue);
-    dlg.querySelectorAll('[data-pspreset]').forEach((b: HTMLElement) => {
-      const on = (b.dataset || {}).pspreset === k;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  };
   // Race Setups (1.69.0): the pills and the sentence "In plain words" at the top of the form follow what is typed (the words are made in setupwords.js)
   const formValues = () => {
     // what the form holds now, by setting
@@ -553,18 +371,6 @@ function openForm(e: string, item?: any, preset?: any) {
       v.types = types;
       if (Array.isArray(prules)) v.rules = prules;
     } // the tables of a system are not fields: the words read their live rows
-    if (e === 'damagesystems') {
-      v.levels = dlevels;
-      v.incidents = dincs;
-      v.failures = cfails;
-    }
-    if (e === 'tyrewearsystems') {
-      v.temperature = tt;
-      v.tyres = twt;
-      v.mult = twm;
-      v.sets = tws;
-      v.disp = dUnit();
-    } // (1.75.0: the three tables as they are edited, and the distance unit of the app for the words)
     return v;
   };
   // the notes and the dots of the rail (1.71.0): worked out in setupwords.js from the values of the form, drawn by railform.js
@@ -613,7 +419,7 @@ function openForm(e: string, item?: any, preset?: any) {
           : SystemWords.rail(e, v, {
               ...rctx,
               defaults: defaultsOf,
-              lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
+              lists: { types: PT_DEFAULTS, rules: [] }
             });
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
@@ -621,7 +427,7 @@ function openForm(e: string, item?: any, preset?: any) {
     });
     RailForm.sync(byId, info, visible, railCurrent);
     if (sheet && byId('rs-optional')) {
-      // (a sheet: "Only if you need it" only when one of its rows is shown, a human driver has no Virtual Rival)
+      // (a sheet: "Only if you need it" only when one of its rows is shown)
       let n = byId('rs-optional').nextElementSibling,
         any = false;
       for (; n && n.classList && n.classList.contains('rsri'); n = n.nextElementSibling) if (!n.hidden) any = true;
@@ -631,15 +437,11 @@ function openForm(e: string, item?: any, preset?: any) {
   };
   // the header (the picture of the kind, the pills, Ready to race), the sentence "In plain words" and the rail follow what is typed and chosen
   const sayDraw = () => {
-    drawSystemSwitches();
     drawTrackPreview();
     drawQuickPicks();
     drawTrackCallSummary();
-    drawFuelTrackPreview();
-    drawSafetyTrackPreview();
     const box = byId('rssay');
     if (!box) return;
-    markPs();
     const v = formValues();
     if (e === 'racesetups') {
       const form = byId('frm');
@@ -652,11 +454,7 @@ function openForm(e: string, item?: any, preset?: any) {
             rotation: ((state.refs.rotationsetups || []).find(r => r.id === v.rotation) || {}).name || '',
             dist: (n: number) => Distance.text(n, dUnit())
           }
-        : e === 'fuelrules'
-          ? { track: (state.refs.tracks || []).find(t => t.id === v.paceTrack) || null }
-          : e === 'safetycarsystems'
-            ? { track: (state.refs.tracks || []).find(t => t.id === v.safetyTrack) || null }
-            : {};
+        : {};
     const d =
       e === 'racesetups'
         ? SetupWords.describe(v, rctx)
@@ -700,8 +498,6 @@ function openForm(e: string, item?: any, preset?: any) {
     if (tile) tile.classList.toggle('ts-tile', sheet);
     if (sheetUpdate) sheetUpdate(); // (the lanes, the lane strip, the sector boxes, the callsign follow the form)
     if (rsBoxes.length) rsBoxes.forEach(x => x());
-    const bar = byId('rs-strip');
-    if (bar) bar.innerHTML = RailForm.strip(d.strip); // (the bar of the levels of a damage system)
     // (2.4.0, SlotForgeRestyle.md "Setup Sheet") a race setup in one line, with chips: ready or not, Track Call, the systems, the screens and the sound
     const sheetChips = () => {
       if (e !== 'racesetups' || typeof SetupWords.rail !== 'function') return '';
@@ -722,7 +518,6 @@ function openForm(e: string, item?: any, preset?: any) {
       ].join('')}</div>`;
     };
     box.innerHTML = `<span class="rsic rssayic">${Icons.svg(e === 'racesetups' ? tileName(v) : 'say', { size: 20, stroke: 1.7 })}</span><div class="rssaytext"><span class="rseye">${e === 'racesetups' ? 'This race in one line' : 'In plain words'}</span><p>${d.say.map((p: { t: string; b?: boolean }) => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('')}</p>${sheetChips()}</div>`;
-    drawFuelMath(v);
     railDraw(v, rctx, d.notes);
   };
   // the buttons, the switches and the cards show what the form holds (1.70.0: they are only a face for the settings, which are kept as before)
@@ -730,8 +525,7 @@ function openForm(e: string, item?: any, preset?: any) {
     fields.forEach(f => {
       if (f.ui === 'switch' || f.ui === 'seg' || f.ui === 'cards') FormUI.sync(dlg, f, getValue(f.key));
     });
-    if (fields.some(f => f.ui === 'kind'))
-      FormUI.syncKind(dlg, byId, SetupWords.parts({ sessionType: getValue('sessionType'), enduranceBy: getValue('enduranceBy') }));
+    if (fields.some(f => f.ui === 'kind')) FormUI.syncKind(dlg, byId, SetupWords.parts({ sessionType: getValue('sessionType') }));
   };
   // a button was pressed: the setting takes its value, and everything that follows from it (what is shown, the words, the buttons) is drawn again
   const setValues = (out: Record<string, unknown>) => {
@@ -748,26 +542,6 @@ function openForm(e: string, item?: any, preset?: any) {
   const refreshShown = () => {
     sayDraw();
     syncControls();
-    if (e === 'drivers' && typeof VirtualRival !== 'undefined') {
-      const field = dlg.querySelector('[data-key="virtualRivalSystem"]');
-      if (field) {
-        let preview = field.querySelector('.vr-info');
-        if (!preview) {
-          preview = document.createElement('div');
-          preview.className = 'vr-info';
-          field.appendChild(preview);
-        }
-        const profile = (state.refs.virtualrivalsystems || []).find(p => p.id === getValue('virtualRivalSystem'));
-        preview.textContent = profile
-          ? `${profile.trackName} · ${VirtualRival.sequence(profile).length} replay laps · ${profile.speed}% speed · ${profile.mode === 'competitor' ? 'Race competitor' : 'Comparison only'}`
-          : 'Choose a linked system before this virtual driver can race.';
-      }
-    }
-    if (e === 'weathersystems') FormUI.syncUnits(dlg, wxWords(getValue)); // (laps or minutes, the units of the conditions)
-    if (e === 'tyrewearsystems' && byId('tw-box') && getValue('unit') && getValue('unit') !== twShownUnit) {
-      twShownUnit = getValue('unit');
-      byId('tw-box').innerHTML = twTable(twt, twShownUnit, twsel);
-    } // (1.75.0: per lap or per distance changes the heading of the table and its Lasts about)
     fields.forEach(f => {
       const w = dlg.querySelector(`[data-key="${f.id}"]`);
       if (w) w.hidden = !isShown(f, getValue);
@@ -837,8 +611,7 @@ function openForm(e: string, item?: any, preset?: any) {
         label: (i: number) => `Lane ${i + 1}`,
         color: (i: number) => (typeof Garage !== 'undefined' && Garage.LANES && Garage.LANES[i]) || '#888',
         unit: u
-      }),
-      DbSheet.listBoxes(dlg, 'swapMomentsDist', { grow: true, label: (i: number) => `Swap ${i + 1}`, unit: u })
+      })
     );
   }
   drawGallery();
@@ -908,11 +681,6 @@ function openForm(e: string, item?: any, preset?: any) {
     }
   );
   const onClick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
-    const wxh = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-wxhcell]') : null;
-    if (wxh && wxh.dataset && wxh.dataset.wxhstate && wxh.dataset.wxhclass) {
-      wxhFocus = { state: wxh.dataset.wxhstate, cls: wxh.dataset.wxhclass };
-      drawWxHinderPreview();
-    }
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'cancel') dlg.close();
@@ -931,10 +699,6 @@ function openForm(e: string, item?: any, preset?: any) {
       if (head && typeof head.focus === 'function') head.focus({ preventScroll: true });
       return;
     }
-    if (d.systemKey && typeof RaceSystems !== 'undefined') {
-      setValues({ disabledSystems: RaceSystems.toggle(getValue('disabledSystems'), d.systemKey, d.systemOn === '1') });
-      return;
-    }
     // (2.4.0, Setup Sheet) a track card, and the quick picks of the length (laps, minutes)
     if (d.trackpick !== undefined) {
       setValues({ track: d.trackpick });
@@ -948,17 +712,11 @@ function openForm(e: string, item?: any, preset?: any) {
       setValues({ [d.pick]: d.on !== undefined ? (getValue(d.pick) === d.on ? d.off : d.on) : d.val });
       return;
     } // (a button of a segmented choice or of cards, or a switch: 1.70.0)
-    if (d.kind !== undefined || d.format !== undefined || d.swaps !== undefined) {
-      // the picker of a race setup: another kind, format or swaps
+    if (d.kind !== undefined || d.format !== undefined) {
+      // the picker of a race setup: another kind or format
       const now = SetupWords.parts(formValues());
-      if (now.kind === 'race') raceMemory = { format: now.format, swaps: now.swaps };
-      setValues(
-        SetupWords.pick(
-          formValues(),
-          d.kind !== undefined ? { kind: d.kind } : d.format !== undefined ? { format: d.format } : { swaps: !now.swaps },
-          raceMemory
-        )
-      );
+      if (now.kind === 'race') raceMemory = { format: now.format };
+      setValues(SetupWords.pick(formValues(), d.kind !== undefined ? { kind: d.kind } : { format: d.format }, raceMemory));
       return;
     }
     if (d.pbadd !== undefined || d.pbdrop !== undefined) {
@@ -1008,145 +766,6 @@ function openForm(e: string, item?: any, preset?: any) {
       }
       byId('mem-box').innerHTML = memRows(members, state.refs[memF.ref] || []);
       if (sheet) sayDraw(); // (2.4.0: the Team Sheet counts the drivers in its header and rail)
-      return;
-    }
-    if (d.pspreset) {
-      const pr = (PushSave.PRESETS as Record<string, { values: Record<string, number> }>)[d.pspreset];
-      if (pr)
-        Object.keys(pr.values).forEach(k => {
-          const el = byId('f-' + k);
-          if (el) el.value = pr.values[k];
-        });
-      return;
-    } // (1.54.0: a ready-made push and save system changes the four wear numbers)
-    if (d.wxhprofile) {
-      // a profile is only a quick way to fill the twelve ordinary, independently saved weather values
-      const profile = Wx.HINDER_PRESETS && Wx.HINDER_PRESETS[d.wxhprofile];
-      if (!profile) return;
-      Wx.STATES.forEach(([state]: string[]) =>
-        Wx.CLASSES.forEach((cls: string) => {
-          const el = byId('f-' + Wx.HKEYS[state + '/' + cls]);
-          if (el) el.value = profile.table[state][cls];
-        })
-      );
-      const map = byId('wx-hinder-map');
-      if (map) map.innerHTML = wxHinderMap(getValue, wxhFocus);
-      return;
-    }
-    if (d.sctarget !== undefined) {
-      const el = byId('f-target');
-      if (el) {
-        el.value = d.sctarget;
-        const on = byId('f-targetOn');
-        if (on) on.value = 'on';
-        refreshShown();
-      }
-      return;
-    }
-    if (d.ttReset) {
-      tt.tyres[d.ttReset] = { ...TyreWear.Temperature.DEFAULT };
-      byId('tt-box').innerHTML = TemperatureEditor.html(tt, twt, ttSelected);
-      sayDraw();
-      return;
-    }
-    if (d.twpreset) {
-      const pr = TyreWear.PRESETS[d.twpreset];
-      if (pr) {
-        twt = { ...twt, ...JSON.parse(JSON.stringify(pr.tyres)) };
-        byId('tw-box').innerHTML = twTable(twt, getValue('unit') || 'lap', twsel);
-      }
-      return;
-    }
-    if (d.twadd || d.twremove) {
-      if (d.twadd) {
-        if (Object.keys(twt).filter(k => k.startsWith('C_')).length >= 32) return;
-        const code = 'C_' + crypto.randomUUID().replace(/-/g, '').toUpperCase();
-        twt[code] = {
-          ...TyreWear.DEFAULT_TYRES.M,
-          name: 'Custom tyre ' + (Object.keys(twt).filter(k => k.startsWith('C_')).length + 1),
-          icon: 'M',
-          cls: 'dry'
-        };
-        tws[code] = 2;
-        twsel = code;
-      } else if (d.twremove.startsWith('C_')) {
-        delete twt[d.twremove];
-        delete tws[d.twremove];
-        if (twsel === d.twremove) twsel = 'S';
-      }
-      byId('tw-box').innerHTML = twTable(twt, getValue('unit') || 'lap', twsel);
-      if (byId('tw-sets')) byId('tw-sets').outerHTML = twSets(tws, twt);
-      tt = TyreWear.Temperature.clean(
-        tt,
-        Wx.withTyres(twt).TYRES.map((x: SF.TyreDef) => x.code)
-      );
-      if (byId('tt-box')) byId('tt-box').innerHTML = TemperatureEditor.html(tt, twt, ttSelected);
-      sayDraw();
-      return;
-    }
-    if (d.twsel) {
-      twsel = d.twsel;
-      byId('tw-box').innerHTML = twTable(twt, getValue('unit') || 'lap', twsel);
-      const profile = dlg.querySelector('.twadvanced');
-      if (profile) {
-        profile.open = true;
-        profile.querySelector('summary')?.focus({ preventScroll: true });
-        profile.scrollIntoView({ block: 'start' });
-      }
-      return;
-    }
-    if (d.cfadd) {
-      cfails.push({ name: '', level: dlevels.length ? String(dlevels[0].name || '') : '', chance: 5, seconds: 10 });
-      byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-      return;
-    }
-    if (d.cfdel !== undefined) {
-      cfails.splice(Number(d.cfdel), 1);
-      byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-      return;
-    }
-    if (d.cfstd) {
-      Failures.DEFAULT_FAILURES.forEach(x => {
-        if (
-          !cfails.some(
-            (y: SF.FormDraftRow) =>
-              String(y.name || '')
-                .trim()
-                .toLowerCase() === x.name.toLowerCase()
-          )
-        )
-          cfails.push({ ...x });
-      });
-      byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-      return;
-    }
-    if (d.dladd) {
-      dlevels.push({
-        name: '',
-        from: dlevels.length ? (Number(dlevels[dlevels.length - 1].from) || 0) + 3 : 3,
-        seconds: 10,
-        urgency: 'whenever',
-        within: 0,
-        action: 'repair'
-      });
-      byId('dl-box').innerHTML = dlRows(dlevels);
-      if (byId('cf-box')) byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-      return;
-    }
-    if (d.dldel !== undefined) {
-      dlevels.splice(Number(d.dldel), 1);
-      byId('dl-box').innerHTML = dlRows(dlevels);
-      if (byId('cf-box')) byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-      return;
-    }
-    if (d.diadd) {
-      dincs.push({ name: '', points: 1 });
-      byId('di-box').innerHTML = diRows(dincs);
-      return;
-    }
-    if (d.didel !== undefined) {
-      dincs.splice(Number(d.didel), 1);
-      byId('di-box').innerHTML = diRows(dincs);
       return;
     }
     if (d.ptadd) {
@@ -1286,37 +905,9 @@ function openForm(e: string, item?: any, preset?: any) {
     onClick(ev);
     if (sections && e !== 'racesetups') sayDraw();
   }; // (1.73.0: a system's words follow a row that is added or taken away; the table is changed first)
-  // the ready-made system whose numbers the table holds is marked (1.75.0)
-  const markPreset = () => {
-    const k = TyreWear.presetOf(twt);
-    dlg.querySelectorAll('[data-twpreset]').forEach((b: HTMLElement) => {
-      const on = !!k && (b.dataset || {}).twpreset === k;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  };
   const onInput = (ev: { target: SF.DataInput }) => {
     const t = ev.target;
     if (e === 'racesetups') sayDraw(); // (the sentence follows every key that is typed)
-    if (e === 'pushsavesystems' && t && t.dataset && t.dataset.pscurve) {
-      const field = byId('f-' + t.dataset.pscurve);
-      if (field) field.value = t.value;
-      // Keep the active range node connected so pointer capture survives a drag.
-      const curve = byId('ps-curve'),
-        { push, save, time } = psCurveData(getValue);
-      if (curve) {
-        const labels = curve.querySelectorAll('.pscurve-labels strong');
-        labels[0].textContent = time(-push);
-        labels[1].textContent = time(save);
-        curve.querySelector('p').innerHTML =
-          `<b>Full push</b> at ${esc(time(-push))} · the App Settings <b>benchmark</b> is normal use and wear · <b>full save</b> at ${esc(time(save))}. Drag either marker or type the exact value below.`;
-      }
-      return;
-    }
-    if (e === 'pushsavesystems' && ['f-pushAt', 'f-saveAt'].includes(t?.id)) {
-      const curve = byId('ps-curve-box');
-      if (curve) curve.innerHTML = psCurve(getValue);
-    }
     if (t && t.dataset && t.dataset.pbf !== undefined) {
       // a box of a list of numbers: the list is kept as text, as it always was ("10, 8, 6")
       const id = t.dataset.pbf,
@@ -1330,103 +921,6 @@ function openForm(e: string, item?: any, preset?: any) {
     }
     if (t && t.id === 'f-serviceInterval') {
       syncService();
-      return;
-    }
-    if (t && t.dataset && t.dataset.wxh !== undefined) {
-      // keep the map and its concrete fuel consequence live while the number is typed
-      const cell = typeof t.closest === 'function' ? t.closest('[data-wxhcell]') : null;
-      if (cell && cell.dataset) {
-        cell.style.setProperty('--wxh', wxHinderNumber(t.value, Wx.DEFAULTS[t.id.slice(2)]) + '%');
-        if (cell.dataset.wxhstate && cell.dataset.wxhclass) wxhFocus = { state: cell.dataset.wxhstate, cls: cell.dataset.wxhclass };
-      }
-      drawWxHinderPreview();
-      return;
-    }
-    if (t?.dataset?.ttSource !== undefined) {
-      tt.ambientSource = t.value;
-      sayDraw();
-      return;
-    }
-    if (t?.dataset?.ttSelect !== undefined) {
-      ttSelected = t.value;
-      byId('tt-box').innerHTML = TemperatureEditor.html(tt, twt, ttSelected);
-      return;
-    }
-    if (t?.dataset?.ttAmbient || t?.dataset?.ttKey) {
-      if (t.dataset.ttAmbient) tt.ambient[t.dataset.ttAmbient] = t.value;
-      else tt.tyres[t.dataset.ttCode][t.dataset.ttKey] = t.value;
-      byId('tt-chart').innerHTML = TemperatureEditor.chart(tt, ttSelected);
-      sayDraw();
-      return;
-    }
-    if (t?.dataset?.twmeta && twt[t.dataset.twmeta] && ['name', 'icon', 'cls'].includes(t.dataset.twkey)) {
-      const code = t.dataset.twmeta;
-      twt[code][t.dataset.twkey] = t.value;
-      if (t.dataset.twkey === 'name') {
-        dlg.querySelectorAll(`[data-twrow="${code}"] .twname,.twprofile:has([data-tw="${code}"]) .twname`).forEach((label: HTMLElement) => {
-          if (label.lastChild?.nodeType === 3) label.lastChild.textContent = ' ' + t.value;
-        });
-        const curve = byId('tw-curve');
-        if (curve && twsel === code) curve.innerHTML = twCurve(twt, twsel);
-      }
-      return;
-    }
-    if (t && t.dataset && t.dataset.twlife !== undefined) {
-      // the human-friendly tyre-life input stores the established percentage-wear value
-      const code = t.dataset.twlife,
-        life = Number(String(t.value || '').replace(',', '.'));
-      if (twt[code]) twt[code].wear = TyreWear.wearForLife(getValue('unit') || 'lap', dUnit(), life);
-      const wearEl = dlg.querySelector(`[data-twwear="${code}"]`);
-      if (wearEl) {
-        const w = Number(twt[code].wear);
-        wearEl.textContent = twWearLabel(getValue('unit') || 'lap') + ': ' + (w > 0 ? w.toLocaleString() + '%' : 'no wear');
-      }
-      // Editing lifespan does not silently switch the selected performance profile.
-      const curve = byId('tw-curve');
-      if (curve && twsel === code) curve.innerHTML = twCurve(twt, twsel);
-      markPreset();
-      return;
-    }
-    if (t && t.dataset && t.dataset.tw !== undefined) {
-      // a number of a tyre: the "lasts about" and the grip curve follow
-      const code = t.dataset.tw;
-      if (twt[code]) twt[code][t.dataset.twk] = t.value;
-      // Editing lifespan does not silently switch the selected performance profile.
-      const curve = byId('tw-curve');
-      if (curve && twsel === code) curve.innerHTML = twCurve(twt, twsel);
-      markPreset();
-      return;
-    }
-    if (t && t.dataset && t.dataset.tws !== undefined) {
-      if (tws[t.dataset.tws] !== undefined) tws[t.dataset.tws] = t.value;
-      return;
-    }
-    if (t && t.dataset && t.dataset.twm !== undefined) {
-      if (twm[t.dataset.twm]) twm[t.dataset.twm][t.dataset.twmc] = t.value;
-      return;
-    }
-    if (t && t.dataset && t.dataset.dl !== undefined) {
-      const lv = dlevels[Number(t.dataset.dl)];
-      if (lv) {
-        const was = lv[t.dataset.dlk];
-        lv[t.dataset.dlk] = t.value;
-        if (t.dataset.dlk === 'name' && byId('cf-box')) {
-          cfails.forEach((x: SF.FormDraftRow) => {
-            if (String(x.level || '') === String(was || '')) x.level = t.value;
-          });
-          byId('cf-box').innerHTML = cfRows(cfails, dlevels);
-        }
-      } // (a failure follows its level when the level is renamed)
-      return;
-    }
-    if (t && t.dataset && t.dataset.cf !== undefined) {
-      const fl = cfails[Number(t.dataset.cf)];
-      if (fl) fl[t.dataset.cfk] = t.value;
-      return;
-    }
-    if (t && t.dataset && t.dataset.di !== undefined) {
-      const ic = dincs[Number(t.dataset.di)];
-      if (ic) ic[t.dataset.dik] = t.value;
       return;
     }
     if (t && t.dataset && t.dataset.pt !== undefined) {
@@ -1454,27 +948,6 @@ function openForm(e: string, item?: any, preset?: any) {
   dlg.onchange = async (ev: { target: SF.DataInput }) => {
     const t = ev.target;
     refreshShown();
-    if (t?.dataset?.twmeta) {
-      onInput(ev);
-      if (t.dataset.twkey !== 'name' && twt[t.dataset.twmeta]?.name.trim()) {
-        byId('tw-box').innerHTML = twTable(twt, getValue('unit') || 'lap', twsel);
-        if (byId('tw-sets')) byId('tw-sets').outerHTML = twSets(tws, twt);
-      }
-      sayDraw();
-      return;
-    }
-    if (e === 'pushsavesystems' && ['f-mode', 'f-previewTrack', 'f-pushAt', 'f-saveAt'].includes(t.id || '')) {
-      const curve = byId('ps-curve-box');
-      if (curve) curve.innerHTML = psCurve(getValue);
-    }
-    if (t && t.id === 'f-unit' && byId('tw-box')) {
-      byId('tw-box').innerHTML = twTable(twt, t.value, twsel);
-      return;
-    } // (per lap or per distance: the heading and the lasts about change)
-    if (t && t.dataset && t.dataset.twm !== undefined && byId('tw-mult')) {
-      byId('tw-mult').innerHTML = twMult(twm);
-      return;
-    } // update the weather-life comparison after a finished edit without interrupting typing
     if (t.dataset && t.dataset.gallery && t.files) {
       // more pictures for the gallery
       const room = GALLERY_MAX - gal.length;
@@ -1523,16 +996,6 @@ function openForm(e: string, item?: any, preset?: any) {
   byId('frm').onsubmit = async (ev: SubmitEvent) => {
     ev.preventDefault();
     if (saving || classSaving) return;
-    if (e === 'tyrewearsystems' && Object.values<any>(tt.tyres).some(v => Number(v.high) <= Number(v.low))) {
-      // any: a tyre's temperature range as the editor keeps it (typed text or a number)
-      byId('err').textContent = 'Each temperature working range must end above its starting value.';
-      return;
-    }
-    if (e === 'tyrewearsystems' && Object.entries<any>(twt).some(([k, v]) => k.startsWith('C_') && !String(v.name || '').trim())) {
-      // any: a tyre of the table as the editor keeps it
-      byId('err').textContent = 'Give every custom tyre a name before saving.';
-      return;
-    }
     const built: any = {}, // any: the record being built from the form, a value per field key
       custom = { ...customStart };
     for (const f of fields) {
@@ -1540,78 +1003,13 @@ function openForm(e: string, item?: any, preset?: any) {
         if (!item) built[f.key] = f.type === 'datetime' ? '' : 0;
         continue;
       }
-      if (
-        f.transient ||
-        f.type === 'carstat' ||
-        f.type === 'cartracks' ||
-        f.type === 'pspresets' ||
-        BAR_TYPES.includes(f.type) ||
-        f.type === 'wxhinder' ||
-        f.type === 'wxcond'
-      )
-        continue; // (worked out or drawn for the form, not kept)
+      if (f.transient || f.type === 'carstat' || f.type === 'cartracks') continue; // (worked out or drawn for the form, not kept)
       if (f.type === 'gallery') {
         built[f.key] = [...gal];
         continue;
       }
       if (f.type === 'members') {
         built[f.key] = members.filter((id: string) => (state.refs[f.ref] || []).some(x => x.id === id));
-        continue;
-      }
-      if (f.type === 'damagelevels') {
-        built[f.key] = dlevels
-          .filter((l: SF.FormDraftRow) => String(l.name || '').trim() || Number(l.from) > 0)
-          .map((l: SF.FormDraftRow) => ({
-            name: String(l.name || '').trim(),
-            from: Math.max(0, Math.floor(Number(l.from)) || 0),
-            seconds: Math.max(0, Number(l.seconds) || 0),
-            urgency: l.urgency === 'asap' ? 'asap' : 'whenever',
-            within: Math.max(0, Math.floor(Number(l.within)) || 0),
-            action: Damage.ACTIONS.includes(l.action as string) ? l.action : 'repair'
-          }));
-        continue;
-      }
-      if (f.type === 'tyretemperature') {
-        built[f.key] = TyreWear.Temperature.clean(
-          tt,
-          Wx.withTyres(twt).TYRES.map((x: SF.TyreDef) => x.code)
-        );
-        continue;
-      }
-      if (f.type === 'tyretable') {
-        built[f.key] = TyreWear.cleanTyres(twt);
-        continue;
-      }
-      if (f.type === 'wxmult') {
-        built[f.key] = TyreWear.cleanMult(twm);
-        continue;
-      }
-      if (f.type === 'tyresets') {
-        built[f.key] = TyreWear.withTyres(twt).cleanSets(tws);
-        continue;
-      }
-      if (f.type === 'carfailures') {
-        built[f.key] = cfails
-          .filter((x: SF.FormDraftRow) => String(x.name || '').trim())
-          .map((x: SF.FormDraftRow) => ({
-            name: String(x.name).trim(),
-            level: String(x.level || '').trim(),
-            chance: Math.min(100, Math.max(0, Math.round((Number(x.chance) || 0) * 100) / 100)),
-            seconds: Math.max(0, Math.round((Number(x.seconds) || 0) * 100) / 100),
-            ...(r => (r ? { rules: r } : {}))(
-              String(x.level || '').trim()
-                ? Failures.rulesOf(x.level, dlevels) ||
-                    Failures.rulesOf(x.level, item && item.levels) ||
-                    (x.rules && typeof x.rules === 'object' ? x.rules : null)
-                : null
-            )
-          }));
-        continue;
-      } // (rules: what the level asked when it was saved, kept for when the level is renamed or removed later, see failures.js clean)
-      if (f.type === 'damageincidents') {
-        built[f.key] = dincs
-          .filter((x: SF.FormDraftRow) => String(x.name || '').trim())
-          .map((x: SF.FormDraftRow) => ({ name: String(x.name).trim(), points: Math.max(1, Math.floor(Number(x.points)) || 1) }));
         continue;
       }
       if (f.type === 'penaltytypes') {
@@ -1717,22 +1115,6 @@ function openForm(e: string, item?: any, preset?: any) {
           `Please enter the length of every lane: ${n} numbers above 0, separated by commas (you entered ${list.filter((x: string) => Number(x) > 0).length}).`;
         return;
       }
-    }
-    if (
-      e === 'pushsavesystems' &&
-      built.mode !== 'median' &&
-      built.normal !== '' &&
-      built.saveAt !== '' &&
-      Number(built.saveAt) <= Number(built.normal)
-    ) {
-      // the most saving pace must be slower than normal pace (1.54.0)
-      byId('err').textContent = 'The most saving pace must be more than the normal pace (the saving needs some room to grow in).';
-      return;
-    }
-    if (e === 'tyrewearsystems' && Number(built.crit) > Number(built.warn)) {
-      // the red level must be at or below the amber level
-      byId('err').textContent = 'The critical (red) level must be at or below the warning (amber) level.';
-      return;
     }
     if (!s.title.some((k: string) => String(built[k] ?? '').length)) {
       byId('err').textContent =

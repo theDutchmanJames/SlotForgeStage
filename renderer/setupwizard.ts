@@ -29,25 +29,18 @@ const SetupWizardLib = (function (root: any) {
   // (2.4.0) connect a port chosen in the guide: as the hardware page does
   const USE_PORT = {
     trackmate: (p: unknown) => tmUsePort(p),
-    mega: (p: unknown) => mgUsePort(p),
-    ds: (p: unknown) => dscUsePort(p),
-    serlines: (p: unknown) => slcUsePort(p)
+    mega: (p: unknown) => mgUsePort(p)
   };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
     trackmate: 'A Trackmate interface on a USB port.',
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide, running the SlotForge sketch (lap sensors, calls, flags, lights and track power).',
-    parallel: 'Sensors wired to a parallel port (LPT).',
-    ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.',
-    serlines: 'Lap sensors on the pins of a serial port, as PC Lap Counter’s Scalextric RMS (CTS, DSR, DCD, RI).',
     plugin: 'Another interface, through a timing plugin.'
   };
   const VIRTUAL = {
     trackmate: () => tmUseVirtual(),
-    mega: () => mgUseVirtual(),
-    ds: () => dscUseVirtual(),
-    serlines: () => slcUseVirtual()
+    mega: () => mgUseVirtual()
   }; // (the virtual box of each, for this app session)
 
   // settings; counts: { setups } -> show the guide on Home?
@@ -149,7 +142,7 @@ const SetupWizardLib = (function (root: any) {
     const hue = (i: number) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
     const laneTile = (i: number) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
     const ico = (id: string, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
-    const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
+    const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', plugin: 'layers' };
     const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', '', 'flag'];
     let body = '';
     if (step === 'welcome')
@@ -197,7 +190,7 @@ const SetupWizardLib = (function (root: any) {
         ([id, nm]) =>
           `<label class="wz-hwopt${id === chosen ? ' wz-on' : ''}"><input type="radio" name="wzhw" value="${id}"${id === chosen ? ' checked' : ''}><span class="wz-hwico">${ico((HW_ICON as Record<string, string>)[id] || 'timing', 20)}</span><span><b>${esc(nm)}</b><small>${esc((HW_WORDS as Record<string, string>)[id] || '')}</small></span></label>`
       ).join('')}</div>`;
-      const remembered = ({ trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
+      const remembered = ({ trackmate: 'tmDevice', mega: 'mgDevice' } as Record<string, string>)[chosen];
       const port =
         !!(USE_PORT as Record<string, (p: unknown) => unknown>)[chosen] && typeof navigator !== 'undefined' && !!navigator.serial;
       const how =
@@ -213,23 +206,11 @@ const SetupWizardLib = (function (root: any) {
                 'Choose its port: Windows lists it as USB Serial or Arduino (COM…).',
                 'The guide sees it connect and goes on to the lanes.'
               ]
-            : chosen === 'ds'
-              ? [
-                  'Connect the DS lap counter by its serial or USB cable.',
-                  'Choose its port: Windows lists it as a COM port.',
-                  'The guide sees it connect and goes on to the lanes.'
-                ]
-              : chosen === 'serlines'
-                ? [
-                    'Connect the detector to a serial port, or through a USB-to-serial adapter.',
-                    'Choose its port: Windows lists it as a COM port. Lane 1 is on CTS, lane 2 on DSR (as in PC Lap Counter).',
-                    'The guide sees it connect and goes on to the lanes.'
-                  ]
-                : [
-                    'Its pins, pit inputs and relays are set on its own page.',
-                    'The pill at the bottom of that page brings you back here.',
-                    'Then the guide goes on to the lanes.'
-                  ];
+            : [
+                'Its inputs and outputs are set on its own page.',
+                'The pill at the bottom of that page brings you back here.',
+                'Then the guide goes on to the lanes.'
+              ];
       body =
         chosen === 'none' || showHwCards
           ? `<h2>Timing hardware</h2><p class="muted">What counts the laps? Choose one; you can change it at any time in App Settings, Timing Hardware.</p>${cards}
@@ -295,7 +276,7 @@ const SetupWizardLib = (function (root: any) {
           ? `<div class="wz-ticket"><div><small>Track</small><b>${esc(track.name || 'My track')}</b></div><div><small>Laps</small><b>${TEST_LAPS}</b></div><div><small>Lanes</small><b>${lanes}</b></div><div><small>Commentary</small><b>${esc(p.audio ? (p.audio.none ? 'None' : p.audio.own ? 'Your set' : p.audio.preset) : 'None')}</b></div><div><small>Drivers</small><b>${p.driverIds.length || '–'}</b></div></div>`
           : ''
       }<p>The guide makes a race setup <b>Test race (${TEST_LAPS} laps)</b>${track ? ` on <b>${esc(track.name)}</b>` : ''} and puts ${p.driverIds.length ? 'the drivers on their lanes' : 'it on Home'}. Then press <b>Start race</b> on Home.</p>
-        <p class="muted">Race setups (Race Setup tab) hold everything else: heats, fuel, pit stops, penalties, weather and more. Copy the test race there to make your own.</p>
+        <p class="muted">Race setups (Race Setup tab) hold everything else: heats, penalties, classes and more. Copy the test race there to make your own.</p>
         ${p.driverIds.length && p.driverIds.some((_, i) => !p.carIds[i]) ? '<p class="muted">Every lane needs a driver and a car: on Home, choose a car for the lanes that have none yet.</p>' : ''}
         ${track ? '' : '<p class="st-off">There is no track yet (step 1), so no race can be made. Go back, or finish and set it up yourself.</p>'}
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav(track ? 'Make the test race' : 'Finish', true)}`;
@@ -426,7 +407,6 @@ const SetupWizardLib = (function (root: any) {
       }
       if (what === 'virtual') {
         const hw = Hardware.timingChosen(S.settings);
-        if (hw === 'ds' && !DsTiming.supported(S.settings.dsType)) await save({ dsType: 'ds300' });
         b.disabled = true;
         const ok = await (VIRTUAL as Record<string, () => Promise<boolean>>)[hw]();
         if (!ok) msg('The virtual one could not be started. Open its page (App Settings, Timing Hardware) to see why.');

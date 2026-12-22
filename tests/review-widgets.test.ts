@@ -22,13 +22,13 @@ test('F1: a saved style does not pin a picture size or sizes the widget never se
   const l: { widgets: unknown[]; widgetStyles?: unknown } = { widgets: [] };
   const s = WD.saveStyle(l, { type: 'bestlap', w: 150, h: 60, textSize: '', opt: {} }, 'x');
   assert.equal(s.style.typography, undefined, 'no sizes in the style');
-  const pace: ReviewWidgetsTestWidget = { type: 'pace', w: 300, h: 300, opt: { gaugeScale: 55 } };
-  WD.applyStyle(pace, WD.cleanStyles(l.widgetStyles)[0]);
-  assert.equal(Frame.typography(pace).iconSize, 165, 'the gauge keeps the size of its own widget');
-  assert(!Object.hasOwn(pace.typography || {}, 'iconSize'));
+  const pic: ReviewWidgetsTestWidget = { type: 'avatar', w: 300, h: 300, opt: {} };
+  WD.applyStyle(pic, WD.cleanStyles(l.widgetStyles)[0]);
+  assert.equal(Frame.typography(pic).iconSize, 44, 'the picture keeps the size of its own widget');
+  assert(!Object.hasOwn(pic.typography || {}, 'iconSize'));
   // a style saved before the fix (with a computed iconSize) does not pin it either; a size the widget set itself stays
   const old = { id: 'o', name: 'old', style: { typography: { mode: 'auto', iconSize: 44 } } };
-  const own: ReviewWidgetsTestWidget & { typography: Record<string, unknown> } = { type: 'pace', w: 300, h: 300, opt: {}, typography: { iconSize: 120 } };
+  const own: ReviewWidgetsTestWidget & { typography: Record<string, unknown> } = { type: 'avatar', w: 300, h: 300, opt: {}, typography: { iconSize: 120 } };
   WD.applyStyle(own, WD.cleanStyles([old])[0]);
   assert.equal(own.typography.iconSize, 120);
   assert.equal(own.typography.mode, 'auto');
@@ -66,10 +66,9 @@ test('F4: widgets this version does not know are kept aside and written back on 
   assert(has(e, "kind: 'row', widgets: [...d.widgets, ...(ed.unknown || [])] });"));
 });
 
-test('F5, F8: an added widget and the Fuel Strip stay on the page (or in the row)', () => {
+test('F5: an added widget stays on the page (or in the row)', () => {
   const e = code('renderer/editor.js');
   assert(has(e, 'g.x = Math.max(0, Math.min(g.x, U - g.w)); g.y = Math.max(0, Math.min(g.y, H - g.h)); d.widgets.push(g);'));
-  assert(has(e, 'g.w = Math.min(U, Math.max(g.w, 300)); g.x = Math.max(0, Math.min(g.x, U - g.w));'));
 });
 
 test('F6: resizing a group with the same scale across and down keeps the bottom edge on the edge of the box', () => {
@@ -97,11 +96,6 @@ test('F9: a duplicate with no room below goes beside the originals; a row design
   assert(has(code('renderer/editor.js'), 'if (row) copies.forEach((g, i) => (g.lane = src[i].lane));'));
 });
 
-test('F10: a custom text on a virtual rival: the lap it is on, a dash for words it has no value for, the standard text', () => {
-  const t = code('renderer/timing.js');
-  assert(has(t, "Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, { ...Object.fromEntries(Wd.TEXT_LANE_VARS.map(([k]) => [k, '–'])),"));
-  assert(has(t, 'lap: c.done ? c.laps.length : c.laps.length + 1,'));
-});
 
 test('F11: unticking Theme default uses the colour beside it', () => {
   assert(has(code('renderer/editor.js'), "v = t.checked ? '' : (pick && pick.value) || '';"));

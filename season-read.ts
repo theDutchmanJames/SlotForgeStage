@@ -16,7 +16,7 @@ function options(o: any) {
         // any: untrusted IPC payload, checked field by field here
         !p ||
         ['driverId', 'teamId'].some(k => p[k] !== undefined && typeof p[k] !== 'string') ||
-        ['asTeam', 'virtualRival'].some(k => p[k] !== undefined && typeof p[k] !== 'boolean')
+        ['asTeam'].some(k => p[k] !== undefined && typeof p[k] !== 'boolean')
     )
   )
     throw Error('Invalid championship race request.');
@@ -40,8 +40,8 @@ function jsonSource(db: Database) {
   return {
     prepare(sessions: SF.Session[], people: SF.ChampionshipRacePerson[]) {
       const ids = new Set<string>(sessions.map(s => s.id)),
-        drivers = new Set<string | undefined>(people.filter(p => !p.asTeam && !p.virtualRival).map(p => p.driverId)),
-        teams = new Set<string | undefined>(people.filter(p => p.asTeam && !p.virtualRival).map(p => p.teamId));
+        drivers = new Set<string | undefined>(people.filter(p => !p.asTeam).map(p => p.driverId)),
+        teams = new Set<string | undefined>(people.filter(p => p.asTeam).map(p => p.teamId));
       for (const l of db.data.laps)
         if (l && ids.has(l.sessionId) && (drivers.has(l.driverId) || teams.has(l.teamId))) {
           if (!buckets.has(l.sessionId)) buckets.set(l.sessionId, []);

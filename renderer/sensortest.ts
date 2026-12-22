@@ -22,15 +22,13 @@ const SensorTestLib = (function (root: any) {
       wrong: Array(n).fill(null), // (the lane whose sensor lit when this lane was asked for)
       swap: null, // { lane, lit, sensor }: the lane asked for, and the lane (and sensor) that lit instead
       pit: Array(n).fill(false),
-      pitLit: Array(8).fill(null), // (2.4.0 review: when each pit sensor last lit up)
-      pitSel: null, // (the pit sensor whose lane is being chosen)
       call: null,
       power: { off: false, on: false }
     };
   }
   // the lane to drive now (in order), or -1
   const expected = (T: SF.SensorTally) => (T.order ? T.hits.findIndex((h: number) => !h) : -1);
-  // one crossing; measuredMs: the lap time the hardware measured itself (DS). Returns the lane, or -1 for a sensor of a lane this race does not have.
+  // one crossing; measuredMs: the lap time the hardware measured itself (none of the supported interfaces sends one yet). Returns the lane, or -1 for a sensor of a lane this race does not have.
   function hit(T: SF.SensorTally, lane: number, at: number, measuredMs: any, sensor?: any) {
     // any: the lap time the hardware measured, or undefined (compared with > 0); any: a sensor number, or nothing (checked with Number.isInteger)
     if (!Number.isInteger(lane) || lane < 0 || lane >= T.lanes) {
@@ -76,18 +74,9 @@ const SensorTestLib = (function (root: any) {
   }
   const pitSeen = (T: SF.SensorTally, lane: number) =>
     Number.isInteger(lane) && lane >= 0 && lane < T.lanes ? ((T.pit[lane] = true), lane) : -1;
-  // (2.4.0 review) pit sensor `sensor` is for `lane`: the sensor that had that lane takes the lane this one had, so every lane keeps one sensor
-  function pitAssign(map: number[], sensor: number, lane: number) {
-    const m = map.slice(),
-      old = m[sensor],
-      other = m.indexOf(lane);
-    m[sensor] = lane;
-    if (other >= 0 && other !== sensor) m[other] = old;
-    return m;
-  }
   const callSeen = (T: SF.SensorTally, at: number) => (T.call = Number.isFinite(at) ? at : Date.now());
   const powerSet = (T: SF.SensorTally, on: boolean) => (on ? (T.power.on = true) : (T.power.off = true));
-  // the checks of the panel, as a list: lanes, then what the hardware has (pit sensors, the Track call button, track power)
+  // the checks of the panel, as a list: lanes, then what the hardware has (the pit lane, the Track call button, track power)
   function steps(T: SF.SensorTally, caps: { pit?: boolean; call?: boolean; power?: boolean } = {}) {
     const seen = T.hits.filter(Boolean).length,
       pits = T.pit.filter(Boolean).length;
@@ -173,16 +162,7 @@ const SensorTestLib = (function (root: any) {
         map: { key: 'tmLaneMap', of: () => map() }
       };
     }
-    if (hw === 'parallel' && g.ParallelPort)
-      return hits(g.ParallelPort.link, {
-        pits:
-          (g.ParallelPort.link.config || {}).pitMode === 'separate'
-            ? (cb: (lane: number) => void) => on(g.ParallelPort.link, 'pit', (e: any) => (e.in ? cb(e.lane) : undefined)) // any: wire data (an event of the link)
-            : null
-      });
     if (hw === 'plugin' && g.pt && g.pt.link) return hits(g.pt.link);
-    // (2026-12) Serial Port Sensors: a counted pin change is a crossing of its lane
-    if (hw === 'serlines' && g.SerialLines) return hits(g.SerialLines.link);
     // (2026-12) the SlotForge Mega: the finish-line beams are the crossings (a sector beam is not a lap); its calls are calls
     if (hw === 'mega' && g.SlotMega) {
       const L = g.SlotMega.link;
@@ -191,25 +171,13 @@ const SensorTestLib = (function (root: any) {
         calls: (cb: (at: number) => void) => on(L, 'call', (e: any) => cb(e.at)) // any: wire data (an event of the link)
       });
     }
-    if (hw === 'ds' && g.DsTiming)
-      return {
-        connected: () => !!g.DsTiming.link.connected,
-        status: status(g.DsTiming.link),
-        listen: (cb: SF.SensorCrossing) =>
-          g.DsTiming.link.on((e: any) =>
-            // any: wire data (an event of the link)
-            e && (e.kind === 'lap' || e.kind === 'first-crossing-marker')
-              ? cb(e.lane - 1, e.at, e.kind === 'lap' ? e.timeTicks / 10 : undefined)
-              : undefined
-          )
-      };
     return null;
   }
 
   // ---- the panel (2.4.0, SlotForgeRestyle.md "Lane Check") ----
   // o: { lanes, hw, name (of the hardware), settings, note, color(i), layout, connect(), openHardware(), saveMap(key, map) -> settings, dialog (the dialog it is in) }
   // The lanes are asked for one at a time, so a sensor on the wrong lane is caught (and swapped in one click where the lane order can be set); then what the
-  // hardware has: the pit sensors, the Track call button and the track power. Not connected: Connect, or open Timing Hardware.
+  // hardware has: the pit lane, the Track call button and the track power. Not connected: Connect, or open Timing Hardware.
   function mount(el: HTMLElement | null, o: SF.SensorTestOptions = {}) {
     const g = o.global || root,
       live = { ...(o.settings || {}) },
@@ -292,33 +260,6 @@ const SensorTestLib = (function (root: any) {
                 ? '<b class="lc-go">Go</b><small>drive now</small>'
                 : '<b>–</b><small>waiting</small>'
         }</span>${caps.pit ? `<span class="lc-pit"><span>Pit lane</span><b class="${T.pit[i] ? 'lc-yes' : ''}">${T.pit[i] ? '✓ seen' : 'waiting'}</b></span>` : ''}</div>`;
-      // (2.4.0 review) the pit sensors: a light per sensor that lights up when a car is on it; click it, then choose its lane
-      const ps = src.pitSensors,
-        pmap = ps ? ps.of() : null,
-        pitN = ps ? Math.min(8, Math.max(T.lanes, ...T.pitLit.map((t, i) => (t !== null ? i + 1 : 0)))) : 0,
-        litNow = (i: number) => T.pitLit[i] !== null && Date.now() - T.pitLit[i] < 1500;
-      const pits =
-        on && ps && st[0].done
-          ? `<div class="lc-pits"><p class="muted lc-pithint">A pit sensor lights up when a car is on it. Click a light to choose its lane.</p><div class="lc-pitgrid" style="--n:${cols(pitN)}">${Array.from(
-              { length: pitN },
-              (_, i) =>
-                `<button type="button" class="lc-pitsensor${litNow(i) ? ' lc-lit' : ''}${T.pitSel === i ? ' lc-sel' : ''}" data-lc-pitsel="${i}" aria-pressed="${T.pitSel === i}"><span class="lc-pitlight" aria-hidden="true"></span><b>Pit sensor ${i + 1}</b><small>${
-                  litNow(i)
-                    ? 'Lit up just now'
-                    : pmap[i] < T.lanes
-                      ? `Lane ${pmap[i] + 1}${T.pit[pmap[i]] ? ' · seen' : ''}`
-                      : 'No lane in this race'
-                }</small></button>`
-            ).join('')}</div>${
-              T.pitSel !== null && T.pitSel < pitN
-                ? `<div class="lc-pitpick" role="group" aria-label="The lane of pit sensor ${T.pitSel + 1}"><span>Pit sensor ${T.pitSel + 1} is for</span>${Array.from(
-                    { length: T.lanes },
-                    (_, l) =>
-                      `<button type="button" class="btn sm${pmap[T.pitSel!] === l ? ' primary' : ''}" data-lc-pitlane="${l}" aria-pressed="${pmap[T.pitSel!] === l}"${racing() ? ' disabled' : ''}>Lane ${l + 1}</button>`
-                  ).join('')}<small class="muted">${racing() ? 'Not during a race' : 'Saved at once · the race uses it'}</small></div>`
-                : ''
-            }</div>`
-          : '';
       const p = caps.power ? src.power.get() : null;
       const extra =
         on && (caps.call || caps.power)
@@ -358,7 +299,6 @@ const SensorTestLib = (function (root: any) {
         (sw
           ? `<div class="lc-swap" role="alert"><div><b>${esc(sw.head)}</b><p>${esc(sw.text)}</p></div>${canSwap() && !racing() ? `<button type="button" class="btn primary sm" data-lc-swap>${esc(sw.button)}</button>` : ''}<button type="button" class="btn sm ghost" data-lc-notnow>Not now</button></div>`
           : '') +
-        pits +
         extra +
         `<div class="row st-foot lc-foot"><p class="st-sum ${s.ok ? 'st-ok' : 'st-warn'}" role="status">${esc(s.text)}</p><button type="button" class="btn ghost sm" data-streset>Start again</button>${close}</div>`;
     };
@@ -381,18 +321,6 @@ const SensorTestLib = (function (root: any) {
         offs.push(
           src.pits((lane: number) => {
             if (!closed && pitSeen(T, lane) >= 0) draw();
-          })
-        );
-      if (src.pitSensors)
-        offs.push(
-          src.pitSensors.listen((sensor: number, onIt: boolean) => {
-            if (closed || !Number.isInteger(sensor) || sensor < 0 || sensor > 7) return;
-            if (onIt) {
-              T.pitLit[sensor] = Date.now();
-              if (!busy) T.pitSel = sensor; // (the light that lit is the one to choose a lane for)
-              timers.push(setTimeout(() => !closed && draw(), 1600)); // (it dims again)
-            }
-            draw();
           })
         );
       if (src.calls)
@@ -464,27 +392,6 @@ const SensorTestLib = (function (root: any) {
           await new Promise(r => timers.push(setTimeout(r, 500)));
           busy = false;
           if (!src.connected() && !note) note = 'Not connected yet: plug it in, or open Timing Hardware to choose its port.';
-          return draw();
-        }
-        if (b.dataset.lcPitsel !== undefined) {
-          T.pitSel = Number(b.dataset.lcPitsel);
-          return draw();
-        }
-        if (b.dataset.lcPitlane !== undefined && src.pitSensors && T.pitSel !== null && !racing()) {
-          const sensor = T.pitSel,
-            lane = Number(b.dataset.lcPitlane),
-            m = pitAssign(src.pitSensors.of(), sensor, lane);
-          b.disabled = true;
-          try {
-            const st = await saveMap(src.pitSensors.key, m);
-            Object.assign(live, st && st[src.pitSensors.key] ? st : { [src.pitSensors.key]: m });
-            src.pitSensors.apply(m);
-            pitSeen(T, lane);
-            T.pitSel = null;
-            note = `Pit sensor ${sensor + 1} is now lane ${lane + 1}.`;
-          } catch (e: unknown) {
-            note = 'Could not save the pit sensor: ' + (e as Error).message;
-          }
           return draw();
         }
         if (b.hasAttribute('data-lc-swap') && T.swap && src.map) {
@@ -577,7 +484,6 @@ const SensorTestLib = (function (root: any) {
     swapped,
     noOrder,
     pitSeen,
-    pitAssign,
     callSeen,
     powerSet,
     steps,

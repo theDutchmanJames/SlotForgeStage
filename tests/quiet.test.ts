@@ -11,7 +11,6 @@ type QuietGlobals = typeof globalThis & {
   Timing?: { content(): unknown };
   Widgets?: { U: number; layoutOfWidget: unknown };
   Rows?: { fitText(el: unknown): void };
-  WxW?: { fit(): void };
   Delta?: { fitQuick?: (root: unknown, measure: unknown, note: ((what: { why: string }) => void) | undefined) => void; fit(root: unknown): unknown };
 };
 /** the timer the painter is handed (LiveCanvas.paint's third argument): what each widget took is added to it */
@@ -177,7 +176,6 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   (globalThis as QuietGlobals).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(el: unknown,w: { layoutKind?: string }){if(w.layoutKind==="rows")(globalThis as QuietGlobals).Rows!.fitText(el);}, style: () => { T += 2; return {}; }, solidity: () => 1 };
   (globalThis as QuietGlobals).Rows = { fitText: () => { T += 11; } };
-  (globalThis as QuietGlobals).WxW = { fit: () => { T += 13; } };
   const mkNode = (type: string) => { const style = new Proxy({}, { set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as Record<PropertyKey, unknown>)[a] = b; } : (t as Record<PropertyKey, unknown>)[k]) });
     return { w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, _h: '', set innerHTML(v) { T += 7; this._h = v; }, get innerHTML() { return this._h; }, querySelectorAll: () => [] }, base: {}, last: null }; };
   const n = mkNode('laptime');
@@ -187,8 +185,6 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   say('...a widget whose text did not change says only the time of making its text (nothing was written, nothing fitted)', tm.adds.length === 1 && tm.adds[0][1] === 5 && tm.adds[0][2] === 0 && tm.adds[0][3] === 0);
   n.w.type='leaderboard'; tm.adds.length = 0; out = { html: '<div class="rrows">x</div>', color: '', bg: '' }; LiveCanvas.paint([n], {}, tm);
   say('...a leaderboard of row designs: the fitting of its text is counted as fit (11), apart from the page (7)', tm.adds[0][1] === 5 && tm.adds[0][2] === 7 && tm.adds[0][3] === 11);
-  n.w.type='wxforecast'; tm.adds.length = 0; out = { html: '<div class="wxw">x</div>', color: '#fff', bg: '' }; LiveCanvas.paint([n], {}, tm);
-  say('...a weather widget: its fit (13) is counted as fit, and the new colours (2) as page: 7 + 2', tm.adds[0][1] === 5 && tm.adds[0][2] === 9 && tm.adds[0][3] === 13);
   tm.adds.length = 0; out = { boom: true }; const b: ReturnType<typeof mkNode> & { failed?: boolean } = mkNode('lastlap'); b.failed = true; LiveCanvas.paint([b], {}, tm);
   say('...a widget that fails says nothing (and the others go on)', tm.adds.length === 0);
   out = { html: '1', color: '', bg: '' }; tm.adds.length = 0; LiveCanvas.paint([mkNode('a'), mkNode('b'), mkNode('c')], {}, tm);
@@ -197,7 +193,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   say('without a timer nothing is measured (the clock is not read at all)', nowCalls === 0);
   const n2 = mkNode('e'); LiveCanvas.paint([n2], {}); LiveCanvas.paint([n2], {}, tm);
   say('...and the result on the page is the same with or without the timer', n2.val.innerHTML === '1');
-  delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; delete (globalThis as QuietGlobals).Rows; delete (globalThis as QuietGlobals).WxW; }
+  delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; delete (globalThis as QuietGlobals).Rows; }
 
 // ---- 1.60.2: a widget is compared part by part, not as one long text ----
 { const LiveCanvas = require(R + 'renderer/canvas.js');

@@ -150,8 +150,8 @@ const RulePluginLib = (function (root: typeof globalThis) {
       averageMs: n ? a.reduce((x, y) => x + y, 0) / n : 0,
       bestMs: a[0] || 0,
       totalMs: c.total || 0,
-      fuel: c.fuel || 0,
-      tyreLife: c.twLife ?? 100,
+      fuel: 0, // (SlotForge Stage has no fuel or tyre wear: the variables of the rules API stay, with these neutral values, until its drag version)
+      tyreLife: 100,
       penaltyPoints: c.points || 0,
       position: 0,
       wet: 0,
@@ -173,7 +173,7 @@ const RulePluginLib = (function (root: typeof globalThis) {
     );
   }
   function points(p: SF.RulePluginSnapshot | null, c: SF.Car, position: number) {
-    if (!p || c.virtualRival || c.dq || c.retired || !c.laps?.length) return 0;
+    if (!p || c.dq || c.retired || !c.laps?.length) return 0;
     return Math.round(Math.max(-10000, Math.min(10000, evaluate(p.plan.points, context(c, 0, { position })))) * 100) / 100;
   }
   const api = { VARS, OPS, descriptor, expression, plan, evaluate, snapshot, context, multiplier, timeOf, points };

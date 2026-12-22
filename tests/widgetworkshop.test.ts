@@ -1,7 +1,7 @@
 'use strict';
 // 2.4.0: the Widget Builder as a Widget Workshop (renderer/widgetlinks.js, widgetworkshop.js, widgetbuilder.js, SlotForgeRestyle.md "Widget Workshop"): where a
 // widget is used, the layouts that follow it when it is saved, Add to a layout…, one editor with a Simple / Canvas switch, eight lanes and Play a race in the
-// preview, rules with more than one condition, and the Fuel Strip.
+// preview, and rules with more than one condition.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const L = require('../renderer/widgetlinks.js');
@@ -146,18 +146,6 @@ test('the rules of a simple picture: "and" conditions must all hold', () => {
   assert.equal(W.ruleHolds(r, { position: 2, laps: 9 }), false);
   assert.equal(W.ruleHolds({ var: 'position', op: '=', value: '1' }, { position: 1 }), true, 'a rule without "and" as before');
   assert.equal(L.conditionsOf(r).length, 2);
-});
-
-test('the Fuel Strip: the Fuel widget as a slim strip with FUEL, a bar and the value', () => {
-  const html = W.fuelHtml(60, 100, { barStyle: 'strip', mode: 'both' });
-  assert.match(html, /<span class="fstrip"/);
-  assert.match(html, /<small>FUEL<\/small>/);
-  assert.match(html, /class="fsfill" style="width:60%/);
-  assert.match(html, /<b>60%<\/b>/);
-  assert.doesNotMatch(W.fuelHtml(60, 100, { barStyle: 'strip', mode: 'bar' }), /<b>/, 'the bar alone: no figures');
-  assert(has(code('renderer/widgets.js'), "['strip', 'Fuel Strip']"), 'a choice of the Fuel Bar style');
-  assert(has(code('renderer/editor.js'), 'data-preset="fuelstrip"'), 'its own pick in the Layout Editor');
-  assert(has(code('renderer/styles.css'), '.fstrip{'));
 });
 
 test('the workshop is wired: the list, the save hook, the switch, eight lanes and Play a race', () => {

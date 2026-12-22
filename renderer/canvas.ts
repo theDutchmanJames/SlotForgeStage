@@ -33,7 +33,7 @@ const LiveCanvas = (() => {
     }
   }
   // (2.10.2, speed) a widget's new content goes in without replacing what is still the same: when it has the same elements as what is on the
-  // page (a lap list with a new lap time, a fuel strip that went down, a sector box that changed colour), only the text and attributes that
+  // page (a lap list with a new lap time, a sector box that changed colour), only the text and attributes that
   // changed are written. Every element that is inserted makes the browser check the page's :has() rules from the top of the page down, which
   // restyled some 300 elements, about 5 ms, for each widget that changed: at a lap crossing, many at once.
   // Anything of another shape is written whole, as before.

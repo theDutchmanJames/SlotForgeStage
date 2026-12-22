@@ -33,16 +33,12 @@ const src =
     'renderer/hardwareui.js',
     'renderer/hwdesk.js',
     'renderer/hwdeskview.js',
-    'renderer/dsui.js',
     'renderer/megaui.js',
     'renderer/megalink.js',
     'renderer/transferui.js',
     'renderer/themeui.js',
     'renderer/audioedit.js',
     'renderer/audiostudio.js',
-    'renderer/tokenui.js',
-    'renderer/bopui.js',
-    'renderer/weatherui.js',
     'renderer/review.js',
     'renderer/widgets.js',
     'renderer/rotationui.js'
@@ -69,60 +65,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     'the guide uses four numbered steps and the actual start actions',
-    (Help.WELCOME.match(/<li>/g) || []).length === 4 && w.includes('Start race') && w.includes('Open the session')
-  );
-}
-
-// ---- 1.40.0: Tyre wear ----
-{
-  const folders = Help.folders(),
-    f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-    tw = f('tyrewear'),
-    schema = require(R + 'schema.js'),
-    W = require(R + 'renderer/widgets.js');
-  say(
-    'Tyre Wear help explains its scope, Push & Save ownership and fresh tyres each heat',
-    folders.findIndex((x: HelpTestFolder) => x.id === 'tyrewear') > folders.findIndex((x: HelpTestFolder) => x.id === 'weather') &&
-      [
-        'Race systems',
-        'Push & Save controls all pace-related tyre',
-        'practice and qualifying only when enabled',
-        'never in Time Tokens',
-        'Every heat starts on fresh tyres'
-      ].every(t => tw.includes(t))
-  );
-  say(
-    'Tyre Wear explains lifetime, weather, zero life and combined service work',
-    [
-      'Lasts about',
-      'Wear per lap',
-      'Wrong tyres',
-      'lap times and records are never rewritten',
-      'At 0%',
-      'Service Stop',
-      'fuel and repairs'
-    ].every(t => tw.includes(t))
-  );
-  say(
-    'Tyre Wear and Available Tyres help refers to real widgets and the Tyre Change folder',
-    ['Tyre Wear', 'Available Tyres', 'Tyre Change'].every(t => tw.includes(t)) &&
-      W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Tyre Wear' && d.group === 'Tyres')
-  );
-  say(
-    'Tyre Wear retains mandatory stops and sets guidance and directs users to Tyre Change',
-    tw.includes('Mandatory stops and tyre sets still apply') &&
-      tw.includes('Tyre Change') &&
-      schema.tyrewearsystems.fields.some((f: HelpTestSchemaField) => f.key === 'setsMode')
-  );
-  say(
-    '...the Available Tyres widget it names is real: in the Layout Editor, group Tyres',
-    tw.includes('Available Tyres') && W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Available Tyres' && d.group === 'Tyres')
-  );
-  say(
-    'Race Setup names Tyre Wear Systems and explains each chosen system has a switch (2.4.0: On at the start, on its own row)',
-    f('setups').includes('Tyre Wear Systems') &&
-      f('setups').includes('every chosen system has its switch') &&
-      f('setups').includes('On at the start')
+    (Help.WELCOME.match(/<li>/g) || []).length === 4 && w.includes('Start race') && !w.includes('Open the session')
   );
 }
 
@@ -190,18 +133,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     'all topics appear in the eight-group navigation',
     v.groups.length === 8 && folders.every((f: HelpTestFolder) => h.includes('data-help-topic="' + f.id + '"'))
   );
-  const systemHelp = {
-    fuel: 'fuel',
-    weather: 'weather',
-    tyrewear: 'tyrewear',
-    safetycar: 'safetycar',
-    pushsave: 'pushsave',
-    tokens: 'tokens',
-    damage: 'damage'
-  };
   say(
-    'Race System topics retain their colour identity',
-    Object.entries(systemHelp).every(([id, tone]) => new RegExp('data-help-topic="' + id + '" data-system="' + tone + '"').test(h))
+    'the penalty system topic retains its colour identity (SlotForge Stage: the other race systems are gone)',
+    /data-help-topic="penaltytiers" data-system="penalty"/.test(h) && !/data-system="(fuel|weather|tyrewear|safetycar|pushsave|tokens|damage)"/.test(h)
   );
   say(
     'the page has search and starts with a focused first-race guide',
@@ -219,9 +153,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const has = (names: string[]) => names.filter((n: string) => !text.includes(n));
   const real = (names: string[]) => names.filter((n: string) => !src.includes(n));
   const PK = require(R + 'renderer/setupwords.js').PICKER,
-    sessionLabels = [...PK.kinds.map((k: string[]) => k[1]), ...PK.formats.map((k: string[]) => k[1]), PK.swaps[0]]; // (1.70.0: the answers of the picker, not the six names of the old Session type list)
+    sessionLabels = [...PK.kinds.map((k: string[]) => k[1]), ...PK.formats.map((k: string[]) => k[1])]; // (1.70.0: the answers of the picker, not the six names of the old Session type list)
   say(
-    'every answer of the Kind, Format and Swaps picker of the race setup form is explained (' + sessionLabels.join(', ') + ')',
+    'every answer of the Kind and Format picker of the race setup form is explained (' + sessionLabels.join(', ') + ')',
     has(sessionLabels).length === 0
   );
   const tabs = [
@@ -233,13 +167,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     'Help',
     'Trackmate Interface',
     'Arduino',
-    'DS Electronics',
-    'oXigen Digital',
     'Race Setups',
     'Rotation Setups',
-    'Fuel Systems',
     'Penalty Systems',
-    'Time Tokens',
     'Layout Editor',
     'Leaderboard Editor',
     'Race Results',
@@ -247,7 +177,6 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     'Picture sets',
     'Widget Builder',
     'Racing Records',
-    'Token Records',
     'Results and Records'
   ];
   say(
@@ -257,9 +186,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         'Timing Hardware',
         'Race Setups',
         'Rotation Setups',
-        'Fuel Systems',
         'Penalty Systems',
-        'Time Tokens',
         'Layout Editor',
         'Leaderboard Editor',
         'Race Results',
@@ -267,10 +194,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         'Picture sets',
         'Widget Builder',
         'Racing Records',
-        'Token Records',
         'Results and Records',
         'Backups and storage'
-      ]).length === 0
+      ]).length === 0 && !/DS Electronics|oXigen|Fuel Systems|Time Tokens|Token Records/.test(text)
   );
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
@@ -285,7 +211,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         ['None', 'Trackmate Interface', 'SlotForge Mega'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
     );
   }
-  const tiles = ['Race timing', 'Leaderboard', 'Race results', 'Driver stats', 'Database', 'Racing rules', 'Race Director', 'Tokens'];
+  const tiles = ['Race timing', 'Leaderboard', 'Race results', 'Driver stats', 'Database', 'Racing rules', 'Race Director'];
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
       names = ['SlotForge Nano', 'SlotForge Uno', 'Download the sketch', 'Start from the guide', 'Find a wire']; // (1.1.0: the guide's Nano and Uno)
@@ -314,10 +240,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     'Full screen',
     'Review laps',
     'Finalize results',
-    'Delete all data',
     'Simulated cars',
     'Share on my network',
-    'End time now',
     'Undo',
     'Clear',
     'Shuffle the heat order',
@@ -334,7 +258,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     'the steps name the Home actions correctly',
-    plain(Help.WELCOME).includes('Start race') && plain(Help.WELCOME).includes('Open the session')
+    plain(Help.WELCOME).includes('Start race') && !plain(Help.WELCOME).includes('Open the session')
   );
   say(
     "the audio, fuel and penalty words are the app's own",
@@ -350,10 +274,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       'Progress & milestones',
       'Positions & battles',
       'Laps & records',
-      'Fuel Systems',
       'Penalty Systems',
-      'Flags & Safety Car',
-      'Time Tokens'
+      'Multi-Class Racing'
     ];
     say(
       'the folders of an audio set that the Help names are the real ones (and the new ones are all named)',
@@ -383,9 +305,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
           amb.body.length < 3000
       );
       say(
-        '...and (1.49.0) names the kinds of sounds the folder has: the pit lane, the winner and the podium, trouble, driver swaps and time tokens',
-        ['laps', 'pits', 'flags', 'results', 'weather', 'podium sting'].every(w => ambText.includes(w)) &&
-          ['Pit lane', 'Race moments', 'Trouble', 'Driver swaps and time tokens'].every(sec => A.AMBIENT.some((d: HelpTestAmbientSound) => d.section === sec))
+        '...and (1.49.0) names the kinds of sounds the folder has: the winner and the podium, trouble (SlotForge Stage: no pit lane, weather, driver swaps or time tokens)',
+        ['laps', 'pits', 'flags', 'results', 'podium sting'].every(w => ambText.includes(w)) &&
+          ['Race moments', 'Trouble'].every(sec => A.AMBIENT.some((d: HelpTestAmbientSound) => d.section === sec)) && !A.AMBIENT.some((d: HelpTestAmbientSound) => ['Pit lane', 'Weather', 'Driver swaps and time tokens'].includes(d.section))
       );
       say(
         '...and (1.50.0) that the sections are folders closed to start, and that the background sounds keep playing with a fade in and a fade out, which are in the editor',
@@ -396,8 +318,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
           ed.includes('Fade in (seconds)') &&
           ed.includes('Fade out (seconds)') &&
           ed.includes('class="ambsection"') &&
-          A.AMBIENT.some((d: HelpTestAmbientSound) => d.section === 'Background sounds') &&
-          A.AMBIENT.some((d: HelpTestAmbientSound) => d.section === 'Weather')
+          A.AMBIENT.some((d: HelpTestAmbientSound) => d.section === 'Background sounds')
       );
       say(
         'Ambient help matches the editor controls and explains lowering during any call',
@@ -564,8 +485,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     /sensor/i.test(read('renderer/hardwareui.js')) && /test/i.test(read('renderer/hardwareui.js')) && helpHas('Trackmate', 'sensor')
   );
   say(
-    'the sessions of the Token Records are called stints, and the Results folders are the ones named',
-    /Stints/.test(src) && ['Track records', 'Personal bests', 'Sessions'].every((f: string) => src.includes(f) && text.includes(f))
+    'the Results folders are the ones named',
+    ['Track records', 'Personal bests', 'Sessions'].every((f: string) => src.includes(f) && text.includes(f))
   );
   const keys = (e: string) => schema[e].fields.map((f: HelpTestSchemaField) => f.key);
   say(
@@ -583,7 +504,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   const setup = keys('racesetups');
   say(
-    '...and so do the race setup options: start lights, the red flag restart, the first crossing, the pit hold time, penalties, fuel, layouts and audio',
+    '...and so do the race setup options: start lights, the red flag restart, the first crossing, the pit hold time, penalties, layouts and audio',
     [
       'lightsMin',
       'lightsMax',
@@ -591,7 +512,6 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       'firstLap',
       'pitHold',
       'penaltySystem',
-      'fuelRules',
       'layout',
       'layout2',
       'audioSet',
@@ -604,11 +524,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     ].every(k => setup.includes(k))
   );
   say(
-    'Safety Car owns yellow target enforcement; retired setup fields are absent',
-    !keys('racesetups').includes('yellowTarget') &&
-      keys('safetycarsystems').includes('target') &&
-      keys('safetycarsystems').includes('points') &&
-      helpHas('Safety Car target lap time', 'retired Yellow flag setup fields are ignored') &&
+    'the retired yellow-flag setup fields are absent, and no Safety Car system is left (SlotForge Stage); the yellow-target calls stay for the engine\'s yellow target',
+    !keys('racesetups').includes('yellowTarget') && !schema.safetycarsystems &&
       ['yellowtarget', 'yellowfast'].every(id => read('renderer/announcer.js').includes("id: '" + id + "'"))
   );
   const index = read('renderer/index.html');
@@ -660,27 +577,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   say(
     'Customization names the timing layout and describes its widgets',
     f('custom').includes('Layout Editor') &&
-      f('custom').includes('widgets for lap times, flags, fuel, speed') &&
+      f('custom').includes('widgets for lap times, flags, speed') &&
       require('../renderer/widgets').REGISTRY.some((w: SF.WidgetKind) => w.label === 'Race Lap Counter')
-  );
-  say(
-    '1.5.0: a folder Weather widgets names the three widgets, the conditions, the units and the picture sets',
-    [
-      'Tyres',
-      'Weather Forecast',
-      'Track Conditions',
-      'track temperature',
-      'wind speed',
-      'Fahrenheit',
-      'picture sets',
-      'Change tyres',
-      'own numbers'
-    ].every(t => f('wxwidgets').includes(t)) &&
-      folders.findIndex((x: HelpTestFolder) => x.id === 'wxwidgets') === folders.findIndex((x: HelpTestFolder) => x.id === 'weather') + 1
-  );
-  say(
-    'Image Settings, weather and audio help cover tyre/weather pictures and conditions',
-    helpHas('Picture sets', 'tyres, weather and track conditions', 'wind', 'Weather covers conditions, tyres')
   );
   say(
     'every folder is still short enough with the new lines',
@@ -797,71 +695,21 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 
 // ---- 1.9.0 ----
 {
-  const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-    schemaText = JSON.stringify(schema.racesetups.fields),
-    A = require(R + 'renderer/announcer.js');
+  const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body);
   say(
-    'the help has an Endurance Race folder, right after Teams, and tells: the session type, the team on a lane, time/laps/heats, the three ways to say a swap is due, minutes or laps, the least and most a driver drives, the pit sensor and Swap done, the three ways to choose who steps in, late swaps (laps and penalty), the four widgets, the audio call and the results',
-    folders.findIndex((x: HelpTestFolder) => x.id === 'endurance') === folders.findIndex((x: HelpTestFolder) => x.id === 'teams') + 1 &&
-      [
-        'Endurance Race',
-        'Team',
-        'by time, by laps, or heat by heat',
-        'every so often',
-        'at fixed moments',
-        'free',
-        'minutes, in laps or in distance',
-        'least and the most',
-        'pit sensor',
-        'Swap done',
-        'chosen at each swap',
-        'picked by lot',
-        'keep counting or stop counting',
-        'penalty points',
-        'Current Driver',
-        'Next Driver',
-        'Swap Timer',
-        'Swap Signal',
-        'Box Box',
-        'time at the wheel'
-      ].every(t => f('endurance').includes(t)),
-    f('endurance')
-  );
-  say(
-    'the help has a Distance races folder that tells the limit by distance, the lanes, the widgets and (1.35.1) the driver swaps by distance: at the line or anywhere, the Swap Timer, the Swap Signal, the results',
-    [
-      'Driver swaps by distance',
-      'at the line',
-      'anywhere on the track',
-      'Swap in 12 m',
-      'Swap Signal',
-      "every driver's distance",
-      'Distance Driven',
-      '{racedistance}'
-    ].every(t => f('distance').includes(t)) && plain(f('distance')).length < 1400,
+    'the help has a Distance races folder that tells the limit by distance, the lanes and the widgets (SlotForge Stage: no driver swaps)',
+    ['The race is over after', 'the same distance', 'Distance Driven', '{racedistance}'].every(t => f('distance').includes(t)) && !/swap/i.test(f('distance')) && plain(f('distance')).length < 1400,
     f('distance')
   );
   say(
-    '...the names it uses are the real ones in the race setup form, and the folder of the audio set is the real one',
-    f('endurance').includes('Teams swap drivers in the pits') &&
-      schemaText.includes('The race is over after') &&
-      f('endurance').includes('Driver swaps') &&
-      JSON.stringify(schema.racesetups.groups).includes('Driver swaps') &&
-      A.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Endurance') &&
-      helpHas('Endurance & driver swaps')
+    '...the race that was stopped by a crash or a power cut: the Home folder names the three buttons of the note, as the Home tab has them',
+    ['Resume the race', 'Save what was recorded', 'Delete it'].every(b => f('home').includes(b) && read('renderer/landing.js').includes('>' + b + '<'))
   );
   say(
-    '...the race that was stopped by a crash or a power cut: the Endurance folder says it can be continued from the Home tab, and the Home folder names the three buttons of the note, as the Home tab has them',
-    f('endurance').includes('continued from the Home tab') &&
-      ['Resume the race', 'Save what was recorded', 'Delete it'].every(
-        b => f('home').includes(b) && read('renderer/landing.js').includes('>' + b + '<')
-      )
-  );
-  say(
-    '...the kinds of session help names the three questions (kind, format, swaps) and the swaps of an Endurance Race (1.70.0)',
-    /Kind, Format and Swaps/.test(folders.find((x: HelpTestFolder) => x.id === 'types').note) &&
-      /Teams swap drivers in the pits<\/b>: a long race for teams/.test(folders.find((x: HelpTestFolder) => x.id === 'types').body) &&
-      ['Kind of session', 'Format', 'Teams swap drivers in the pits'].every(w => folders.find((x: HelpTestFolder) => x.id === 'types').body.includes(w))
+    '...the kinds of session help names the two questions (kind and format), and no Endurance Race or driver swaps (1.70.0; SlotForge Stage)',
+    /Kind and Format/.test(folders.find((x: HelpTestFolder) => x.id === 'types').note) &&
+      ['Kind of session', 'Format'].every(w => folders.find((x: HelpTestFolder) => x.id === 'types').body.includes(w)) &&
+      !/Endurance|swap drivers/.test(folders.find((x: HelpTestFolder) => x.id === 'types').body) && !folders.some((x: HelpTestFolder) => x.id === 'endurance')
   );
   say(
     '...and every folder is still short enough',
@@ -871,64 +719,9 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 
 // ---- 1.10.0 ----
 {
-  const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-    A = require(R + 'renderer/announcer.js'),
-    W = require(R + 'renderer/widgets.js'),
-    D = require(R + 'renderer/damage.js');
-  const ids = folders.map((x: HelpTestFolder) => x.id),
-    fieldText = (e: string) => JSON.stringify(schema[e].fields);
-  say(
-    'the help has a Damage System folder, right after the Endurance Race, and tells: the Damage Systems tab, damage points, levels (from 3 points, the stop on the sensor), whenever / as fast as you can, a deadline in laps, the highest level that counts',
-    ids.indexOf('damage') === ids.indexOf('endurance') + 1 &&
-      [
-        'Damage Systems',
-        'damage points',
-        'level',
-        'Light damage from 3 points',
-        'pit sensor',
-        'whenever it can',
-        'as fast as it can',
-        'deadline in laps',
-        'highest level reached counts'
-      ].every(w => f('damage').includes(w))
-  );
-  say(
-    '...incidents (the buttons on the race screen, the Race Director page and phones, and -1), the deslot time of the track, the repair at the same time or after the other work, leaving too early, penalty points, retire and disqualify, the damage factor',
-    [
-      'incidents',
-      'Race Director page and phones',
-      'take a point back',
-      'Deslot time',
-      'Lap time limits',
-      'at the same time',
-      'after',
-      'leaves too early',
-      'penalty points',
-      'retire',
-      'disqualify',
-      'Damage factor'
-    ].every(w => f('damage').includes(w))
-  );
-  say(
-    '...the names it uses are the real ones: the tab, the race setup field, the track field and its group, the slot car field',
-    schema.racesetups.fields.some((x: HelpTestSchemaField) => x.key === 'damageSystem' && x.label === 'Damage System') &&
-      fieldText('tracks').includes('Deslot time (seconds)') &&
-      schema.tracks.fields.some((x: HelpTestSchemaField) => x.key === 'deslotTime' && x.group === 'laps') &&
-      schema.tracks.groups.some((g: SF.SchemaGroupDef) => g.id === 'laps' && g.title === 'Lap timing') &&
-      fieldText('slotcars').includes('Damage factor') &&
-      read('renderer/editor.js').includes("['damage', 'Damage Systems',")
-  );
-  say(
-    'Damage widgets, audio and the setup selector match the Help',
-    ['Damage', 'Repair Timer'].every(l => W.REGISTRY.some((d: SF.WidgetKind) => d.label === l)) &&
-      A.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Damage') &&
-      f('setups').includes('Damage Systems')
-  ); // (1.71.0: the groups of the form are sections now)
-  say('...the audio help names the Damage folder', helpHas('Damage & failures') && D.defaults().levels[0].name === 'Light damage');
-  say(
-    '...and every folder is still short enough',
-    folders.every((x: HelpTestFolder) => plain(x.body).length < 1400)
-  );
+  const ids = folders.map((x: HelpTestFolder) => x.id);
+  say('the Damage System (and Car Failures) is gone from the Help, the setup and the audio folders (SlotForge Stage)', !ids.includes('damage') && !ids.includes('carfailures') && !schema.racesetups.fields.some((x: HelpTestSchemaField) => x.key === 'damageSystem') && !helpHas('Damage & failures'));
+  say('...but the slot car keeps its Damage factor (user decision)', JSON.stringify(schema.slotcars.fields).includes('Damage factor'));
 }
 
 // ---- 1.11.0 ----
@@ -957,8 +750,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     say(
       'Help names the setup overview and its plain-language explanation (2.4.0: This race in one line)',
       ['Table', 'Comparison rows', 'Start from a kind', 'This race in one line'].every(k => sw.includes(k)) &&
-        ['Practice', 'Qualifying', 'Race', 'Time Tokens'].every(k => sw.includes(k)) &&
-        ['Heats', 'Endurance'].every(k => plain(folders2.find((x: HelpTestFolder) => x.id === 'setups').body).includes(k))
+        ['Practice', 'Qualifying', 'Race', 'Solo'].every(k => sw.includes(k)) && !sw.includes('Time Tokens') &&
+        ['Heats'].every(k => plain(folders2.find((x: HelpTestFolder) => x.id === 'setups').body).includes(k))
     );
   }
   {
@@ -971,7 +764,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     say(
       '...it names the sections of the rail by their title in the order of the form (the other titles are the groups they hold), and does not talk about Open all and Close all for the form any more',
       rail.every((r: SF.SchemaRailDef) => sw2.includes(r.title)) &&
-        rail.map((r: SF.SchemaRailDef) => sw2.indexOf(r.title, sw2.indexOf('Click a row'))).every((x: number, i: number, a: number[]) => i === 0 || x > a[i - 1]) &&
+        rail.map((r: SF.SchemaRailDef) => sw2.indexOf(r.title, sw2.indexOf('The left rail opens each section'))).every((x: number, i: number, a: number[]) => i === 0 || x > a[i - 1]) &&
         !/Open all/.test(sw2)
     );
   }
@@ -981,14 +774,14 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       f('custom').includes('Live Race Leaderboard grid')
   );
   say(
-    'the Live Race help says how the Race Director page is built: the Calls first, then folders for Penalties, Balance of Power, Damage, Car Failures (1.44.0), Weather and Tyre Change (1.32.0)',
+    'the Live Race help says how the Race Director page is built: the Calls first, then the lane cards (SlotForge Stage: no Balance of Power, Damage, Car Failures, Weather, Tyre Change or Endurance folders)',
     f('live').includes('Calls come first') &&
-      f('live').includes('then the lane cards (see Lane cards), Weather, Tyre Change and Endurance (brown)')
+      f('live').includes('then the lane cards (see Lane cards).') && !/Weather|Tyre Change|Endurance|Balance of Power/.test(f('live'))
   );
   say(
-    '1.72.0: ...the lane cards are the Race Director (the standard), and the Lane cards help says the folders come back: Adjust, Penalties, Balance of Power, Damage and Car Failures',
+    '1.72.0: ...the lane cards are the Race Director (the standard), and the Lane cards help says the folders come back: Adjust and Penalties',
     f('lanecards').includes('Race Director view') &&
-      ['Adjust', 'Penalties', 'Balance of Power', 'Damage', 'Car Failures'].every(x => f('lanecards').includes(x))
+      ['Adjust', 'Penalties'].every(x => f('lanecards').includes(x)) && !['Balance of Power', 'Damage', 'Car Failures'].some(x => f('lanecards').includes(x))
   );
   say(
     '...and every folder is still short enough',
@@ -1021,7 +814,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       'Adjust',
       'pick a lane',
       '[+] value [\u2212]',
-      'penalty points, damage points, time, laps, championship points',
+      'penalty points, time, laps, championship points',
       'during the race',
       'Undo',
       'App Settings, Race Director'
@@ -1037,8 +830,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 {
   const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body);
   say(
-    'the Live Race help names the lane cards first and the brown Endurance folder',
-    f('live').includes('then the lane cards (see Lane cards), Weather, Tyre Change and Endurance (brown) in an Endurance Race')
+    'the Live Race help names the lane cards first (and no Endurance folder)',
+    f('live').includes('then the lane cards (see Lane cards).') && !f('live').includes('Endurance')
   );
   say(
     '...and every folder is still short enough',
@@ -1051,7 +844,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body);
   say(
     'Race screen help names its director folders and links final review',
-    ['Track actions', 'lane cards', 'Weather', 'Tyre Change', 'Endurance', "Director's Final Check"].every(t => f('screen').includes(t))
+    ['Track actions', 'lane cards', "Director's Final Check"].every(t => f('screen').includes(t)) && !['Weather', 'Tyre Change', 'Endurance'].some(t => f('screen').includes(t))
   );
   say(
     '...and every folder is still short enough',
@@ -1197,21 +990,10 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 }
 {
   const hf = Help.folders().map((f: HelpTestFolder) => plain(f.body)),
-    a = hf.find((t: string) => t.includes('Resume the race')) || '',
-    b = hf.find((t: string) => t.includes('can be continued from the Home tab')) || ''; // 1.24.0
+    a = hf.find((t: string) => t.includes('Resume the race')) || ''; // 1.24.0
   say(
     '1.24.0: the help says a heat race keeps its finished heats after a crash, and can be continued',
-    a.includes('a heat race keeps its finished heats') && b.includes('also a heat race') && a.length < 1400 && b.length < 1400
-  );
-}
-{
-  const dm =
-    Help.folders()
-      .map((f: HelpTestFolder) => plain(f.body))
-      .find((t: string) => t.includes('A damage system (Race Setup')) || ''; // 1.23.0
-  say(
-    '1.23.0: the Damage help says the results list the damage in a heat race per heat too',
-    dm.includes('in a heat race per heat too') && dm.length < 1400
+    a.includes('a heat race keeps its finished heats') && a.length < 1400
   );
 }
 {
@@ -1311,44 +1093,21 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
 }
 {
-  const wx = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'weather').body),
-    sc = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'screen').body),
-    lv = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'live').body); // 1.31.0, 1.32.0
-  say(
-    '1.32.0: the Weather help says the Race Director can give a car another tyre in any race, with or without weather, in the Tyre Change folder (race screen and phone page), for this race only unless the box that changes the slot car in the Database is ticked, and that only dry tyres can be chosen with weather; the folders are still short',
-    wx.includes('In any race, with or without weather') &&
-      wx.includes('Tyre Change folder (race screen and phone page)') &&
-      wx.includes('this race only') &&
-      wx.includes('changes the slot car in the Database too') &&
-      wx.includes('With weather only dry tyres can be chosen') &&
-      wx.length < 1400
-  );
-  say(
-    '...and the race screen and Live Race help name the Tyre Change folder among the folders of the Race Director page',
-    sc.includes('Weather, Tyre Change and Endurance') &&
-      lv.includes('Weather, Tyre Change and Endurance (brown)') &&
-      sc.length < 1400 &&
-      lv.length < 1400
-  );
-}
-{
   const ds = Help.folders().find((f: HelpTestFolder) => f.id === 'driverstats'),
     t = plain(ds.body); // 1.36.0
   say(
-    '1.36.0: the Driver stats help says the page is a grid (up to 4 columns and 8 rows, a cell with a number, wider and taller, a label that can go), what the cells can show, that a cell with nothing to show is blank and an empty row is left out',
+    '1.36.0: the Driver stats help says the page is a grid (up to 4 columns and 8 rows, a cell with a number, wider and taller, a label that can go), what the cells can show (no swaps, tyres or damage: SlotForge Stage), that a cell with nothing to show is blank and an empty row is left out',
     ds.title === 'Driver stats' &&
       t.includes('up to 4 columns and 8 rows') &&
       t.includes('can cover more columns and rows') &&
       [
         'laps to go',
-        'Swap Signal and Swap Timer',
-        'current and next driver',
-        'tyres',
-        'damage',
+        'penalty points',
         'the flag',
         'the start lights',
         'the list of laps'
       ].every(w => t.includes(w)) &&
+      !/Swap|tyres|damage/.test(t) &&
       t.includes('left blank') &&
       t.includes('a row with nothing in it is left out')
   );
@@ -1363,72 +1122,6 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       Help.folders().findIndex((f: HelpTestFolder) => f.id === 'driverstats') === Help.folders().findIndex((f: HelpTestFolder) => f.id === 'live') + 1
   );
 }
-{
-  const ids = folders.map((x: HelpTestFolder) => x.id),
-    cf = plain(folders.find((x: HelpTestFolder) => x.id === 'carfailures').body),
-    W = require(R + 'renderer/widgets.js'),
-    Fl = require(R + 'renderer/failures.js'),
-    A2 = require(R + 'renderer/announcer.js'); // 1.43.0
-  say(
-    '1.43.0: the help has a Car Failures folder right after the Damage System, and tells: it is a part of the Damage System and off to begin with, the four standard failures, the name / level / chance / Stand still, what the chance means, the random moment, the limit per car, no damage points, one stop, penalty points, the Failure factor',
-    ids.indexOf('carfailures') === ids.indexOf('damage') + 1 &&
-      [
-        'Car Failures',
-        'off to begin with',
-        'Lift and Coast',
-        'Slow Puncture',
-        'Brakes not working',
-        'Engine Failure, Box to Retire',
-        'Add the standard failures',
-        'name',
-        'level',
-        'chance',
-        'Stand still (s)',
-        '1 car in 20',
-        'never in the first or last lap',
-        'earliest',
-        'latest moment',
-        'no damage points',
-        'One stop clears it',
-        'penalty points',
-        'Failure factor'
-      ].every(w => cf.includes(w)) &&
-      cf.length < 1400
-  );
-  say(
-    '...the names it uses are the real ones: the standard failures, the form fields, the button, the slot car field, the widget and the text variable',
-    Fl.DEFAULT_FAILURES.every((x: SF.FailRule) => cf.includes(x.name)) &&
-      ['Earliest moment of a failure', 'Latest moment of a failure', 'Failures for a car in a race, at most'].every(l =>
-        schema.damagesystems.fields.some((f: HelpTestSchemaField) => f.label.startsWith(l))
-      ) &&
-      schema.damagesystems.groups.some((g: SF.SchemaGroupDef) => g.title === 'Car Failures') &&
-      schema.slotcars.fields.some((f: HelpTestSchemaField) => f.key === 'failureFactor' && f.label.startsWith('Failure factor')) &&
-      read('renderer/database.js').includes('Add the standard failures') &&
-      W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Car Failure' && d.group === 'Slotcar') &&
-      W.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'failure') &&
-      cf.includes('{failure}')
-  );
-  say(
-    'Car Failures help retains Give, Clear, retirement recovery, audio and saved evidence',
-    ['Give', 'Clear', 'Race Director page', 'brings back a car a failure retired', 'audio folder', 'the log and the results'].every(w =>
-      cf.includes(w)
-    ) && helpHas('Car Failures')
-  );
-  say(
-    '...the buttons and the folder it names are real: the panel has Give, Clear and "At random", and the race screen and the Race Director page have the folder Car Failures',
-    read('renderer/damageui.js').includes('>Give</button>') &&
-      read('renderer/damageui.js').includes('>Clear</button>') &&
-      read('renderer/damageui.js').includes('At random') &&
-      read('renderer/race.js').includes("folderHtml('failures', 'Car Failures'") &&
-      read('renderer/liveview.js').includes("folder('failures', 'Car Failures'") &&
-      A2.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Car Failures')
-  );
-  say(
-    '...the Damage System folder points to nothing that is gone and is still short',
-    plain(folders.find((x: HelpTestFolder) => x.id === 'damage').body).length < 1400
-  );
-}
-
 // ---- 1.45.0: the Race Setup sub-tabs as coloured buttons, and adding and taking out participants ----
 {
   const g = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
@@ -1562,7 +1255,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const g = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body).replace(/\s+/g, ' ');
   say(
     '1.57.0: the Championship points folder says that races of teams are scored: the team gets the points of its place once, each driver who drove gets the same, a share by laps or nothing, with a minimum share of laps; it no longer says they are not scored',
-    g('championshippoints').includes('Races of teams (Endurance, team heats) are scored') &&
+    g('championshippoints').includes('Races of teams (team heats) are scored') &&
       g('championshippoints').includes('the team gets the points of its place once') &&
       g('championshippoints').includes('a share by laps, or nothing') &&
       g('championshippoints').includes('minimum share of laps') &&
@@ -1570,35 +1263,6 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say('...and the folder is still short', g('championshippoints').length < 1400);
 }
-// ---- 1.58.2: Fuel Systems ----
-{
-  const g = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-    st = g('setups');
-  say(
-    'Fuel Systems leads the current system order in Help',
-    st.indexOf('Fuel Systems') < st.indexOf('Penalty Systems') &&
-      st.indexOf('Penalty Systems') < st.indexOf('Safety Car Systems') &&
-      st.indexOf('Safety Car Systems') < st.indexOf('Tyre Wear Systems')
-  );
-  say(
-    '...and no folder calls it a fuel setup any more',
-    folders.every((x: HelpTestFolder) => !/fuel setup/i.test(plain(x.body)))
-  );
-}
-
-// ---- 1.59.0: Random Flags ----
-{
-  const g = plain(folders.find((x: HelpTestFolder) => x.id === 'safetycar').body).replace(/\s+/g, ' ');
-  say(
-    '1.59.0: the Safety Car folder tells about Random Flags: yellow flags at random moments, as if other cars caused them; the chance, how many, how long, the earliest and latest moment and a warning are set; the Race Director can lift one early',
-    /Random Flags: the system can also put the yellow flag up at random moments, as if other cars caused it/.test(g) &&
-      /the chance that a race has any, how many, how long, the earliest and latest moment, and a warning/.test(g) &&
-      /Race Director can lift one early/.test(g)
-  );
-  say('...and the folder is still short', g.length < 1400);
-  say('...and the red flag is not promised', !/red flag/i.test(g.slice(g.indexOf('Random Flags'))));
-}
-
 // ---- 1.60.0: Performance ----
 {
   const fo = folders.find((x: HelpTestFolder) => x.id === 'performance'),
@@ -1673,80 +1337,19 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   say('...and the folder is still short enough', g.length < 1400);
 }
 
-// ---- 1.73.0: the forms of the Penalty and Damage systems (1.74.0: and of the Weather system) ----
+// ---- 1.73.0: the form of the Penalty system (SlotForge Stage: the other system forms are gone) ----
 {
   const fo = folders.find((x: HelpTestFolder) => x.id === 'systemforms'),
     g = fo ? plain(fo.body) : '',
-    at = (id: string) => folders.findIndex((x: HelpTestFolder) => x.id === id),
-    rails = (e: string) => schema[e].rail;
+    rail = schema.penaltysystems.rail;
+  say('1.73.0: a folder about the Penalty System form in words, short, and no folder for the forms of the removed systems', !!fo && g.length < 1400 && !folders.some((x: HelpTestFolder) => x.id === 'systemformsmore'));
   say(
-    '1.73.0: a folder Penalty, Damage, Weather and Tyre wear systems in words (Weather came in 1.74.0, Tyre wear in 1.75.0) comes after Car Failures, and is short',
-    !!fo && at('systemforms') === at('carfailures') + 1 && g.length < 1400
+    '...it names every section of the form as it is in the rail (by title), and says which ones are under Only if you need it',
+    rail.every((r: SF.SchemaRailDef) => g.includes(r.title)) && g.includes('Only if you need it') && rail.filter((r: SF.SchemaRailDef) => r.optional).every((r: SF.SchemaRailDef) => g.indexOf(r.title) > g.indexOf('Only if you need it'))
   );
   say(
-    '...it names every section of the three forms as they are in the rail (by title), and says which ones are under Only if you need it',
-    rails('penaltysystems')
-      .concat(rails('damagesystems'), rails('weathersystems'), rails('tyrewearsystems'))
-      .every((r: SF.SchemaRailDef) => helpHas(r.title)) &&
-      g.includes('Only if you need it') &&
-      rails('damagesystems')
-        .concat(rails('weathersystems'), rails('tyrewearsystems'))
-        .filter((r: SF.SchemaRailDef) => r.optional)
-        .every((r: SF.SchemaRailDef) => helpHas(r.title))
-  );
-  say(
-    '...and the words of the form: In plain words, Ready to use, Give it a name, Used by, the dots, the colours, and that the systems stay separate and nothing stored changes',
-    [
-      'in plain words',
-      'Ready to use',
-      'Give it a name',
-      'Used by',
-      'green',
-      'amber',
-      'table of contents',
-      'yellow',
-      'red',
-      'blue',
-      'purple',
-      'Tyre Wear System',
-      'stay separate systems',
-      'does not change'
-    ].every(t => g.includes(t))
-  );
-  say(
-    '...and every folder is still short enough',
-    folders.every((x: HelpTestFolder) => plain(x.body).length < 1400)
-  );
-}
-
-{
-  const fo = folders.find((x: HelpTestFolder) => x.id === 'systemformsmore'),
-    g = fo ? plain(fo.body) : '',
-    at = (id: string) => folders.findIndex((x: HelpTestFolder) => x.id === id),
-    rails = (e: string) => schema[e].rail;
-  say(
-    '1.76.0: a folder Safety car, Push and save and Fuel systems in words comes right after the folder of the other four systems, and is short',
-    !!fo &&
-      at('systemformsmore') === at('systemforms') + 1 &&
-      g.length < 1400 &&
-      fo.title === 'Safety car, Push and save and Fuel systems in words'
-  );
-  say(
-    '...it names every section of the three forms as they are in the rail (by title), and says which ones are under Only if you need it',
-    rails('safetycarsystems')
-      .concat(rails('pushsavesystems'), rails('fuelrules'))
-      .every((r: SF.SchemaRailDef) => helpHas(r.title)) &&
-      g.includes('Only if you need it') &&
-      rails('safetycarsystems')
-        .concat(rails('pushsavesystems'), rails('fuelrules'))
-        .filter((r: SF.SchemaRailDef) => r.optional)
-        .every((r: SF.SchemaRailDef) => helpHas(r.title))
-  );
-  say(
-    '...and the colours, the bars, that the systems stay separate and nothing stored changes, and the pace that cannot be saved',
-    ['orange', 'lime', 'green', 'stay separate systems', 'does not change', 'bar', 'ready-made systems', 'cannot be saved'].every(t =>
-      g.includes(t)
-    )
+    '...and the words of the form: Ready to use, Give it a name, Used by, the dots, the colour, and that nothing stored changes',
+    ['in plain words', 'Ready to use', 'Give it a name', 'Used by', 'green', 'amber', 'table of contents', 'yellow', 'red', 'does not change'].every(t => g.includes(t))
   );
   say(
     '...and every folder is still short enough',

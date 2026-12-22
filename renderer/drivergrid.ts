@@ -4,7 +4,7 @@
 // cell says what the cell shows (a key of CELLS) and label whether its name is written above the number.
 // - The grid is saved in the setting driverGrid. The computer's grid is the default for every device (the server hands the settings to the phones); a phone that changes
 //   it keeps its own on that phone (webapi.js), and goes back to the computer's by dropping it. No grid saved at all: DEFAULT.
-// - A cell can need something the race does not have (a swap signal in a race without driver swaps, fuel with Fuel off). Such a cell is left blank, and a row where
+// - A cell can need something the race does not have (laps to go in a race without a lap count, penalties with Penalties off). Such a cell is left blank, and a row where
 //   nothing is left to show is not drawn at all, so a phone does not waste a row on it (layout below).
 // - The lane a device was on is remembered too (driverLane), unless the device is told not to (driverRemember).
 const DriverGridLib = (function (root: any) {
@@ -13,9 +13,9 @@ const DriverGridLib = (function (root: any) {
   const G = LG.make(4, 8);
 
   // What a cell can show. type: the widget that makes the number (widgets.js, drawn by timing.js) and opt its settings for the cell (the label above the number says the rest, so Laps to go
-  // is just the number and Swap timer just the clock); own: a number that is made on the page itself; list: a list, not a number.
+  // is just the number); own: a number that is made on the page itself; list: a list, not a number.
   // needs: what the race must have for the cell to show anything (a key of NEEDS).
-  const GROUPS = ['Race', 'Swaps', 'Car', 'Track', 'Other'];
+  const GROUPS = ['Race', 'Car', 'Track', 'Other'];
   const CELLS = [
     { key: 'position', label: 'Position', group: 'Race', type: 'position' },
     { key: 'lap', label: 'Lap', group: 'Race', type: 'lap' },
@@ -30,24 +30,6 @@ const DriverGridLib = (function (root: any) {
     { key: 'lapstogo', label: 'Laps to go', group: 'Race', type: 'lapstogo', needs: 'laps', opt: { show: 'number' } },
     { key: 'distance', label: 'Distance driven', group: 'Race', type: 'distance', needs: 'driven' },
     { key: 'distleft', label: 'Distance to go', group: 'Race', type: 'distleft', needs: 'togo' },
-    { key: 'swapsignal', label: 'Swap signal', group: 'Swaps', type: 'swapsignal', needs: 'swaps' },
-    { key: 'swaptimer', label: 'Swap timer', group: 'Swaps', type: 'swaptimer', needs: 'swaps', opt: { show: 'clock' } },
-    { key: 'currentdriver', label: 'Current driver', group: 'Swaps', type: 'currentdriver' },
-    { key: 'nextdriver', label: 'Next driver', group: 'Swaps', type: 'nextdriver', needs: 'swaps' },
-    { key: 'fuel', label: 'Fuel', group: 'Car', type: 'fuel', needs: 'fuel' },
-    { key: 'tyre', label: 'Tyres', group: 'Car', type: 'tyre', needs: 'tyres' },
-    { key: 'tyrelife', label: 'Tyre life', group: 'Car', type: 'tyrelife', needs: 'tyrewear', opt: { look: 'cell' } },
-    {
-      key: 'tyreleft',
-      label: 'Tyre laps left',
-      group: 'Car',
-      type: 'tyrelife',
-      needs: 'tyrewear',
-      opt: { look: 'number', showPct: false, showLeft: true, showGrip: false, showName: false, showBox: false }
-    },
-    { key: 'pace', label: 'Pace', group: 'Car', type: 'pace', needs: 'pushsave', opt: { look: 'cell' } },
-    { key: 'wearnow', label: 'Wear now (tyres and fuel)', group: 'Car', type: 'pace', needs: 'pushsave', opt: { look: 'wear' } },
-    { key: 'damage', label: 'Damage', group: 'Car', type: 'damage', needs: 'damage' },
     { key: 'pitstop', label: 'Pitstop time', group: 'Car', type: 'pitstop' },
     { key: 'penalty', label: 'Penalty', group: 'Car', type: 'penalty', needs: 'penalty' },
     { key: 'flag', label: 'Flag', group: 'Track', type: 'flag' },
@@ -63,12 +45,6 @@ const DriverGridLib = (function (root: any) {
     }
   ];
   const NEEDS = {
-    swaps: 'Shows in a race with driver swaps (Endurance Race).',
-    fuel: 'Shows when Fuel is on in the race.',
-    tyres: 'Shows when the race has a weather system.',
-    tyrewear: 'Shows when the race has a Tyre Wear System.',
-    pushsave: 'Shows when the race has a Push and Save System.',
-    damage: 'Shows when the Damage System is on.',
     penalty: 'Shows when Penalties are on.',
     champ: 'Shows in a championship race.',
     laps: 'Shows in a race with a number of laps or a distance.',
@@ -81,8 +57,8 @@ const DriverGridLib = (function (root: any) {
   });
   const cellOf = (key: string) => (Object.prototype.hasOwnProperty.call(BY, key) ? (BY as any)[key] : null); // any: a cell of CELLS (liveview.ts reads the one it asks for without a check)
 
-  // The grid until a device has its own (and the computer has saved one): the layout of the mock-up, a swap signal across the top, the position, the laps, the gaps, the swaps,
-  // the car, the flag, and the list of laps at the bottom. Cells that the race does not need (no swaps, no fuel...) leave no gap.
+  // The grid until a device has its own (and the computer has saved one): the position, the laps, the gaps, the pit stop and the penalty, the flag, and the list of
+  // laps at the bottom. Cells that the race does not need (no lap count, no penalties...) leave no gap.
   const b = (c: number, r: number, w: number, h: number, cell: string, label?: boolean) => ({
     c,
     r,
@@ -91,18 +67,15 @@ const DriverGridLib = (function (root: any) {
     opt: { cell, label: label !== false }
   });
   const DEFAULT_BOARDS = [
-    b(1, 1, 4, 1, 'swapsignal', false),
-    b(1, 2, 2, 2, 'position'),
-    b(3, 2, 2, 1, 'last'),
-    b(3, 3, 2, 1, 'bestlap'),
-    b(1, 4, 2, 1, 'gap'),
-    b(3, 4, 2, 1, 'lapstogo'),
-    b(1, 5, 2, 1, 'swaptimer'),
-    b(3, 5, 1, 1, 'fuel'),
-    b(4, 5, 1, 1, 'damage'),
-    b(1, 6, 2, 1, 'tyre'),
-    b(3, 6, 2, 1, 'flag'),
-    b(1, 7, 4, 2, 'laplist')
+    b(1, 1, 2, 2, 'position'),
+    b(3, 1, 2, 1, 'last'),
+    b(3, 2, 2, 1, 'bestlap'),
+    b(1, 3, 2, 1, 'gap'),
+    b(3, 3, 2, 1, 'lapstogo'),
+    b(1, 4, 2, 1, 'pitstop'),
+    b(3, 4, 2, 1, 'penalty'),
+    b(1, 5, 4, 1, 'flag'),
+    b(1, 6, 4, 3, 'laplist')
   ];
 
   // Any grid (from the settings, a file, a mistake) made into one that holds together: the rules of livegrid.js, and then only the cells it knows, with a cell and a label each.

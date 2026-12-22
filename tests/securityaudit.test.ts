@@ -1,30 +1,12 @@
 // Audit fixes (2.2.5): what a race layout, the Live Race window and the local-network pages may do with text that users or files supply.
-// - a custom tyre name (and the weather words) reach the "Text for a lane/race" widgets escaped, like every other {variable}
 // - the app windows have a Content-Security-Policy and only ever show index.html (no navigation, no new windows)
 // - the network server only answers local addresses, drops a browser that stops reading the live updates, and keeps a driver's date of birth on this computer
 const fs = require('fs'), path = require('path'), net = require('net');
 const { has } = require('./source.cjs');
-const Wx = require('../renderer/weather.js'), WW = require('../renderer/weatherwidgets.js'), Wd = require('../renderer/widgets.js');
 const { createServer, localHost, publicList } = require('../server.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
-
-// ---- the text widgets ----
-const evil = '<img src=x onerror=alert(1)>';
-const tyres = { C_0123456789ABCDEF: { name: evil, icon: 'S', cls: 'dry' } };
-const eng = { cfg: { tyrewear: { tyres } } };
-const vars = WW.laneVars({ tyre: 'C_0123456789ABCDEF' }, eng);
-ok('a custom tyre name is escaped in the {tyre} variable', vars.tyre === '&lt;img src=x onerror=alert(1)&gt;');
-const html = Wd.fillText('Tyre: {tyre}', vars);
-ok('...so a "Text for a lane" widget shows the name and adds no element', html === 'Tyre: &lt;img src=x onerror=alert(1)&gt;' && !/<img/i.test(html));
-ok('a standard tyre still reads as before', WW.laneVars({ tyre: 'S' }, { cfg: {} }).tyre === Wx.tyreName('S') && WW.laneVars(null, eng).tyre === '–');
-const rv = WW.raceVars({ weather: null }, 0);
-ok('the weather words are plain text without a weather system', rv.weather === '–' && rv.nextweather === '');
-const amp = { cfg: { tyrewear: { tyres: { C_00000000000000AA: { name: 'Soft & Sticky', icon: 'S', cls: 'dry' } } } } };
-const rule = (value: string) => ({ image: 'base', rules: [{ image: 'hit', var: 'tyre', op: '=', value }] });
-ok('an image rule on the tyre name still matches a standard tyre', Wd.pickImage(rule(Wx.tyreName('S')), WW.laneVars({ tyre: 'S' }, { cfg: {} })) === 'hit');
-ok('...and a custom name with & in it (rules compare the plain text)', WW.laneVars({ tyre: 'C_00000000000000AA' }, amp).tyre === 'Soft &amp; Sticky' && Wd.pickImage(rule('Soft & Sticky'), WW.laneVars({ tyre: 'C_00000000000000AA' }, amp)) === 'hit' && Wd.pickImage(rule('Hard'), WW.laneVars({ tyre: 'C_00000000000000AA' }, amp)) === 'base');
 
 // ---- the app windows ----
 const index = fs.readFileSync(path.join(R, 'renderer/index.html'), 'utf8');

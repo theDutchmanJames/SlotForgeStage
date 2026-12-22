@@ -1,16 +1,12 @@
 // Shares the running race with other windows (and later other devices).
 // The heavy part (layout, pictures, drivers) is sent once per heat as the "static" snapshot; the light part
-// (laps, fuel, flags, phase) is the "dynamic" data. Both are plain data.
+// (laps, flags, phase) is the "dynamic" data. Both are plain data.
 // The receiving side rebuilds a real engine from them, so it draws exactly what the race window draws.
 // The dynamic data does not grow with the length of the race: the sender() sends a message only when something changed (and a small
 // one every second to keep the clocks right), and of the lists that grow (the lap times) only what is new since the last message.
 // Every message has a number (seq); a receiver that misses one asks for the whole state again instead of guessing.
 const LiveShare = (() => {
-  const Tk = typeof module !== 'undefined' ? require!('./tokens.js') : Tokens; // the token clocks of a Time Token Session
   const CAR = [
-    'resourceStarted',
-    'resourceBlocked',
-    'resourceBlocks',
     'laps',
     'bad',
     'last',
@@ -21,8 +17,6 @@ const LiveShare = (() => {
     'retired',
     'retiredBy',
     'retiredAt',
-    'fuel',
-    'outOfFuel',
     'blockAt',
     'pit',
     'pits',
@@ -41,59 +35,18 @@ const LiveShare = (() => {
     'adjPoints',
     'invalid',
     'removed',
-    'bop',
-    'bopHold',
-    'bopTo',
-    'tyre',
-    'tyreOwn',
-    'wx',
-    'wxDue',
-    'twLife',
-    'twTemp',
-    'twTempAt',
-    'twTempWear',
-    'tw',
-    'twStops',
-    'twDoneAt',
-    'twSets',
-    'twNext',
-    'msUsed',
-    'msDone',
-    'scf',
-    'rndPitExit',
-    'ps',
-    'psNow',
     'sector',
     'secOrder',
     'secAt'
   ];
-  const ENG = [
-    'temperatureRecovered',
-    'status',
-    't0',
-    'pausedAt',
-    'endAt',
-    'timeUp',
-    'finished',
-    'endedBy',
-    'flag',
-    'calls',
-    'bopActive',
-    'bopSpread',
-    'wxState',
-    'wxStage',
-    'twTeams',
-    'rndSoon',
-    'yellowAt'
-  ];
+  const ENG = ['status', 't0', 'pausedAt', 'endAt', 'timeUp', 'finished', 'endedBy', 'flag', 'calls', 'yellowAt'];
   const fin = (v?: unknown) => (Number.isFinite(v) ? v : null); // Infinity does not survive being sent as text
 
-  // ctx: { eng, track, now, phase, calling (the pre-race call is being said), lights, setup, heat, flash: Map(car -> {at,time,kind}), layout, bestAll, bestAllName, bestBy: Map, base: {personal: Map, track, trackName}, tokens (the snapshot of the token clocks, or nothing) }
+  // ctx: { eng, track, now, phase, calling (the pre-race call is being said), lights, setup, heat, flash: Map(car -> {at,time,kind}), layout, bestAll, bestAllName, bestBy: Map, base: {personal: Map, track, trackName} }
   // builds the object the widgets are drawn from (the same for the race window and for a viewer)
   function makeShared(ctx: SF.LiveShareContext) {
     const { eng, layout, base } = ctx;
-    const st = eng.displayStandings ? eng.displayStandings() : eng.standings(),
-      tk = ctx.tokens ? Tk.view(ctx.tokens) : null;
+    const st = eng.displayStandings ? eng.displayStandings() : eng.standings();
     const champ = ctx.champ
       ? { on: !!ctx.champ.on, list: ctx.champ.list || [], done: new Map(ctx.champ.done || []) }
       : { on: false, list: [], done: new Map() };
@@ -120,14 +73,11 @@ const LiveShare = (() => {
       lights: ctx.lights,
       setup: ctx.setup,
       heat: ctx.heat,
-      carByLane: (l: number) => eng.cars.find(c => c.lane === l) || (eng.rivals || []).find(c => c.lane === l) || null,
+      carByLane: (l: number) => eng.cars.find(c => c.lane === l) || null,
       rowOf: (c: SF.Car) => st.find(x => x.car === c),
       flashOf: (c: SF.Car) => ctx.flash.get(c),
       standings: () => st,
-      tokens: tk,
       laneColorsOf: (lane: number) => {
-        // (a lane whose time is up is the colour for that, whatever colour the lane has)
-        if (tk && tk.stateOf(lane, eng.elapsed(ctx.now)) === 'out') return { color: Tk.onColor(tk.outColor), bg: tk.outColor };
         const lc = (layout.laneColors || [])[lane] || {};
         return { color: lc.text || '', bg: lc.bg || '' };
       },
@@ -140,7 +90,7 @@ const LiveShare = (() => {
     };
   }
 
-  // What goes to another window travels through Electron's structured clone, which refuses a function ("An object could not be cloned"): the engine's settings hold one (the random generator for a random next driver), and it stays here.
+  // What goes to another window travels through Electron's structured clone, which refuses a function ("An object could not be cloned"): a function in the engine's settings stays here.
   const sendable = (cfg: Record<string, unknown> | undefined) =>
     Object.fromEntries(Object.entries(cfg || {}).filter(([, v]) => typeof v !== 'function'));
   // sent once per engine (a new heat has new cars): c = { raceId, title, eng, setup, layout, track, lanes, base }
@@ -159,7 +109,6 @@ const LiveShare = (() => {
       teams: c.teams || [],
       clubLogo: c.clubLogo || '',
       distUnit: c.distUnit === 'ft' ? 'ft' : 'm',
-      tokenUi: c.tokenUi || null,
       roster: c.roster || null,
       prior: c.prior || null,
       past: c.past || null, // (roster and prior: a heat race, for a leaderboard that counts over all heats, 1.67.0; past: what the earlier rounds of a championship left behind, 1.68.0)
@@ -203,7 +152,6 @@ const LiveShare = (() => {
         after: c.after || null, // (2.4.0: the screen after a race or in a break, as raceover.js draws it for the second screen)
         follow: Number.isInteger(c.follow) ? c.follow : null, // (2.5.2 Solo: the lane the car is on; widgets marked Followed show it)
         review: c.review || null, // (2.4.0: the review of a race: its heat and the changes made in it, for the Race Director page)
-        tokens: c.tokens ? { ...c.tokens, ends: c.tokens.ends.map(number) } : null,
         flash: [...c.flash]
           .map(([car, f]) => [e.cars.indexOf(car), number(f.at), number(f.time), f.kind, f.index])
           .filter(x => (x[0] as number) >= 0)
@@ -211,61 +159,22 @@ const LiveShare = (() => {
     ENG.forEach(k => {
       d[k] = number((e as unknown as Record<string, unknown>)[k]);
     });
-    if (e.resources) d.resources = { accounts: number(e.resources.accounts), revision: e.resources.revision };
-    d.pitExitHeld = e.pitExitHeld ? e.pitExitHeld() : false;
-    if (e.systemState) d.systemState = JSON.parse(JSON.stringify(e.systemState));
     return d;
   }
   const GROWING = ['laps', 'bad'];
-  // an Endurance Race: the state of the swaps of a car, and who is at the wheel now (the driver of a car changes with a swap; in any other race it never does, so it is not sent)
-  const SWAP_KEYS = [
-    'en',
-    'swapLost',
-    'swapLaps',
-    'enSwapAt',
-    'driverId',
-    'driverName',
-    'nickname',
-    'callsign',
-    'flag',
-    'avatar',
-    'enSwapDoneAt'
-  ];
-  // the Damage System: the damage of a car, once it has had any (a race without damage sends none of this)
-  const DMG_KEYS = [
-    'dmg',
-    'dmgTotal',
-    'dmgLvl',
-    'dmgDue',
-    'dmgOut',
-    'repairs',
-    'repairMs',
-    'repairedAt',
-    'damageFactor',
-    'fail',
-    'failN',
-    'failures',
-    'failMs',
-    'failOut'
-  ]; // (Car Failures, 1.43.0: the failure a car has now, how many it had, which were cleared)
   const carCore = (car: SF.Car, eng: SF.RaceScreenEngine | null | undefined, number: (v: unknown) => unknown = cap) => {
     const o: Record<string, unknown> = {};
     if (eng?.cfg?.rulePlugin) o.pluginTimeMs = number(eng.pluginTimeOf(car));
-    if (eng?.pushSave?.mode === 'median') o.paceReference = eng.psRef(car);
     CAR.forEach(k => {
       if (!GROWING.includes(k)) o[k] = number((car as unknown as Record<string, unknown>)[k]);
     });
     [
-      'pitHold',
-      'pitSensor',
-      'pitRearm',
       'redInterrupted',
       'redLaps',
       'resumedLaps',
       'pitLaps',
       'resumed',
       'started',
-      'fuelSamples',
       'sectors' // (2026-12: the sector times, for the sector widgets on a second screen)
     ].forEach(k => {
       if (k in car) o[k] = number((car as unknown as Record<string, unknown>)[k]);
@@ -276,14 +185,6 @@ const LiveShare = (() => {
       const run = car.sectorRun;
       o.sectorRun = run ? { start: number(run.start), at: run.at.map(x => (x == null ? x : number(x))) } : run;
     }
-    if (car.en)
-      SWAP_KEYS.forEach(k => {
-        o[k] = number((car as unknown as Record<string, unknown>)[k]);
-      });
-    if (car.dmgTotal > 0 || car.dmgOut || (car.failN as number) > 0 || car.failOut)
-      DMG_KEYS.forEach(k => {
-        o[k] = number((car as unknown as Record<string, unknown>)[k]);
-      });
     return o;
   };
 
@@ -439,16 +340,6 @@ const LiveShare = (() => {
         need = false;
         eng = RaceEngine.createRace({ ...s.cfg, entries: s.cfg.entries.map((e: object) => ({ ...e })) });
         personal = new Map(s.base.personal);
-        // Send the authoritative result, not an ever-growing duplicate lap history.
-        // These overrides only affect the read-only viewer's presentation helpers.
-        const reference = eng.psRef,
-          info = eng.psInfo;
-        eng.psRef = (car: SF.Car) => car?.paceReference || reference(car);
-        eng.psInfo = (car: SF.Car) => {
-          const value = info(car),
-            ref = car?.paceReference;
-          return value && ref ? { ...value, ref: ref.ms, src: ref.src } : value;
-        };
       },
       // true when there is something new to draw. When a message did not fit (one was missed), needsSync() says: fetch the whole state and feed that.
       feedDynamic(d: any, localNow: number) {
@@ -467,16 +358,12 @@ const LiveShare = (() => {
         need = false;
         dyn = r.state;
         offset = localNow - dyn.sentNow; // the race window's clock is not ours: remember the difference
-        if (dyn.systemState && eng.syncSystems) eng.syncSystems(dyn.systemState);
-        if (eng.resources && dyn.resources) Object.assign(eng.resources, dyn.resources);
         ENG.forEach(k => {
           eng[k] = dyn[k];
         });
         eng.events = dyn.events || [];
         eng.calls = dyn.calls || [];
-        eng.sharedPitExitHeld = !!dyn.pitExitHeld;
         dyn.cars.forEach((c: object, i: number) => Object.assign(eng.cars[i], c));
-        if (eng.syncRivals) eng.syncRivals(eng.elapsed(dyn.sentNow), false);
         return true;
       },
       needsSync: () => need,
@@ -517,7 +404,6 @@ const LiveShare = (() => {
           past: stat.past || null,
           season: d.season || null,
           champ: d.champ,
-          tokens: d.tokens || null,
           bestAll: d.bestAll === null ? Infinity : d.bestAll,
           bestAllName: d.bestAllName,
           bestBy: new Map(d.bestBy),

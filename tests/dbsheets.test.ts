@@ -73,11 +73,7 @@ test('the header and the rail of a track, a driver and a team', () => {
   );
   assert.deepEqual(dr.ready, { ok: false, text: 'Retired' });
   assert.equal(dr.say.map((p: { t: string }) => p.t).join(''), 'Anna shows as ANN on the timing tower.');
-  assert.equal(
-    S.rail('drivers', { name: 'Anna', driverType: 'virtual' }, {}).virtualrival.state,
-    'todo',
-    'a virtual driver needs its Rival Setup'
-  );
+  assert.equal(S.rail('drivers', { name: 'Anna', driverType: 'virtual' }, {}).virtualrival, undefined, 'no Rival Setup section (SlotForge Stage)');
   const tm = S.describe('teams', { name: 'QA Racing' }, { members: () => ['a', 'b'] });
   assert.equal(tm.pills[0].text, '2 drivers');
   assert.deepEqual(S.describe('teams', { name: 'QA Racing' }, { members: () => [] }).ready, { ok: false, text: 'No drivers yet' });
@@ -150,7 +146,7 @@ test('the sheets: rails in the schema, the controls over the fields, More, lane 
   assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(
     schema.drivers.rail.map((x: { id: string }) => x.id),
-    ['basics', 'personal', 'avatar', 'virtualrival']
+    ['basics', 'personal', 'avatar']
   );
   assert.deepEqual(
     schema.teams.rail.map((x: { id: string }) => x.id),
@@ -167,7 +163,7 @@ test('the sheets: rails in the schema, the controls over the fields, More, lane 
   const db = code('renderer/database.js');
   assert(has(db, 'sheetUpdate = DbSheet.wire(dlg, e, {'));
   assert(has(db, "DbSheet.listBoxes(dlg, 'laneDistances', {"));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'swapMomentsDist', { grow: true,"));
+  assert(!db.includes('swapMomentsDist'), 'no driver swaps (SlotForge Stage)');
   assert(has(code('renderer/systemsheet.js'), '.rsform:not(.sy):not(.ts-sheet)'));
   assert(has(code('renderer/index.html'), '<script src="database/sheets.js"></script>'));
 });

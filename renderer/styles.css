@@ -50,7 +50,7 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
    Each sub-tab has the colour of its folder on the race screen. The light themes get darker colours (like the folders do). */
 .setupstrip,.setuppage,.setupform,.help-hub{--c-resource:#56bfaa;--on-resource:#10241f;--c-mc:#c6a5f0;--on-mc:#10151b;--c-vr:#62cbd5;--on-vr:#16242a;--c-rot:#c4803f;--c-fuel:#2fb86a;--c-pen:#f2b705;--c-dmg:#e5484d;--c-tyre:#9b4dff;--c-wx:#4c9aff;--c-bop:#e8e6e1;--c-tok:#1fb5ad;--c-sc:#ff7a1a;--c-ps:#a6d23c;--c-ch:#ec5f9a;--c-race:var(--accent);--on-rot:#10151b;--on-fuel:#10151b;--on-pen:#10151b;--on-dmg:#fff;--on-tyre:#fff;--on-wx:#10151b;--on-bop:#10151b;--on-tok:#10151b;--on-sc:#10151b;--on-ps:#10151b;--on-ch:#10151b;--on-race:var(--on-accent)}
 [data-theme="light"] :is(.setupstrip,.setuppage,.setupform),[data-theme="ocean"] :is(.setupstrip,.setuppage,.setupform),[data-tone="light"] :is(.setupstrip,.setuppage,.setupform,.help-hub){--c-resource:#147563;--on-resource:#fff;--c-mc:#7951b3;--on-mc:#fff;--c-vr:#137a84;--on-vr:#fff;--c-rot:#8a5124;--c-fuel:#1e8a4c;--c-pen:#9a7400;--c-dmg:#d62828;--c-tyre:#7c3aed;--c-wx:#0f6fd6;--c-bop:#5b6470;--c-tok:#0e8a84;--c-sc:#c2570c;--c-ps:#5f7d10;--c-ch:#b8326f;--on-rot:#fff;--on-fuel:#fff;--on-pen:#fff;--on-dmg:#fff;--on-tyre:#fff;--on-wx:#fff;--on-bop:#fff;--on-tok:#fff;--on-sc:#fff;--on-ps:#fff;--on-ch:#fff}
-.ss-resource{--c:var(--c-resource);--on:var(--on-resource)}.ss-mc{--c:var(--c-mc);--on:var(--on-mc)}.ss-vr{--c:var(--c-vr);--on:var(--on-vr)}.ss-rot{--c:var(--c-rot);--on:var(--on-rot)}.ss-fuel{--c:var(--c-fuel);--on:var(--on-fuel)}.ss-pen{--c:var(--c-pen);--on:var(--on-pen)}.ss-dmg{--c:var(--c-dmg);--on:var(--on-dmg)}.ss-tyre{--c:var(--c-tyre);--on:var(--on-tyre)}.ss-wx{--c:var(--c-wx);--on:var(--on-wx)}.ss-bop{--c:var(--c-bop);--on:var(--on-bop)}.ss-tok{--c:var(--c-tok);--on:var(--on-tok)}.ss-sc{--c:var(--c-sc);--on:var(--on-sc)}.ss-ps{--c:var(--c-ps);--on:var(--on-ps)}.ss-ch{--c:var(--c-ch);--on:var(--on-ch)}.ss-race{--c:var(--c-race);--on:var(--on-race)}
+.ss-mc{--c:var(--c-mc);--on:var(--on-mc)}.ss-rot{--c:var(--c-rot);--on:var(--on-rot)}.ss-pen{--c:var(--c-pen);--on:var(--on-pen)}.ss-ch{--c:var(--c-ch);--on:var(--on-ch)}.ss-race{--c:var(--c-race);--on:var(--on-race)}
 .setupstrip{position:relative;display:flex;gap:12px;align-items:stretch;margin-bottom:18px}
 .ssbig{display:flex;align-items:center;gap:8px;flex:0 0 auto;align-self:stretch;min-height:40px;padding:7px 12px;border-radius:8px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ssbig:hover{filter:brightness(1.08)}
@@ -321,7 +321,6 @@ button.rspill:hover,button.rspill:focus-visible{border-color:var(--accent)}
 .fu-q{font-weight:650;font-size:13.5px;color:var(--ink)}
 .fu-q small{font-weight:400;font-size:12.5px;margin-left:8px}
 .fu select[hidden],.fu input[hidden]{display:none!important}
-.fu-race[hidden]{display:none}
 .fu-seg{display:inline-flex;flex-wrap:wrap;align-self:flex-start;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
 .fu-b{border:0;border-right:1px solid var(--line);background:none;color:var(--muted);padding:8px 16px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
 .fu-b:last-child{border-right:0}
@@ -341,7 +340,6 @@ button.rspill:hover,button.rspill:focus-visible{border-color:var(--accent)}
 .fu-ck{display:none;position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:50%;background:var(--accent-fill,var(--accent));color:var(--on-accent);align-items:center;justify-content:center}
 .fu-ck svg{width:12px;height:12px;stroke-width:3.2}
 .fu-card.on .fu-ck{display:inline-flex}
-.fu-race{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .fu-sw{display:flex;align-items:flex-start;gap:12px;text-align:left;background:none;border:0;padding:2px 0;margin:0;color:var(--ink);font:inherit;cursor:pointer}
 .fu-tg{position:relative;flex:none;width:42px;height:24px;border-radius:999px;background:var(--line);margin-top:1px;transition:background .12s}
 .fu-tg:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:left .12s}
@@ -413,82 +411,15 @@ button.rspill:hover,button.rspill:focus-visible{border-color:var(--accent)}
 .ftxt{position:relative;display:flex;height:100%;align-items:center;justify-content:center;font-size:min(.7em,calc(var(--th,60) * .55cqmin),27cqw);font-weight:700;mix-blend-mode:normal;text-shadow:0 0 3px var(--bg)} /* (never taller than the bar, never wider than the widget) */
 .fbar.fv{width:calc(var(--th,60) * 1cqmin);height:100%;min-height:0;min-width:.9em}
 /* (2.4.0) the Fuel Strip style of the Fuel Level widget */
-.fstrip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6em;width:100%;height:100%;padding:0 .7em;border-radius:clamp(4px,14cqmin,12px);background:rgba(10,12,16,.85);color:#fff;box-sizing:border-box}
-.fstrip small{font-size:.72em;font-weight:700;letter-spacing:.14em;color:#9aa3ad}
-.fstrack{position:relative;display:block;height:calc(var(--th,60) * .2cqmin);min-height:5px;max-height:14px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
-.fsfill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#3ecf8e,var(--fc,#f5c211));transition:width .3s,height .3s}
-.fstrip b{font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600;font-size:.9em}
-.fstrip.fv{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;padding:.5em 0}
-.fstrip.fv .fstrack{width:calc(var(--th,60) * .2cqmin);min-width:5px;max-width:14px;height:100%;max-height:none}
-.fstrip.fv .fsfill{top:auto;right:0;width:auto}
 .fbar.fv .ffill{left:0;right:0;top:auto;bottom:0;transition:height .3s}
 .fbar.fv .ftxt{font-size:min(.7em,calc(var(--th,60) * .28cqmin),30cqh)} /* (a number across a narrow bar has to fit its width) */
 .fnum{font-variant-numeric:tabular-nums}
-.fuelimg{max-width:100%;max-height:100%;object-fit:contain}
 .lw-val:has(.fbar){padding:0 6px;container-type:size;min-height:0}
 .lw-val:has(.fbar.fv){padding:4px 6px}
 /* Fuel styles share the widget's surface, fonts and layout; only quantity colours
    belong to the gauge. No timer, blinking or perpetual animation is involved. */
-.lw-val:has(.fuel-gauge){container-type:size;min-height:0}
-.fuel-gauge:is([data-fuel-placement=before],[data-fuel-placement=after]):not(.fg-vertical){flex-direction:row;align-items:center;gap:clamp(4px,2.5cqw,12px)}
 /* (the value is centred beside the bar, but the bar's room is the whole height: its thickness is a share of that) */
-.fuel-gauge:is([data-fuel-placement=before],[data-fuel-placement=after]):not(.fg-vertical)>.fg-meter-space{align-self:stretch}
-.fuel-gauge{display:flex;flex-direction:column;gap:clamp(3px,2cqmin,10px);width:100%;height:100%;min-width:0;min-height:0;line-height:1.2}
-.fg-meter-space{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-width:0;min-height:12px;container-type:size}
-.fg-meter{position:relative;display:block;width:100%;height:calc(var(--th,60) * 1cqmin);max-height:100%;min-height:3px}
-.fg-vertical .fg-meter{width:calc(var(--th,60) * 1cqmin);height:100%;max-width:100%;min-width:3px;min-height:0}
-.fg-digital{display:flex;gap:clamp(1px,1cqmin,4px)}
-.fg-segment{position:relative;flex:1;min-width:0;min-height:0;border-radius:clamp(1px,1cqmin,4px);overflow:hidden;background:color-mix(in srgb,currentColor 16%,transparent);box-shadow:inset 0 1px 2px #0002}
-.fg-segment>b{position:absolute;inset:0 auto 0 0;width:var(--lit);background:linear-gradient(100deg,color-mix(in srgb,var(--fuel) 72%,#fff),var(--fuel) 45%,color-mix(in srgb,var(--fuel) 80%,#000));border-radius:inherit}
-.fg-glow .fg-lit{box-shadow:0 0 5px color-mix(in srgb,var(--fuel) 24%,transparent)}
-.fg-vertical .fg-digital{flex-direction:column-reverse}
-.fg-vertical .fg-segment>b{inset:auto 0 0;width:auto;height:var(--lit);background:linear-gradient(0deg,color-mix(in srgb,var(--fuel) 80%,#000),var(--fuel) 55%,color-mix(in srgb,var(--fuel) 72%,#fff))}
-.fg-solid{background:color-mix(in srgb,currentColor 16%,transparent);border-radius:clamp(2px,2cqmin,8px)}
-.fg-fill{position:absolute;inset:0 auto 0 0;width:var(--amount);border-radius:inherit;background:var(--fuel)}
-.fg-vertical .fg-fill{inset:auto 0 0;height:var(--amount);width:auto}
-.fg-ticks{position:absolute;inset:0;display:flex;justify-content:space-evenly;pointer-events:none}
-.fg-ticks>i{width:2px;height:35%;background:currentColor;opacity:.45}
-.fg-reserve{position:absolute;left:var(--reserve);top:-2px;bottom:-2px;width:2px;transform:translateX(-50%);background:currentColor;opacity:.8}
-.fg-vertical .fg-ticks{flex-direction:column-reverse;align-items:flex-end}
-.fg-vertical .fg-ticks>i{width:35%;height:2px}
-.fg-vertical .fg-reserve{left:-2px;right:-2px;top:auto;bottom:var(--reserve);width:auto;height:2px;transform:translateY(50%)}
-.fg-scale .fg-meter-space{padding-bottom:18px}
-.fg-scale-labels{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;font-size:11px;line-height:1.5;opacity:.85}
-.fg-scale.fg-vertical .fg-meter-space{padding:0 22px 0 0}
-.fg-vertical .fg-scale-labels{left:auto;top:0;right:0;bottom:0;flex-direction:column-reverse;align-items:center}
-.fg-warning{display:block;flex-shrink:0;font-size:.5em;font-weight:750;line-height:1.2;text-align:center;color:var(--fuel);white-space:nowrap}
-.fg-values{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px;flex-shrink:0;min-width:0;font-variant-numeric:tabular-nums}
 .fg-value{display:block;font-size:1em;font-weight:750;min-width:0;white-space:nowrap}
-.fg-detail{display:block;font-size:.48em;white-space:nowrap;min-width:0;opacity:.85}
-.fg-vertical .fg-values{display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:2px}
-.fuel-gauge [hidden]{display:none!important}
-.fg-compact:not(.fg-vertical){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(6px,1fr);gap:2px 8px}
-.fg-compact:not(.fg-vertical):has(.fg-values){grid-template-columns:minmax(0,1fr) minmax(0,35%)}
-.fg-compact:not(.fg-vertical) .fg-warning{grid-column:1;grid-row:1;text-align:left;align-self:center}
-.fg-compact:not(.fg-vertical) .fg-meter-space{grid-column:1;grid-row:1/-1;height:100%;min-height:6px}
-.fg-compact:not(.fg-vertical):has(.fg-warning) .fg-meter-space{grid-row:2}
-.fg-compact:not(.fg-vertical) .fg-meter{height:max(6px,calc(var(--th,60) * 1cqmin))}
-.fg-compact:not(.fg-vertical) .fg-values{grid-column:2;grid-row:1/-1;align-self:center;text-align:right;display:block}
-.fg-compact.fg-scale .fg-meter-space{padding:0}
-.fg-compact .fg-scale-labels{display:none}
-.tyre-gauge .tg-head{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;flex:none}
-.tyre-gauge .tg-head :is(svg,img){width:clamp(24px,25cqmin,54px);height:clamp(24px,25cqmin,54px);object-fit:contain;flex:none}
-.tyre-gauge .tg-name{font-size:.6em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tyre-gauge .fg-detail{white-space:normal;text-align:right;line-height:1.5}
-.tyre-gauge .fg-values{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
-.fuel-gauge .fg-values.fg-single{grid-template-columns:minmax(0,1fr)}
-.tyre-gauge.fg-vertical .tg-head{flex-direction:column;gap:2px}
-.tyre-gauge.fg-vertical .fg-detail{text-align:center}
-.tyre-gauge .fg-warning{white-space:normal}
-.tyre-gauge.fg-compact:not(.fg-vertical):has(.tg-head svg,.tg-head img){grid-template-columns:auto minmax(0,1fr)}
-.tyre-gauge.fg-compact:not(.fg-vertical):has(.tg-head svg,.tg-head img):has(.fg-values){grid-template-columns:auto minmax(0,1fr) minmax(0,30%)}
-.tyre-gauge.fg-compact:not(.fg-vertical) .tg-head{grid-column:1;grid-row:1/-1}
-.tyre-gauge.fg-compact .tg-name{display:none}
-.tyre-gauge.fg-compact .tg-head:not(:has(svg,img)){display:none}
-.tyre-gauge.fg-compact .tg-head :is(svg,img){width:24px;height:24px}
-.tyre-gauge.fg-compact:not(.fg-vertical):has(.tg-head svg,.tg-head img) .fg-warning,.tyre-gauge.fg-compact:not(.fg-vertical):has(.tg-head svg,.tg-head img) .fg-meter-space{grid-column:2}
-.tyre-gauge.fg-compact:not(.fg-vertical):has(.tg-head svg,.tg-head img) .fg-values{grid-column:3}
-.twchip2.tyre-flat{border:0;width:1.8em;height:1.8em}.twchip2.tyre-flat svg{width:100%;height:100%}
 .optlist{display:flex;flex-direction:column;gap:4px}
 .optlist .inline{gap:6px}
 
@@ -641,65 +572,19 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 .rsform .field.listfield>.hint{display:block;margin:0 0 14px;font-size:12.5px;line-height:1.45}
 /* the tables of rows (special penalties, levels, incidents, car failures): the rows of the design (36 px high, 14 px, the columns of the board) and a small button that adds a row */
 .rsform .ptrow{gap:10px;margin-bottom:8px;grid-template-columns:1.7fr 1.3fr .9fr .9fr 1.1fr 1.1fr 36px}
-.rsform .ptrow.dlrow{grid-template-columns:1.5fr .9fr .9fr 1.5fr 1.2fr 1.5fr 36px}
 .rsform .ptrow.prrow{grid-template-columns:1.2fr 1fr 1fr 1.25fr 36px;max-width:900px}
-.rsform .ptrow.dirow{grid-template-columns:2fr 1fr 36px;max-width:620px}
-.rsform .ptrow.cfrow{grid-template-columns:2fr 2.2fr .9fr .9fr 36px}
 .rsform .ptrow input,.rsform .ptrow select{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 10px;border-radius:8px;font-size:14px}
 .rsform .ptrow input[type=number]{font-weight:650}
 .rsform .ptrow.pthead{align-items:end;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.3}
 .rsform .field.listfield>.btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13.5px}
 .rsform .field.listfield>.btn::before{content:"+";font-weight:700}
-@media (max-width:900px){.rsform .ptrow,.rsform .ptrow.dlrow,.rsform .ptrow.dirow,.rsform .ptrow.cfrow{grid-template-columns:1fr 1fr}.rsform .ptrow.pthead{display:none}}
+@media (max-width:900px){.rsform .ptrow{grid-template-columns:1fr 1fr}.rsform .ptrow.pthead{display:none}}
 .rsstrip{margin:4px 0 14px}
-.rsbar{position:relative;height:34px;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
-.rsseg{position:absolute;top:0;bottom:0;display:block;padding:0 6px;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;line-height:32px;font-size:12px;font-weight:650;border-right:1px solid var(--bg)}
-.rsseg:last-child{border-right:0}
-.rsticks{position:relative;height:20px;margin-top:4px;font-size:11.5px;color:var(--muted)}
-.rsticks span{position:absolute;top:0;white-space:nowrap}
 .rsform .ptrow .ib{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 /* ---- the form of a weather system (1.74.0): the bar of the weather, the two tables of numbers, three switches on a row. The colour of the bar parts comes from the colour of the form. ---- */
 .fgrid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .fgrid.c3 .field.fu-switchfield:not(.full){align-self:start}
-.wxfield{gap:8px}
-.wxstrip .rsseg.wx-dry{background:var(--line)}
-.wxstrip .rsseg.wx-cloudy{background:color-mix(in srgb,var(--c,var(--accent)) 16%,var(--panel))}
-.wxstrip .rsseg.wx-wet{background:color-mix(in srgb,var(--c,var(--accent)) 48%,var(--panel))}
-.wxstrip .rsseg.wx-clearing{background:color-mix(in srgb,var(--c,var(--accent)) 30%,var(--panel))}
-.wxstrip .rsseg{color:var(--ink)}
-.rsticks .rsunit{right:0}
-.rsstripmsg{margin:6px 0 0;font-size:12.5px}
-.wxtab{display:flex;flex-direction:column;gap:8px;max-width:820px}
-.wxrow{display:grid;grid-template-columns:1.1fr repeat(3,minmax(0,1fr));gap:10px;align-items:center}
-.wxcond .wxrow{grid-template-columns:1.1fr repeat(4,minmax(0,1fr))}
-.wxrow.wxhead{align-items:end;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.3}
-.wxname{font-weight:650;font-size:14px}
-.rsform .wxin{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:650}
-.wxhprofiles{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:820px;margin:0 0 14px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--panel) 76%,var(--accent) 5%)}
-.wxhprofiles>span{display:flex;flex-direction:column;gap:2px;font-size:13px}.wxhprofiles small{font-size:12px;color:var(--muted)}
-.wxhprofiles>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.wxhprofiles .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.wxhmap{gap:9px}.wxhmap .wxhead span:not(:first-child){display:flex;flex-direction:column;gap:2px}.wxhmap .wxhead small{font-size:10px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
-.wxhcell{position:relative;overflow:hidden;min-height:58px;padding:7px 8px;border:1px solid color-mix(in srgb,var(--line) 74%,#ffb300);border-radius:9px;background:color-mix(in srgb,#c96f20 var(--wxh),var(--panel));cursor:text;transition:border-color .14s ease,box-shadow .14s ease}
-.wxhcell.selected{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 38%,transparent)}
-.wxhbar{display:block;overflow:hidden;width:100%;height:4px;margin:0 0 7px;border-radius:99px;background:color-mix(in srgb,var(--line) 82%,transparent)}
-.wxhbar i{display:block;width:var(--wxh);height:100%;border-radius:inherit;background:linear-gradient(90deg,#e3aa20,#ff8738,#ed454d);transition:width .12s ease}
-.wxhinput{display:flex;align-items:center;gap:5px}.rsform .wxhinput .wxin{height:30px;padding:0 7px;border:0;background:transparent;box-shadow:none}.wxhinput b{font-size:13px;color:var(--muted)}
-.wxhpreview{display:grid;gap:8px;max-width:820px;margin:14px 0 0;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
-.wxhpreview-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.wxhpreview-head strong{margin-left:auto;font-size:16px;color:var(--accent-text,var(--accent))}
-.wxhpreview-effects{display:flex;flex-wrap:wrap;gap:7px}.wxhpreview-effects span{padding:5px 8px;border-radius:7px;background:var(--panel);border:1px solid var(--line);font-size:13px}.wxhpreview-effects small{color:var(--muted);font-variant-numeric:tabular-nums}.wxhpreview p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
-.wxhstate{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:750}.wx-dry{color:#dc8b13;background:#dc8b1320}.wx-cloudy{color:#8d9caf;background:#8d9caf20}.wx-wet{color:#4da3ff;background:#4da3ff20}.wx-clearing{color:#39bb91;background:#39bb9120}
-@media (max-width:1100px){.wxstrip .rsticks{height:42px}.rsticks .rsunit{top:21px}}
 @media (max-width:760px){.fgrid.c3{grid-template-columns:1fr}}
-.wxcell{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}
-.wxcl{display:none;font-size:11px;font-weight:650;color:var(--muted);line-height:1.25}
-@media (max-width:560px){
-  .wxrow{gap:6px}.wxrow.wxhead{font-size:10px;letter-spacing:0}.wxin{padding:0 6px}
-  .wxhprofiles{align-items:flex-start;flex-direction:column}.wxhprofiles>div{justify-content:flex-start}.wxhcell{padding:6px}.wxhpreview-head strong{width:100%;margin-left:0}
-  .wxcond .wxrow.wxhead{display:none}
-  .wxcond .wxrow{grid-template-columns:1fr 1fr;gap:8px 10px;padding-top:8px;border-top:1px solid var(--line)}
-  .wxcond .wxname{grid-column:1 / -1}
-  .wxcl{display:block}
-}
 .ed-pal,.ed-side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow-y:auto}
 
 /* app name and home header */
@@ -743,7 +628,6 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 .lv-dg.small strong{font-size:20px}
 .lv-dg .lv-laps{font-size:18px;overflow-wrap:anywhere}
 .lv-dg strong{overflow-wrap:anywhere}
-.lv-dg .swsig b{font-size:1.15em}
 .lv-dg.list{justify-content:flex-start}
 .lv-dg .flagsvg{width:auto;height:56px;max-width:100%}
 .lv-dg .slsvg{width:100%;max-width:240px;height:auto}
@@ -760,42 +644,10 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 .lv-log{padding-left:20px}
 .ptrow{display:grid;grid-template-columns:2fr 1.4fr .8fr .8fr 1fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
 .ptrow.pthead{font-size:12px}
-.ptrow.dlrow{grid-template-columns:1.6fr .9fr .9fr 1.4fr 1fr 1.4fr auto}
 .ptrow.prrow{grid-template-columns:1.2fr 1fr 1fr 1.25fr auto;max-width:900px}
-.ptrow.dirow{grid-template-columns:2fr 1fr auto}
-.ptrow.cfrow{grid-template-columns:2fr 2.4fr .9fr .9fr auto}
-@media (max-width:900px){.ptrow,.ptrow.dlrow,.ptrow.dirow,.ptrow.cfrow{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.ptrow{grid-template-columns:1fr 1fr}}
 /* Tyre wear systems (1.40.0): the tyre table, the grip curve and the weather table */
 .twtable{display:flex;flex-direction:column;margin:8px 0}
-.twrow{display:grid;grid-template-columns:1.7fr repeat(4,1fr) .9fr;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
-.twrow.sel{background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.twrow.twhead{font-size:12px;padding-top:2px;padding-bottom:2px}
-.twrow input{width:100%;min-width:0}
-.twname{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0;overflow-wrap:anywhere}
-.twname .btn{margin-left:auto;padding:2px 8px;font-size:12px}
-.twchip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:2px solid;border-radius:50%;font-size:11px;font-weight:800}
-.twlasts{font-variant-numeric:tabular-nums;color:var(--muted)}
-.twprimary{grid-template-columns:1.35fr 1.45fr 1.2fr auto}
-.twlifeinput{display:flex;align-items:center;gap:6px}.twlifeinput input{flex:1 1 72px}.twlifeinput em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
-.twprimary .twlasts{font-size:13px;line-height:1.35}.twprimary .btn{white-space:nowrap}
-.twadvanced{margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.twadvanced>summary{cursor:pointer;font-weight:700}.twadvanced>summary .muted{font-weight:400}.twadvanced>p{margin:10px 0;font-size:13px;line-height:1.45}
-.twprofile{grid-template-columns:1.6fr repeat(3,1fr);margin:8px 0}
-.twweathercurve{margin:14px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.twweathercurve svg{display:block;max-width:100%;height:auto}.twweathercurve p{margin:4px 0 0;font-size:12px;line-height:1.4}
-.twmult .twrow{grid-template-columns:1fr 1.3fr 1fr 1fr}
-.twf,.twx{display:flex;flex-direction:column;gap:2px;min-width:0}
-.twx{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap}
-.twf>small,.twx>small{display:none;flex:1 0 100%;font-size:11px;color:var(--muted)}
-.twprofile .twf>small{display:block;flex:none;line-height:1.35}
-.twsets{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:6px 0}
-.twsetx{flex-direction:column;align-items:stretch;gap:4px}.twsetx>small{display:flex;flex:none;align-items:center;gap:6px;color:var(--text);font-size:12px}.twsetx>small .twchip{width:22px;height:22px;font-size:10px}.twsetx>input{width:100%}
-.twbtns{flex-wrap:wrap;align-items:center;gap:8px}
-.twcurve{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:8px}
-.twsvg{flex:0 1 440px;min-width:0;background:#171b21;border-radius:6px}
-.twtext{flex:1 1 220px;min-width:200px}
-.twtext p{margin:0 0 8px}
-@media (max-width:900px){.twrow,.twmult .twrow,.twprimary,.twprofile{grid-template-columns:1fr 1fr}.twrow.twhead{display:none}.twf>small,.twx>small{display:block}.twx>input{flex:1 1 0;min-width:0}}
 .rv{margin-top:14px}
 .rv-sub td{background:var(--bg);font-size:14px}
 .rv-sec{width:80px !important;display:inline-block}
@@ -957,48 +809,11 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 
 /* Time tokens: the settings page and the lane controls on the race screen */
 /* Time Tokens settings, board 12 (1.80.0). Same page frame as the other Race Systems. */
-.tk-title{margin:0;font-size:24px;line-height:1.2}
-.tk-section{padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.tk-section p{margin:0}
-.tk-question{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;font-weight:650}
-.tk-question small{font-weight:400;font-size:12.5px}
-.tk-minutes{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.tk-minute{display:inline-flex;align-items:center;gap:4px;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--bg);overflow:hidden}
-.tk-minute:focus-within{outline:2px solid var(--accent);outline-offset:1px}
-.tk-minute input{box-sizing:border-box;width:64px;min-width:0;padding:8px 0 8px 10px;background:none;border:0;box-shadow:none;font-variant-numeric:tabular-nums}
-.tk-minute input:focus{outline:none}
-.tk-minute>span{font-size:12px;color:var(--muted)}
-.tk-remove,.tk-add{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;background:none;border:0;color:var(--muted);cursor:pointer}
-.tk-remove{width:30px;height:38px}
-.tk-remove:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.tk-add{width:40px;height:40px;border:1px dashed var(--line);border-radius:9px;color:var(--accent-text,var(--accent))}
-.tk-add:hover{border-color:var(--accent)}
-.tk-caption{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;margin:0 0 9px!important}
-.tk-samples{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.tk-sample{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-.tk-minus .tk-sample{border-color:var(--line);background:var(--bg);color:var(--muted)}
-.tk-info{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:9px;background:var(--bg);color:var(--muted);font-size:13px}
-.tk-info .ic{flex:none;color:var(--accent-text,var(--accent));margin-top:1px}
-.tk-warning-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.tk-warning-row .fu-sw{width:auto;flex:1}
-.tk-warning-row .inunit{max-width:100%;height:auto;min-height:40px}
-.tk-warning-row .inunit input{width:65px;height:38px}
-.tk-warning-row .inunit span{white-space:normal}
-.tk-colours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tk-colour{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-weight:600}
-.tk-colour input{width:38px;height:36px;flex:none;padding:0;background:none;border:0;cursor:pointer}
-.tk-colour small{display:block;color:var(--muted);font-size:11.5px;font-weight:400;margin-top:3px}
-.tk-clocks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tk-clock{display:flex;flex-direction:column;gap:6px;padding:15px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;min-width:0}
-.tk-clock-title{font-size:13px;font-weight:600}
-.tk-clock strong{font:600 clamp(16px,2.6vw,28px)/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.tk-clock small{font-size:11.5px;opacity:.85}
 #tk-form .error[hidden],#tk-form #tk-retry[hidden]{display:none}
 #tk-form .rsready{white-space:normal}
 #tk-form .rsfoot .btn{white-space:normal}
 @media(max-width:860px){#tk-form .rsrail{overflow:visible;flex-wrap:wrap}#tk-form .rsri{flex:1 1 0;min-width:0;align-items:flex-start;padding:8px}#tk-form .rsri .rsic,#tk-form .rsri .rsdot{display:none}#tk-form .rsrt b{font-size:13px}#tk-form .rsrt small{display:block;font-size:11.5px}}
-@media(max-width:560px){.tk-section{padding:14px}.tk-colours{grid-template-columns:minmax(0,1fr)}.tk-clocks{gap:6px}.tk-clock{padding:12px 8px}.tk-minute input{width:53px}#tk-form .rsfoot{gap:9px}.tk-warning-row .fu-sw{flex-basis:100%}}
-@media(pointer:coarse){.tk-minute,.tk-add{height:44px}.tk-add{width:44px}.tk-remove{height:44px;width:36px}.tk-minute input{font-size:16px}}
+@media(max-width:560px){#tk-form .rsfoot{gap:9px}}
 .tkset{margin-bottom:12px}
 .tkset .tkbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
 .tkcolors{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0}
@@ -1007,73 +822,31 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .tkchip{display:flex;flex-direction:column;align-items:center;min-width:120px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .tkchip-t{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
 .tkchip-l{font-size:12px;opacity:.85}
-.tkpanel{margin-top:12px}
 .tkhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .tkgrow{flex:1}
-.tkpanel .btn:disabled{opacity:.4;cursor:not-allowed}
 .tktable td{vertical-align:middle}
 .tktable .tkbtns{display:flex;flex-wrap:wrap;gap:6px}
 /* Balance of Power, board 11 (1.79.0). The frame uses the existing white/grey BoP accent. */
-.bop-title{margin:0;font-size:24px;line-height:1.2}
 #bop-form .fgrid>.full{grid-column:1 / -1;min-width:0}
 #bop-form .fu-cards.fu-c3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.bop-range{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:22px}
-.bop-range strong{font-size:36px;color:var(--accent-text,var(--accent));font-variant-numeric:tabular-nums}
-.bop-range input[type=range]{width:100%;margin:8px 0;accent-color:var(--accent)}
-.bop-scale,.bop-threshold-labels{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted)}
-.bop-examples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.bop-car{padding:14px 16px;border:1px solid color-mix(in srgb,var(--bc) 45%,var(--line));background:color-mix(in srgb,var(--bc) 7%,var(--panel));border-radius:10px}
-.bop-car.hindered{--bc:#ff8c00}.bop-car.helped{--bc:var(--rs-ok)}
-.bop-car b{display:flex;align-items:center;gap:8px;color:var(--bc);font-size:14px}
-.bop-car ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;line-height:1.7}
-.bop-car p{font-size:13px;color:var(--muted)}
-.bop-effect .fu-swt b{display:flex;align-items:center;gap:10px}
-.bop-effect{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.bop-effect.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-.bop-unused>summary{opacity:.65}
-.bop-threshold-bar{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
-.bop-threshold-bar span{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;min-width:0;font-size:12px;font-weight:600}
-.bop-threshold-bar span:nth-child(2){background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
-.bop-threshold-bar span:nth-child(3){background:color-mix(in srgb,var(--accent) 25%,var(--panel))}
-.bop-threshold-labels{margin-top:7px;flex-wrap:wrap}
 #bop-form .inunit{align-self:flex-start;max-width:100%;box-sizing:border-box}
 #bop-form .inunit input{min-width:0;width:85px}
 #bop-form .inunit>span{white-space:normal}
 #bop-form .rssec{scroll-margin-top:12px}
 @media(max-width:1000px){#bop-form .fu-cards.fu-c3{grid-template-columns:1fr}}
-@media(max-width:560px){#bop-form .fu-cards.fu-c2,.bop-examples{grid-template-columns:1fr}.bop-range{grid-template-columns:68px minmax(0,1fr);gap:10px}.bop-range strong{font-size:30px}#bop-form .rsready{white-space:normal}#bop-form .rsfoot .btn{white-space:normal}}
-.bopset{margin-bottom:12px}
-.bopset .inline{display:flex;flex-wrap:wrap;gap:6px 20px}
-.bopset input[type=range]{width:min(100%,420px)}
-.boppanel{margin-top:12px}
+@media(max-width:560px){#bop-form .fu-cards.fu-c2{grid-template-columns:1fr}#bop-form .rsready{white-space:normal}#bop-form .rsfoot .btn{white-space:normal}}
 .bophead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
-.boptable .tkbtns{display:flex;flex-wrap:wrap;gap:6px}
-.boppanel .btn:disabled{opacity:.4;cursor:not-allowed}
-.boppanel .btn[aria-pressed=true]{outline:2px solid var(--accent,#4da3ff);outline-offset:1px}
-.bopchip{display:inline-block;padding:2px 10px;border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
-.bopchip.bop-hindered{background:#ff8c00;border-color:#ff8c00;color:#000}
-.bopchip.bop-helped{background:#3ddc84;border-color:#3ddc84;color:#000}
-@media (max-width:700px){.boptable thead{display:none}.boptable tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}.boptable td{display:block;border-bottom:0;padding:4px 12px}}
 
 /* Endurance Race: the swap panel */
 .entable select{min-width:150px}
 .dmchip{display:inline-block;padding:2px 10px;border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
-.dmchip.dm-minor{border-color:#ffb000}
-.dmchip.dm-amber{background:#ffb000;border-color:#ffb000;color:#000}
-.dmchip.dm-red{background:#e03131;border-color:#e03131;color:#fff;font-weight:600}
-.dmchip.dm-out{background:#222;border-color:#222;color:#fff;font-weight:600}
 .dmtable .actions{white-space:normal}
-.enchip{display:inline-block;padding:2px 10px;border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
-.enchip.en-soon{background:#ffb000;border-color:#ffb000;color:#000}
-.enchip.en-due,.enchip.en-overdue{background:#e03131;border-color:#e03131;color:#fff;font-weight:600}
 @media (max-width:700px){.entable thead,.dmtable thead{display:none}.entable tr,.dmtable tr{display:block;border-bottom:0;padding:2px 0}.entable td,.dmtable td{display:block;border-bottom:0;padding:4px 12px}}
 
 .tktable .tkminus{margin-top:6px}
 .tktable select{min-width:150px}
 .tkclock{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;display:inline-block;min-width:92px}
 .tkstate{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line)}
-.tk-idle .tkclock{color:var(--muted)}
-.tk-out .tkclock{text-decoration:none}
 @media (max-width:700px){.tktable thead{display:none}.tktable tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}.tktable td{display:block;border-bottom:0;padding:4px 12px}}
 
 /* 0.85.0: the Live Race pages that control the race (Race Director, Tokens) look a little special: a tinted tile with a Control badge, and a tinted header */
@@ -1090,7 +863,6 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .dbfolder.dirfolder>summary:focus-visible{outline-color:var(--fc)}
 .dirfolder .df-body{padding:8px 16px 12px}
 .dirfolder .df-body>:first-child{margin-top:0}
-.dirfolder .boppanel{margin-top:0}
 .dirfolder .bophead>strong{display:none} /* the folder has the name already; the live line next to it stays */
 .dir-yellow{--fc:#f2b705}
 .dir-white{--fc:#ffffff}
@@ -1106,7 +878,6 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .dir-purple{--fc:#9b4dff} /* Tyre Change: the colour of the Supersoft tyre */
 .dir-lime{--fc:#a6d23c} /* Push and Save (1.54.0) */
 .rt-folders{margin-top:12px}
-.rt-folders .boppanel,.rt-folders .tkpanel{margin-top:0}
 .dirfolder .tkhead>strong{display:none} /* (the folder has the name already) */
 .trk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .trk-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -1378,14 +1149,8 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .rv-adjf{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rv-adjf label{display:inline-flex;gap:6px;align-items:center;min-width:19em}
 .rv-adj>.btn{align-self:flex-start}
-.wxbtns{margin-bottom:8px}
-.wxbtns .btn:disabled{opacity:.4;cursor:not-allowed}
-.wxbtns .btn[aria-pressed=true]{outline:2px solid var(--accent,#4da3ff);outline-offset:1px}
-.wxsave{display:block;margin-top:8px}
-.tyrechip{display:inline-block;padding:2px 10px;border-radius:12px;border:1px solid var(--line);color:#000;font-weight:600;white-space:nowrap}
 
 /* the weather widgets: Tyres, Weather Forecast, Track Conditions (weatherwidgets.js) */
-.wxw{display:flex;align-items:center;justify-content:center;gap:.35em;max-width:100%;max-height:100%;min-width:0}
 /* (2026-12) the tyre as a ring in its colour with its letter; the laps coloured purple, green and yellow; the arrow of places gained or lost */
 .tyring{display:block;width:1.6em;height:1.6em;max-height:100%;flex:none;font-family:inherit}
 /* (2026-12) the Race Control banner, the Fastest Lap banner and the Starting Grid */
@@ -1468,46 +1233,7 @@ dialog:has(.vcard){width:min(640px,96vw)}
 /* (2026-12) a widget theme's own fuel bar: one picture that scales to the widget */
 /* (2026-12) the widget themes' fuel bars, drawn on the widget's own surface: the percentage large, the laps beside it, the bar across the
    bottom; everything a share of the widget (cqh/cqw), so it reads from across the room and grows with the widget (widgets.ts fuelThemed) */
-.lw-val:has(>.fz){container-type:size;min-height:0;padding:0}
-.fz{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:4cqw;padding:7cqh 5cqw;box-sizing:border-box;line-height:.85;white-space:nowrap}
-.fz-top{display:flex;align-items:center;justify-content:space-between;gap:3cqw;min-width:0}
-.fz-above{flex-direction:column;align-items:stretch;gap:5cqh}
-.fz-above .fz-pct{font-size:min(42cqh,calc(56cqw / (.66 * var(--fz-d,2) + .4)))}
-.fz-pct{flex:none;font-size:min(46cqh,calc(30cqw / (.66 * var(--fz-d,2) + .4)));font-variant-numeric:tabular-nums} /* (--fz-d: its digits, so 100% still fits beside the laps) */
-.fz-pct small{font-size:.5em;margin-left:.04em}
-.fz-call{flex:none;padding:.15em .45em;font-size:min(16cqh,7cqw);font-weight:900}
-.fz-above .fz-call{font-size:min(16cqh,11cqw)}
-.fz-bar{position:relative;display:flex;flex:1;min-width:0;gap:1.6cqw;height:34cqh}
-.fz-above .fz-bar{flex:none;gap:2.2cqw;height:26cqh}
-.fz-bar i{flex:1;display:block}
-.fz-endurance .fz-pct{font-family:'SF Inter','Segoe UI',sans-serif;font-style:italic;font-weight:900;color:var(--ink,#0c1a2e)}
-.fz-endurance .fz-bar i{background:#d5dbe3;transform:skewX(-14deg)}
-.fz-endurance .fz-bar i.on{background:#16304f}
-.fz-endurance.fz-low .fz-bar i.on{background:#f0a500}
-.fz-endurance .fz-call{background:#c0262d;color:#fff;transform:skewX(-10deg)}
-.fz-nightrace{--fz:#00f0ff}
-.fz-nightrace.fz-low{--fz:#ff2bd6}
-.fz-nightrace .fz-pct{font-family:'SF Chakra Petch','Segoe UI',sans-serif;font-weight:700;color:#fff;text-shadow:0 0 .12em #fff,0 0 .35em var(--fz)}
-.fz-nightrace .fz-call{border:max(1px,.6cqh) solid var(--fz);color:#fff}
-.fz-nightrace .fz-bar{gap:1.4cqw;margin:0 2cqw;transform:skewX(-20deg)}
-.fz-nightrace .fz-bar i{background:rgba(255,255,255,.08)}
-.fz-nightrace .fz-bar i.on{background:var(--fz);box-shadow:0 0 .6em var(--fz)}
-.fz-heritage .fz-pct{font-family:'SF Courier Prime','Courier New',monospace;font-weight:700;color:var(--ink,#1d2a44)}
-.fz-heritage .fz-call{background:#c0392b;color:#fbf7ee;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.08em}
-.fz-heritage .fz-bar{gap:0;margin:0 9cqw;border:max(2px,1.6cqh) solid #1d2a44;background:#f3e9d2}
-.fz-heritage .fz-fill{position:absolute;left:0;top:0;bottom:0;background:#e0a636}
-.fz-heritage.fz-low .fz-fill{background:#c0392b}
-.fz-heritage .fz-tick{position:absolute;top:0;bottom:0;width:max(1px,.8cqw);background:#1d2a44;opacity:.55}
-.fz-heritage .fz-cap{position:absolute;top:-3cqh;bottom:-3cqh;width:9cqw;display:grid;place-items:center;background:#b08d4a;color:#1d2a44;font:900 min(14cqh,8cqw) 'SF Barlow Condensed','Bahnschrift',sans-serif}
-.fz-heritage .fz-e{left:-9cqw}
-.fz-heritage .fz-f{right:-9cqw}
-.fz-grandprix .fz-pct{font-family:'SF Titillium','Segoe UI',sans-serif;font-weight:900;color:var(--ink,#fff)}
-.fz-grandprix.fz-low .fz-pct{color:#ff3b30}
-.fz-grandprix .fz-call{background:#e10600;color:#fff}
-.fz-grandprix .fz-bar{gap:1cqw}
-.fz-grandprix .fz-bar i{background:rgba(255,255,255,.12)}
-.fz-grandprix .fz-bar i.on{background:#fff}
-.fz-grandprix.fz-low .fz-bar i.on{background:#e10600}
+ /* (--fz-d: its digits, so 100% still fits beside the laps) */
 /* (2026-12) Night Race: the Light trail clock (big neon figures, the race a light trail filling to the finish; magenta at the very end) */
 .ck-nr small{color:#7fe9ff;opacity:1;font-family:'SF Chakra Petch','Segoe UI',sans-serif;letter-spacing:.3em}
 .ck-nr b{font-family:'SF Chakra Petch','Segoe UI',sans-serif;font-weight:700;color:#fff;text-shadow:0 0 .03em #fff,0 0 .1em #00f0ff,0 0 .28em rgba(0,240,255,.45)}
@@ -1544,23 +1270,6 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .lw:has(.fl3-nr[data-st=fin]) .fl3-nr b{padding:.12em .35em;background:rgba(8,8,22,.85);color:#fff;text-shadow:0 0 .2em rgba(255,255,255,.6)}
 /* (2026-12) the Endurance Clock and the Stint Timeline */
 .enc{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:.2em .9em;align-items:end;width:100%;line-height:1}
-.enc-h b{font-weight:900;font-size:1.4em}.enc-h small{margin-left:.3em;font-size:.6em;opacity:.7;font-weight:800}
-.enc-t{text-align:right}.enc-t small{display:block;font-size:.4em;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-bottom:.2em}
-.enc-t b{font-weight:700;font-variant-numeric:tabular-nums}
-.enc-bar{grid-column:1/3;position:relative;height:.3em;margin-top:.35em;border-radius:.1em;background:linear-gradient(90deg,#f6c453 0%,#9fc4ff 42%,#2b3f73 62%,#0b1430 100%)}
-.enc-bar i{position:absolute;top:-.2em;bottom:-.2em;width:.14em;background:#fff;box-shadow:0 0 0 .06em #0c1a2e;transform:translateX(-50%)}
-.stl{display:flex;flex-direction:column;gap:.35em;width:100%;line-height:1}
-.stl-row{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:.6em}
-.stl-team{font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:.25em solid var(--c,#8f98a3);padding-left:.4em}
-.stl-bars{display:flex;gap:.12em;height:1.5em}
-.stl-s{display:flex;align-items:center;min-width:0;padding:0 .4em;background:color-mix(in srgb,var(--c,#8f98a3) 55%,#fff);color:#0c1a2e;font-style:normal;font-weight:800;font-size:.7em;white-space:nowrap;overflow:hidden}
-.stl-s.stl-alt{background:var(--c,#8f98a3);color:#fff}
-.stl-s.stl-now{box-shadow:inset 0 0 0 .18em #fff}
-.stl-s.stl-rest{background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;opacity:.75}
-.stl-s span{overflow:hidden;text-overflow:ellipsis}
-.stl-none{opacity:.6;font-size:.7em}
-.lw.wt-endurance .stl-s{clip-path:polygon(0 0,100% 0,calc(100% - .5em) 100%,0 100%)}
-.lw.wt-endurance .stl-team,.lw.wt-endurance .enc-h b{font-style:italic}
 /* (2026-12) the Gap Line: the cars on one line by their gap to the leader; a battle in a bracket */
 .gpl{position:relative;display:block;width:100%;height:4.2em;line-height:1.05}
 .gpl-line{position:absolute;left:2%;right:2%;top:50%;height:.14em;transform:translateY(-50%);border-radius:9px;background:color-mix(in srgb,currentColor 35%,transparent)}
@@ -1578,19 +1287,12 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .lw.wt-nightrace .gpl-b{box-shadow:0 0 .5em #ff3d8b,inset 0 0 .4em rgba(255,61,139,.4)}
 .llc-purple{color:#b36bff}.llc-green{color:#2bd94a}.llc-yellow{color:#ffd600}
 .pnum+.pmv{font-size:.42em;margin-left:.25em;font-weight:900;vertical-align:.35em}.pmv-up{color:#2bd94a}.pmv-down{color:#ff2d27}
-.wxic{height:1.5em;width:1.5em;flex:none;display:block;object-fit:contain}
-.wxt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;white-space:nowrap}
-.wxt small{font-size:.55em;opacity:.85;font-weight:500}
-.wxt.ctr{align-items:center;text-align:center}
 .cdw{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15em .9em;max-width:100%}
 .cdw.cd-column{flex-direction:column;flex-wrap:nowrap;gap:.05em}
 .cdw.cd-grid{display:grid;grid-template-columns:repeat(2,auto);gap:.1em .9em;justify-content:center}
 .cdi{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
-.cdi .wxic{height:1.15em;width:1.15em}
 .cdt{font-variant-numeric:tabular-nums}
-.lw-val:has(.wxw),.lw-val:has(.cdw){min-height:0;min-width:0;overflow:hidden}
-.setslot .wxic{height:32px;width:32px;opacity:.45}
-.lw-val:has(.tyrechip){padding:0}
+.lw-val:has(.cdw){min-height:0;min-width:0;overflow:hidden}
 
 /* the heat list: the heat that is racing (or is next) is marked, finished heats are quieter */
 .hl td,.hl th{vertical-align:top}
@@ -1652,9 +1354,7 @@ dialog:has(.vcard){width:min(640px,96vw)}
    The plus button has the colour of the folder, the minus button a darker and less coloured version (the values come from adjustpad.js). */
 .dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:#111418;border-color:transparent;font-weight:700}
 .dir-yellow .btn[data-cmd="penalty"][data-n="-1"]{background:#a58521;color:#111418;border-color:transparent;font-weight:700}
-.dir-red .btn[data-dm="give"]{background:#e5484d;color:#111418;border-color:transparent;font-weight:700}
-.dir-red .btn[data-dm="take"]{background:#9d444a;color:#ffffff;border-color:transparent;font-weight:700}
-.dir-yellow .btn[data-cmd="penalty"]:disabled,.dir-yellow .btn[data-cmd="assign"]:disabled,.dir-red .btn[data-dm]:disabled{opacity:.38}
+.dir-yellow .btn[data-cmd="penalty"]:disabled,.dir-yellow .btn[data-cmd="assign"]:disabled{opacity:.38}
 
 /* ---- 1.17.0: the Home tab ---- */
 .hm-band{position:relative;overflow:hidden;border-radius:12px;margin:0 0 16px;padding:20px 24px 22px;border:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 30%,var(--panel)) 0%,var(--panel) 62%)}
@@ -1803,16 +1503,14 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .hm-go2{display:flex;flex-wrap:wrap;gap:8px}
 /* ---- 1.26.0: the Weather and Tyres Available cards of Home, and the rows of tyres in Customize ---- */
 .hm-sky{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.hm-sky .wxic{height:3.4em;width:3.4em}
 .hm-sky strong{display:block;font-size:1.3em}.hm-sky small{display:block;color:var(--muted)}
 .hm-ctiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .hm-ctiles.cd-row{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .hm-ctiles.cd-column{grid-template-columns:minmax(0,1fr)}
 .hm-ctile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);min-width:0}
-.hm-ctile .wxic{height:2.1em;width:2.1em}
 .hm-ctile b{display:block;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.hm-ctile small{display:block;font-size:12px;color:var(--muted)}
 .hm-tyres{list-style:none;margin:0;padding:0}
-.hm-tyres .wxic{height:2.6em;width:2.6em}.hm-tyres .c{font-variant-numeric:tabular-nums}
+.hm-tyres .c{font-variant-numeric:tabular-nums}
 .hm-ty-column li{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--line)}.hm-ty-column li:first-child{border-top:0}
 .hm-ty-column .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hm-ty-row{display:flex;flex-wrap:wrap;gap:14px 18px;justify-content:center}
@@ -1857,136 +1555,29 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .hm-svc .sv-dot.soon{background:var(--sv-soon)}
 .hm-svc .hm-kv.hm-carbtn{padding:7px 4px}
 /* the Swap Signal widget (1.35.1): the word, big, with the drivers under it */
-.swsig{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;text-align:center}
-.swsig b{font-weight:800;letter-spacing:.04em}
-.swsig small{font-size:.5em;font-weight:600;opacity:.95}
 
 /* Tyre Wear in the Tyre Change folder (1.40.0) */
-.tytable .twlifecell{min-width:110px}
-.twbar{display:block;height:8px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}
-.twbar>i{display:block;height:100%;background:#3ecf8e;transition:width .3s}
-.tw-warn .twbar>i{background:#ffb84d}.tw-crit .twbar>i,.tw-out .twbar>i{background:#e5484d}
-.tw-warn [data-ty=life]{color:#ffc870}.tw-crit [data-ty=life],.tw-out [data-ty=life]{color:#ff8a8e}
-.twstate{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:#1f3a2e;color:#6fe0ae;white-space:nowrap}
-.twstate.tws-crit{background:#4a3a1e;color:#ffc870}.twstate.tws-out{background:#4a1f22;color:#ff8a8e}.twstate.tws-fit{background:#2d2440;color:#c79bff}
-.twnote{margin:6px 0;padding:8px 12px;border-radius:8px;background:#1d2b44;border:1px solid #2f4a78;color:#cfe0ff;font-size:13px}
-.twnotesm{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
-.twsetscell{white-space:nowrap}
-.twsc{display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.twsc>b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:2px solid var(--tc,#888);border-radius:50%;font-size:9px;font-weight:800;color:var(--tc,#888)}
-.twsc>i{font-style:normal}
-.twsc.zero{opacity:.38}
-.twfix{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:8px}
-.twfix .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 /* The Tyre Degradation widget and the Tyres cell of the grids (1.40.0, tyrewidgets.js) */
-.twbox2{display:grid;grid-template-rows:minmax(0,var(--tw-media,55%)) auto;align-content:center;justify-items:center;gap:.15em;width:100%;height:100%;min-height:0;line-height:1.1}
-.twbox2:not(:has(.twl)){grid-template-rows:minmax(0,1fr)}
-.twbox2>.twpic,.twbox2>.twringw{width:auto;height:100%;min-height:0;max-width:100%;max-height:100%;display:block}
-.twringw{position:relative;aspect-ratio:1}
-.twring{position:absolute;inset:0;width:100%;height:100%}
-.twinner{position:absolute;inset:14%;display:flex;align-items:center;justify-content:center}
-.twinner svg,.twinner img,.twinner .wxic{width:100%;height:100%;object-fit:contain}
-.twl{display:flex;flex-direction:column;align-items:center;gap:.05em;white-space:nowrap}
 .twpct{font-variant-numeric:tabular-nums}
-.twnm,.twlf,.twgr,.twbox{font-size:.5em;font-weight:600;opacity:.9}
-.twgr.up{color:#6fe0ae}.twgr.down{color:#ff8a8e}
-.twbox{color:#ff8a8e;font-weight:800;opacity:1}
-.twfit{color:#c79bff}
-.twn{display:flex;flex-direction:column;align-items:center;line-height:1.1;font-variant-numeric:tabular-nums}
-.twn small{font-size:.5em;font-weight:500;color:var(--muted)}
-.twbarw{display:flex;align-items:center;gap:.4em;width:100%;height:100%;min-width:0}
-.twbarw .fbar{flex:1 1 auto;width:auto;min-width:0}
-.twchip2{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;border:.12em solid;border-radius:50%;font-size:.65em;font-weight:800;line-height:1}
-.twcell{display:inline-flex;align-items:center;gap:.4em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.twcell .twchip2{width:1.5em;height:1.5em;font-size:.6em}
-.twmini{display:inline-block;width:3em;height:.45em;border-radius:.25em;background:var(--line);overflow:hidden}
-.twmini>i{display:block;height:100%}
-.lw-val:has(.twav),.lw-val:has(.twbox2),.lw-val:has(.twbarw),.lw-val:has(.psbox){min-height:0;min-width:0;overflow:hidden;container-type:size}
 /* Tyre bar details and temperature share the same content geometry. */
-.tt-widgetbar{display:flex;flex-direction:column;gap:.25em;align-items:stretch;min-width:0;min-height:0;width:100%;height:100%}.tt-widgetbar>.fbar,.tt-widgetbar>.twbarw{flex:1;min-height:0}.tt-widgetbar>.twbarw>.fbar{height:100%;min-height:0}.tt-widgetbar>.fbar{align-self:center}.tt-widgetbar>.twtemp,.tt-widgetbar>.twbar-details{text-align:center;flex-shrink:0;font-size:.6em;line-height:1.3}
-
-.twbox2:has(.twtemp){grid-template-rows:minmax(0,1fr) auto}.twbox2:has(.twtemp)>.twl{max-width:100%}.twtemp{white-space:normal;text-align:center;font-size:.6em;line-height:1.3}
+.tt-widgetbar{display:flex;flex-direction:column;gap:.25em;align-items:stretch;min-width:0;min-height:0;width:100%;height:100%}.tt-widgetbar>.fbar{flex:1;min-height:0}.tt-widgetbar>.fbar{align-self:center}
 
 /* The Available Tyres widget (1.41.0): how many sets of every tyre are left */
-.twav{display:flex;align-items:center;justify-content:center;gap:.8em;width:100%;height:100%;min-width:0;min-height:0;line-height:1.1;font-variant-numeric:tabular-nums}
-.twav-team{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:.55em;color:var(--muted);flex:none;white-space:nowrap}
-.twav-team b{font-size:1.5em;color:var(--text)}
-.twav-row2{display:flex;gap:.6em;align-items:flex-end}
-.twav-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1em;padding-top:.8em}
-.twav-c{display:block;width:1.9em;height:1.9em;border-radius:50%;flex:none}
-.twav-c>svg,.twav-c>img,.twav-c .wxic{width:100%;height:100%;object-fit:contain;display:block}
-.twav-c.on{outline:.12em solid #fff;outline-offset:.14em}
-.twav-n{font-size:.9em}
-.twav-dots{display:flex;gap:.18em;min-height:.5em;align-items:center}
-.twav-dots i{width:.42em;height:.42em;border-radius:50%;border:.09em solid currentColor;box-sizing:border-box}
-.twav-dots i.f{background:currentColor}
-.twav-next{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:.42em;font-style:normal;font-weight:800;letter-spacing:.04em;background:#4a3a6b;color:#e8d9ff;padding:.12em .55em;border-radius:.6em;white-space:nowrap}
-.twav-t.zero,.twav-row.zero{opacity:.4}
-.twav-list{display:flex;flex-direction:column;gap:.2em;min-width:0}
-.twav-row{display:flex;align-items:center;gap:.5em}
-.twav-row .twav-c{width:1.3em;height:1.3em}
-.twav-row>b{min-width:1.2em;text-align:right}
-.twav-nm{flex:1 1 auto;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8em}
-.twav-big{display:flex;flex-direction:column;align-items:center;gap:.05em}
-.twav-big b{font-size:2.2em;line-height:1}
-.twav-big span{font-size:.6em;color:var(--muted)}
-.twavn{font-size:.6em;color:var(--muted)}
 
 
 /* Tyre stints on the Results page (1.42.0): a bar for every set of tyres, on one scale for all the cars */
-.tys{margin:6px 0 4px}
-.tys-row{display:flex;align-items:flex-start;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.tys-row:last-child{border-bottom:0}
-.tys-head{padding:0 0 4px;border-bottom:0;font-size:11px;color:var(--muted)}
-.tys-nm{flex:none;width:96px;font-weight:700;font-size:14px;padding-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tys-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.tys-grp{font-size:11px;color:var(--muted);margin-bottom:-3px}
-.tys-strip{display:flex;gap:4px;min-width:0}
-.tys-seg{display:flex;flex-direction:column;gap:3px;min-width:0}
-.tys-bar{position:relative;height:30px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;overflow:hidden;white-space:nowrap;box-sizing:border-box;padding:0 4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
-.tys-bar span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis}
-.tys-worn{position:absolute;right:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(229,72,77,.92) 0 5px,rgba(160,30,36,.92) 5px 10px);opacity:.92}
-.tys-end{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tys-end b{font-weight:700}
-.tys-ok{color:#2a9d6b}.tys-warn{color:#c98a1b}.tys-crit{color:#d6383f}
-.tys-sum{flex:none;width:210px;display:grid;grid-template-columns:48px 70px 1fr;gap:2px 8px;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;padding-top:5px}
-.tys-head .tys-sum{padding-top:0}.tys-head .tys-sum b{font-weight:600}
-.tys-bad{color:#d6383f;font-weight:700}
-.tysopt{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0}
 @media (max-width:640px){ /* a phone: the name and the figures on the first line, the bars under them on the whole width */
-  .tys-row{flex-wrap:wrap;gap:2px 10px}
-  .tys-nm{flex:1 1 0;width:auto;padding-top:0}
-  .tys-sum{width:150px;grid-template-columns:34px 54px 1fr;padding-top:0}
-  .tys-main{order:3;flex:1 1 100%}
-  .tys-head .tys-main{display:none}
-}
+          }
 
 /* Push and Save (1.54.0): the pace badge (PUSH, NORMAL, SAVE), the folder of the Race Director, the Pace meter widget and its cells */
-.pspill{display:inline-block;padding:.15em .6em;border-radius:5px;font-size:.8em;font-weight:800;letter-spacing:.05em;color:#10151b;background:#c9ced6;white-space:nowrap}
-.pspill.psk-push{background:#ff6b6f}.pspill.psk-normal{background:#c9ced6}.pspill.psk-save{background:#3ecf8e}
 .pssub{display:block;color:var(--muted);font-size:.85em;margin-top:2px;font-weight:400}
 .psrules{margin:0 0 8px;color:var(--muted);font-size:.95em}
 .psbylap{margin-top:12px}.psbylap label{display:inline-flex;align-items:center;gap:8px;margin-bottom:6px}
 .pstable td,.pslaps td{vertical-align:middle}
-.strategy-widget{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.24em;width:100%;min-width:0;max-height:100%;padding:0;line-height:1.05;text-align:inherit;box-sizing:border-box}
-.strategy-value{display:block;font:inherit;font-weight:700;white-space:nowrap;max-width:100%}
-.strategy-note{display:block;max-width:100%;font-size:.48em;line-height:1.3;font-weight:500;white-space:normal;overflow-wrap:anywhere;opacity:.9}
-.strategy-good .strategy-value{color:color-mix(in srgb,#47c98b 75%,currentColor)}
-.strategy-warn .strategy-value{color:color-mix(in srgb,#f0b735 75%,currentColor)}
-.strategy-bad .strategy-value{color:color-mix(in srgb,#f36f7a 75%,currentColor)}
-.strategy-track{display:block;flex:none;width:84%;height:.14em;border-radius:1em;overflow:hidden;background:color-mix(in srgb,currentColor 18%,transparent)}
-.strategy-track>span{display:block;height:100%;background:currentColor;border-radius:inherit}
-.psbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2em;width:100%;height:100%;min-height:0;min-width:0;line-height:1.15;text-align:center}
-.psbox-gauge{display:grid;grid-template-rows:minmax(0,var(--ps-media,55%)) auto auto;align-content:center;justify-items:center}
-.psbox small{font-size:.6em;opacity:.85}
 .psl{display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap;width:100%;min-width:0}
-.psgauge{flex:1 1 0;min-height:0;max-width:100%;display:block}.psbox-gauge .psgauge{width:100%;height:100%;max-height:100%}.psgauge .psrail{fill:none;stroke:color-mix(in srgb,currentColor 16%,transparent);stroke-width:16;stroke-linecap:round}.psgauge .pstic{fill:none;stroke:color-mix(in srgb,currentColor 60%,transparent);stroke-width:2;stroke-linecap:round}.psgauge .psneedle{fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}.psgauge .pshub{fill:currentColor;stroke:color-mix(in srgb,currentColor 48%,var(--panel));stroke-width:2}
-.psbox-gauge .psl{flex-wrap:nowrap;gap:.35em}.psbox-gauge .pspill{display:inline-flex;align-items:center;justify-content:center;flex:0 0 3.65em;width:3.65em;min-width:0;padding:.15em .18em;white-space:nowrap}.psbox-gauge .pspill>span{display:block;line-height:1}.psbox-gauge .pspill.psk-normal>span{font-size:.66em;letter-spacing:.06em}.psbox-gauge .psp{flex:1 1 auto;min-width:0;white-space:nowrap}
 .psbar{position:relative;display:block;width:100%;height:.7em;border-radius:.35em}
 .psmark{position:absolute;top:-.15em;bottom:-.15em;width:.2em;margin-left:-.1em;background:#fff;box-shadow:0 0 0 1px #000;border-radius:.1em}
 .pscell{display:inline-flex;align-items:center;gap:.4em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.pswear{display:flex;gap:.9em;justify-content:center;align-items:center;width:100%;min-width:0;font-variant-numeric:tabular-nums}
-.psw{display:flex;flex-direction:column;align-items:center;line-height:1.1}.psw small{font-size:.55em;opacity:.8}.psw b{font-size:1.05em}
 
 /* ---- Championships (1.55.0). Design: docs/ui-reference/championship. Pink (--c-ch) is the colour of a championship everywhere: the Race Setup tab, the card on Home, the tag on the race screen and in the results. ---- */
 .champband{--c-ch:#ec5f9a;--on-ch:#10151b}
@@ -2125,15 +1716,7 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .lc-last{font-size:12px;min-width:0}
 .lc-sp{flex:1}
 .lc-undo{height:32px;padding:0 14px;font-weight:600}
-.lc-wx{display:flex;align-items:center;gap:8px}
-.lc-wx[hidden]{display:none}
-.lc-wxl{font-size:11px;font-weight:700;letter-spacing:.08em;color:#4c9aff}
 .lc-seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;height:32px}
-.lc-segb{flex:none;min-width:60px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:0 12px;cursor:pointer}
-.lc-segb:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.lc-segb[hidden]{display:none}
-.lc-segb[aria-pressed="true"]{background:var(--accent-fill,var(--accent));color:var(--on-accent);font-weight:700}
-.lc-wx .lc-segb[aria-pressed="true"]{background:#4c9aff;color:#0d1620}
 .lc-main{position:relative;display:grid;gap:12px;align-items:start;grid-template-columns:var(--lc-cols)}
 .lc[data-log="docked"] .lc-main{--lc-cols:minmax(0,calc(var(--n) * 460px + (var(--n) - 1) * 12px)) minmax(240px,1fr)}
 .lc[data-log="drawer"] .lc-main{--lc-cols:minmax(0,1fr)}
@@ -2147,11 +1730,6 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .lc-num{flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;background:color-mix(in srgb,var(--ink) 14%,var(--panel))}
 .lc-who{font-size:17px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lc-car{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-tyre{flex:none;margin-left:auto;display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));color:var(--ink);font:inherit;cursor:pointer}
-.lc-tyre[hidden]{display:none}
-.lc-ring{box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;font-style:normal}
-.lc-tpct{font-size:13px;font-variant-numeric:tabular-nums}
-.lc-caret{font-size:10px}
 .lc-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:24px}
 .lc-chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;border:1px solid transparent}
 .lc-chip-ok{background:rgba(62,207,142,.16);border-color:rgba(62,207,142,.45)}
@@ -2171,18 +1749,11 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .lc-val{flex:1;min-width:0;padding:0 4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lc-val[aria-expanded="true"]{border-color:var(--ink)}
 .lc-acts{position:relative;display:flex;gap:8px}
-.lc-acts[hidden],.lc-bop[hidden]{display:none}
+.lc-acts[hidden]{display:none}
 .lc-act{flex:1;min-width:0;height:var(--lc-h);border:1px solid var(--line);border-bottom:3px solid var(--bc,var(--line));border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .lc-act[hidden]{display:none}
 .lc-act-pen{--bc:#f2b705}
-.lc-act-dmg{--bc:#e5484d}
-.lc-act-fail{--bc:#ff8f94}
 .lc-act[aria-expanded="true"]{border-color:var(--ink);border-bottom-color:var(--bc)}
-.lc-bop .lc-padl{color:var(--ink)}
-.lc-bopsub{font-weight:500;letter-spacing:0}
-.lc-bop .lc-seg{height:var(--lc-h)}
-.lc-bop .lc-segb{flex:1;min-width:0;padding:0 4px;font-size:12px}
-.lc-bop .lc-segb[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 /* the pop-ups: the amounts of a pad, the named penalties, the damage incidents, the failures */
 .lc-pop{position:absolute;z-index:8;top:calc(100% + 6px);left:0;box-sizing:border-box;width:292px;max-width:calc(100cqw - 24px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--muted);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
 .lc-pop[hidden]{display:none}
@@ -2202,12 +1773,6 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .lc-give{width:56px}
 .lc-take{width:84px}
 .lc-penb{background:#f2b705;color:#111418}
-.lc-incb{background:#e5484d;color:#111418}
-.lc-failgive{flex:none;width:100%;background:var(--ink);color:var(--bg)}
-.lc-radios{flex-direction:column;align-items:stretch;gap:2px}
-.lc-radio{display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 6px;border-radius:6px;cursor:pointer;font-size:14px}
-.lc-radio:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.lc-radio i{margin-left:auto;font-style:normal;font-size:12px}
 /* the log: next to the cards with 1 or 2 lanes, a drawer with more */
 .lc-log{box-sizing:border-box;min-width:0;padding:14px;background:color-mix(in srgb,var(--ink) 4%,var(--bg));border:1px solid var(--line);border-top:4px solid var(--muted);border-radius:10px}
 .lc-loghead{display:flex;align-items:center;justify-content:space-between;min-height:28px;margin-bottom:6px}
@@ -2237,44 +1802,14 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
   .lc[data-log] .lc-main{--lc-cols:minmax(0,1fr)}
   .lc-cards{grid-template-columns:minmax(0,1fr)}
   .lc-card:not([data-sel="true"]){display:none}
-  .lc-tyre{height:40px}
-  .lc[data-log] .lc-logbtn{display:none}
+    .lc[data-log] .lc-logbtn{display:none}
   .lc[data-log] .lc-log,.lc[data-log][data-logopen] .lc-log{display:block;position:static;width:auto;box-shadow:none;background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
   .lc-seg,.lc-undo{height:40px}
 }
 .padview .btn[aria-pressed="true"]{background:var(--accent-fill,var(--accent));border-color:var(--accent-fill,var(--accent));color:var(--on-accent)}
 
 /* ---- the form of a tyre wear system (1.75.0): the tyre table with its ready-made systems and the grip curve, the table of the weather, the sets, in the colour of the system (purple). Design: docs/ui-reference/race-systems. ---- */
-.rsform .twbtns{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;margin:0 0 10px}
-.rsform .twbl{display:flex;flex-direction:column;gap:2px;font-size:14px}
-.rsform .twbl .muted{font-size:12.5px}
-.rsform .twseg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
-.rsform .twseg .btn{border:0;border-right:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--muted);padding:8px 16px;font-size:14.5px;font-weight:600}
-.rsform .twseg .btn:hover{color:var(--ink)}
-.rsform .twseg .btn.on{background:var(--accent-fill,var(--accent));color:var(--on-accent)}
 .rsform .twtable{margin:0 0 12px;gap:0}
-.rsform .twrow{grid-template-columns:1.9fr repeat(4,minmax(0,1fr)) .9fr;gap:10px;padding:5px 8px;min-height:46px;border-bottom:1px solid var(--line);border-radius:0}
-.rsform .twrow:last-child{border-bottom:0}
-.rsform .twrow.sel{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;border-bottom-color:transparent}
-.rsform .twrow.twhead{min-height:0;align-items:end;padding:0 8px 6px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.3}
-.rsform .twrow input{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:650}
-.rsform .twname{font-size:14px;gap:10px}
-.rsform .twname .btn{padding:3px 10px;font-size:12.5px;border-radius:8px}
-.rsform .twlasts{font-size:14px;font-weight:650;color:var(--ink)}
-.rsform .twprimary{grid-template-columns:1.35fr 1.45fr 1.2fr auto}
-.rsform .twprimary .twf{gap:3px}.rsform .twprimary .twf>small{display:block;font-size:11px;color:var(--muted);font-weight:500;line-height:1.25}
-.rsform .twlifeinput input{height:36px}.rsform .twadvanced{margin:12px 0 0;padding:14px;border-radius:12px}.rsform .twprofile{grid-template-columns:1.6fr repeat(3,minmax(0,1fr));margin:10px 0}.rsform .twweathercurve{border-radius:10px}
-.rsform .twmult .twrow{grid-template-columns:1fr 1.4fr 1fr 1fr;max-width:820px}
-.rsform .twx{flex-wrap:nowrap}
-.rsform .twx>span{color:var(--muted);font-size:13px}
-.rsform .twcurve{margin:6px 0 0;padding:14px;border-radius:12px;background:var(--bg);gap:18px}
-.rsform .twtext{font-size:13.5px;line-height:1.5}
-.rsform .twsets{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0}
-.rsform .twsetx>input{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:650}
-.rsform .field.listfield .twsets+.hint{margin:12px 0 0}
-@media (max-width:1100px){.rsform .twsets{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:900px){.rsform .twrow,.rsform .twmult .twrow,.rsform .twprimary,.rsform .twprofile{grid-template-columns:1fr 1fr;gap:8px}.rsform .twrow .twname{grid-column:1 / -1}}
-@media (max-width:560px){.rsform .twsets{grid-template-columns:repeat(2,minmax(0,1fr))}.rsform .twseg .btn{padding:8px 12px}}
 .rsform #tw-box p.muted,.rsform #tw-mult p.muted{margin:0 0 14px;font-size:12.5px;line-height:1.45}
 .rsform #tw-mult p.muted{margin:12px 0 0}
 
@@ -2284,22 +1819,11 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .rsform .rssub .fu-cardfield,.rsform .field.full>.fu-cards{margin-top:2px}
 .rsform .rssub:not(:has(.rssubt)) .fgrid{padding-top:12px}
 /* a number without a unit (Number of flags) is as wide as the boxes with a unit, not as the whole column */
-.rsform.ss-sc .field>input[type=number],.rsform.ss-ps .field>input[type=number],.rsform.ss-fuel .field>input[type=number]{width:auto;max-width:150px}
 
 /* ---- Fuel System rewrite (1.87.0): the amount, burn and pump are three small
    instruments rather than an anonymous row of boxes. The calculations below are
    deliberately estimates: live systems may still adjust a particular car or stop. ---- */
 .field-label-icon{display:inline-flex;vertical-align:-3px;margin-right:6px;color:var(--c,var(--c,var(--accent)))}
-.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="tank"],.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="perLap"],.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="rate"]{margin:2px 0 10px;padding:12px;border:1px solid color-mix(in srgb,var(--c,var(--accent)) 30%,var(--line));border-radius:11px;background:linear-gradient(145deg,color-mix(in srgb,var(--c,var(--accent)) 12%,var(--panel)),var(--panel))}
-.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="tank"] label,.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="perLap"] label,.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="rate"] label{font-weight:700}
-.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="tank"] input,.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="perLap"] input,.rsform.ss-fuel .rssec[data-fg="basics"] .field[data-key="rate"] input{margin-top:6px;font-size:18px;font-weight:700}
-.fuel-math{display:grid;grid-template-columns:minmax(100px,1.2fr) repeat(2,minmax(0,1fr));align-items:center;gap:12px;margin:2px 0 10px;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
-.fuel-math-meter{height:10px;border-radius:999px;background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--line));overflow:hidden}
-.fuel-math-meter i{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--accent)) 55%,#29bb78),var(--c,var(--accent)))}
-.fuel-math-stat{display:flex;flex-direction:column;gap:2px;min-width:0}.fuel-math-stat b{font-size:17px;font-variant-numeric:tabular-nums}.fuel-math-stat small{font-size:12px;color:var(--muted)}
-.fuel-math p{grid-column:1 / -1;margin:0}.fuel-track-pick{display:grid;gap:8px}.fuel-track-preview{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
-.fuel-track-preview>span{display:inline-flex;color:var(--c,var(--c,var(--accent)))}.fuel-track-preview p{display:flex;flex-direction:column;gap:2px;margin:0}.fuel-track-preview small.warn{color:#c78525;font-weight:600}
-@media(max-width:760px){.rsform.ss-fuel .fgrid.c3{grid-template-columns:1fr}.fuel-math{grid-template-columns:1fr 1fr}.fuel-math-meter,.fuel-math p{grid-column:1 / -1}}
 
 /* ---- The rotation setup editor with a rail (1.77.0, board 9 in docs/ui-reference/race-systems) ----
    It is a page and not a window: the frame grows with the page, the rail and the bar at the bottom stay in view while the page scrolls. The rest (header, rail, sections, cards, notes) is the frame of
@@ -2440,23 +1964,15 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 .rs-trackcall-summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}.rs-trackcall-summary small{font-size:12px}
 /* Push & Save: a median centred pace curve. The range thumbs are the draggable
    full-push and full-save limits; the numbers below remain the precise controls. */
-.pscurve{display:grid;gap:9px;padding:13px 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:11px;background:linear-gradient(90deg,color-mix(in srgb,#ec75b8 10%,var(--panel)),var(--panel) 48%,color-mix(in srgb,#3ecf8e 9%,var(--panel)))}
-.pscurve-labels{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:6px;align-items:end;font-size:12px;color:var(--muted);text-align:center}.pscurve-labels span:first-child{text-align:left}.pscurve-labels span:last-child{text-align:right}.pscurve-labels strong{color:var(--ink);font-variant-numeric:tabular-nums}.pscurve-labels b{color:var(--accent-text,var(--accent));font-variant-numeric:tabular-nums}
-.pscurve-track{position:relative;height:34px;border-radius:999px;background:linear-gradient(90deg,#d96b9f 0%,#d96b9f 49.6%,var(--line) 49.6%,var(--line) 50.4%,#55bc8a 50.4%,#55bc8a 100%);overflow:hidden}.pscurve-track input{position:absolute;inset:0;width:50%;height:34px;margin:0;appearance:none;background:transparent;z-index:2}.pscurve-track input:first-of-type{direction:rtl}/* More "faster than" moves Full Push away from the benchmark, towards Faster. */.pscurve-track input:last-child{left:50%}.pscurve-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:3px solid var(--panel);border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--accent);cursor:ew-resize}.pscurve p{margin:0;font-size:12px;line-height:1.4;color:var(--muted)}.pscurve.legacy{grid-template-columns:auto 1fr;align-items:center;background:color-mix(in srgb,var(--rs-warn) 8%,var(--panel))}
-@media(max-width:620px){.pscurve-labels{grid-template-columns:1fr 1fr 1fr}.pscurve-labels span{display:none}.pscurve-labels strong{font-size:11px}.pscurve.legacy{grid-template-columns:1fr}}
-/* App Settings > Calculations: same saved rules, explicit examples. */
+/* More "faster than" moves Full Push away from the benchmark, towards Faster. *//* App Settings > Calculations: same saved rules, explicit examples. */
 .eyebrow{margin:0;color:var(--accent-text,var(--accent));font-size:11px;letter-spacing:.1em;font-weight:800}
 .calc-page{display:grid;gap:18px;max-width:1400px;margin:auto}
-.calc-lab{padding:20px;border:1px solid var(--line);border-left:3px solid var(--calc-accent);border-radius:14px;background:color-mix(in srgb,var(--calc-accent) 5%,var(--panel));min-width:0}
-.calc-lab>summary{font-size:18px;font-weight:700;cursor:pointer}.calc-lab output{display:flex;gap:14px;flex-wrap:wrap;overflow-wrap:anywhere}.calc-lab output>span{display:grid;gap:8px;flex:1 1 150px;min-width:0}.calc-lab output strong{font-size:20px}.calc-lab output>p,.calc-job{flex:1 0 100%;min-width:0}.calc-job>div{height:15px;background:var(--line);border-radius:5px;margin-top:6px;overflow:hidden}.calc-job i{display:block;height:100%;border-radius:5px}.calc-content input:disabled{opacity:.55}
 .calc-head{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:22px;padding:24px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel) 65%)}
 .calc-head h3{font-size:26px;margin:6px 0 12px}.calc-head p{line-height:1.5;margin-bottom:0}.calc-head aside{display:grid;align-content:center;gap:9px;padding:16px;background:var(--bg);border-radius:10px}.calc-head aside span{font-size:13px;color:var(--muted);line-height:1.5}
-.calc-shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}.calc-rail{display:grid;gap:8px;position:sticky;top:16px}.calc-rail button{text-align:left;display:grid;gap:6px;border-left:4px solid var(--calc-accent);border-radius:10px;padding:16px;background:var(--panel);white-space:normal}.calc-rail small{color:var(--muted);font-size:12px}.calc-rail button[aria-current=page]{background:color-mix(in srgb,var(--calc-accent) 12%,var(--panel));outline:1px solid var(--calc-accent)}
-.calc-content{padding:0;display:grid;gap:16px;min-width:0}.calc-content>header{display:block;border-top:3px solid var(--calc-accent);border-radius:14px 14px 0 0;padding:20px;background:var(--panel)}.calc-content>header h3{font-size:24px;margin:8px 0 0}.calc-content .eyebrow{color:var(--calc-accent)}.calc-content p{line-height:1.5}.calc-intro{margin:0}
-.calc-equation,.calc-policy,.calc-record,.calc-example{padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}.calc-policy{border-top:3px solid var(--calc-accent)}.calc-content h4{margin:0 0 12px;font-size:18px}.calc-content p:last-child{margin-bottom:0}.calc-equation code{display:block;padding:14px;border-radius:8px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65;color:var(--ink)}.calc-worked{padding:12px 14px;background:color-mix(in srgb,var(--calc-accent) 9%,var(--bg));border-left:3px solid var(--calc-accent);border-radius:8px}.calc-worked b{color:var(--calc-accent);margin-right:8px}
-.calc-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}.calc-content label{display:grid;gap:8px;min-width:0;font-size:13px;font-weight:600}.calc-content input,.calc-content select{width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.calc-content button{white-space:normal}.calc-record>label{max-width:600px}.calc-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.calc-save{display:inline-block;margin:8px 12px;font-size:13px}.calc-preview{display:block;margin:16px 0;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.calc-preview-numbers{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 16px;font-variant-numeric:tabular-nums}.calc-preview-numbers b{font-size:19px}.calc-pace-bar{height:14px;background:linear-gradient(to right,#d36d9f 0 50%,#4aaf8a 50% 100%);border-radius:8px;position:relative}.calc-pace-bar:after{content:'';position:absolute;left:50%;height:22px;top:-4px;width:2px;background:var(--ink)}.calc-pace-bar i{position:absolute;top:-3px;transform:translateX(-50%);height:20px;width:20px;border:3px solid var(--ink);box-sizing:border-box;border-radius:50%;background:var(--bg);z-index:1}.calc-bar-labels{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:var(--muted)}
-@media(max-width:1000px){.calc-shell{grid-template-columns:190px minmax(0,1fr)}.calc-fields{grid-template-columns:1fr}.calc-rail button{padding:12px}.calc-head{grid-template-columns:1fr}.calc-head aside{grid-template-columns:1fr 2fr}}
-@media(max-width:700px){.calc-shell{grid-template-columns:1fr}.calc-rail{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.calc-head aside{grid-template-columns:1fr}.calc-head,.calc-equation,.calc-policy,.calc-record,.calc-example{padding:16px}.calc-head h3{font-size:24px}}
+.calc-head:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
+.calc-coming{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}.calc-coming .card{display:grid;gap:6px;margin:0}.calc-coming .card p{margin:0;line-height:1.45}
+@media(max-width:1000px){.calc-head{grid-template-columns:1fr}.calc-head aside{grid-template-columns:1fr 2fr}}
+@media(max-width:700px){.calc-head aside{grid-template-columns:1fr}.calc-head{padding:16px}.calc-head h3{font-size:24px}}
 
 /* ---- Soft lift (1.46.0): a slight depth for the whole app. Design: docs/ui-reference/depth ----
    Cards, folders, bars, dialogs and the widgets of a layout stand up a little like thick cards, buttons look a little shallow, and what is meant to be pressed in (the canvas of a race screen, the lane cards,
@@ -2588,18 +2104,10 @@ header{box-shadow:0 calc(1px + 3px*var(--d)) calc(4px + 8px*var(--d)) -3px rgba(
 @media(max-width:560px){.results-chart{--comparison-columns:72px minmax(0,1fr) 78px}.results-chart-row{grid-template-columns:var(--comparison-columns)}.results-chart-axis{font-size:12px}}
 
 /* Custom compounds keep ordinary form controls and reflow on small screens. */
-.twcustom{padding:12px;border:1px solid var(--line);border-radius:10px;margin:8px 0 16px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.twcustom .full{grid-column:1/-1;margin:0}.twcustom .field{min-width:0}.twcustom input,.twcustom select{width:100%;min-width:0}
 
 /* Virtual Rival editor uses the same curved frame and rail as other systems. */
-.ss-vr .rshd{border-top:3px solid var(--c)}
-.vr-info{padding:16px;margin:14px 0;background:color-mix(in srgb,var(--c,#62cbd5) 8%,var(--panel));border:1px solid var(--line);border-radius:12px}
-#vr-form .rssec>p,#vr-form .rssec>.inline{margin:12px 16px}#vr-form .fgrid{padding:16px}#vr-form .vr-info{margin:14px 16px}#vr-form .rsplain{padding:16px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--panel));margin-bottom:16px}#vr-form .rsplain b{font-size:12px;letter-spacing:.06em;color:var(--c)}
-.vr-metrics{display:flex;gap:16px;flex-wrap:wrap}.vr-metrics>span{flex:1;min-width:110px;color:var(--muted)}.vr-metrics strong{display:block;color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
-.vr-choices{display:flex;gap:12px;padding:16px;flex-wrap:wrap}.vr-choices button{flex:1;min-width:160px;display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px}.vr-choices button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--panel))}.vr-choices small{font-weight:normal;color:var(--muted)}
-#vr-chart{display:block;width:100%;height:200px}#vr-chart text{fill:var(--muted);font-size:12px}#vr-chart line{stroke:var(--line)}#vr-chart path{fill:none;stroke-width:2}#vr-chart .vr-original{stroke:var(--muted);stroke-dasharray:5 4}#vr-chart .vr-replay{stroke:var(--c)}
-.vr-live-summary{margin-top:16px}.vr-live-summary table{width:100%}
-[data-theme="light"] .ss-vr,[data-theme="ocean"] .ss-vr,[data-tone="light"] .ss-vr{--c:#137a84;--on:#fff}
-
+#vr-form .rssec>p,#vr-form .rssec>.inline{margin:12px 16px}#vr-form .fgrid{padding:16px}#vr-form .rsplain{padding:16px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--panel));margin-bottom:16px}#vr-form .rsplain b{font-size:12px;letter-spacing:.06em;color:var(--c)}
+#vr-chart{display:block;width:100%;height:200px}#vr-chart text{fill:var(--muted);font-size:12px}#vr-chart line{stroke:var(--line)}#vr-chart path{fill:none;stroke-width:2}
 /* Multi-Class uses an entry badge in addition to, never instead of, lane colour. */
 .mc-info,.mc-home{border:1px solid color-mix(in srgb,var(--c,#c6a5f0) 35%,var(--line));border-radius:12px;padding:16px;background:color-mix(in srgb,var(--c,#c6a5f0) 7%,var(--panel));margin:12px 0}
 .mc-class-edit{display:grid;grid-template-columns:24px minmax(120px,1fr) 50px 130px;gap:12px;align-items:center;padding:12px;margin:8px 0;border:1px solid var(--line);border-left:4px solid var(--mc);border-radius:12px}.mc-class-edit input{min-width:0;width:100%}
@@ -2619,20 +2127,17 @@ header{box-shadow:0 calc(1px + 3px*var(--d)) calc(4px + 8px*var(--d)) -3px rgba(
 @media(max-width:850px){.mc-class-edit{grid-template-columns:24px minmax(80px,1fr) 45px}.mc-class-edit select{grid-column:2}.mc-class-edit .mc-remove-class{grid-column:2 / -1;justify-self:start}}
 
 /* Arduino and DS use the Trackmate interface frame and section navigation. */
-.interface-setup.ab-setup{--tm-accent:#46b7b0}.interface-setup.ds-setup{--tm-accent:#b698e8}
+.interface-setup.ab-setup{--tm-accent:#46b7b0}
 .ab-setup .ab-lock{padding:12px 16px;border:1px solid var(--tm-accent);border-radius:10px;background:color-mix(in srgb,var(--tm-accent) 8%,var(--panel));font-size:13px}
 .interface-setup .tm-main p{margin:0}.interface-setup .tm-content .row{flex-wrap:wrap;gap:10px 14px}
-.interface-setup .tm-content .row>label:not(.inline),.interface-fields>label:not(.inline){display:flex;flex-direction:column;gap:6px;font-size:13px}
+.interface-setup .tm-content .row>label:not(.inline){display:flex;flex-direction:column;gap:6px;font-size:13px}
 .interface-setup .tm-content .row>span{overflow-wrap:anywhere;min-width:0}
 .interface-footer{border-top:1px solid var(--line);padding:16px 20px;background:color-mix(in srgb,var(--bg) 65%,var(--panel))}
 .interface-footer .row{margin:0;gap:12px;flex-wrap:wrap}.interface-footer .muted{font-size:12px;margin:0}.interface-footer .row>span{flex:1;min-width:200px}
-.interface-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.interface-models>strong{flex-basis:100%}.interface-models>label{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);gap:8px}
-.interface-models>label:has(input:checked){border-color:var(--tm-accent);background:color-mix(in srgb,var(--tm-accent) 10%,var(--bg))}
 .interface-setup .tm-log{min-height:160px;overflow-wrap:anywhere;max-width:100%}
 .interface-setup .wrap{min-width:0;overflow-x:auto}.ab-setup .fields{min-width:670px}.ab-setup .ab-barcell{min-width:160px}
 .ab-bar{position:relative;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden}.ab-bar.off{opacity:.3}.ab-fill{height:100%;background:#4c9aff;width:0}.ab-bar.covered .ab-fill{background:#2ecc40}.ab-arm,.ab-trig{position:absolute;top:0;bottom:0;width:2px;background:#ffd400}.ab-trig{background:#d62828}
-@media(max-width:780px){.interface-setup .tm-main{padding:12px}.interface-setup .tm-content{padding:12px}.interface-setup .tm-section>summary{flex-wrap:wrap}.interface-setup .tm-section>summary>span{order:3;flex-basis:100%;margin-left:28px;text-align:left}.interface-setup .tm-section>summary>b{margin-left:auto}.interface-fields{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:780px){.interface-setup .tm-main{padding:12px}.interface-setup .tm-content{padding:12px}.interface-setup .tm-section>summary{flex-wrap:wrap}.interface-setup .tm-section>summary>span{order:3;flex-basis:100%;margin-left:28px;text-align:left}.interface-setup .tm-section>summary>b{margin-left:auto}}
 
 /* Lap Highlights: compositor opacity only; existing backgrounds and accents stay intact. */
 .lap-highlight{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:8;opacity:0;box-sizing:border-box}
@@ -3088,7 +2593,7 @@ dialog.ss-choose{width:min(620px,94vw)}
 :where(#view,dialog) .btn.danger:not(.big){background:transparent;color:var(--accent-text,var(--accent))}
 :where(#view,dialog) .btn.danger:not(.big):hover:where(:not(:disabled)){background:color-mix(in srgb,var(--accent) 12%,transparent)}
 :where(#view,dialog) .btn.go:not(.big){background:#2f9e44;color:#fff}
-:where(#view,dialog) .btn:is(.sm,.ssmini):not(.big),:where(#view) :is(.gcard .row,.catalogue-navigation,.lactions,.sc-act,.rsactions,.hs-more,.hm-go) .btn:not(.big):not(#start):not(.primary){min-height:28px;padding:0 10px;font-size:12.5px}
+:where(#view,dialog) .btn:is(.sm,.ssmini):not(.big){min-height:28px;padding:0 10px;font-size:12.5px}
 :where(#view,dialog) .btn:not(.big) svg{flex:none}
 /* inside a segmented control the buttons are lower, and the one that is on is a quiet grey */
 :where(#view,dialog) .seg>.btn:not(.big){min-height:26px}
@@ -3273,14 +2778,9 @@ html dialog.track-design-dialog{width:min(980px,96vw);padding:22px 24px;overflow
 /* the bar at the bottom */
 .rsform .rsfoot{background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
 /* the choices inside a system window: one quiet segmented control, as on the pages */
-.rsform :is(.fu-seg,.twseg){display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
-html .rsform :is(.fu-seg>.fu-b,.twseg>.btn){min-height:30px;padding:0 14px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--muted);font:500 13px/1.2 "Segoe UI",system-ui,sans-serif}
-html .rsform :is(.fu-seg>.fu-b,.twseg>.btn):hover:where(:not(:disabled)){background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);border:0}
-html .rsform :is(.fu-seg>.fu-b,.twseg>.btn):is(.on,[aria-pressed="true"],[aria-selected="true"]){background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);border:0;box-shadow:none;font-weight:600}
 /* a section that is only for when you need it says so */
 .rsform .rsopt>summary strong::after{content:'Optional';margin-left:10px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font:500 11px/1.4 "Segoe UI",system-ui,sans-serif;font-style:normal;text-transform:none;letter-spacing:0;color:var(--muted);vertical-align:2px}
 /* the three numbers of a fuel system: quiet boxes (the colour of fuel only on their icons) */
-html .rsform.ss-fuel .rssec[data-fg="basics"] .field:is([data-key="tank"],[data-key="perLap"],[data-key="rate"]){border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
 /* a chosen option card: a calm fill with the accent edge and its tick (not a red block) */
 html .rsform .fu-card.on{background:color-mix(in srgb,var(--ink) 7%,var(--panel));border-color:color-mix(in srgb,var(--accent) 65%,var(--line))}
 html .rsform .fu-card.on .fu-ci{color:var(--accent-text,var(--accent))}
@@ -3305,10 +2805,7 @@ html .rsform .fu-card.on .fu-ci{color:var(--accent-text,var(--accent))}
 #setupmgr>.mc-info{max-width:860px;margin-top:22px;border-color:var(--line);background:var(--panel)}
 #setupmgr>.mc-info>summary{font-weight:600;cursor:pointer}
 /* ...and their windows the calm look of the other system windows */
-html .ss-vr .rshd{border-top:0}
 html #vr-form .rsplain{background:var(--panel);border:1px solid var(--line)}
-html .vr-info{background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
-html #vr-form .vr-choices button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 /* the editors that open on the page itself (Virtual Rival, Multi-Class, Resource Systems): the same sizes, name and spacing as the system windows */
 #setupmgr .rsform.rspage{font-size:14px}
 #setupmgr .rsform.rspage :is(input,select,textarea):not(.rsname){font-size:14px}
@@ -3316,14 +2813,10 @@ html #setupmgr .rsform h3.rseye{margin:0 0 2px;font:700 11px/1.4 "Segoe UI",syst
 #setupmgr .rsform .rshd input.rsname{width:100%;max-width:640px;font:italic 700 30px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.01em;padding:2px 0 4px;border:0;border-bottom:1px dashed var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink)}
 #setupmgr .rsform .rshd input.rsname:hover{border-bottom-color:var(--muted)}
 #setupmgr .rsform .rshd input.rsname:focus-visible{outline:none;border-bottom:1px solid var(--accent)}
-#setupmgr .rsform .rssec>:not(summary):not(.fgrid):not(.resource-section){margin:14px 18px}
-#setupmgr .rsform .rssec>:last-child:not(summary):not(.fgrid):not(.resource-section){margin-bottom:18px}
-#setupmgr .rsform .resource-section{padding:16px 18px 18px}
 #setupmgr .rsform .rssec .field{font-size:13px;font-weight:600;color:var(--ink)}
 #setupmgr .rsform .rssec :is(p.muted,.hint){font-size:13px;font-weight:400;line-height:1.5}
 html #setupmgr .rsform .mc-info{padding:12px 14px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:13px}
 #setupmgr .rsform .rssec .field :is(input,select,textarea){font-weight:400}
-html #setupmgr .rsform .resource-note{border-color:var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:13px}
 /* 2.4.0 a page with a side list fills the window exactly: the shell takes the room the header leaves (no guessed height, so no scroll of a few pixels),
    the side list runs to the bottom, and the SlotForge logo sits in the bottom-right corner of the page instead of on a strip of its own */
 #view:has(>.setupshell){display:flex;flex-direction:column}
@@ -3586,8 +3079,6 @@ html .wb-preview>header{padding:0;border:0;background:none;box-shadow:none}
 .ps-kinds:disabled .ps-kind:not(.on){opacity:.45;cursor:not-allowed}
 .ps-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .ps-eye{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.ps-steps{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600}
-.ps-steps input{width:5em}
 .ps-note{flex:1 1 100%;margin:0;max-width:110ch;font-size:12.5px;line-height:1.5;color:var(--muted)}
 .ps-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .ps-tile{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden;transition:border-color .12s,box-shadow .12s}
@@ -3618,8 +3109,6 @@ html .ps-preview>header{position:static;display:block;height:auto;padding:0;bord
 .ps-big>.ps-std{max-width:60%;max-height:60%}
 .ps-none{max-width:24ch;padding:16px;font-size:12.5px;line-height:1.5;text-align:center;color:var(--muted)}
 #is-fuelpct{width:100%;accent-color:var(--accent-fill,var(--accent))}
-.ps-scale{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
-.ps-scale b{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
 .ps-field{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600}
 .ps-field select{width:100%;font-weight:400}
 @media(max-width:1200px){.ps-cols{grid-template-columns:minmax(0,1fr)}.ps-preview{position:static}.ps-kgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -3808,10 +3297,8 @@ html #settingsbox .sr-canvas .sr-sec>summary>span{margin-left:14px;padding-left:
 html #settingsbox .sr-canvas .sr-sec>.tm-content{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13.5px}
 html .sr-canvas .tm-say{border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
 /* Calculations: its own topic list and head are in the side list now */
-html .sr-canvas .calc-head,html .sr-canvas .calc-rail{display:none}
-html .sr-canvas .calc-shell{display:block}
+html .sr-canvas .calc-head{display:none}
 html .sr-canvas .calc-page{border:0;background:none;box-shadow:none;padding:0;margin:0}
-html .sr-canvas .calc-content{padding:0}
 /* Timing Hardware: the card of the interface in use stays on top */
 html .sr-canvas #hwuse{margin:0}
 @media(max-width:1100px){html #settingsbox .sr-canvas .sr-sec>summary>span{display:none}}
@@ -3976,16 +3463,6 @@ html .ss-btnseg>.btn.primary:not(.big),html .ss-btnseg>.btn[aria-pressed="true"]
 .ss-row.ss-actions>.ss-ctl{justify-content:flex-end}
 .ss-row.ss-actions>.ss-ctl>:is(span,p,output):first-child{margin-right:auto!important}
 /* Calculations inside the Settings Sheet: no cards of its own, its head a quiet subheading, its previews quiet boxes */
-html .sr-canvas .calc-content>header{margin:0 0 14px;padding:0;border:0;background:none;box-shadow:none}
-html .sr-canvas .calc-content>header .eyebrow{color:var(--muted)}
-html .sr-canvas .calc-content>header h3{margin:2px 0 0;font-size:20px}
-html .sr-canvas .calc-content :is(.calc-example,.calc-policy,.calc-lab){margin:0 0 18px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-html .sr-canvas .calc-content .calc-lab>summary{padding:10px 16px}
-html .sr-canvas .calc-content .ss-fold{border:1px solid var(--ss-line);border-radius:10px;background:var(--panel)}
-html .sr-canvas .calc-content .ss-foldbody{padding:0 16px 14px}
-html .sr-canvas .calc-content .ss-foldbody>.ss-sheet,html .sr-canvas .calc-content .ss-foldbody .ss-sheet{border:1px solid var(--ss-line);border-radius:10px}
-html .sr-canvas .calc-content .calc-preview{display:block;margin:0 0 18px;padding:12px 16px;border:1px solid var(--ss-line);border-radius:10px;background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
-html .sr-canvas .calc-content .calc-intro{margin:0 0 16px;max-width:78ch;font-size:13px;color:var(--muted)}
 /* Timing Hardware: the interface in use and the "not counting laps" note as calm rows of the Settings Sheet */
 html .sr-canvas #hwuse{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 20px;margin:0 0 12px;padding:12px 16px;border:1px solid var(--ss-line);border-radius:10px;background:var(--panel);box-shadow:none}
 html .sr-canvas #hwuse::before,html .sr-canvas #hwuse::after{display:none}
@@ -4181,7 +3658,6 @@ html #settingsbox .sn.ss-intro{max-width:880px}
 .rsform.sy{--sy-box:color-mix(in srgb,var(--bg) 55%,var(--panel));--sy-box2:color-mix(in srgb,var(--bg) 75%,var(--panel))}
 html body .rsform.sy.sy .fgrid.sy-sheet{background:var(--sy-box)}
 html .rsform.sy .sn.sy-note{background:var(--sy-box)}
-html .rsform.sy details.rssec :is(.vr-info,.mc-info,.rs-info,.rsinfo,.fu-math,.twtable,.listfield table,.rsstrip,[class$="-info"],[class*="-empty"]){background:var(--sy-box2);border:1px solid var(--ss-line,var(--line));border-radius:8px}
 /* the words that explain a section, between its sheets: quiet, not a box */
 html .rsform.sy details.rssec .sy-words{margin:10px 2px 14px;max-width:78ch;font-size:12.5px;line-height:1.5;color:var(--muted)}
 /* a sheet inside a sub group has air above its heading */
@@ -4231,7 +3707,6 @@ html body .rsform.sy.sy .fgrid.sy-sheet>:is(p,span.hint,small,.hint):not(.field)
 html body .rsform.sy.sy .fgrid.sy-sheet>.field.sy-row>.hint:not(.ss-hint){margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 /* (System Sheet) a page editor that is the whole page (Balance of Power, Time Tokens): a card with what is set now; the editor opens as a window */
 html .rsform.sy[hidden]{display:none!important}
-.sy-launch{max-width:860px;margin:0 0 24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .sy-lhead{display:flex;align-items:center;gap:14px;padding:16px 18px}
 .sy-ltile{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--c,var(--accent)) 16%,var(--panel));color:var(--c,var(--accent))}
 .sy-ltile svg{width:20px;height:20px}
@@ -4242,12 +3717,6 @@ html .rsform.sy[hidden]{display:none!important}
 .sy-lhead>.sy-lopen{margin-left:auto}
 .sy-lstate+.sy-lopen{margin-left:12px}
 .sy-lrows{border-top:1px solid var(--ss-line,var(--line));background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
-html .sy-launch .sy-lrow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);align-items:center;gap:16px;width:100%;min-height:44px;margin:0;padding:8px 18px;border:0;border-top:1px solid var(--ss-line,var(--line));border-radius:0;background:none;box-shadow:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-html .sy-launch .sy-lrow:first-child{border-top:0}
-html .sy-launch .sy-lrow:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-html .sy-launch .sy-lrow b{font-size:13.5px;font-weight:600}
-html .sy-launch .sy-lrow span{font-size:12.5px;color:var(--muted)}
-html .sy-launch .sy-lrow:focus-visible{outline:3px solid #4c9aff;outline-offset:-3px}
 html body .rsform.sy .rshd .rstitle input:is([type=text],:not([type])){font-size:24px!important;font-style:italic!important;font-weight:700!important;text-transform:uppercase!important}
 /* (System Sheet) a long explanation: two lines and More (Less when it is open) */
 html body .rsform.sy .sy-clamp:not(.open){display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -4448,7 +3917,6 @@ html .hm-grid .hm-go2 .btn.main{grid-column:span 2;background:linear-gradient(13
 /* Weather: the sky itself */
 html .hm-grid .hm-weather{background:linear-gradient(170deg,#3a6ea5 0%,#1f3a5c 55%,var(--panel) 100%)}
 html .hm-grid .hm-weather:is(.hm-wx-wet,.hm-wx-rain,.hm-wx-cloudy,.hm-wx-clearing){background:linear-gradient(170deg,#3c4655 0%,#252c37 55%,var(--panel) 100%)}
-html .hm-grid .hm-weather .hm-sky .wxic{width:64px;height:64px}
 html .hm-grid .hm-weather .hm-skyt{display:block;font:italic 700 46px/.9 'SF Barlow Condensed','Bahnschrift',sans-serif}
 html .hm-grid .hm-weather .hm-sky strong{font:italic 700 20px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
 html .hm-grid .hm-weather .hm-sky small{color:color-mix(in srgb,var(--ink) 80%,transparent)}
@@ -4463,13 +3931,11 @@ html .hm-grid .hm-weather{--ink:#f3f6fb;--muted:#c5d0de;color:var(--ink)}
 html .hm-grid .hm-tyres:not(.hm-ty-column){display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
 html .hm-grid .hm-tyres:not(.hm-ty-column) li{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:0;border-radius:10px;background:var(--hc-box);text-align:center}
 html .hm-grid .hm-wall2{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#0d0f12;box-shadow:inset 0 0 0 5px #15181d}
-html .hm-grid .hm-wall2 .wxic{width:44px;height:44px}
 html .hm-grid .hm-tyres .n{font-weight:600;font-size:12.5px}
 html .hm-grid .hm-pips{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
 html .hm-grid .hm-pips i{width:7px;height:7px;border-radius:2px;background:var(--accent)}
 html .hm-grid .hm-tyres.hm-ty-column li{display:flex;align-items:center;gap:12px}
 html .hm-grid .hm-tyres.hm-ty-column .hm-wall2{width:42px;height:42px}
-html .hm-grid .hm-tyres.hm-ty-column .hm-wall2 .wxic{width:32px;height:32px}
 html .hm-grid .hm-tyres.hm-ty-column .hm-pips{margin-left:auto}
 
 /* Notes: a race control board */
@@ -4746,21 +4212,6 @@ html dialog .st-body>.row.st-foot{flex-direction:row;justify-content:space-betwe
 html .st-lanes{grid-template-columns:repeat(auto-fit,minmax(120px,200px));justify-content:center}
 html .st-lanes{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));max-width:calc(var(--n,4) * 210px);margin-left:auto;margin-right:auto}
 /* 2.4.0 review, SlotForgeRestyle.md "Pit Lights" (sensortest.js): a light per pit sensor that lights up when a car is on it; click it, then choose its lane */
-html .lc-pits{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
-html .lc-pithint{margin:0 0 10px;font-size:13px}
-html .lc-pitgrid{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}
-html .lc-pitsensor{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
-html .lc-pitsensor:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
-html .lc-pitsensor b{font-size:13px}
-html .lc-pitsensor small{font-size:12px;color:var(--muted)}
-.lc-pitlight{width:22px;height:22px;border-radius:50%;margin-bottom:4px;background:var(--sf-lightoff,#1b1f25);box-shadow:var(--sf-lightoff-in,inset 0 2px 4px rgba(0,0,0,.6));transition:background .15s,box-shadow .15s}
-html .lc-pitsensor.lc-lit{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 14%,var(--panel))}
-html .lc-pitsensor.lc-lit .lc-pitlight{background:radial-gradient(circle at 40% 35%,#fde68a,#f59e0b 60%,#b45309);box-shadow:0 0 14px rgba(245,158,11,.6)}
-html .lc-pitsensor.lc-lit small{color:#fbbf24}
-html .lc-pitsensor.lc-sel{outline:2px solid var(--accent);outline-offset:1px}
-html .lc-pitpick{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
-html .lc-pitpick small{margin-left:auto;font-size:12px}
-@media (prefers-reduced-motion:reduce){.lc-pitlight{transition:none}}
 /* 2.4.0 Flag Dialog (dialogs.js): the app's own Yes / No and message windows. A badge in front of the title says the kind (? a question, i a message,
    ! an action that cannot be undone), the text lines up with the title, and a dangerous action is a filled red button */
 html dialog.appdlg{width:min(470px,94vw);padding:22px 24px 18px;border-top:1px solid var(--line)}
@@ -4868,27 +4319,11 @@ html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype])>.ss-t{fle
 html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype])>.ss-ctl{flex:none;margin:0}
 @media (max-width:1100px){html .ss-sheet:has(input[name=dstype]){grid-template-columns:repeat(3,minmax(0,1fr))}html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype]):nth-child(3n+2){border-left:0}}
 /* the Parallel Port page in the Double Rail: its sections are in the side list, so its own list and its title card step aside */
-html .sr-canvas .parallel-setup .pp-rail,html .sr-canvas .parallel-setup .pp-header{display:none}
-html .sr-canvas .parallel-setup .pp-body{display:block}
-html .sr-canvas .parallel-setup .pp-frame{border:0;background:none;box-shadow:none;padding:0}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section{border:0;border-radius:0;background:none;overflow:visible}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section>summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 0 18px;border:0!important;background:none}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section>summary>:is(svg,i,.pp-chevron){display:none}
-html #settingsbox .sr-canvas .parallel-setup .pp-summary-title{font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}
-html #settingsbox .sr-canvas .parallel-setup .pp-summary-note{margin:0;font-size:13px;color:var(--muted)}
-html #settingsbox .sr-canvas .parallel-setup .pp-main{padding:0}
-html #settingsbox .sr-canvas .parallel-setup .pp-content{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-html .parallel-setup .pp-seg{display:inline-flex;gap:2px;padding:3px;border:0;border-radius:9px;background:rgba(0,0,0,.25)}
-html .parallel-setup .pp-seg>button{min-height:30px;padding:0 13px;border:0!important;border-radius:7px;background:transparent;box-shadow:none!important;color:var(--muted);font-weight:600}
-html .parallel-setup .pp-seg>button:hover{color:var(--ink)}
-html .parallel-setup .pp-seg>button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink)}
-html .parallel-setup .pp-seg>button{background:transparent!important;color:var(--muted)!important}
-html .parallel-setup .pp-seg>button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 13%,var(--panel))!important;color:var(--ink)!important}
 html dialog.appdlg.st-dialog{width:min(760px,94vw)}
 /* 2.4.0 light themes (Light, Ocean, a light Custom theme): the dark tracks behind groups and switches, and the unlit lights, follow the page */
 :root{--sf-track:rgba(0,0,0,.22);--sf-lightoff:#1b1f25;--sf-lightoff-ring:color-mix(in srgb,var(--panel) 70%,#000);--sf-lightoff-in:inset 0 2px 4px rgba(0,0,0,.6)}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]){--sf-track:color-mix(in srgb,var(--ink) 7%,transparent);--sf-lightoff:#d5d9df;--sf-lightoff-ring:color-mix(in srgb,var(--ink) 8%,var(--panel));--sf-lightoff-in:inset 0 2px 4px rgba(0,0,0,.18)}
-html body.app-shell>header>#tabs .mb-grp,html body.app-shell>header>#tabs .mb-lights,html .parallel-setup .pp-seg,.lv-airphase,.mb-strip .mb-sphase{background:var(--sf-track)}
+html body.app-shell>header>#tabs .mb-grp,html body.app-shell>header>#tabs .mb-lights,.lv-airphase,.mb-strip .mb-sphase{background:var(--sf-track)}
 html #view .wz-step>i{background:var(--sf-lightoff);box-shadow:var(--sf-lightoff-in),0 0 0 3px var(--sf-lightoff-ring)}
 html #view .wz-steps::before{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .st-light{background:var(--sf-lightoff);box-shadow:var(--sf-lightoff-in),0 0 0 4px var(--sf-lightoff-ring)}
@@ -4919,9 +4354,6 @@ html .rdeck .lc-cards,html .rdeck>#trackgrid{grid-column:1;grid-row:1 / -1;align
 html .rdeck .lc-bar,html .rdeck .rd-box,html .rdeck .lc-log{grid-column:2;margin:0 0 10px;min-width:0}
 html .rdeck .lc-bar{order:1}
 html .rdeck .rd-calls{order:2}
-html .rdeck .rd-wx{order:3}
-html .rdeck .rd-rule{order:4}
-html .rdeck .rd-sys{order:5}
 html .rdeck .lc-log{order:6}
 /* the lanes: 1 wide card, 2-3 in a row, 4 as 2 x 2, 5-6 in three, 7-8 in four */
 html .rdeck .lc-cards{display:grid;gap:10px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
@@ -4938,7 +4370,6 @@ html .rdeck .lc-head{min-height:28px;gap:9px}
 html .rdeck .lc-num{width:26px;height:26px;border-radius:7px;background:var(--c);color:#0f1216;font:700 15px/1 "Barlow Condensed","Segoe UI",sans-serif}
 html .rdeck .lc-who{font-size:15px}
 html .rdeck .lc-car{font-size:12px}
-html .rdeck .lc-card.rd-lane:has(.rd-fr-tyre:not([hidden])) .lc-tyre{display:none}
 html .rdeck .lc-chips{min-height:0}
 html .rdeck .lc-chips:empty{display:none}
 html .rdeck .lc-chip{font-size:11.5px;padding:2px 9px}
@@ -4954,21 +4385,6 @@ html .rdeck .lc-card .trk-sub .trk-btn::after{font-size:10px}
 html .rdeck .lc-card .trk-pit[aria-pressed="true"],html .rdeck .lc-card .trk-call[data-active="true"]{background:var(--tc);border-color:var(--tc);color:#1c1204}
 html .rdeck .lc-card .trk-pit[aria-pressed="true"]::before,html .rdeck .lc-card .trk-call[data-active="true"]::before{color:inherit}
 /* the facts of the lane: tyres, fuel, pace, weather */
-html .rdeck .rd-facts{display:grid;border-top:1px solid var(--line)}
-html .rdeck .rd-facts:not(:has(.rd-fr:not([hidden]))){display:none}
-html .rdeck .rd-fr{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;padding:4px 0;border-bottom:1px solid var(--line)}
-html .rdeck .rd-fr[hidden]{display:none}
-html .rdeck .rd-fr>i{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-style:normal}
-html .rdeck .rd-v{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px}
-html .rdeck .rd-ring{flex:none;display:inline-grid;place-items:center;box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:3px solid var(--tc,var(--muted));font:700 9px "Segoe UI",system-ui,sans-serif;color:var(--ink)}
-html .rdeck .rd-bar{position:relative;flex:1;min-width:36px;max-width:220px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-html .rdeck .rd-bar>b{position:absolute;inset:0 auto 0 0;border-radius:3px;background:#3ecf8e}
-html .rdeck .rd-bar.rd-fuel>b{background:#4c9aff}
-html .rdeck .rd-bar.lo>b{background:#f2b705}
-html .rdeck .rd-num{font:500 12px "Roboto Mono",Consolas,monospace;white-space:nowrap}
-html .rdeck .rd-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
-html .rdeck .rd-next{height:28px;max-width:150px;padding:0 6px;font-size:12px}
-html .rdeck .rd-fr .pspill{font-size:10.5px}
 /* the Race Director's pads: quiet buttons, the name of a pad in its colour */
 html .rdeck .lc-pads{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 html .rdeck .lc-pad{padding:5px 6px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -4981,13 +4397,10 @@ html .rdeck .lc-act{flex:1 1 0;height:28px;font-size:12px;font-weight:500;border
 /* (2026-12 design review) Adjust opens the race time and lap correctors: a quiet button, not a full action */
 html .lc-act.lc-act-adj{flex:0 0 auto;padding:0 12px;background:none;border-bottom-width:1px;color:var(--muted)}
 html .lc-act.lc-act-adj[aria-expanded="true"]{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
-html .rdeck .lc-bop .lc-seg,html .rdeck .lc-bop .lc-segb{height:28px}
 /* 5 lanes and more: compact cards */
 html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-pads{grid-template-columns:repeat(2,minmax(0,1fr))}
 html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-card .trk-btn{min-height:42px}
 html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-car{display:none}
-html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .rd-fr{grid-template-columns:52px minmax(0,1fr) auto}
-html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .rd-next{max-width:96px}
 /* the race column */
 html .rdeck .lc-bar{flex-wrap:wrap;gap:8px;min-height:0;padding:10px 12px;background:var(--panel);border-radius:10px}
 html .rdeck .lc-bar .lc-title{display:block;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
@@ -5000,29 +4413,6 @@ html .rdeck .rd-box{box-sizing:border-box;padding:10px 12px;border:1px solid var
 html .rdeck .rd-box[hidden]{display:none}
 html .rdeck .rd-bh{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
 html .rdeck .rd-bh>b{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html .rdeck .rd-bhnote{margin-left:auto;font-size:11.5px;color:var(--muted);text-align:right}
-html .rdeck .rd-wxnow{font:italic 700 22px/1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html .rdeck .rd-wxinfo{margin:3px 0 0;font-size:12px;color:var(--muted)}
-html .rdeck .rd-wxinfo:empty{display:none}
-html .rdeck .rd-wxslot:not(:empty){margin-top:9px}
-html .rdeck .rd-wxslot .lc-wx{display:block}
-html .rdeck .rd-wxslot .lc-wx[hidden]{display:none}
-html .rdeck .rd-wxslot .lc-wxl{display:none}
-html .rdeck .rd-wxslot .lc-seg{display:flex;height:30px;padding:2px;gap:2px;border-radius:8px;background:var(--bg)}
-html .rdeck .rd-wxslot .lc-segb{flex:1;min-width:0;padding:0 6px;border-radius:6px;font-size:12px;color:var(--muted)}
-html .rdeck .rd-wxslot .lc-segb[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 14%,var(--panel));color:var(--ink);font-weight:600}
-html .rdeck .rd-rulerows{display:grid;gap:4px}
-html .rdeck .rd-rulerow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12px}
-html .rdeck .rd-ln{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:var(--c,var(--muted));color:#0f1216;font:700 12px "Barlow Condensed","Segoe UI",sans-serif}
-html .rdeck .rd-rulest{font-size:11.5px;color:var(--muted)}
-html .rdeck .rd-rulest.ok{color:#3ecf8e}
-html .rdeck .rd-sys>div>p{display:none}
-html .rdeck .rd-sys .system-switches{display:flex;flex-wrap:wrap;gap:6px;margin:0}
-html .rdeck .rd-sys .system-switch{display:inline-flex;justify-content:flex-start;gap:7px;width:auto;min-height:28px;padding:0 11px;border:1px dashed var(--line);border-radius:14px;background:var(--bg);color:var(--muted);font-size:12.5px;box-shadow:none;transform:none}
-html .rdeck .rd-sys .system-switch::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--muted)}
-html .rdeck .rd-sys .system-switch.on{border-style:solid;color:var(--ink);background:var(--bg)}
-html .rdeck .rd-sys .system-switch.on::before{border-color:#3ecf8e;background:#3ecf8e}
-html .rdeck .rd-sys .system-switch.on b{color:inherit}
 html .rdeck .lc-log{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 html .rdeck .lc[data-log] .lc-log{display:block;position:static;width:auto;box-shadow:none}
 html .rdeck .lc-loghead{min-height:0;margin-bottom:6px}
@@ -5043,7 +4433,6 @@ html .rd-panes>.rd-pane>summary{display:none}
 html .rd-panes>.rd-pane>.df-body{padding:12px 14px 14px}
 html .rd-panes table{width:auto;min-width:min(100%,720px);max-width:100%}
 html .rd-panes :is(th,td){padding:7px 12px}
-html .rd-panes .twfix{max-width:720px}
 /* the keys, as key caps (the sentence stays for screen readers) */
 html .rd-keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bg) 45%,var(--panel));font-size:12px;color:var(--muted)}
 html .rd-keys>span{display:inline-flex;align-items:center;gap:5px}
@@ -5062,10 +4451,7 @@ html .rd-keyline{position:absolute;width:1px;height:1px;margin:-1px;overflow:hid
   html .rdeck .lc-pads{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 html .rt-folders.rd-on>.dirfolder.rd-gone{display:none}
-html .rdeck .rd-sys .ss-state{display:none}
-html .rdeck .rd-sys .system-switch.ss-need .ss-state{display:inline;color:#f2b705}
-html .rdeck .rd-next{max-width:170px}
-html .rd-panes .df-body>p,html .rd-panes .twnote,html .rd-panes .bophead{max-width:120ch}
+html .rd-panes .df-body>p,html .rd-panes .bophead{max-width:120ch}
 /* ==== Race Sheet (2.4.0, SlotForgeRestyle.md "Race Sheet"): the tables of the race (Tyres, Weather, Push and Save, Pit stops, Endurance, Resources) in the Lane Desk's tabs
    and on the Race Director page: small grey capitals over the columns, quiet rows, numbers in Roboto Mono, notes as a grey line, the correction as one compact box ==== */
 html .rd-sheet .wrap{overflow-x:auto}
@@ -5077,35 +4463,19 @@ html .rd-sheet table.fields tbody tr:hover td{background:color-mix(in srgb,var(-
 html .rd-sheet table.fields tbody td:first-child>strong{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font:700 13px/1 "Barlow Condensed","Segoe UI",sans-serif}
 html .rd-sheet :is([data-ps="last"],[data-ps="ref"],[data-ps="tmult"],[data-ps="fmult"],[data-ty="life"],[data-ty="left"],[data-ty="effect"],[data-wx="hinder"]),
 html .rd-sheet .pslaps td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(5),:nth-child(6)){font:500 12px "Roboto Mono",Consolas,monospace}
-html .rd-sheet .pssub,html .rd-sheet .twnotesm{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-weight:400}
-html .rd-sheet .tyrechip{padding:1px 8px;border-radius:10px;font-size:11.5px}
-html .rd-sheet .twlifecell{min-width:110px}
-html .rd-sheet .twbar{width:110px;height:6px;border-radius:3px;margin-top:4px}
-html .rd-sheet .twbar>i{border-radius:3px}
-html .rd-sheet .twstate{padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600}
-html .rd-sheet .twsc{margin-right:5px;font-size:11px}
+html .rd-sheet .pssub{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-weight:400}
 html .rd-sheet table.fields select{height:28px;padding:0 6px;font-size:12px}
-html .rd-sheet .pspill{font-size:10.5px}
 /* the notes: one grey line with a rule at the left, not a blue box */
-html .rd-sheet :is(.tyhint,.hint,.bophead,.twnote,[data-ps="rules"]){max-width:120ch;font-size:12.5px;color:var(--muted)}
 html .rd-sheet p:is(.tyhint,.hint){margin:0 0 10px}
-html .rd-sheet .twnote{margin:0 0 8px;padding:3px 0 3px 10px;border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;color:var(--ink)}
 html .rd-sheet .bophead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:0 0 10px}
 html .rd-sheet .bophead>[data-wx="info"]{font-size:13px;color:var(--ink)}
 /* Correct the tyres now: one compact box */
-html .rd-sheet .twfix{max-width:720px;margin-top:14px;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
-html .rd-sheet .twfix>strong{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html .rd-sheet .twfix>.muted{font-size:12px}
-html .rd-sheet .twfix .row{gap:6px;margin:2px 0}
-html .rd-sheet .twfix :is(select,.btn){min-height:30px;height:30px;font-size:12.5px}
-html .rd-sheet :is(.twfix,.rd-sheet) label.inline,html .rd-sheet label.wxsave{font-size:12.5px}
-html .rd-sheet .twfix .hint{margin:0;font-size:11.5px}
 /* Push and Save: lap by lap */
 html .rd-sheet .psbylap{margin-top:14px}
 html .rd-sheet .psbylap>label{display:inline-flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12.5px;color:var(--muted)}
 html .rd-sheet .psbylap select{height:28px;font-size:12px}
 html .rd-sheet .psbylap table.fields{max-width:820px}
-html .rd-sheet>.rd-pane>.df-body>p.hint:last-child,html .rd-sheet .boppanel>p.hint:last-child{margin:12px 0 0;font-size:11.5px}
+html .rd-sheet>.rd-pane>.df-body>p.hint:last-child{margin:12px 0 0;font-size:11.5px}
 /* the tabs: a ring only when they are used with the keys */
 html .rd-tab:focus-visible{outline:0}
 html .rd-tabbar.rd-kbd .rd-tab:focus-visible{outline:2px solid #4c9aff;outline-offset:-2px}
@@ -5320,11 +4690,9 @@ html .race-finish .rx-tag-red,html .race-finish .rx-tag-bad{background:color-mix
 html .race-finish .rx-tag-pit{background:color-mix(in srgb,var(--rx-pit) 18%,transparent);color:#ffb06a}
 html .race-finish .rx-tag-flag{background:color-mix(in srgb,var(--rx-flag) 16%,transparent);color:#f2c94c}
 html .race-finish .rx-tag-sus{background:color-mix(in srgb,var(--rx-sus) 18%,transparent);color:#e0a6ff}
-html .race-finish .rx-pace{font-size:11px;color:var(--muted)}
 html .race-finish .rx-acts{text-align:right;white-space:nowrap}
 html .race-finish .rx-acts .btn{min-height:26px;height:26px;margin-left:4px;padding:0 9px;border:1px solid var(--line);background:transparent;font-size:12px}
 html .race-finish .rx-acts .rv-del{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;font-size:12px}
-html .race-finish .rx-stint td{padding:6px 10px;background:color-mix(in srgb,var(--bg) 50%,var(--panel));font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .race-finish{--rx-best:#7c3aed;--rx-sus:#a21caf}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .race-finish :is(.rx-tag-red,.rx-tag-bad){color:#b4232a}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .race-finish .rx-tag-pit{color:#a85a12}
@@ -5384,8 +4752,7 @@ html #dir-laps .rx-livetitle{display:none}
   html .race-finish .rx-table tr.rx-row>.rx-bar{display:none}
   html .race-finish .rx-table tr.rx-row>:is(.rx-tags,.rx-acts){grid-column:2 / -1;text-align:left;white-space:normal}
   html .race-finish .rx-table tr.rx-row>.rx-acts .btn{margin:2px 4px 0 0}
-  html .race-finish .rx-table tr.rx-stint,html .race-finish .rx-table tr.rx-stint>td{display:block}
-}
+  }
 /* ==== Cue Card (2.4.0, SlotForgeRestyle.md "Cue Card"): a call of an audio set, open under its row. When it plays, what it says (every line at once: ▶, the text,
    ⋯ for how it plays and Delete), race values as chips under the line you type in, one more line, the repeat limit. No folders, no variation list. ==== */
 html .audio-editor fieldset.audcall.cue{display:flex;flex-direction:column;gap:14px;margin:0 0 6px;padding:14px 16px 14px 18px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:0 0 10px 10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
@@ -5821,43 +5188,8 @@ html .dp-chips+.dp-change{position:absolute;width:1px;height:1px;overflow:hidden
 /* ==== Token Desk (2.4.0, SlotForgeRestyle.md "Token Desk"): the time tokens of a Time Token Session, on the race screen and on the Tokens page of Live
    Race. A card for every lane (the table stays: its rows are the cards): the lane in its colour and the driver, the clock large with its state, the
    buttons that add time as a grid, the ones that take it off smaller, Undo / End / Clear in the foot. The edge of the card is the state ==== */
-html .tkpanel .tkhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
-html .tkpanel .tkhead>.muted{font-size:12.5px}
-html .tkpanel .tksum{display:inline-flex;align-items:center;padding:3px 11px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:12px;font-weight:600;white-space:nowrap}
-html .tkpanel .tkhead .btn{min-height:32px;font-size:12.5px}
-html .tkpanel>.wrap{overflow:visible}
-html .tkpanel table.tktable{display:block;width:100%;border:0;background:none}
-html .tkpanel .tktable>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-html .tkpanel .tktable>tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
-html .tkpanel .tktable tr{--c:var(--muted);display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"lane who" "clock clock" "add add" "foot foot";align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-top:4px solid color-mix(in srgb,var(--ink) 18%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
-html .tkpanel .tktable td{display:block;padding:0;border:0;background:none}
-html .tkpanel .tktable td:nth-child(1){grid-area:lane;display:flex;align-items:center;gap:7px}
-html .tkpanel .tktable td:nth-child(2){grid-area:who}
-html .tkpanel .tktable td:nth-child(3){grid-area:clock}
-html .tkpanel .tktable td:nth-child(4){grid-area:add}
-html .tkpanel .tktable td:nth-child(5){grid-area:foot;padding-top:10px;border-top:1px solid var(--line)}
-html .tkpanel .tklane{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-html .tkpanel .tktable td:nth-child(1)>strong{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);color:#0f1216;font:700 17px/1 "Barlow Condensed","Segoe UI",sans-serif}
-html .tkpanel .tktable select{width:100%;min-width:0;height:34px}
 /* the clock and its state */
-html .tkpanel .tktable td.tkcell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:10px;background:var(--bg)}
-html .tkpanel .tkclock{min-width:0;font:700 38px/1.05 "Roboto Mono",Consolas,monospace;letter-spacing:-.02em;color:var(--ink)}
-html .tkpanel .tkstate{padding:3px 10px;border-radius:12px;font-size:11.5px;font-weight:600;white-space:nowrap}
-html .tkpanel tr.tk-idle .tkclock{color:var(--muted)}
-html .tkpanel .tktable tr.tk-running{border-top-color:#3ecf8e}
-html .tkpanel tr.tk-running .tkstate{border-color:color-mix(in srgb,#3ecf8e 45%,var(--line));background:color-mix(in srgb,#3ecf8e 14%,var(--panel));color:#3ecf8e}
-html .tkpanel .tktable tr.tk-warning{border-top-color:var(--tkc,#ffb300);background:color-mix(in srgb,var(--tkc,#ffb300) 7%,var(--panel))}
-html .tkpanel .tktable tr.tk-out{border-top-color:var(--tkc,#d62828);background:color-mix(in srgb,var(--tkc,#d62828) 11%,var(--panel))}
-html .tkpanel tr.tk-out .tkclock{color:var(--tkc,#d62828)}
 /* the buttons: add time as a grid, take it off smaller, the rest in the foot */
-html .tkpanel .tktable td:nth-child(4)>.tkbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-html .tkpanel .tktable td:nth-child(4)>.tkbtns .btn{min-height:38px;padding:0 6px;font:600 14px "Segoe UI",system-ui,sans-serif;justify-content:center}
-html .tkpanel .tktable td:nth-child(4)>.tkbtns:not(.tkminus) .btn:not(:disabled){border-color:color-mix(in srgb,#3ecf8e 40%,var(--line));background:color-mix(in srgb,#3ecf8e 10%,var(--panel))}
-html .tkpanel .tktable td:nth-child(4)>.tkbtns.tkminus{margin-top:6px}
-html .tkpanel .tktable td:nth-child(4)>.tkbtns.tkminus .btn{min-height:28px;font-size:12px;font-weight:500}
-html .tkpanel .tktable td:nth-child(5)>.tkbtns{display:flex;gap:6px}
-html .tkpanel .tktable td:nth-child(5)>.tkbtns .btn{flex:1 1 0;min-height:30px;padding:0 6px;font-size:12.5px;justify-content:center}
-:root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .tkpanel tr.tk-running .tkstate{color:#17804f}
 /* the penalties beside the time tokens (and in the folders when the Lane Desk is off): a Race Sheet, the log as quiet lines */
 html .rt-folders #penpanel>.wrap{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-x:auto}
 html .rt-folders #penpanel table.fields{width:100%;border:0;border-collapse:collapse;background:none;font-size:12.5px}
@@ -6056,12 +5388,6 @@ html .rt-folders:not(.rd-on) .trk-btn:active{transform:translateY(1px)}
 html .rt-folders:not(.rd-on) .adjpanel .pad-btn{min-height:32px}
 html .rt-folders:not(.rd-on) .adjpanel .pad{border-radius:10px}
 /* the tables of the systems (Balance of Power, weather, tyres, damage, failures): a Race Sheet */
-html .rt-folders:not(.rd-on) table.boptable{width:100%;border:1px solid var(--line);border-radius:10px;border-collapse:separate;border-spacing:0;background:var(--panel);overflow:hidden;font-size:12.5px}
-html .rt-folders:not(.rd-on) table.boptable th{padding:7px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:nowrap}
-html .rt-folders:not(.rd-on) table.boptable td{padding:6px 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none}
-html .rt-folders:not(.rd-on) table.boptable tr:last-child td{border-bottom:0}
-html .rt-folders:not(.rd-on) table.boptable td:first-child{width:40px;font:700 15px "Barlow Condensed","Segoe UI",sans-serif}
-html .rt-folders:not(.rd-on) table.boptable select{height:30px}
 /* ==== Update window (2.4.0): the update check of every SlotForge app (update-ui.js, update-window.css as Circuit has them, see
    docs/update-check-handoff.md). The few SlotForge Restyle basics it sits on that Timing names differently: the focus and success colours, the
    numbers font, the dialog heading and actions rows, the quiet ✕ button, and the Updates section in App Settings › General ==== */
@@ -6502,10 +5828,6 @@ html .rs-track small{display:block;color:var(--muted);font-size:12px}
 html .ss-race .field[data-key="track"] #f-track-preview{display:none}
 html .rs-quick{display:inline-flex;gap:6px;margin-left:10px;flex-wrap:wrap}
 html .rs-quick .btn{height:28px;min-width:44px;padding:0 10px;border-radius:999px;font:500 12.5px 'SF Roboto Mono',Consolas,monospace}
-html .rs-onstart{display:inline-flex;align-items:center;gap:8px;margin-left:12px;font-size:12.5px;color:var(--muted);white-space:nowrap}
-html .rs-onstart[hidden]{display:none}
-html .rs-onstart .system-switch{min-width:0;height:28px;padding:0 10px}
-html .rs-onstart .system-switch span{display:none}
 html .rsform .rsri .rsdot{width:auto;height:auto;min-width:0;margin:0 0 0 auto;padding:2px 7px;border:0;border-radius:999px;background:none;font-size:10.5px;font-weight:700;line-height:1.3;white-space:nowrap;flex:none}
 html .rsform .rsri .rsdot:empty{display:none}
 html .rsform .rsri .rsdot.ok{color:#3ecf8e;background:color-mix(in srgb,#3ecf8e 14%,transparent)}
@@ -6515,8 +5837,6 @@ html:is([data-theme="light"],[data-theme="ocean"]) .rsform .rsri .rsdot.todo{col
 html .ss-race .rssay .rseye{display:block!important;margin-bottom:4px}
 html .ss-race .field[data-key="track"]{display:block}
 html .ss-race .field[data-key="track"] .rs-tracks{width:100%}
-html .rs-onstart{margin:6px 0 0;justify-content:flex-end;width:100%}
-html .ss-ctl>.rs-onstart{display:flex}
 
 /* ---- Garage (2.4.0, SlotForgeRestyle.md "Garage"): the Database lists of tracks, drivers, teams and slotcars (renderer/garage.js, database/manager.js) ---- */
 html .gx{display:flex;flex-direction:column;gap:0}
@@ -6835,7 +6155,6 @@ html .hd-h span{color:var(--muted);font-size:12.5px}
 html .hd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 html .hd-card{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
 html .hd-card.use{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line));box-shadow:inset 0 0 0 1px color-mix(in srgb,#3ecf8e 30%,transparent)}
-html .hd-card.soon{opacity:.55}
 html .hd-card .ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
 html .hd-card b{display:block;font:700 italic 17px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
 html .hd-card small{display:block;color:var(--muted);font-size:12px}
@@ -6848,9 +6167,9 @@ html .sr-sectab{height:32px;padding:0 14px;border:0;border-radius:8px;background
 html .sr-sectab.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
 html .sr-sectab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 html .sr-tabgap{width:1px;margin:6px 4px;background:var(--line)}
-html .gs-dual #hwbox .tm-header,html .gs-dual #hwbox .pp-header,html .gs-dual #hwbox .tm-rail,html .gs-dual #hwbox .pp-rail{display:none}
-html .gs-dual #hwbox .tm-body,html .gs-dual #hwbox .pp-body{display:block}
-html .gs-dual #hwbox .tm-frame,html .gs-dual #hwbox .pp-frame{border:0;background:transparent;padding:0}
+html .gs-dual #hwbox .tm-header,html .gs-dual #hwbox .tm-rail{display:none}
+html .gs-dual #hwbox .tm-body{display:block}
+html .gs-dual #hwbox .tm-frame{border:0;background:transparent;padding:0}
 html .hd-fold{display:flex;align-items:center;gap:10px;margin:16px 0 0;padding:12px 16px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:12px;color:var(--muted);font-size:13px;cursor:pointer}
 html .hd-fold b{color:var(--ink)}html .hd-fold input{margin-left:auto}
 html .hd-forgot{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
@@ -6985,112 +6304,6 @@ html .wk-note{margin:10px 0 0;font-size:12.5px}
 /* (a two-column grid of its own: the season and fill boxes of the championship page) */
 html .pl{display:grid;gap:16px;color:var(--ink)}
 /* Engineer's Bench (2.4.0, SlotForgeRestyle.md "Engineer's Bench"): App Settings › Calculations as Try it (nothing is saved) beside Your rules, then the formulas */
-html .calc-content.cb-on{display:grid;gap:16px;color:var(--ink)}
-html .calc-content.cb-on .cb-k{font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-html .calc-content.cb-on>header.cb-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;margin:0;padding:20px 22px;border:1px solid var(--line);border-radius:18px;background:radial-gradient(130% 140% at 0% 0%,color-mix(in srgb,var(--cb) 12%,var(--panel)),var(--panel) 62%)}
-html .calc-content.cb-on .cb-hd h1{margin:4px 0 6px;font:800 italic 38px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-hd p{margin:0;color:var(--muted);font-size:14px;max-width:64ch}
-html .calc-content.cb-on .cb-used{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-html .calc-content.cb-on .cb-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:var(--bg)}
-html .calc-content.cb-on .cb-chip i{width:7px;height:7px;border-radius:50%;background:var(--cb)}
-html .calc-content.cb-on .cb-tools{display:flex;align-items:center;gap:8px}
-html .calc-content.cb-on .cb-find{position:relative}
-html .calc-content.cb-on .cb-find input{width:240px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
-html .calc-content.cb-on .cb-found{position:absolute;right:0;top:40px;z-index:30;display:grid;width:340px;max-height:360px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 40px rgba(0,0,0,.35)}
-html .calc-content.cb-on .cb-found[hidden]{display:none}
-html .calc-content.cb-on .cb-found button{display:grid;gap:2px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-html .calc-content.cb-on .cb-found button:hover,html .calc-content.cb-on .cb-found button:focus-visible{background:var(--bg)}
-html .calc-content.cb-on .cb-found small{color:var(--muted);font-size:11.5px}
-html .calc-content.cb-on .cb-found p{margin:6px 8px;color:var(--muted);font-size:12.5px}
-html .calc-content.cb-on .cb-bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-html .calc-content.cb-on .cb-try{border:1.5px dashed color-mix(in srgb,var(--cb) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--bg) 70%,var(--panel));overflow:hidden;min-width:0}
-html .calc-content.cb-on .cb-tryh,html .calc-content.cb-on .cb-rulh,html .calc-content.cb-on .cb-howh{display:flex;align-items:center;gap:10px;padding:12px 16px}
-html .calc-content.cb-on .cb-tryh{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cb) 10%,transparent) 0 10px,transparent 10px 20px);border-bottom:1px dashed color-mix(in srgb,var(--cb) 35%,var(--line))}
-html .calc-content.cb-on :is(.cb-tryh,.cb-rulh,.cb-howh) h2{margin:0;font:800 italic 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-tag{margin-left:auto;font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--cb);border:1px solid color-mix(in srgb,var(--cb) 50%,transparent);border-radius:999px;padding:3px 9px}
-html .calc-content.cb-on .cb-tryb{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}
-html .calc-content.cb-on .cb-tryb>*{min-width:0}
-html .calc-content.cb-on .cb-none{margin:0;color:var(--muted);font-size:13px}
-html .calc-content.cb-on .cb-src{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-html .calc-content.cb-on .cb-src select{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;max-width:100%}
-html .calc-content.cb-on .cb-seg{display:inline-flex;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
-html .calc-content.cb-on .cb-seg button{height:26px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
-html .calc-content.cb-on .cb-seg button.on{background:var(--ink);color:var(--panel);font-weight:600}
-html .calc-content.cb-on .cb-bars{display:grid;gap:4px}
-html .calc-content.cb-on .cb-barrow{position:relative;display:flex;align-items:flex-end;gap:4px;height:110px;padding:0 4px;border-bottom:1px solid var(--line)}
-html .calc-content.cb-on .cb-barrow span{flex:1;min-width:3px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--muted) 45%,transparent)}
-html .calc-content.cb-on .cb-barrow span.out{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 35%,transparent) 0 4px,transparent 4px 8px)}
-html .calc-content.cb-on .cb-barrow span.new{background:var(--cb)}
-html .calc-content.cb-on .cb-barrow em{position:absolute;left:0;right:0;border-top:2px dashed #3ecf8e;pointer-events:none}
-html .calc-content.cb-on .cb-barrow em small{position:absolute;right:4px;top:-18px;font:600 11px 'SF Roboto Mono',Consolas,monospace;color:#3ecf8e;font-style:normal}
-html .calc-content.cb-on .cb-barx{display:flex;gap:4px;padding:0 4px;font:500 10.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
-html .calc-content.cb-on .cb-barx span{flex:1;min-width:0;text-align:center;overflow:visible;white-space:nowrap}
-html .calc-content.cb-on .cb-barx span.new{color:var(--cb)}
-html .calc-content.cb-on .cb-left{color:var(--muted);font-size:11.5px}
-html .calc-content.cb-on .cb-slide{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-size:13px;font-weight:600}
-html .calc-content.cb-on .cb-slide input{accent-color:var(--cb)}
-html .calc-content.cb-on .cb-slide b{font:600 13px 'SF Roboto Mono',Consolas,monospace}
-html .calc-content.cb-on .cb-out{display:grid;gap:8px;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
-html .calc-content.cb-on .cb-out h3{margin:0;font:800 italic 30px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-out h3.cb-push{color:var(--cb)}
-html .calc-content.cb-on .cb-out h3.cb-save{color:#3ecf8e}
-html .calc-content.cb-on .cb-gauge{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,var(--cb),color-mix(in srgb,var(--cb) 30%,transparent) 45%,color-mix(in srgb,#3ecf8e 30%,transparent) 55%,#3ecf8e)}
-html .calc-content.cb-on .cb-gauge i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--ink);transform:translate(-50%,-50%)}
-html .calc-content.cb-on .cb-gl{display:flex;justify-content:space-between;font:500 11px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
-html .calc-content.cb-on .cb-fx{display:flex;flex-wrap:wrap;gap:8px}
-html .calc-content.cb-on .cb-fx span{display:inline-flex;gap:6px;align-items:baseline;padding:6px 10px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:12.5px}
-html .calc-content.cb-on .cb-fx b{font:600 16px 'SF Roboto Mono',Consolas,monospace}
-html .calc-content.cb-on .cb-vs{margin:0;font-size:12.5px;color:var(--muted)}
-html .calc-content.cb-on .cb-try .calc-lab,html .calc-content.cb-on .cb-try .calc-example{margin:0;padding:0;border:0;background:none}
-html .calc-content.cb-on .cb-try .calc-lab>summary{padding:0 0 4px;font:800 italic 18px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-try .calc-lab>p,html .calc-content.cb-on .cb-try .calc-example>p{margin:0 0 8px;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .cb-try .calc-example h4{margin:0 0 6px;font-size:13px}
-html .calc-content.cb-on .calc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
-html .calc-content.cb-on .calc-fields label,html .calc-content.cb-on .calc-record>label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink)}
-html .calc-content.cb-on .calc-fields :is(input,select),html .calc-content.cb-on .calc-record>label select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;min-width:0}
-html .calc-content.cb-on .calc-fields input[type=number]{font-family:'SF Roboto Mono',Consolas,monospace}
-html .calc-content.cb-on .cb-try output.calc-preview{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-html .calc-content.cb-on .cb-try output.calc-preview>span{display:grid;gap:4px;flex:1 1 140px;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .cb-try output.calc-preview strong{font:600 18px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
-html .calc-content.cb-on .cb-try output.calc-preview>p{flex:1 1 100%;margin:0;font-size:12.5px}
-html .calc-content.cb-on .cb-also{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:12px}
-html .calc-content.cb-on .cb-also>b{flex:1 1 100%;font:600 11px 'SF Roboto Mono',Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-html .calc-content.cb-on .cb-also>span{display:grid;gap:2px;flex:1 1 120px;color:var(--muted)}
-html .calc-content.cb-on .cb-also>p{flex:1 1 100%;margin:0}
-html .calc-content.cb-on .cb-cmp{grid-column:1/-1}
-html .calc-content.cb-on .cb-rules{position:sticky;top:12px;display:flex;flex-direction:column;max-height:calc(100vh - 110px);border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:inset 3px 0 0 var(--cb);overflow:hidden;min-width:0}
-html .calc-content.cb-on .cb-rulh{border-bottom:1px solid var(--line)}
-html .calc-content.cb-on .cb-rulh .cb-k{margin-left:auto}
-html .calc-content.cb-on .cb-rulb{display:grid;gap:0;overflow:auto;padding:0 0 4px}
-html .calc-content.cb-on .cb-rulb>:is(form,section,div){margin:0;padding:14px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
-html .calc-content.cb-on .cb-rulb h4{margin:0 0 4px;font-size:14px}
-html .calc-content.cb-on .cb-rulb p{margin:4px 0;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .cb-rulb .calc-record>label{margin:0 0 6px}
-html .calc-content.cb-on .cb-rulb .calc-record-form{margin:0}
-html .calc-content.cb-on .cb-rulb form>button:not([type=button]),html .calc-content.cb-on .cb-rulb .calc-record-form>button,html .calc-content.cb-on .cb-rulb output[data-preview]{display:none}
-html .calc-content.cb-on .cb-rulb .calc-save:empty{display:none}
-html .calc-content.cb-on .cb-rulb .calc-save{display:block;margin-top:6px;font-size:12px;color:#f2b705}
-html .calc-content.cb-on .cb-rulb .calc-actions,html .calc-content.cb-on .cb-routes{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:6px}
-html .calc-content.cb-on .cb-rulb .calc-actions .btn,html .calc-content.cb-on .cb-routes .btn{height:28px;padding:0 10px;font-size:12px}
-html .calc-content.cb-on .cb-routes{padding:12px 16px}
-html .calc-content.cb-on .cb-save{display:flex;align-items:center;gap:8px;margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-size:13px}
-html .calc-content.cb-on .cb-save [data-cb-state]{flex:1;min-width:0;color:var(--muted)}
-html .calc-content.cb-on .cb-save .cb-dot{width:8px;height:8px;border-radius:50%;background:#3ecf8e;flex:none}
-html .calc-content.cb-on .cb-save.dirty .cb-dot{background:#f2b705}
-html .calc-content.cb-on .cb-save.dirty [data-cb-state]{color:var(--ink)}
-html .calc-content.cb-on .cb-how{border:1px solid var(--line);border-radius:16px;background:var(--panel)}
-html .calc-content.cb-on .cb-howh{border-bottom:1px solid var(--line)}
-html .calc-content.cb-on .cb-intro{margin:12px 16px 0;max-width:80ch;font-size:13px;color:var(--muted)}
-html .calc-content.cb-on .cb-fm{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:14px 16px}
-html .calc-content.cb-on .cb-fm .calc-equation{display:grid;gap:8px;align-content:start;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);transition:box-shadow .3s}
-html .calc-content.cb-on .cb-fm .calc-equation h4{margin:0;font-size:14px}
-html .calc-content.cb-on .cb-fm .calc-equation code{display:block;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#000 22%,var(--panel));font:500 12px/1.45 'SF Roboto Mono',Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-html .calc-content.cb-on .cb-fm .calc-equation p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
-html .calc-content.cb-on .cb-fm .calc-worked{padding:0;border:0;background:none;color:var(--ink)!important}
-html .calc-content.cb-on .cb-fm .calc-worked b{display:block;margin-bottom:2px;font:600 10.5px 'SF Roboto Mono',Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--cb)}
-html .calc-content.cb-on .cb-fm .calc-worked span:empty::before{content:'Change Try it to see your numbers here.';color:var(--muted)}
-html .calc-content.cb-on .cb-flash{box-shadow:0 0 0 3px var(--cb)}
-@media (max-width:1100px){html .calc-content.cb-on .cb-bench{grid-template-columns:1fr}html .calc-content.cb-on .cb-rules{position:static;max-height:none}html .calc-content.cb-on>header.cb-hd{grid-template-columns:1fr}html .calc-content.cb-on .cb-find input{width:100%}}
 /* Lane Check rework (2.4.0, SlotForgeRestyle.md "Lane Check"): the lanes one at a time, a swapped lane found, the pit lane, the Track call button, track power, Connect */
 html dialog.st-dialog{width:min(880px,94vw)}
 html .lc-head{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -7227,7 +6440,6 @@ html .pf-used{padding:8px 16px;border-top:1px solid var(--line);font-size:12.5px
 html .pf-used b{color:var(--ink)}
 html .pf-foot{display:flex;gap:6px;margin-top:auto;padding:10px 16px;border-top:1px solid var(--line)}
 html .pf-foot .pf-del{margin-left:auto;color:var(--accent-text,var(--accent))}
-html .pf-ed .sy-launch{display:none}
 html dialog.pf-ask{width:min(420px,92vw)}
 html .pf-f{display:grid;gap:6px;font-size:13px;font-weight:600}
 html .pf-f input{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}

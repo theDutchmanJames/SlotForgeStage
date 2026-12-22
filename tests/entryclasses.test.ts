@@ -44,12 +44,9 @@ test('Home: the class pick, its check, the counts, copy to the system', () => {
   assert(!home.includes('Assign this driver in Multi-Class setup'), 'no more sending to the system');
 });
 
-test('Home: a Rival Setup picked in a lane makes its virtual driver once; its reason is said in its lane', () => {
+test('Home offers no virtual rival in a lane (SlotForge Stage: the Virtual Rival comes back later as a ghost pass)', () => {
   const home = code('renderer/landing.js');
-  assert(has(home, '<optgroup label="Add a virtual rival">'));
-  assert(has(home, "if (!d) d = await api.add('drivers', { name: prof.name || 'Virtual Rival', driverType: 'virtual', virtualRivalSystem: pid });"));
-  assert(has(home, 'rowMsg(i, label(i) + (rivalRowErr[i]'));
-  assert(has(home, "state.setupSub = 'virtualrivals';"), 'From a race… opens the Virtual Rivals page');
+  assert(!home.includes('Add a virtual rival') && !home.includes("driverType: 'virtual'") && !home.includes("state.setupSub = 'virtualrivals';"));
 });
 
 test('the Multi-Class editor: Defaults, and no driver is required any more', () => {

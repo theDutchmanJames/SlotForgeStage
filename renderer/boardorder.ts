@@ -1,5 +1,5 @@
 // The order of a leaderboard (1.19.0). A board follows the race order (the place in the race) unless it is told to order its rows by a value: the best lap, the laps,
-// the championship points, the penalty or damage points, the fuel left... "Order by" says which value, "Best first" or "Worst first" says which end is on top. Pure: it knows the
+// the championship points, the penalty points... "Order by" says which value, "Best first" or "Worst first" says which end is on top. Pure: it knows the
 // list of values and how to put rows in order, but not where a value comes from (timing.js gives it, orderValue), so it can be tested without a race.
 const BoardOrderLib = (function (root: any) {
   // any: the page's window or Node's globalThis
@@ -32,9 +32,7 @@ const BoardOrderLib = (function (root: any) {
     { key: 'champ', label: 'Championship points', best: 'high', top: 'the most points' },
     { key: 'penpoints', label: 'Penalty points', best: 'low', top: 'the fewest penalty points (a disqualified car last)' },
     { key: 'pentime', label: 'Penalty time', best: 'low', top: 'the least penalty time' },
-    { key: 'damage', label: 'Damage points', best: 'low', top: 'the least damage' },
     { key: 'pits', label: 'Pit stops', best: 'low', top: 'the fewest pit stops' },
-    { key: 'fuel', label: 'Fuel left', best: 'high', top: 'the most fuel' },
     { key: 'lane', label: 'Lane', best: 'low', top: 'lane 1' },
     { key: 'name', label: 'Driver name (A to Z)', best: 'low', text: true, top: 'the name that comes first in the alphabet' }
   ];

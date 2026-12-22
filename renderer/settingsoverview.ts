@@ -69,7 +69,7 @@ const SettingsOverview = (() => {
       tone: S.netPassword ? 'ok' : ''
     };
     t.sharing = S.netOn ? { line: `On · port ${S.netPort || 8787}`, tone: 'ok' } : { line: 'Off: nothing follows the race' };
-    t.calculations = { line: 'Pace and what every system adds' };
+    t.calculations = { line: 'Drag calculators (coming)' };
     const b = x.backups;
     if (b && Array.isArray(b.list)) {
       const last = b.list[0],

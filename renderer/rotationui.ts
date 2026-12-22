@@ -253,12 +253,7 @@ function renderRotationEditor(box: HTMLElement) {
   const entryLists = ((state.refs && state.refs.racesetups) || [])
     .map((s: SF.RaceSetup) => ({
       s,
-      ids: ((state.settings.assignments || {})[s.id] || [])
-        .map((r: { driverId?: string } | null) => r && r.driverId)
-        .filter(
-          (id: string | null | undefined) =>
-            id && ((state.refs.drivers || []).find((x: SF.Driver) => x.id === id) || {}).driverType !== 'virtual'
-        )
+      ids: ((state.settings.assignments || {})[s.id] || []).map((r: { driverId?: string } | null) => r && r.driverId).filter(Boolean)
     }))
     .filter((x: { ids: unknown[] }) => x.ids.length >= Rot.LIMITS.minP);
   const optCard = (attr: string, val: string, title: string, sub: string, on: boolean, extra = '') =>
@@ -693,10 +688,7 @@ function renderRotationEditor(box: HTMLElement) {
       if (ds.roEntry !== undefined)
         ids = ((state.settings.assignments || {})[ds.roEntry] || [])
           .map((r: { driverId?: string } | null) => r && r.driverId)
-          .filter(
-            (id: string | null | undefined) =>
-              id && ((state.refs.drivers || []).find((x: SF.Driver) => x.id === id) || {}).driverType !== 'virtual'
-          ); // (a virtual rival is not a participant)
+          .filter(Boolean);
       else ids = await rotPickDrivers();
       if (!rotEd || rotEd.draft !== d || !ids || !ids.length) return;
       const people = ((state.refs && state.refs.drivers) || []).filter((x: SF.Driver) => ids.includes(x.id));
@@ -860,7 +852,7 @@ function fairFoot(d: SF.RotationRec) {
 function rotPickDrivers(): Promise<any> {
   // any: the ids picked, or null (the caller keeps them in a list it started empty)
   return new Promise(resolve => {
-    const list = ((state.refs && state.refs.drivers) || []).filter((x: SF.Driver) => x.driverType !== 'virtual' && !x.retired);
+    const list = ((state.refs && state.refs.drivers) || []).filter((x: SF.Driver) => !x.retired);
     const dlg = document.createElement('dialog');
     dlg.className = 'appdlg ro-pickdlg';
     dlg.innerHTML = `<h3>Pick the drivers</h3><p class="muted">In the order you tick them: the first is participant 1.</p><div class="ro-picklist">${list

@@ -82,7 +82,7 @@ declare namespace SF {
   }
   /** what the chips of the Home welcome band are worked out from (homestats.ts timing and chips; landing.ts) */
   interface HomeChipsContext {
-    /** the timing hardware that was chosen: 'none', 'trackmate', 'mega', 'ds', 'plugin' or 'parallel' */
+    /** the timing hardware that was chosen: 'none', 'trackmate', 'mega' or 'plugin' */
     hardware?: string;
     /** (false or null: no plugin, or one that has not said its name) */
     pluginName?: string | false | null;
@@ -91,11 +91,7 @@ declare namespace SF {
     /** (2026-12) the SlotForge Mega is connected */
     mega?: boolean;
     mgBoard?: string; // (1.1.0) the board of the guide's sketch: 'mega', 'nano' or 'uno' (Hardware.megaBoard)
-    ds?: unknown;
-    /** (2026-12) Serial Port Sensors connected */
-    serlines?: unknown;
     plugin?: unknown;
-    parallel?: unknown;
     trackmate?: unknown;
     /** the timing hardware that is connected but does not count laps */
     unused?: string[];
@@ -212,7 +208,6 @@ declare namespace SF {
     mobile: boolean;
     opened: Set<string>;
     articleOpened: Set<string>;
-    fuel: Record<string, string | number>;
     /** over a form: the drawer does not leave the page */
     locked?: boolean;
   }
@@ -302,39 +297,12 @@ declare namespace SF {
 }
 // The timing hardware connection (hardware.ts)
 declare namespace SF {
-  /** the serial settings of a connection as they are kept (hardware.ts serialConfig: anything unusual becomes the standard) */
-  interface SerialConfigInput {
-    baud?: unknown;
-    data?: unknown;
-    parity?: unknown;
-    stop?: unknown;
-    dtr?: unknown;
-    rts?: unknown;
-  }
-  /** the serial settings a connection opens with (hardware.ts serialConfig) */
-  interface SerialConfig {
-    baud: number;
-    data: number;
-    parity: string;
-    stop: number;
-    dtr: boolean;
-    rts: boolean;
-  }
   /** what a port or a USB HID device says about itself (Web Serial getInfo, WebHID; hardware.ts describe) */
   interface HwPortInfo extends UsbInfo {
     portName?: string;
     productName?: string;
     vendorId?: number;
     productId?: number;
-  }
-  /** what the top of a saved DS capture tells (hardware.ts dsHeader, dsCapture) */
-  interface DsCaptureInfo {
-    version?: string;
-    when?: Date;
-    type?: string;
-    info?: HwPortInfo | null;
-    cfg?: SerialConfigInput | null;
-    omitted?: unknown;
   }
 }
 // Timing hardware found by itself (hwdetect.ts)
@@ -362,13 +330,12 @@ declare namespace SF {
     racing?: boolean;
     faulted?: boolean;
   }
-  /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect, the DS model */
+  /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect */
   interface HwDetectOffer extends HwOffer {
     info: UsbInfo;
     action: string;
     hw?: string | null;
     error?: string;
-    ds?: string;
   }
   /** what the app gives hwdetect.ts start (app.ts startHwDetect) */
   interface HwDetectStart {
@@ -386,7 +353,7 @@ declare namespace SF {
   /** what the app gives hwdetect.ts mountHome: what the buttons of a card do (app.ts mountHwDetect) */
   interface HwDetectHome {
     context?(): HwDetectHomeContext;
-    use(hw: string, offer: HwDetectOffer, o: { ds?: string }): Promise<{ ok?: boolean; error?: string } | undefined>;
+    use(hw: string, offer: HwDetectOffer): Promise<{ ok?: boolean; error?: string } | undefined>;
     ignore(offer: HwDetectOffer): Promise<unknown>;
     unignore?(offer: HwDetectOffer): Promise<unknown>;
     open?(hw: string): void;

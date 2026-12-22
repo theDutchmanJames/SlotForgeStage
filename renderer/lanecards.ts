@@ -1,19 +1,19 @@
 // The lane cards (1.72.0): the Race Director of the Race tab and of the Race Director page (phone, tablet, second computer) as one card for each lane, so that two to four lanes fit on a screen without scrolling.
-// A card holds the pads of the lane (penalty points, race time, laps, damage points, championship points) as [−] number [+], the named penalties, the damage incidents, a failure, the Balance of Power and the tyre of the car.
-// Above the cards: Undo and the last thing that was done, and the weather. Next to them (2 lanes) or in a drawer (3 lanes or more): the log. On a narrow screen (a phone) only the lane that is picked is shown, with a strip of lanes above it.
-// Nothing here has rules of its own: what a button may do comes from the same views as the old folders (Damage.view, Failures.view, Bop.view, Wx.view, the penalty rules of the cars) and what it does goes through the same commands (o.send).
-// The old folders (Adjust, Penalties, Balance of Power, Damage, Car Failures) are still there: App Settings > Race Director > "Race Director view" switches between the two (the setting directorView: 'cards' or 'folders').
+// A card holds the pads of the lane (penalty points, race time, laps, championship points) as [−] number [+] and the named penalties.
+// Above the cards: Undo and the last thing that was done. Next to them (2 lanes) or in a drawer (3 lanes or more): the log. On a narrow screen (a phone) only the lane that is picked is shown, with a strip of lanes above it.
+// Nothing here has rules of its own: what a button may do comes from the penalty rules of the cars, and what it does goes through the same commands (o.send).
+// The old folders (Adjust, Penalties) are still there: App Settings > Race Director > "Race Director view" switches between the two (the setting directorView: 'cards' or 'folders').
 //
 // o: { eng (the engine, or a function that gives the current one), lanes: [lane numbers (0...)], phase() (running, paused, ...), now() (the clock of the screen, as performance.now()), settings() (the pad values: the race setup's own, else the app's),
-//      penalty() (is there a penalty system), penaltyTypes() ([{ name, cost }]: the named penalties), champ() (are there championship points), tyre (false: no tyre button, e.g. a Time Token Session),
-//      send: { pad(group, lane, amount), assign(lane, typeIndex), damage(lane, points), failure(lane, k) (k -1: at random), failureClear(lane), bop(lane, how), weather(state) },
+//      penalty() (is there a penalty system), penaltyTypes() ([{ name, cost }]: the named penalties), champ() (are there championship points),
+//      send: { pad(group, lane, amount), assign(lane, typeIndex), retire(lane), unretire(lane) },
 //      refresh() (draw the page again; default: update), raceKey() (changes with the race or the heat: the picked lane and Undo start again), memory ({ hist, pick, pop, log, key }: kept by a page that builds the cards again),
-//      openTyre(lane) (default: open the Tyre Change folder), bind (default true: take the clicks) }
+//      bind (default true: take the clicks) }
 // Built once; update() only changes what changed, so a button never moves under a finger (and what you type in "other" stays).
 const LaneCards = (() => {
-  const ORDER = ['points', 'time', 'laps', 'damage', 'champ']; // (the order on a card: the same as the drawing)
-  const TITLE = { points: 'Penalty points', time: 'Race time', laps: 'Laps', damage: 'Damage points', champ: 'Championship points' };
-  const LABEL = { points: 'PENALTY POINTS', time: 'RACE TIME', laps: 'LAPS', damage: 'DAMAGE', champ: 'CHAMPIONSHIP' };
+  const ORDER = ['points', 'time', 'laps', 'champ']; // (the order on a card: the same as the drawing)
+  const TITLE = { points: 'Penalty points', time: 'Race time', laps: 'Laps', champ: 'Championship points' };
+  const LABEL = { points: 'PENALTY POINTS', time: 'RACE TIME', laps: 'LAPS', champ: 'CHAMPIONSHIP' };
   // (2026-12 design review) the corrections the Race Director rarely needs fold away behind Adjust; a lane that was corrected keeps them in sight
   const QUIET = ['time', 'laps', 'champ'];
   const DRAWER_FROM = 3; // (from this many lanes the log is a drawer; with fewer it stands next to the cards)
@@ -21,12 +21,11 @@ const LaneCards = (() => {
   // the setting: the cards are the standard, 'folders' brings the old folders back
   const on = (settings: SF.Settings | null | undefined) => !(settings && settings.directorView === 'folders');
   const racingOf = (phase: string) => phase === 'running' || phase === 'paused';
-  const kindOf = (k: string) => (k === 'red' || k === 'out' ? 'red' : k === 'amber' || k === 'minor' ? 'amber' : 'ok');
   const fmt = (n: number) => AdjustPad.fmt(n);
   const secText = (s: number) => `+${Number.isInteger(s) ? s : s.toFixed(1)} s`;
   // the number on the card: points are plain numbers; time, laps and championship points say whether they were added (+) or taken off (−)
   function valueText(g: string, n: number) {
-    if (g === 'points' || g === 'damage') return String(n);
+    if (g === 'points') return String(n);
     const zero = Math.abs(n) < 0.0005;
     return g === 'time'
       ? zero
@@ -37,54 +36,36 @@ const LaneCards = (() => {
         : `${n > 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
   }
   // which of the two buttons of a pad do not work now (the same rules as the Adjust folder)
-  function padOff(g: string, c: SF.Car | null | undefined, drow: { give?: unknown; take?: unknown } | null, racing: boolean) {
+  function padOff(g: string, c: SF.Car | null | undefined, racing: boolean) {
     if (!racing || !c) return { plus: true, minus: true };
     if (g === 'points') return { plus: !!c.dq, minus: !!c.dq || c.points <= 0 };
-    if (g === 'damage') return { plus: !drow || !drow.give, minus: !drow || !drow.take };
     return { plus: false, minus: false };
   }
 
   // ---- what the cards show: worked out from the engine, nothing drawn here (so it can be tested without a page) ----
-  // { racing, groups: [the pads that are shown], steps: { group: the amount of the + and − buttons }, usable, wx: { on, info, buttons }, rows: [...], log: html }
+  // { racing, groups: [the pads that are shown], steps: { group: the amount of the + and − buttons }, usable, rows: [...], log: html }
   function view(o: SF.LaneCardsOptions) {
     const eng = typeof o.eng === 'function' ? o.eng() : o.eng,
       phase = o.phase(),
       lanes = o.lanes,
-      S = (o.settings ? o.settings() : null) || {},
-      t = o.now ? o.now() : 0;
+      S = (o.settings ? o.settings() : null) || {};
     const racing = racingOf(phase),
       pen = !!(o.penalty && o.penalty()),
       canAdj = eng.type === 'race' || eng.type === 'timed',
       champ = !!(o.champ && o.champ());
-    const dv = Damage.view(eng, lanes, t, phase),
-      fv = Failures.view(eng, lanes, t, phase),
-      bv = Bop.view(eng, lanes, phase),
-      wv = Wx.view(eng, phase, t, lanes),
-      tv = Wx.tyreView(eng, phase, lanes);
-    const wear = eng.tyrewear && typeof TyreWear !== 'undefined' ? TyreWear.view(eng, lanes, t) : null;
     const types = pen && o.penaltyTypes ? o.penaltyTypes() || [] : [];
-    const groups = ORDER.filter(g => (g === 'points' ? pen : g === 'damage' ? dv.on : g === 'champ' ? canAdj && champ : canAdj));
+    const groups = ORDER.filter(g => (g === 'points' ? pen : g === 'champ' ? canAdj && champ : canAdj));
     const steps: Record<string, number> = {};
     groups.forEach(g => {
       steps[g] = AdjustPad.valuesOf(S, g)[0];
     }); // (the + and − buttons add the first value of the list, the others are in the pop-up)
-    const incidents = dv.on
-      ? dv.incidents && dv.incidents.length
-        ? dv.incidents.map((x: { name: string; points: number }) => ({ name: x.name, points: x.points }))
-        : [{ name: '', points: 1 }]
-      : [];
     const rows = lanes.map((lane: number) => {
       const c = eng.cars.find((x: SF.Car) => x.lane === lane);
       if (!c) return { lane, show: false };
-      const drow = dv.on ? dv.rows.find(r => r.lane === lane) || null : null,
-        frow = fv.on ? fv.rows.find(r => r.lane === lane) || null : null,
-        brow = bv.on ? bv.rows.find(r => r.lane === lane && r.show) || null : null;
-      const trow = tv.rows.find((r: { lane: number }) => r.lane === lane) || null,
-        wrow = wear ? wear.rows.find((r: { lane: number }) => r.lane === lane) || null : null;
       const pads: Record<string, SF.LaneCardPad> = {};
       groups.forEach(g => {
         const n = AdjustPanel.valueOf(eng, lane, g),
-          off = padOff(g, c, drow, racing);
+          off = padOff(g, c, racing);
         pads[g] = { n, text: g === 'points' && c.dq ? 'DQ' : valueText(g, n), plusOff: off.plus, minusOff: off.minus };
       });
       const sec = pen && eng.penMs ? eng.penMs(c) / 1000 : 0,
@@ -96,8 +77,6 @@ const LaneCards = (() => {
           t: [sec ? secText(sec) : '', pend.length ? `${pend.join(', ')} to serve` : ''].filter(Boolean).join(' · '),
           k: 'amber'
         });
-      if (drow && (drow.points > 0 || drow.kind !== 'ok')) chips.push({ t: drow.chip, k: kindOf(drow.kind) });
-      if (frow && frow.chip !== 'No failure') chips.push({ t: frow.chip, k: kindOf(frow.kind) });
       const kind = chips.some(x => x.k === 'red') ? 'red' : chips.some(x => x.k === 'amber') ? 'amber' : 'ok';
       if (!chips.length) chips.push({ t: 'All clear', k: 'ok' });
       return {
@@ -126,34 +105,14 @@ const LaneCards = (() => {
                 })),
                 pending: pend
               }
-            : null,
-        dmg: drow ? { give: racing && !!drow.give, take: !!drow.take, note: drow.note || '', chip: drow.chip } : null,
-        fail: frow ? { give: racing && !!frow.give, clear: racing && !!frow.clear, chip: frow.chip, note: frow.note || '' } : null,
-        bop: brow
-          ? {
-              now: brow.now,
-              kind: brow.kind,
-              held: !!brow.held,
-              to: brow.to || '',
-              hinder: brow.hinder,
-              help: brow.help,
-              off: brow.off,
-              auto: brow.auto,
-              accept: brow.accept
-            }
-          : null,
-        tyre: trow ? { code: trow.code, name: trow.tyre, color: trow.color, pct: wrow ? `${wrow.shown}%` : '' } : null
+            : null
       };
     });
     return {
       racing,
       groups,
       steps,
-      incidents,
-      failures: fv.on ? fv.failures : [],
-      usable: !!(groups.length || bv.on || fv.on || wv.on),
-      wx: { on: wv.on, info: wv.info || '', buttons: wv.buttons || [] },
-      bopInfo: bv.on ? bv.info : '',
+      usable: groups.length > 0,
       rows,
       log: PenaltyPanel.logHtml(eng)
     };
@@ -265,20 +224,14 @@ const LaneCards = (() => {
       ui = {
         last: h('span', 'lc-last muted', { 'aria-live': 'polite' }),
         undo: btn('btn lc-undo', 'Undo', { 'data-lc-undo': 1, title: 'Take the last pad press back' }),
-        wx: h('div', 'lc-wx', { hidden: true }),
         logBtn: btn('btn lc-logbtn', 'Log ▸', { 'data-lc-logbtn': 1, 'aria-expanded': 'false', title: 'The log of what happened' }),
         stripBox: h('div', 'lc-strip', { role: 'group', 'aria-label': 'Choose a lane' }),
         cardsBox: h('div', 'lc-cards'),
         log: h('ol', 'lv-log lc-loglist'),
         logCount: h('span', 'lc-logn muted'),
         logBox: null,
-        root: null,
-        wxBtns: []
+        root: null
       };
-      ui.wxLabel = h('span', 'lc-wxl', { text: 'WEATHER' });
-      ui.wxSeg = h('div', 'lc-seg', { role: 'group', 'aria-label': 'Weather' });
-      ui.wx.appendChild(ui.wxLabel);
-      ui.wx.appendChild(ui.wxSeg);
       lanes.forEach((lane: number) => {
         const sb = h('button', 'lc-stripb', { type: 'button', 'data-lc-pick': lane, 'aria-pressed': 'false', hidden: true }),
           dot = h('i', 'lc-dot'),
@@ -292,9 +245,6 @@ const LaneCards = (() => {
         const cd: any = { lane, pad: {}, pops: {} }; // any: a card, its elements set by name below
         cd.who = h('span', 'lc-who');
         cd.car = h('span', 'lc-car muted');
-        cd.ring = h('i', 'lc-ring');
-        cd.tpct = h('b', 'lc-tpct');
-        cd.tyre = h('button', 'lc-tyre', { type: 'button', 'data-lc-tyre': 1 }, [cd.ring, cd.tpct, h('span', 'lc-caret', { text: '▾' })]);
         cd.chips = h('div', 'lc-chips', { 'aria-live': 'polite' });
         cd.pads = h('div', 'lc-pads');
         ORDER.forEach(g => {
@@ -312,30 +262,13 @@ const LaneCards = (() => {
           cd.pops['amt:' + g] = { el: ap.pop, opener: p.val };
           cd.pads.appendChild(p.cell);
         });
-        // the named penalties, the damage incidents and the failures: three buttons that open a pop-up
+        // the named penalties: a button that opens a pop-up
         cd.acts = h('div', 'lc-acts');
         cd.penB = btn('lc-act lc-act-pen', 'Penalty ▾', {
           'data-lc-open': 'pen',
           'aria-haspopup': 'dialog',
           'aria-expanded': 'false',
           hidden: true
-        });
-        cd.dmgB = btn('lc-act lc-act-dmg', 'Damage ▾', {
-          'data-lc-open': 'dmg',
-          'aria-haspopup': 'dialog',
-          'aria-expanded': 'false',
-          hidden: true
-        });
-        cd.failB = btn('lc-act lc-act-fail', 'Failure ▾', {
-          'data-lc-open': 'fail',
-          'aria-haspopup': 'dialog',
-          'aria-expanded': 'false',
-          hidden: true
-        });
-        cd.failClr = btn('lc-act lc-act-fail lc-act-clear', 'Clear ✕', {
-          'data-lc-failclear': 1,
-          hidden: true,
-          title: 'Clear the failure of this car'
         });
         // (2.5.2) Retire car (DNF), and Undo, where the page can send them (the Race Director page on a phone; the race screen has them on the card)
         cd.retB = btn('lc-act lc-act-ret', 'Retire', { 'data-lc-retire': 1, hidden: true, title: 'Take this car out of the race (DNF)' });
@@ -346,7 +279,7 @@ const LaneCards = (() => {
           hidden: true,
           title: 'Correct the race time or the laps of this car'
         });
-        [cd.adjB, cd.penB, cd.dmgB, cd.failB, cd.failClr, cd.retB, cd.unretB].forEach(b => cd.acts.appendChild(b));
+        [cd.adjB, cd.penB, cd.retB, cd.unretB].forEach(b => cd.acts.appendChild(b));
         cd.penTitle = h('strong');
         cd.penNow = h('span', 'lc-popnow muted');
         cd.penPend = h('p', 'lc-popnote muted');
@@ -359,47 +292,13 @@ const LaneCards = (() => {
           cd.penPend
         ]);
         cd.penList = penList;
-        cd.dmgTitle = h('strong');
-        cd.dmgNow = h('span', 'lc-popnow muted');
-        cd.dmgItems = [];
-        cd.dmgList = h('div', 'lc-poplist');
-        cd.dmgPop = h('div', 'lc-pop lc-acts-pop', { role: 'dialog', 'data-lc-pop': 'dmg', hidden: true }, [
-          h('div', 'lc-pophead', null, [cd.dmgTitle, cd.dmgNow]),
-          cd.dmgList
-        ]);
-        cd.failTitle = h('strong');
-        cd.failNow = h('span', 'lc-popnow muted');
-        cd.failRadios = [];
-        cd.failList = h('div', 'lc-poplist lc-radios', { role: 'radiogroup', 'aria-label': 'The failure to give' });
-        cd.failGive = btn('lc-pb lc-give lc-failgive', 'Give', { 'data-lc-failgive': 1 });
-        cd.failPop = h('div', 'lc-pop lc-acts-pop', { role: 'dialog', 'data-lc-pop': 'fail', hidden: true }, [
-          h('div', 'lc-pophead', null, [cd.failTitle, cd.failNow]),
-          cd.failList,
-          h('div', 'lc-poprow', null, [cd.failGive])
-        ]);
-        [cd.penPop, cd.dmgPop, cd.failPop].forEach(p => cd.acts.appendChild(p)); // (the pop-ups hang under the row of buttons)
+        cd.acts.appendChild(cd.penPop); // (the pop-up hangs under the row of buttons)
         cd.pops.pen = { el: cd.penPop, opener: cd.penB };
-        cd.pops.dmg = { el: cd.dmgPop, opener: cd.dmgB };
-        cd.pops.fail = { el: cd.failPop, opener: cd.failB };
-        // Balance of Power: Hinder, Off, Auto (or Accept), Help
-        cd.bopSub = h('span', 'lc-bopsub muted');
-        cd.bopBtns = {};
-        const seg = h('div', 'lc-seg', { role: 'group', 'aria-label': 'Balance of Power' });
-        ['hinder', 'off', 'auto', 'accept', 'help'].forEach(k => {
-          const b = btn('lc-segb', k[0].toUpperCase() + k.slice(1), { 'data-lc-bop': k, 'aria-pressed': 'false' });
-          cd.bopBtns[k] = b;
-          seg.appendChild(b);
-        });
-        cd.bop = h('div', 'lc-bop', { hidden: true }, [
-          h('div', 'lc-padl', null, [h('span', null, { text: 'BALANCE OF POWER ' }), cd.bopSub]),
-          seg
-        ]);
         cd.el = h('section', 'lc-card', { 'data-lc-lane': lane, 'data-kind': 'ok', 'data-sel': 'false', hidden: true }, [
-          h('header', 'lc-head', null, [h('span', 'lc-num', { text: String(lane + 1) }), cd.who, cd.car, cd.tyre]),
+          h('header', 'lc-head', null, [h('span', 'lc-num', { text: String(lane + 1) }), cd.who, cd.car]),
           cd.chips,
           cd.pads,
-          cd.acts,
-          cd.bop
+          cd.acts
         ]);
         ui.cardsBox.appendChild(cd.el);
         cards.push(cd);
@@ -413,14 +312,7 @@ const LaneCards = (() => {
         'lc',
         { 'data-lc-root': 1, 'data-n': lanes.length, 'data-log': drawer ? 'drawer' : 'docked', style: `--n:${lanes.length}` },
         [
-          h('div', 'lc-bar', null, [
-            h('strong', 'lc-title', { text: 'Race Director' }),
-            ui.last,
-            ui.undo,
-            h('span', 'lc-sp'),
-            ui.wx,
-            ui.logBtn
-          ]),
+          h('div', 'lc-bar', null, [h('strong', 'lc-title', { text: 'Race Director' }), ui.last, ui.undo, h('span', 'lc-sp'), ui.logBtn]),
           ui.stripBox,
           h('div', 'lc-main', null, [ui.cardsBox, ui.logBox])
         ]
@@ -442,16 +334,10 @@ const LaneCards = (() => {
         set(p.title, `${(TITLE as Record<string, string>)[g]} · ${who}`);
       });
       set(cd.penTitle, `Penalties · ${who}`);
-      set(cd.dmgTitle, `Damage · ${who}`);
-      set(cd.failTitle, `Failure · ${who}`);
-      cd.tyre.setAttribute('aria-label', `Change the tyres of ${who}`);
       cd.penB.setAttribute('aria-label', `Named penalties for ${who}`);
-      cd.dmgB.setAttribute('aria-label', `Damage incidents for ${who}`);
-      cd.failB.setAttribute('aria-label', `Give ${who} a failure`);
-      cd.failClr.setAttribute('aria-label', `Clear the failure of ${who}`);
       cd.named = who;
     }
-    // the lists in the pop-ups are made when the race gives them (the penalties of the system, the incidents, the failures): once
+    // the list in the pop-up is made when the race gives it (the penalties of the system): once
     function lists(v: any) {
       // any: the view of the cards (lanecards.ts view: a lane's row has its parts only when it is shown)
       cards.forEach(cd => {
@@ -483,33 +369,6 @@ const LaneCards = (() => {
             }
           );
         }
-        if (v.incidents.length && cd.dmgItems.length !== v.incidents.length) {
-          cd.dmgList.innerHTML = '';
-          cd.dmgItems = v.incidents.map((x: { name: string; points: number }) => {
-            const b = btn('lc-pb lc-incb', x.name ? `${x.name} +${x.points}` : `+${x.points}`, {
-              'data-lc-inc': x.points,
-              'aria-label': `${x.name || 'Damage'}, ${x.points} damage ${x.points === 1 ? 'point' : 'points'}`
-            });
-            cd.dmgList.appendChild(b);
-            return b;
-          });
-        }
-        if (v.failures.length && cd.failRadios.length !== v.failures.length + 1) {
-          cd.failList.innerHTML = '';
-          cd.failRadios = [{ k: -1, name: 'At random', chance: '' }, ...v.failures].map((f, _i) => {
-            const id = `lcf-${cd.lane}-${f.k}`,
-              r = h('input', null, { type: 'radio', name: `lcf-${cd.lane}`, id, value: f.k, 'data-lc-failk': f.k });
-            if (f.k === -1) r.checked = true;
-            cd.failList.appendChild(
-              h('label', 'lc-radio', { for: id }, [
-                r,
-                h('span', null, { text: f.name }),
-                f.chance !== '' ? h('i', 'muted', { text: `${f.chance}%` }) : null
-              ])
-            );
-            return r;
-          });
-        }
       });
     }
 
@@ -533,24 +392,6 @@ const LaneCards = (() => {
       hist.settle((l: number, g: string) => AdjustPanel.valueOf(eng, l, g), when());
       set(ui.last, !v.racing ? 'The controls work while the race is running or paused.' : hist.line());
       ui.undo.disabled = !v.racing || !hist.canUndo();
-      // the weather: the state buttons stand in the bar (the folder keeps the tyres of the cars)
-      ui.wx.hidden = !v.wx.on;
-      if (v.wx.on) {
-        if (ui.wxBtns.length !== v.wx.buttons.length) {
-          ui.wxSeg.innerHTML = '';
-          ui.wxBtns = v.wx.buttons.map((b: { text: string; state: string }) => {
-            const x = btn('lc-segb', b.text, { 'data-lc-wx': b.state, 'aria-pressed': 'false' });
-            ui.wxSeg.appendChild(x);
-            return x;
-          });
-        }
-        v.wx.buttons.forEach((b: { text: string; disabled?: boolean; on?: boolean }, i: number) => {
-          ui.wxBtns[i].disabled = !!b.disabled;
-          flag(ui.wxBtns[i], 'aria-pressed', !!b.on);
-          set(ui.wxBtns[i], b.text);
-        });
-        ui.wxSeg.setAttribute('title', v.wx.info);
-      }
       cards.forEach(cd => {
         const r = v.rows.find((x: { lane: number }) => x.lane === cd.lane),
           sp = strip.find(x => x.lane === cd.lane)!;
@@ -565,14 +406,6 @@ const LaneCards = (() => {
         flag(cd.el, 'data-sel', r.lane === mem.pick);
         flag(sp.sb, 'aria-pressed', r.lane === mem.pick);
         flag(sp.dot, 'data-kind', r.kind);
-        // the tyre (every race except a Time Token Session)
-        cd.tyre.hidden = o.tyre === false || !r.tyre;
-        if (r.tyre) {
-          set(cd.ring, r.tyre.code === 'INT' ? 'I' : r.tyre.code);
-          if (cd.ring.style && cd.ring.style.borderColor !== r.tyre.color) cd.ring.style.borderColor = r.tyre.color;
-          set(cd.tpct, r.tyre.pct);
-          cd.tyre.setAttribute('title', `${r.tyre.name}. Opens Tyre Change.`);
-        }
         const ck = JSON.stringify(r.chips);
         if (cd.chipKey !== ck) {
           cd.chipKey = ck;
@@ -600,27 +433,8 @@ const LaneCards = (() => {
           });
           set(cd.penPend, r.pen.pending.length ? `Not served yet: ${r.pen.pending.join(', ')}` : '');
         }
-        cd.dmgB.hidden = !r.dmg;
-        if (r.dmg) {
-          cd.dmgB.disabled = !r.dmg.give;
-          set(cd.dmgNow, r.dmg.note || r.dmg.chip);
-          cd.dmgItems.forEach((b: HTMLButtonElement) => {
-            b.disabled = !r.dmg.give;
-          });
-        }
-        cd.failB.hidden = !r.fail || r.fail.clear;
-        cd.failClr.hidden = !(r.fail && r.fail.clear);
-        if (r.fail) {
-          cd.failB.disabled = !r.fail.give;
-          cd.failClr.disabled = !r.fail.clear;
-          cd.failGive.disabled = !r.fail.give;
-          cd.failRadios.forEach((x: HTMLInputElement) => {
-            x.disabled = !r.fail.give;
-          });
-          set(cd.failNow, r.fail.note || r.fail.chip);
-        }
         {
-          const car = (getE()?.cars || []).find((c: SF.Car) => c.lane === cd.lane && !c.virtualRival),
+          const car = (getE()?.cars || []).find((c: SF.Car) => c.lane === cd.lane),
             racing = ['running', 'paused'].includes(o.phase ? o.phase() : '') && getE()?.type === 'race'; // (Retire only in a race)
           cd.retB.hidden = !(send.retire && racing && car && !car.done && !car.dq);
           cd.unretB.hidden = !(send.unretire && racing && car && car.retiredBy === 'director');
@@ -632,21 +446,7 @@ const LaneCards = (() => {
           set(cd.adjB, adjOpen ? 'Adjust ▴' : 'Adjust ▾');
           cd.adjB.setAttribute('aria-expanded', String(adjOpen));
         }
-        cd.acts.hidden =
-          cd.adjB.hidden && cd.penB.hidden && cd.dmgB.hidden && cd.failB.hidden && cd.failClr.hidden && cd.retB.hidden && cd.unretB.hidden;
-        // Balance of Power
-        cd.bop.hidden = !r.bop;
-        if (r.bop) {
-          set(cd.bopSub, [r.bop.now, r.bop.held ? 'held' : '', r.bop.to ? `→ ${r.bop.to}` : ''].filter(Boolean).join(' · '));
-          ['hinder', 'off', 'auto', 'accept', 'help'].forEach(k => {
-            const x = r.bop[k],
-              b = cd.bopBtns[k];
-            b.hidden = x.show === false;
-            b.disabled = !!x.disabled;
-            set(b, x.text);
-            flag(b, 'aria-pressed', !!x.on);
-          });
-        }
+        cd.acts.hidden = cd.adjB.hidden && cd.penB.hidden && cd.retB.hidden && cd.unretB.hidden;
       });
       // the log
       if (v.log !== logKey) {
@@ -736,19 +536,6 @@ const LaneCards = (() => {
         unfocus(b);
         return refresh();
       }
-      if ((b = t.closest('[data-lc-wx]'))) {
-        if (!b.disabled && send.weather) send.weather(b.dataset.lcWx);
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-tyre]'))) {
-        const lane = laneOf(b);
-        closePop();
-        unfocus(b);
-        if (o.openTyre) o.openTyre(lane);
-        else reveal(typeof document !== 'undefined' ? document : null, 'tyre');
-        return;
-      }
       if ((b = t.closest('[data-lc-open]'))) {
         if (b.disabled) return;
         const lane = laneOf(b),
@@ -761,20 +548,6 @@ const LaneCards = (() => {
       if ((b = t.closest('[data-pad-do]'))) return press(b);
       if ((b = t.closest('[data-lc-pen]'))) {
         if (!b.disabled && send.assign) send.assign(laneOf(b), Number(b.dataset.lcPen));
-        closePop();
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-inc]'))) {
-        if (!b.disabled && send.damage) send.damage(laneOf(b), Number(b.dataset.lcInc));
-        closePop();
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-failgive]'))) {
-        const cd = cardOf(laneOf(b)),
-          sel = cd && cd.failRadios.find((x: HTMLInputElement) => x.checked);
-        if (!b.disabled && cd && send.failure) send.failure(cd.lane, sel ? Number(sel.value) : -1);
         closePop();
         unfocus(b);
         return refresh();
@@ -799,16 +572,6 @@ const LaneCards = (() => {
       }
       if ((b = t.closest('[data-lc-unretire]'))) {
         if (!b.disabled && send.unretire) send.unretire(laneOf(b));
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-failclear]'))) {
-        if (!b.disabled && send.failureClear) send.failureClear(laneOf(b));
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-bop]'))) {
-        if (!b.disabled && send.bop) send.bop(laneOf(b), b.dataset.lcBop);
         unfocus(b);
         return refresh();
       }
@@ -866,15 +629,5 @@ const LaneCards = (() => {
     return { update, click, key, draw, view: () => lastView, usable: () => view(opts()).usable, memory: mem, off };
   }
 
-  // open a folder of the page and bring it into view (the tyre button of a card opens Tyre Change)
-  function reveal(root: ParentNode | null, id: string) {
-    if (!root || !root.querySelector) return false;
-    const f = root.querySelector(`details[data-dirf="${id}"]`);
-    if (!f) return false;
-    f.open = true;
-    if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
-    return true;
-  }
-
-  return { on, view, build, reveal, valueText, padOff, ORDER, DRAWER_FROM };
+  return { on, view, build, valueText, padOff, ORDER, DRAWER_FROM };
 })();

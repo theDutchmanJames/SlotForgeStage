@@ -4,11 +4,6 @@ interface StatsTestColumn {
   label: string;
   on: boolean;
 }
-/** A stint of a team in what stats.js stintLines gives. */
-interface StatsTestStint {
-  text: string;
-  n: number;
-}
 const S = require('../renderer/stats.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
@@ -18,10 +13,10 @@ const track = { id: 't1', name: 'Living room', length: 10, lanes: 2, scale: '1:3
 
 // ---- the columns ----
 const keys = (list: StatsTestColumn[]) => list.map((c: StatsTestColumn) => c.key);
-ok('every list of columns has unique keys and a label', [S.SESSION_COLUMNS, S.STINT_COLUMNS, S.RECORD_COLUMNS].every(l => new Set(keys(l)).size === l.length && l.every((c: StatsTestColumn) => c.label && typeof c.on === 'boolean')));
+ok('every list of columns has unique keys and a label', [S.SESSION_COLUMNS, S.RECORD_COLUMNS].every(l => new Set(keys(l)).size === l.length && l.every((c: StatsTestColumn) => c.label && typeof c.on === 'boolean')));
 ok('the worked-out columns are all in the session table', S.FIGURE_KEYS.every((k: string) => keys(S.SESSION_COLUMNS).includes(k)));
 ok('the old columns come first, in their old order (the Team column of 1.8.0 is next to the Driver)', keys(S.SESSION_COLUMNS).filter((k: string) => k !== 'team').slice(0, 9).join() === 'pos,driver,car,laps,points,result,final,best,total' && keys(S.SESSION_COLUMNS)[2] === 'team');
-ok('the stint table keeps its old columns first', keys(S.STINT_COLUMNS).slice(0, 8).join() === 'driver,car,lane,bought,laps,late,best,total');
+ok('no stint table (Time Token Sessions are gone: SlotForge Stage)', S.STINT_COLUMNS === undefined);
 ok('the record table keeps its old columns (track, driver, lap time, car) and the date', keys(S.RECORD_COLUMNS).slice(0, 4).join() === 'track,driver,time,car' && keys(S.RECORD_COLUMNS).includes('date'));
 
 // ---- the figures of the laps ----
@@ -97,32 +92,19 @@ ok('...a deleted track or car gives nothing instead of an error', sp.speed === n
 { const win = (type: string | undefined, row: unknown) => S.isWinner({ sessionType: type }, row);
   ok('the first of a race, a timed race or a heat race is the winner', win('race', { pos: 1, laps: 10 }) && win('timed', { pos: 1, laps: 3 }) && win('heats', { pos: '1', laps: 20 }));
   ok('the others are not (second, last, a string that is not a position)', !win('race', { pos: 2, laps: 10 }) && !win('race', { pos: 0, laps: 10 }) && !win('race', { pos: 'x', laps: 10 }) && !win('race', {}));
-  ok('practice, qualifying and a Time Token Session have fastest laps, not winners', !win('practice', { pos: 1, laps: 10 }) && !win('qualifying', { pos: 1, laps: 10 }) && !win('tokens', { pos: 1, laps: 10 }) && !win(undefined, { pos: 1, laps: 10 }));
+  ok('practice, qualifying and a retired kind (a Time Token Session or an Endurance Race of before) have fastest laps, not winners', !win('practice', { pos: 1, laps: 10 }) && !win('qualifying', { pos: 1, laps: 10 }) && !win('tokens', { pos: 1, laps: 10 }) && !win('endurance', { pos: 1, laps: 10 }) && !win(undefined, { pos: 1, laps: 10 }));
   ok('a car that was disqualified or out, or that drove no lap, is not the winner', !win('race', { pos: 1, laps: 10, dq: true }) && !win('race', { pos: 1, laps: 10, retired: true }) && !win('race', { pos: 1, laps: 0 }) && !win('race', { pos: 1 }));
   ok('nothing at all is nobody', !S.isWinner(null, { pos: 1, laps: 1 }) && !S.isWinner({ sessionType: 'race' }, null) && !S.isHeatWinner(undefined, undefined));
   ok('the first of a heat in the summary of the heats (those rows do not say dq or retired) only in a heat race', S.isHeatWinner({ sessionType: 'heats' }, { pos: 1, laps: 5 }) && !S.isHeatWinner({ sessionType: 'heats' }, { pos: 2, laps: 5 }) && !S.isHeatWinner({ sessionType: 'race' }, { pos: 1, laps: 5 }) && !S.isHeatWinner({ sessionType: 'heats' }, { pos: 1, laps: 0 })); }
-// ---- 1.4.0: what the weather and the tyres did ----
-ok('a result row says what the tyres did, in words, and nothing when it did nothing', S.tyreText({ tyreNote: 'Wet tyres after lap 9' }) === 'Tyres: Wet tyres after lap 9' && S.tyreText({}) === '' && S.tyreText(null) === '' && S.tyreText({ tyreNote: '' }) === '');
-ok('...everything done to a car is said together: Balance of Power first, then the tyres', S.notesText({ bopNote: 'hindered 20% (from the start)', tyreNote: 'Wet tyres after lap 9' }) === 'Balance of Power: hindered 20% (from the start); Tyres: Wet tyres after lap 9' && S.notesText({ bopNote: 'helped 10% (from lap 3)' }) === 'Balance of Power: helped 10% (from lap 3)' && S.notesText({ tyreNote: 'x' }) === 'Tyres: x' && S.notesText({}) === '' && S.notesText(undefined) === '');
-ok('what the weather did in a race or heat, in words', S.weatherText({ weatherNote: 'Cloudy from lap 8, rain from lap 10' }) === 'Weather: Cloudy from lap 8, rain from lap 10' && S.weatherText({}) === '' && S.weatherText(null) === '');
-// ---- 1.9.0: an Endurance Race ----
-{ const row = { pos: 1, asTeam: true, laps: 5, drivers: [{ driverName: 'Alex', laps: 4, ms: 20000 }, { driverName: 'Sam', laps: 1, ms: 3700000 }], swaps: 1, swapLost: 2, short: [{ driverName: 'Ben', laps: 0, ms: 0 }] };
-  ok('an Endurance Race has a winner (not when disqualified, retired or without laps), like a race', S.WINNER_TYPES.includes('endurance') && S.isWinner({ sessionType: 'endurance' }, row) && !S.isWinner({ sessionType: 'endurance' }, { ...row, dq: true }) && !S.isWinner({ sessionType: 'endurance' }, { ...row, laps: 0 }));
-  ok('a session is raced in heats when it is a heat-based race, or an Endurance Race with heats (not a plain one)', S.heated({ sessionType: 'heats' }) && S.heated({ sessionType: 'endurance', heatResults: [] }) && !S.heated({ sessionType: 'endurance' }) && !S.heated({ sessionType: 'race', heatResults: [] }) && !S.heated(null));
+// ---- 1.9.0: a team row (SlotForge Stage: no Endurance Race, no stints, no weather, tyres or damage notes) ----
+{ const row = { pos: 1, asTeam: true, laps: 5, drivers: [{ driverName: 'Alex', laps: 4, ms: 20000 }, { driverName: 'Sam', laps: 1, ms: 3700000 }] };
+  ok('only a race, a timed race and heats have a winner', S.WINNER_TYPES.join() === 'race,timed,heats' && S.isWinner({ sessionType: 'heats' }, row) && !S.isWinner({ sessionType: 'heats' }, { ...row, dq: true }));
+  ok('a session is raced in heats when it is a heat-based race', S.heated({ sessionType: 'heats' }) && !S.heated({ sessionType: 'endurance', heatResults: [] }) && !S.heated({ sessionType: 'race', heatResults: [] }) && !S.heated(null));
   ok('the drivers of a team row have their time at the wheel when it is known (and nothing extra when it is not)', S.driversText(row) === 'Alex (4 laps, 0:20), Sam (1 lap, 1:01:40)' && S.driversText({ asTeam: true, drivers: [{ driverName: 'Kim', laps: 2 }] }) === 'Kim (2 laps)');
-  ok('what an Endurance Race adds to a team: the swaps, the laps lost, and the drivers who drove too little', S.enduranceText(row) === '1 swap; 2 laps not counted for swaps that were not made; drove too little: Ben (0 laps, 0:00)' && S.enduranceText({ asTeam: true }) === '' && S.enduranceText({ swaps: 3 }) === '' && S.enduranceText({ asTeam: true, swaps: 4 }) === '4 swaps');
   ok('the clock of the race: m:ss, and h:mm:ss from an hour', S.clockOf(0) === '0:00' && S.clockOf(59400) === '0:59' && S.clockOf(60000) === '1:00' && S.clockOf(3600000) === '1:00:00' && S.clockOf(7384000) === '2:03:04' && S.clockOf(-5) === '0:00');
-  const lines = S.stintLines({ standings: [{ asTeam: true, teamName: 'Red', stints: [{ driverName: 'Alex', laps: 1, ms: 5000, from: 0, to: 5000 }, { driverName: 'Sam', laps: 2, ms: 6000, heat: 2 }, { driverName: 'Kim', laps: 3, ms: 7000, heat: 3, final: 'B' }] }, { asTeam: true, teamName: 'None' }, { driverName: 'Plain' }] });
-  ok('the stints per team: the race clock, or the heat or the final; teams and drivers with no stints are left out', lines.length === 1 && lines[0].team === 'Red' && lines[0].stints.map((q: StatsTestStint) => q.text).join(' | ') === 'Alex, 0:00 to 0:05, 1 lap (0:05) | Heat 2, Sam, 2 laps (0:06) | Final B, Kim, 3 laps (0:07)' && lines[0].stints.map((q: StatsTestStint) => q.n).join() === '1,2,3');
   ok('a race that was interrupted and carried on says so (once, or how often), and a race that was not says nothing', S.resumeText({ resumed: 1 }) === 'This race was interrupted and carried on. The first lap of every car after it is not counted for records.' && S.resumeText({ resumed: 3 }).startsWith('This race was interrupted and carried on 3 times.') && S.resumeText({}) === '' && S.resumeText({ resumed: 0 }) === '' && S.resumeText(null) === '');
-  ok('nothing is added to a team row when there is nothing to say: no swaps (0 or not a number), no lost laps, nobody short, and only a team row says anything', S.enduranceText({ asTeam: true, swaps: 0, swapLost: 0, short: [] }) === '' && S.enduranceText({ asTeam: true, swaps: 'x', swapLost: null }) === '' && S.enduranceText({ asTeam: false, swaps: 3, swapLost: 2, short: [{ driverName: 'A', laps: 1, ms: 1 }] }) === '' && S.enduranceText({ asTeam: true, swaps: 1 }) === '1 swap' && S.enduranceText({ asTeam: true, swapLost: 1 }) === '1 lap not counted for swaps that were not made');
   ok('the drivers of a row are only a team row\'s, and a driver without a name is a question mark', S.driversText({ asTeam: false, drivers: [{ driverName: 'A', laps: 1 }] }) === '' && S.driversText({ asTeam: true, drivers: [{ laps: 2 }] }) === '? (2 laps)' && S.driversText({ asTeam: true, drivers: [] }) === '' && S.driversText({ asTeam: true }) === '' && S.driversText(null) === '' && S.driversText({ asTeam: true, drivers: [{ driverName: 'A', laps: 1, ms: 0 }] }) === 'A (1 lap)');
-  { const l = S.stintLines({ standings: [{ asTeam: true, driverName: 'Only name', stints: [{ driverName: 'A', laps: 1, ms: 1000, from: 0 }] }, { asTeam: true, teamName: 'Team', driverName: 'Both', stints: [{ laps: 2, ms: 2000, to: 5000 }] }, { asTeam: true, stints: [] }, { asTeam: false, stints: [{ laps: 1, ms: 1 }] }] });
-    ok('a team without a team name is named by its row; a stint has the clock only when it has both a start and an end; a driver without a name is a question mark; a row that is not a team has no stints', l.length === 2 && l[0].team === 'Only name' && l[1].team === 'Team' && l[0].stints[0].text === 'A, 1 lap (0:01)' && l[1].stints[0].text === '?, 2 laps (0:02)'); }
-  ok('the columns of a heat-based Endurance Race are those of heats (the Result column, no total time)', S.sessionColumns({ sessionType: 'endurance', heatResults: [], scoring: { x: 1 }, standings: [{ pos: 1, score: 3 }] }, []).some((c: StatsTestColumn) => c.key === 'result') && !S.sessionColumns({ sessionType: 'endurance', heatResults: [], standings: [] }, []).some((c: StatsTestColumn) => c.key === 'total') && S.sessionColumns({ sessionType: 'endurance', standings: [] }, []).some((c: StatsTestColumn) => c.key === 'total'));
+  ok('the removed notes are gone: no tyre, weather, Balance of Power, damage, endurance or stint text', ['tyreText', 'weatherText', 'notesText', 'damageText', 'enduranceText', 'stintLines'].every(k => S[k] === undefined));
+  ok('outText: disqualified, retired, or nothing (a damage or failure flag left in an old race says nothing more)', S.outText({ dq: true }) === 'disqualified' && S.outText({ retired: true }) === 'retired' && S.outText({ retired: true, damageOut: 'retire' }) === 'retired' && S.outText({ dq: true, damageOut: 'dq' }) === 'disqualified' && S.outText({}) === '' && S.outText(null) === '');
 }
-// ---- 1.10.0: the damage of a car in the results ----
-{ ok('damageText: the note with "Damage:" in front (nothing without a note)', S.damageText({ damageNote: '3 damage points, 1 repair (10 seconds in the pits)' }) === 'Damage: 3 damage points, 1 repair (10 seconds in the pits)' && S.damageText({}) === '' && S.damageText(null) === '');
-  ok('...it is one of the notes behind the name, after Balance of Power and the tyres', S.notesText({ bopNote: 'hindered 20%', tyreNote: 'Wet tyres after lap 9', damageNote: '2 damage points' }) === 'Balance of Power: hindered 20%; Tyres: Wet tyres after lap 9; Damage: 2 damage points' && S.notesText({ damageNote: 'x' }) === 'Damage: x');
-  ok('outText: disqualified, retired (out of fuel, or too much damage), or nothing', S.outText({ dq: true }) === 'disqualified' && S.outText({ retired: true }) === 'retired, out of fuel' && S.outText({ retired: true, damageOut: 'retire' }) === 'retired, too much damage' && S.outText({ dq: true, damageOut: 'dq' }) === 'disqualified, too much damage' && S.outText({}) === '' && S.outText(null) === ''); }
 console.log(fails ? fails + ' STATS TESTS FAILED' : 'ALL STATS TESTS PASSED'); process.exit(fails ? 1 : 0);

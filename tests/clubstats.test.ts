@@ -1,6 +1,6 @@
 'use strict';
 // 2.5.5: Database › Statistics (renderer/clubstats.js, database/statisticsview.js, SlotForgeRestyle.md "Statistics"): the club at a glance, a car's figures,
-// a track's figures with its record history and its lanes, Time Token Sessions left out, and the section wired into the Database.
+// a track's figures with its record history and its lanes, and the section wired into the Database.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const C = require('../renderer/clubstats.js');
@@ -62,8 +62,7 @@ const sessions = [
   S('s1', '2026-11-01T19:00:00Z', 'race', 't1', [row(1, 'a', 'c1', 0, 6000), row(2, 'b', 'c2', 1, 6200)]),
   S('s2', '2026-11-08T19:00:00Z', 'race', 't1', [row(1, 'b', 'c1', 1, 5900), row(2, 'a', 'c2', 0, 6100)]),
   S('s3', '2026-11-15T19:00:00Z', 'practice', 't2', [row(1, 'a', 'c1', 0, 4000)]),
-  S('s4', '2026-11-22T19:00:00Z', 'race', 't1', [row(0, 'a', 'c1', 0, 5800, { dq: true }), row(1, 'b', 'c2', 1, 6050)]),
-  S('tok', '2026-11-29T19:00:00Z', 'tokens', 't1', [row(1, 'a', 'c1', 0, 3000)])
+  S('s4', '2026-11-22T19:00:00Z', 'race', 't1', [row(0, 'a', 'c1', 0, 5800, { dq: true }), row(1, 'b', 'c2', 1, 6050)])
 ];
 const laps = [
   // s1: lane 1 quicker than lane 2
@@ -79,17 +78,14 @@ const laps = [
   L('s3', 't2', 'a', 'c1', 1, 4000, '2026-11-15T19:01:00Z'),
   // s4: a quicker lap taken out of the track records
   L('s4', 't1', 'a', 'c1', 1, 5800, '2026-11-22T19:01:00Z', { noTrackRecord: true }),
-  L('s4', 't1', 'b', 'c2', 2, 6050, '2026-11-22T19:01:10Z'),
-  // a Time Token Session: never counted
-  L('tok', 't1', 'a', 'c1', 1, 3000, '2026-11-29T19:01:00Z'),
-  L('', 't1', 'a', 'c1', 1, 3100, '2026-11-29T19:02:00Z', { token: true })
+  L('s4', 't1', 'b', 'c2', 2, 6050, '2026-11-22T19:01:10Z')
 ];
 const lenOf = (t: string, lane: number | null) => (t === 't1' ? (lane === 0 ? 10 : 11) : 5);
 
-test('the club: races, laps, distance, since when, and who and what raced most (Time Token Sessions left out)', () => {
+test('the club: races, laps, distance, since when, and who and what raced most ', () => {
   const c = C.club(sessions, laps, { lenOf });
-  assert.equal(c.races, 4, 'the token session does not count');
-  assert.equal(c.laps, 16, 'no-time, invalid and token laps are not laps; a pit lap is');
+  assert.equal(c.races, 4);
+  assert.equal(c.laps, 16, 'no-time and invalid laps are not laps; a pit lap is');
   assert.equal(c.metres, 5 * 10 + 6 * 11 + 11 + 10 + 5 + 10 + 11);
   assert.equal(c.since, '2026-11-01T19:00:00Z');
   assert.deepEqual(c.topDriver, ['b', 2], 'b won s2 and s4 (a practice win is no win)');
@@ -101,7 +97,7 @@ test('the club: races, laps, distance, since when, and who and what raced most (
 test('a car: races, wins and podiums from races only, its form, its best lap, its drivers and its tracks against the record', () => {
   const records = [L('s2', 't1', 'b', 'c1', 2, 5900, '2026-11-08T19:01:00Z')];
   const x = C.car(sessions, laps, 'c1', { records, lenOf });
-  assert.equal(x.races, 4, 'the practice counts as a race driven, the token session does not');
+  assert.equal(x.races, 4, 'the practice counts as a race driven');
   assert.equal(x.racing, 3);
   assert.equal(x.wins, 2);
   assert.equal(x.podiums, 2, 'a disqualified result is no podium');
@@ -135,7 +131,7 @@ test('a car: races, wins and podiums from races only, its form, its best lap, it
 test("a track: its record and how it fell, the record's history without a lap taken out, the fastest drivers, the lanes and the cars", () => {
   const x = C.track(sessions, laps, { id: 't1', lanes: 2 }, { lenOf });
   assert.equal(x.races, 3);
-  assert.equal(x.laps, 15, 'the laps of its races, not those of the token session');
+  assert.equal(x.laps, 15, 'the laps of its races');
   assert.deepEqual(
     x.history.map((l: SF.LapFields) => l.time),
     [6000, 5900],
@@ -198,9 +194,7 @@ test('the lanes: a verdict only with at least two lanes of five clean laps; clos
   assert.deepEqual([v.known, v.quick, v.slow, v.fair], [true, 1, 2, true]);
   assert.equal(v.shares[2], 0);
   assert.ok(
-    C.lapOk({ time: 5 } as SF.LapFields) &&
-      !C.lapOk({ time: 5, token: true } as SF.LapFields) &&
-      !C.clean({ time: 5, redFlag: true } as SF.LapFields)
+    C.lapOk({ time: 5 } as SF.LapFields) && !C.lapOk({ time: 0 } as SF.LapFields) && !C.clean({ time: 5, redFlag: true } as SF.LapFields)
   );
 });
 
@@ -220,7 +214,7 @@ test('the section: Statistics under Racing in the Database, its pages, its links
   assert.ok(has(view, "backLabel: backText('Statistics · Drivers'),"));
   assert.ok(has(view, 'const prev = stView.trail.pop();'), '(2.6.1) Back goes to the page a link was followed from');
   assert.ok(has(view, 'box.onclick = onClick;'), 'the driver page sets its own clicks: the other pages put theirs back');
-  assert.ok(has(view, 'Time Token Sessions keep their own records'));
+  assert.ok(!view.includes('Time Token'), 'no Time Token Sessions (SlotForge Stage)');
   assert.ok(has(book, "openStatistics('drivers', id, 'results')"), 'a driver in the Record Book opens their statistics');
   assert.ok(has(book, "${esc(o.backLabel || 'Record book')}"));
   assert.ok(has(viewer, 'return openStatistics(statsKind, item.id);'));

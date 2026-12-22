@@ -233,15 +233,6 @@ function reader(store: SqliteStoreClass) {
         )
         .iterate(id))
         yield findRecord('laps', row.id);
-    },
-    *tyresFor(compound: string) {
-      for (const row of store.statement("SELECT id FROM records WHERE entity='tyrewearsystems' ORDER BY ordinal").iterate()) {
-        if (
-          store.field('tyrewearsystems', row.id, ['tyres', compound, 'name']).present ||
-          store.get('tyrewearsystems', row.id)?.value?.tyres?.[compound]
-        )
-          yield findRecord('tyrewearsystems', row.id);
-      }
     }
   };
 }

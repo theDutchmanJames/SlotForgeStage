@@ -24,10 +24,7 @@ async function open(directory: string, { profileRoot = directory } = {}) {
     client = new Client();
   try {
     await client.openWorking(path.join(directory, 'working'));
-    const commands = new (require('./sqlite-repository'))(client);
-    const resources = new (require('./resource-store'))(null, { backend: new (require('./resource-backends').SqliteResources)(commands) });
     const records = new (require('./sqlite-app-repository'))(client, {
-      resources,
       afterSession: () => (lifecycle.stopping ? Promise.resolve() : lifecycle.refreshSettings())
     });
     const Life = require('./storage-lifecycle'),
@@ -39,7 +36,7 @@ async function open(directory: string, { profileRoot = directory } = {}) {
       await barrier();
     };
     backend.pending = () => records.pending > 0 || pending();
-    const lifecycle = await new Life.StorageLifecycle(backend, { resources }).initialize();
+    const lifecycle = await new Life.StorageLifecycle(backend).initialize();
     const shutdown = lifecycle.shutdown.bind(lifecycle);
     lifecycle.shutdown = () => {
       records.stop();
@@ -70,7 +67,7 @@ async function open(directory: string, { profileRoot = directory } = {}) {
       throw Error('Restore to a separate working copy with the SQLite tools; in-place test-profile restore is not enabled.');
     };
     bulk.restore = bulk.safetyCopy;
-    return { file, client, records, resources, lifecycle, bulk };
+    return { file, client, records, lifecycle, bulk };
   } catch (error) {
     await client.cancel();
     throw error;

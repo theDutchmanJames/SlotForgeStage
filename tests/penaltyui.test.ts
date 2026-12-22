@@ -48,7 +48,7 @@ interface PenaltyFakeEngine {
 }
 let fails = 0;
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const ctx = vm.createContext({ console, TyreWear: require('../renderer/tyrewear.js'), SafetyCar: require('../renderer/safetycar.js') }); // (the app has TyreWear in the same page: the log words a missed mandatory stop with it)
+const ctx = vm.createContext({ console });
 const PenaltyPanel = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/penaltyui.js'), 'utf8') + '\n;PenaltyPanel', ctx);
 
 // a stand-in for the page: when the html is set, a row with its cells and buttons is made for every data-row in it
@@ -123,20 +123,14 @@ say('without special penalties the row has the two point buttons only', !Penalty
   events.push({ type: 'assigned', car: 1, name: 'Stop & Go' }, { type: 'served', car: 1, name: 'Stop & Go' }, { type: 'disqualified', car: 2 }, { type: 'lap', car: 0 });
   eng.events = events; p.update();
   const lines = pg.log.innerHTML.match(/<li>/g) || [];
-  say('the log shows the last twelve events about penalties and damage, the newest first (other events are not in it)', lines.length === 12 && pg.log.innerHTML.indexOf('is disqualified') < pg.log.innerHTML.indexOf('served: Stop &amp; Go') && !pg.log.innerHTML.includes('lap'));
+  say('the log shows the last twelve events about penalties, the newest first (other events are not in it)', lines.length === 12 && pg.log.innerHTML.indexOf('is disqualified') < pg.log.innerHTML.indexOf('served: Stop &amp; Go') && !pg.log.innerHTML.includes('lap'));
   say('...in words, with the name written safely', pg.log.innerHTML.includes('D2 must serve: Stop &amp; Go') && pg.log.innerHTML.includes('D2 served: Stop &amp; Go') && pg.log.innerHTML.includes('D3 is disqualified'));
   eng.events = [{ type: 'penalty', car: 0, delta: 2, points: 5, ms: 5000 }, { type: 'penalty', car: 1, delta: -1, points: 0, ms: 0 }, { type: 'reinstated', car: 2 }, { type: 'leftearly', car: 0, name: 'Drivethrough', extra: 1 }, { type: 'timeadded', car: 1, ms: 3000 }, { type: 'damage', car: 0, delta: 2, points: 2, name: 'Contact' }]; p.update();
+  say('...a line of a removed system (damage) is not in the log', !pg.log.innerHTML.includes('damage points'));
   say('...every kind of line reads well', pg.log.innerHTML.includes('D1: +2 points (now 5, +5 s)') && pg.log.innerHTML.includes('D2: -1 point (now 0)') && pg.log.innerHTML.includes('D3 is back in the race') && pg.log.innerHTML.includes('D1 left too early (Drivethrough), +1 point')
-    && pg.log.innerHTML.includes('D2: +3 s added') && pg.log.innerHTML.includes('D1: +2 damage points (now 2, Contact)'));
-  eng.events = [{ type: 'safetycar', car: -1, out: true, laps: 3 }, { type: 'penalty', car: 0, delta: 1, points: 1, ms: 0 }, { type: 'safetycar', car: -1, out: false, laps: 5 }, { type: 'yellowfast', car: 0, lap: 4 }]; p.update();
-  say('1.53.0: the Safety Car coming out and going in is in the log (newest first, with the lap), with the penalty it gave between them; the lap call-out itself is not a penalty line', pg.log.innerHTML.includes('Safety Car out (after lap 3)') && pg.log.innerHTML.includes('Safety Car in (after lap 5)') && pg.log.innerHTML.indexOf('Safety Car in') < pg.log.innerHTML.indexOf('D1: +1 point') && pg.log.innerHTML.indexOf('D1: +1 point') < pg.log.innerHTML.indexOf('Safety Car out') && (pg.log.innerHTML.match(/<li>/g) || []).length === 3);
-  eng.events = [{ type: 'randomsoon', car: -1, n: 1 }, { type: 'randomflag', car: -1, n: 1, of: 2, len: 30000 }, { type: 'safetycar', car: -1, out: true, laps: 4 }, { type: 'safetycar', car: -1, out: false, laps: 6 }, { type: 'randomend', car: -1, n: 1, by: 'time' }, { type: 'randomflag', car: -1, n: 2, of: 2, len: null }, { type: 'randomend', car: -1, n: 2, by: 'hand' }]; p.update();
-  say('1.59.0: the random yellow flags are in the log in words: the warning, the flag (which one, of how many, how long), and how it ended; newest first', pg.log.innerHTML.includes('Random yellow flag 1 is about to come') && pg.log.innerHTML.includes('Random yellow flag 1 of 2 (30 s)') && pg.log.innerHTML.includes('Random yellow flag 2 of 2 (until the Race Director lifts it)') && pg.log.innerHTML.includes('Random yellow flag 1 is over (the time was up)') && pg.log.innerHTML.includes('Random yellow flag 2 is over (lifted by hand)')
-    && pg.log.innerHTML.indexOf('Random yellow flag 2 is over') < pg.log.innerHTML.indexOf('Random yellow flag 1 of 2') && pg.log.innerHTML.indexOf('Random yellow flag 1 of 2') < pg.log.innerHTML.indexOf('Random yellow flag 1 is about to come') && (pg.log.innerHTML.match(/<li>/g) || []).length === 7);
-  eng.events = [{ type: 'mandatory', car: 0, ok: true, stops: 1, need: 1, missed: [], how: '' }, { type: 'mandatory', car: 1, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'time', ms: 30000 }, { type: 'mandatory', car: 2, ok: false, stops: 1, need: 1, missed: ['tyres'], how: 'dq' }]; p.update();
-  say('1.52.0: a missed mandatory stop is in the log in words, with what it cost; a rule that was kept is not (nothing happened)', pg.log.innerHTML.includes('D2: 0 of 1 mandatory stop made, 30 s added') && pg.log.innerHTML.includes('D3: two different dry tyres not used, disqualified') && !pg.log.innerHTML.includes('D1') && (pg.log.innerHTML.match(/<li>/g) || []).length === 2);
-  eng.events = [{ type: 'mandatory', car: 0, ok: true, stops: 1, need: 1, missed: [], how: '' }]; p.update();
-  say('...and when only kept rules happened, the log still says there is nothing', pg.log.innerHTML === '<li class="muted">No penalties yet.</li>');
+    && pg.log.innerHTML.includes('D2: +3 s added'));
+  eng.events = [{ type: 'safetycar', car: -1, out: true, laps: 3 }, { type: 'randomflag', car: -1, n: 1, of: 2, len: 30000 }, { type: 'mandatory', car: 1, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'time', ms: 30000 }]; p.update();
+  say('events of the removed systems (Safety Car, random flags, mandatory stops) are not in the log', pg.log.innerHTML === '<li class="muted">No penalties yet.</li>');
   eng.events = []; p.update();
   say('no events: the log says there are no penalties yet', pg.log.innerHTML === '<li class="muted">No penalties yet.</li>');
 

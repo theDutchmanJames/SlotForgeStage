@@ -99,22 +99,10 @@ const WidgetViewLib = (function (root: any) {
   const adapters = {
     text: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' }),
     list: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'list' }),
-    stock: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'stock' }),
-    strategy: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'strategy' }),
-    pitcontrol: (n: SF.WidgetViewNode) => get('PitWidgets').fit(n),
-    gauge: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'gauge' }),
     aio: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'aio' }),
     composition: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'composition' }),
     clock: (n: SF.WidgetViewNode) => get('Widgets').fitClock(n.el, n.w),
     rows: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'rows' }),
-    weather: (n: SF.WidgetViewNode) => {
-      // The weather adapter adds an inner shrink factor. Remove the previous
-      // factor before fitting the outer text after a resize (fresh DOM has none).
-      const inner = n.val.firstElementChild as HTMLElement | null;
-      if (/(^|\s)(wxw|wxt)(\s|$)/.test(String(inner?.className || ''))) inner!.style.fontSize = '';
-      get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' });
-      return get('WxW')?.fit(n.val);
-    },
     delta: (n: SF.WidgetViewNode, o: { note?: unknown } | undefined) => {
       const D = get('Delta');
       n.el?.classList?.toggle?.('dlt-own', n.w?.typography?.mode === 'manual' || (!n.w?.typography?.mode && !!n.w?.textSize));

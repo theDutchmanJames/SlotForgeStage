@@ -1,64 +1,8 @@
-// Types of set r8 (docs/typescript-plan.md, phase 8), written from the code that makes each value: the Calculations page (calculationsui.ts),
-// the championship screens, Tyre Wear and the weather and pace widgets, the widget timing figures, the General page, the chart widgets and the
-// live grids, the Performance figures, the announcer and the smaller screens beside them, and the audio studio, Layout Try
-// and the Resource Systems' screens. Each part below starts with a note naming the files it serves.
+// Types of set r8 (docs/typescript-plan.md, phase 8), written from the code that makes each value: the championship screens, the widget timing
+// figures, the General page, the chart widgets and the live grids, the Performance figures, the announcer and the smaller screens beside them, and
+// the audio studio and Layout Try. Each part below starts with a note naming the files it serves.
 
-// Types of set r8 (part a): App Settings > Calculations, the Engineer's Bench (calculationsui.ts). docs/typescript-plan.md, phase 8: written
-// from the code that makes each value.
-declare namespace SF {
-  /** the box Calculations is drawn in (app.ts renderCalculationSettings): it remembers whether the rules of the topic have unsaved changes */
-  interface CalcPageBox extends HTMLElement {
-    _cbDirty?: boolean;
-  }
-  /** the saved systems of Calculations' topics, by kind (calculationsui.ts render: api.list of each kind) */
-  type CalcRefs = Record<string, RecordBase[]>;
-  /** the example of the pace topic (calculationsui.ts EXAMPLE): an input writes its text back, so the lap and the target can be text */
-  type CalcExample = {
-    laps: string;
-    lap: number | string;
-    target: number | string;
-  };
-  /** a control of the Estimate preferences form (calculationsui.ts extraControls): a number written into it is made text by the page */
-  interface CalcFormControl extends HTMLElement {
-    get value(): string;
-    set value(v: string | number);
-  }
-  /** the Estimate preferences form (calculationsui.ts extraControls, wireTools): its inputs and selects, by name */
-  interface CalcExtraForm extends HTMLFormElement {
-    readonly elements: HTMLFormControlsCollection & Record<string, CalcFormControl>;
-  }
-  /** a race or a driver to pick from in Calculations' lap source (calculationsui.ts loadRaces, loadLaps) */
-  interface CalcPick {
-    id: string;
-    name: string;
-  }
-  /** a saved race in api.historyPage's list as Calculations reads it (a saved session always has its date) */
-  type CalcHistoryRace = Session & { date: string };
-  /** a lap of a saved race (api.historySession): a saved lap always has its number */
-  type CalcRaceLap = Lap & { lapNumber: number };
-  /** where the example laps of the pace topic come from (calculationsui.ts lapSource): typed, or the laps of a driver in a saved race; left:
-   * whether each earlier lap is left out of the benchmark */
-  interface CalcLapSource {
-    kind: string;
-    race: string;
-    driver: string;
-    races: CalcPick[] | null;
-    laps: CalcRaceLap[] | null;
-    left: boolean[];
-    revision?: unknown;
-    drivers?: CalcPick[];
-  }
-  /** a saved kind of record as schema.ts describes it, as Calculations reads it (state.schema[e]): its name and its fields */
-  interface CalcSchemaEntry {
-    label: string;
-    fields: DbField[];
-  }
-  /** an input or a select of a rules form, with the value it had when the form was last saved (calculationsui.ts benchWire) */
-  type CalcFieldSnap = [HTMLInputElement | HTMLSelectElement, string];
-}
-
-// Types of set r8 (part b): the championship editor and standings screen (championshipui.ts), the Tyre Wear rules (tyrewear.ts), the weather
-// widgets (weatherwidgets.ts) and the Pace meter widget (pacewidgets.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
+// Types of set r8 (part b): the championship editor and standings screen (championshipui.ts).
 declare namespace SF {
   // ---- the championships on screen (championshipui.ts) ----
   /** the box the championship list, the editor or the standings are drawn in (championshipui.ts): its handlers read the element that was
@@ -119,72 +63,8 @@ declare namespace SF {
   type ChampTableRow = ChampTable['rows'][number] & { hidden?: boolean };
 
   // ---- Tyre Wear (tyrewear.ts) ----
-  /** a tyre of a Tyre Wear System: its wear, its grip curve and, for a custom tyre, its name, icon and class (tyrewear.ts cleanTyres) */
-  type TyreWearCurve = TyreWearSettings['tyres'][string];
-  /** a ready-made Tyre Wear System: its name, what it is like, and the numbers of every tyre (tyrewear.ts PRESETS) */
-  interface TyreWearPreset {
-    name: string;
-    note: string;
-    tyres: Record<string, TyreWearCurve>;
-  }
-  /** the pace factor of a race configuration from before Push and Save took it over, kept for a frozen race (tyrewear.ts paceReference,
-   * paceMultiplier: the benchmark and policy are passed on to pushsave.ts) */
-  interface TyreWearLegacyPace {
-    on?: boolean;
-    benchmark?: unknown;
-    trackTarget?: unknown;
-    pacePolicy?: unknown;
-    strength?: string;
-    response?: Record<string, unknown>;
-  }
-  /** a car's row of the tyre view, for the Tyre Change folder, the widgets and the grids (tyrewear.ts view, from the engine's twOf) */
-  interface TyreWearViewRow {
-    /** with custom tyres: the icon of the tyre, and every tyre of the system */
-    icon?: string;
-    catalog?: TyreDef[];
-    lane: number;
-    who: string;
-    code: string;
-    tyre: string;
-    color: string;
-    life: number;
-    shown: number;
-    /** ok, warn, crit or out (tyrewear.ts levelOf) */
-    level: string;
-    temperature: { label: string; value: number; multiplier: number } | null;
-    effect: number | null;
-    effectText: string;
-    leftText: string;
-    lapsLeft: number;
-    /** the tyre being fitted in a stop, and the ms that takes still */
-    fitting: string | null;
-    fitLeft: number | null;
-    stops: number;
-    own: string;
-    next: { code: string; kind: string } | null;
-    queued: string;
-    /** the sets left, and those at the start (null: no limit) */
-    sets: Record<string, number> | null;
-    setsStart: Record<string, number> | null;
-    setsTotal: number | null;
-    setsMode: string;
-    teamName: string;
-    teamDrivers: string[];
-    mand: ReturnType<Race['mandOf']>;
-  }
 
   // ---- the Pace meter widget (pacewidgets.ts) ----
-  /** what the Pace meter draws of a car (engine.ts psInfo, whose ref is the benchmark lap in ms; or the made-up one of pacewidgets.ts sampleInfo) */
-  interface PaceMeterInfo {
-    kind: string;
-    /** the pace over the benchmark (%); none while the lap wears as usual */
-    p?: number | null;
-    why: string;
-    tyres: number;
-    fuel: number;
-    ref: number;
-    src?: unknown;
-  }
 }
 
 // Types of set r8 (part c): the grid rules of livegrid.ts, the chart widgets (chartwidgets.ts), the General page of the race screen (generalpage.ts)
@@ -285,40 +165,23 @@ declare namespace SF {
   /** what timing.ts reads of the race engine (engine.ts createRace's R, or the copy a viewer follows; a preview's sample race) */
   interface TimingEngine {
     cars: Car[];
-    rivals?: Car[];
     status: Race['status'];
     flag: Race['flag'];
     endAt: number;
     type: string;
     cfg: Race['cfg'];
-    rndSoon?: boolean;
-    fuel: FuelSettings;
     penalty: PenaltySettings;
     yellow: YellowSettings;
-    safetyCar: SafetyCarSettings | null;
-    endurance: EnduranceSettings | null;
-    damage: DamageSettings | null;
-    failures: FailureSettings | null;
     /** a Distance Race: the distance and the length of every lane (distance.ts config; null: a race of laps or time) */
     distance?: { distance: number; lanes: { lane: number; length: number }[] } | null;
-    tyrewear: TyreWearSettings | null;
-    pushSave: PushSaveSettings | null;
-    pitControl?: PitControlSettings | null;
     elapsed(t: number): number;
     lapElapsed(i: number, t: number): number;
     gapInfo: Race['gapInfo'];
     penMs(c: Car): number;
     pitTime: Race['pitTime'];
-    fuelOf(i: number, t: number): number;
-    tankOf?(i: number): number;
     limitOf?(c: Car): number;
     lapsOf?(c: Car): number;
     spentOf?(c: Car, t: number, penalties: boolean): number;
-    enLook?(i: number, t: number): TimingSwapLook | null;
-    damageOf?(i: number, t: number): DamageView | null;
-    failureOf?(i: number, t: number): (FailureView & { lapsLeft: number | null }) | null;
-    systemEnabled?(key: string): boolean;
-    psInfo(c: Car): PushSaveInfo | null;
   }
   /** the race setup as the widgets read it (a preview has only some of its fields, its session type always; solo and ofType: a Solo race, a race of another kind) */
   type TimingSetup = Partial<RaceSetup> & { sessionType: string; solo?: boolean; ofType?: string };
@@ -397,19 +260,6 @@ declare namespace SF {
     left(lane: number, T: number): number;
     warnColor: string;
     outColor: string;
-  }
-  /** what timing.ts reads of a car's swaps in an Endurance Race (engine.ts enLook, on endurance.ts look) */
-  interface TimingSwapLook {
-    /** ok, soon, due or overdue */
-    state: string;
-    left: number | null;
-    /** seconds overdue */
-    over: number;
-    stintMs: number;
-    standLeft: number | null;
-    /** who is at the wheel, and who is next */
-    driver: string;
-    next: string;
   }
   /** the laps of a car that count for its average and median, worked out once per paint (timing.ts lapStats) */
   interface TimingLapStats {
@@ -783,7 +633,6 @@ declare namespace SF {
     lastLapDone: boolean;
     distDone: number[];
     ev: number;
-    low: boolean[];
     finished: boolean;
     ready: boolean;
     togoDone: number[];
@@ -792,16 +641,9 @@ declare namespace SF {
     lastCar: number;
     down: number[];
     near: ({ other: number; laps: number; said: boolean; battle: boolean } | null)[];
-    half: boolean[];
     stuck: number[];
     tm: boolean | undefined;
-    condFor?: Race;
     lights?: number;
-    soon?: boolean;
-  }
-  interface Car {
-    /** a virtual rival that is only there to compare with (virtual rivals; race.ts) */
-    comparisonOnly?: boolean;
   }
 }
 // The Content Packs page (packsui.ts)
@@ -905,62 +747,6 @@ declare namespace SF {
     total?: number | null;
   }
 }
-// The virtual DS box (dssim.ts)
-declare namespace SF {
-  /** one frame the virtual DS box sends (dssim.ts frame): a first-crossing marker, or a lap with the lap time the box measured (ms) */
-  interface DsSimFrame {
-    model: string;
-    seq: number;
-    lane: number;
-    counter: number;
-    ms?: number;
-    marker?: boolean;
-  }
-  /** how a virtual DS box is made (dssim.ts createSim; a test gives its own clock and chance) */
-  interface DsSimOptions {
-    model?: string;
-    lanes?: number;
-    now?: () => number;
-    random?: () => number;
-  }
-  /** an imaginary car of the virtual DS box (dssim.ts createSim) */
-  interface DsSimCar {
-    lane: number;
-    lapMs: number;
-    noise: number;
-    next: number | null;
-    counter: number;
-    marked: boolean;
-    lastMs?: number;
-  }
-  /** the virtual DS box (dssim.ts createSim): its cars and what it has sent, and its methods (set one by one after it is made) */
-  interface DsSimState {
-    model: string;
-    lanes: number;
-    cars: DsSimCar[];
-    seq: number;
-    running: boolean;
-    sent: number;
-    onData(f: (bytes: Uint8Array) => void): () => boolean;
-    write(): void;
-    start(t?: number): void;
-    stop(): void;
-    tick(t?: number): void;
-    asPort(tickMs?: number): DsSimPort;
-  }
-  /** the virtual DS box as a Web Serial port, for the DS page (dssim.ts asPort) */
-  interface DsSimPort {
-    virtual: boolean;
-    getInfo(): { virtual: boolean };
-    open(): Promise<void>;
-    close(): Promise<void>;
-    setSignals(): Promise<void>;
-    getSignals(): Promise<{ clearToSend: boolean; dataSetReady: boolean; dataCarrierDetect: boolean; ringIndicator: boolean }>;
-    readable: ReadableStream<Uint8Array> | null;
-    writable: WritableStream<unknown> | null;
-    sim: DsSimState;
-  }
-}
 // The Trackmate page's Live monitor (tmmonitor.ts)
 declare namespace SF {
   /** a lane of the Live monitor: its passes, the last one (ms), the last and the best time between two (tmmonitor.ts hit) */
@@ -983,15 +769,6 @@ declare namespace SF {
     lanes: Record<number, TmMonitorLane>;
     call: { count: number; at: number; gap: number };
     log: TmMonitorLine[];
-  }
-}
-// Balance of Power (bop.ts)
-declare namespace SF {
-  /** a stretch of a race in which a car had BoP: its percentage, the first and the last lap it applied to (null: it still applies) (bop.ts periodsOf) */
-  interface BopPeriod {
-    pct: number;
-    from: number;
-    to: number | null;
   }
 }
 // The plugin pages (pluginpages.ts)
@@ -1086,56 +863,9 @@ declare namespace SF {
   }
 
   // ---- the Resource Systems (resourceui.ts) ----
-  /** the Resource System being edited (resourceui.ts resourceEditor): its id once saved, the form's draft (its fields are read and written by
-   * the name in the form's data-resource), whether it changed or is saving, and the open section of the rail */
-  interface ResourceEditorState {
-    id?: string;
-    draft: ResourceSettings & { [field: string]: unknown };
-    dirty: boolean;
-    saving?: boolean;
-    rail?: string;
-  }
-  /** a change of an account as the ledger keeps it (resource-checkpoint.ts: the race's event with its run, when it was recorded, and the
-   * owner's name and Resource System) */
-  interface ResourceLedgerEntry extends ResourceEvent {
-    runId: string;
-    date: string;
-    ownerName: string;
-    profileId: string;
-  }
   /** (merged) what resources.ts attach adds to a race that has resources: the balance of a car's owner, and the director's adjustment */
   interface RaceScreenEngine {
     resourceBalance?(c: Car): Record<string, number>;
     resourceAdjust?(i: number, kind: string, n: number, reason: string, t?: number): boolean;
-  }
-}
-// (2026-12) Serial Port Sensors (serlines.ts, serlinesui.ts, serlinessim.ts)
-declare namespace SF {
-  /** a change of an input pin ('line'), and a counted crossing ('hit'): pin key ('cts'...), its index, its level, when, the lane (-1: not counted) */
-  interface SerialLinesEvent {
-    type: 'line' | 'hit';
-    pin: string;
-    index: number;
-    on: boolean;
-    at: number;
-    lane: number;
-  }
-  /** the settings of the Serial Port Sensors page (serlines.ts config) */
-  interface SerialLinesConfig {
-    lanes: number[];
-    edge: 'any' | 'on' | 'off';
-    dtr: boolean;
-    rts: boolean;
-  }
-  /** the virtual sensors as a Web Serial port (serlinessim.ts asPort) */
-  interface SerialLinesSimPort {
-    virtual: boolean;
-    getInfo(): { virtual: boolean };
-    open(o?: unknown): Promise<void>;
-    close(): Promise<void>;
-    setSignals(s?: unknown): Promise<void>;
-    getSignals(): Promise<{ clearToSend: boolean; dataSetReady: boolean; dataCarrierDetect: boolean; ringIndicator: boolean }>;
-    readable: null;
-    writable: null;
   }
 }

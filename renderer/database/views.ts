@@ -10,13 +10,7 @@ const hue = (t: string) => {
 // in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
   racesetups: ['racesetups', 'race'],
-  penaltysystems: ['penalty', 'pen'],
-  damagesystems: ['damage', 'dmg'],
-  tyrewearsystems: ['tyre', 'tyre'],
-  safetycarsystems: ['safetycar', 'sc'],
-  pushsavesystems: ['pushsave', 'ps'],
-  weathersystems: ['weather', 'wx'],
-  fuelrules: ['fuel', 'fuel']
+  penaltysystems: ['penalty', 'pen']
 };
 const noPicture = (e: string, t: string) => {
   const l = (SETUP_LOOK as Record<string, string[]>)[e];
@@ -46,8 +40,6 @@ const SETUP_FILTERS = [
   ['qualifying', 'Qualifying'],
   ['race', 'Race'],
   ['heats', 'Heats'],
-  ['endurance', 'Endurance'],
-  ['tokens', 'Time tokens'],
   ['solo', 'Solo']
 ];
 // the kinds of the row "Start from a kind": the short names of the kinds, with the session type each one starts
@@ -56,8 +48,6 @@ const SETUP_START = [
   ['qualifying', 'Qualifying'],
   ['race', 'Race'],
   ['heats', 'Heats'],
-  ['endurance', 'Endurance'],
-  ['tokens', 'Time tokens'],
   ['solo', 'Solo']
 ];
 const SETUP_KIND_ICON = {
@@ -65,8 +55,6 @@ const SETUP_KIND_ICON = {
   qualifying: 'timing',
   race: 'racesetups',
   heats: 'layers',
-  endurance: 'rotation',
-  tokens: 'tokens',
   solo: 'driver'
 };
 const folderClosed = new Set();

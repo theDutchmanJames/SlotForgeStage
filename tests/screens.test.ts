@@ -261,25 +261,14 @@ ctx.removeEventListener = (t: string, f: FakeListener) => {
 const errors = [];
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
-  'bop.js',
-  'weather.js',
-  'tyretemperature.js',
-  'tyrewear.js',
-  'safetycar.js',
-  'pushsave.js',
   'racelimit.js',
-  'endurance.js',
-  'failures.js',
-  'damage.js',
   'multiclass.js',
-  'virtualrival.js',
   'engine.js',
   'heats.js',
   'rotation.js',
   'championship.js',
   'champpoints.js',
   'season.js',
-  'tokens.js',
   'speed.js',
   'distance.js',
   'stats.js',
@@ -295,12 +284,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'delta.js',
   'avatars.js',
   'picmemo.js',
-  'weatherwidgets.js',
-  'tyrewidgets.js',
-  'pacewidgets.js',
   'boardorder.js',
-  'strategywidgets.js',
-  'pitwidgets.js',
   'allinone.js',
   'chartextras.js',
   'chartwidgets.js',
@@ -339,7 +323,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'systemwords.js',
   'formui.js',
   'railform.js',
-  'temperatureeditor.js',
   'database.js',
   'landing.js',
   'race.js',
@@ -347,12 +330,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'editordata.js',
   'editor.js',
   'charteditor.js',
-  'tokenui.js',
-  'bopui.js',
-  'weatherui.js',
-  'tyreui.js',
-  'pushsaveui.js',
-  'virtualrivalui.js',
   'rotationui.js',
   'championshipui.js',
   'audiostudio.js',
@@ -375,9 +352,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'megarace.js',
   'megasketch.js',
   'megaui.js',
-  'dsprotocol.js',
-  'dstiming.js',
-  'dsui.js',
   'racecheck.js',
   'mainbar.js',
   'sensortest.js',
@@ -574,13 +548,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         { carId: 'c1', trackId: 't2', time: 12 },
         { carId: 'c5', trackId: 't3', time: 2000, sessionId: 's5', date: '2026-04-01T10:00:00.000Z' },
         { carId: 'c5', trackId: 't3', time: 1400, sessionId: 's5', date: '2026-04-01T10:00:00.000Z' },
-        { carId: 'c5', trackId: 't1', time: 3000, sessionId: 's1', date: '2026-01-01T10:00:00.000Z' },
-        { carId: 'c5', trackId: 't1', time: 100, sessionId: 's6', token: true, date: '2026-05-01T10:00:00.000Z' }
+        { carId: 'c5', trackId: 't1', time: 3000, sessionId: 's1', date: '2026-01-01T10:00:00.000Z' }
       ],
       SS = [
         { id: 's1', sessionType: 'race', standings: [{ carId: 'c5', pos: 2, laps: 1 }] },
-        { id: 's5', sessionType: 'race', standings: [{ carId: 'c5', pos: 1, laps: 2 }] },
-        { id: 's6', sessionType: 'tokens', standings: [{ carId: 'c5', pos: 1, laps: 2 }] }
+        { id: 's5', sessionType: 'race', standings: [{ carId: 'c5', pos: 1, laps: 2 }] }
       ];
     let listed: string[] = [];
     api.list = async (n: string) => {
@@ -767,11 +739,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       const f5 = E('dlg').innerHTML;
       say('Services Done shows the count that is kept (2)', /id="f-servicesDone" type="number" value="2" disabled/.test(f5));
       say(
-        'Mileage is 30 m (the token lap is left out), and Mileage Since Last Service is the 2 laps of the 5 m track after the service day: 10 m',
+        'Mileage is 30 m, and Mileage Since Last Service is the 2 laps of the 5 m track after the service day: 10 m',
         el('f-_mileage').value === '30 m' && el('f-_mileageSince').value === '10 m'
       );
       say(
-        'Last Driven is the day of the last lap (1 Apr 2026, not the token lap of May), Sessions Driven are 2 (the Time Token Session is not counted) and Wins are 1',
+        'Last Driven is the day of the last lap (1 Apr 2026), Sessions Driven are 2 and Wins are 1',
         el('f-_lastDriven').value === run("plainDate('2026-04-01T10:00:00.000Z')") &&
           /2026/.test(el('f-_lastDriven').value as string) &&
           el('f-_sessions').value === '2' &&
@@ -1192,21 +1164,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'layouts list: built-in default with a copy button',
     lst.includes('Default layout') && lst.includes('id="copydef"') && lst.includes('id="newl"')
   );
-  say(
-    'layouts list: the built-in token layout has its own copy button',
-    lst.includes('Default token layout') && lst.includes('id="copytok"')
-  );
-  await E('setupbox').onclick({ target: { closest: () => ({ id: 'copytok', dataset: {} }) } });
-  await new Promise(r => setTimeout(r, 20));
-  say(
-    '...copying it opens the editor with its widgets: a Token Clock for every lane',
-    run("state.editing.draft.widgets.filter(w=>w.type==='tokenclock').length") === 8 &&
-      run('state.editing.draft.name') === 'My token layout' &&
-      run("state.editing.draft.widgets.some(w=>w.type==='textlane'&&w.opt.text==='Lane {lane}')")
-  );
-  run('editorLeave()');
-  run("state.tab='custom'; state.customSub='layouts'");
-  await run('render()');
+  say('layouts list: no built-in token layout any more (the Time Token Sessions are gone)', !lst.includes('Default token layout') && !lst.includes('id="copytok"'));
   // copy default -> editor
   await E('setupbox').onclick({ target: { closest: () => ({ id: 'copydef', dataset: {} }) } });
   await new Promise(r => setTimeout(r, 20));
@@ -1216,31 +1174,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     ed.includes('id="e-name"') && ed.includes('id="canvas"') && ed.includes('data-add="bestlap"') && ed.includes('id="side"')
   );
   say(
-    'palette groups are folders in one fixed order, Race on top: Race, Driver, Slotcar, Team and Swaps, Position and Progress, Lap Times and Records, Delta Timers, Tyres, Weather, Custom, Controls (closed to begin with)',
-    [
-      'Race',
-      'Driver',
-      'Slotcar',
-      'Team and Swaps',
-      'Position and Progress',
-      'Lap Times and Records',
-      'Delta Timers',
-      'Tyres',
-      'Weather',
-      'Controls'
-    ].every((g: string, i, a) => i === 0 || ed.indexOf('data-pal="' + a[i - 1] + '"') < ed.indexOf('data-pal="' + g + '"')) &&
-      [
-        'Race',
-        'Driver',
-        'Slotcar',
-        'Team and Swaps',
-        'Position and Progress',
-        'Lap Times and Records',
-        'Delta Timers',
-        'Tyres',
-        'Weather',
-        'Controls'
-      ].every((g: string) => ed.includes('data-pal="' + g + '"><summary><span class="pal-t">' + g + '</span>')) &&
+    'palette groups are folders in one fixed order, Race on top: Race, Driver, Slotcar, Team, Position and Progress, Lap Times and Records, Delta Timers, Controls (closed to begin with); no Tyres or Weather folder',
+    ['Race', 'Driver', 'Slotcar', 'Team', 'Position and Progress', 'Lap Times and Records', 'Delta Timers', 'Controls'].every(
+      (g: string, i, a) => i === 0 || ed.indexOf('data-pal="' + a[i - 1] + '"') < ed.indexOf('data-pal="' + g + '"')
+    ) &&
+      ['Race', 'Driver', 'Slotcar', 'Team', 'Position and Progress', 'Lap Times and Records', 'Delta Timers', 'Controls'].every((g: string) =>
+        ed.includes('data-pal="' + g + '"><summary><span class="pal-t">' + g + '</span>')
+      ) &&
+      !/data-pal="(Tyres|Weather|Team and Swaps)"/.test(ed) &&
       !ed.includes('data-pal="Driver" open')
   );
   const canvas = E('canvas').innerHTML;
@@ -2006,113 +1947,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       sel().opt.avatarMirror === true && sel().opt.imageSet === 'av1' && /<option value="av1" selected>/.test(h())
     );
     // 1.5.0: the weather widgets
-    run("editorAdd('tyre')");
-    say(
-      'tyres widget: a choice of a picture set (the tyres are drawn without one), how the tyre is shown and the warning to change tyres',
-      h().includes('data-opt="imageSet"') &&
-        h().includes('None (the tyres are drawn)') &&
-        h().includes('data-opt="tyreShow"') &&
-        /id="o-tyreWarn" type="checkbox" data-opt="tyreWarn" checked/.test(h()) &&
-        /<option value="icon" selected>/.test(h())
-    );
-    run(
-      "state.editing.imageSets = [{ id: 'ty1', name: 'Rubber', kind: 'tyres', images: {} }, { id: 'we1', name: 'Skies', kind: 'weather', images: {} }, { id: 'co1', name: 'Gauges', kind: 'conditions', images: {} }]"
-    );
-    E('side').innerHTML = run('sideHtml()');
-    say(
-      '...only the sets of the kind Tyres are offered',
-      h().includes('>Rubber</option>') && !h().includes('>Skies</option>') && !h().includes('>Gauges</option>')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: 'ty1', type: 'select-one' } });
-    E('side').oninput({ target: { id: 'o-tyreShow', dataset: { opt: 'tyreShow' }, value: 'both', type: 'select-one' } });
-    say(
-      '...the chosen set and the way to show the tyre are stored in the widget, and the canvas shows the tyre of the first lane (Soft) with its name',
-      sel().opt.imageSet === 'ty1' &&
-        sel().opt.tyreShow === 'both' &&
-        /<option value="ty1" selected>/.test(h()) &&
-        E('canvas').innerHTML.includes('aria-label="Soft tyres"') &&
-        E('canvas').innerHTML.includes('<span class="wxt">Soft</span>')
-    );
-    say(
-      'Current Tyres stays per-lane in Tyres; Push & Save has its own folder',
-      run("Widgets.def('tyre').perLane") === true &&
-        h().includes('id="s-lane"') &&
-        run("Widgets.def('tyre').group") === 'Tyres' &&
-        run("Widgets.def('pace').group") === 'Push & Save'
-    );
-    run("editorAdd('wxforecast')");
-    say(
-      'weather forecast widget: a choice of a picture set, how the weather is shown and whether the next change is shown (no lane)',
-      h().includes('data-opt="imageSet"') &&
-        h().includes('None (the weather is drawn)') &&
-        h().includes('data-opt="show"') &&
-        /id="o-showNext" type="checkbox" data-opt="showNext" checked/.test(h()) &&
-        !h().includes('id="s-lane"') &&
-        E('canvas').innerHTML.includes('Cloudy in 1 lap')
-    );
-    say(
-      '...only the sets of the kind Weather are offered',
-      h().includes('>Skies</option>') && !h().includes('>Rubber</option>') && !h().includes('>Gauges</option>')
-    );
-    E('side').oninput({ target: { id: 'o-show', dataset: { opt: 'show' }, value: 'text', type: 'select-one' } });
-    E('side').oninput({ target: { id: 'o-showNext', type: 'checkbox', checked: false, dataset: { opt: 'showNext' } } });
-    say(
-      '...Text only and no next change: the canvas shows just "Dry"',
-      sel().opt.show === 'text' &&
-        sel().opt.showNext === false &&
-        E('canvas').innerHTML.includes('<span class="wxt">Dry</span>') &&
-        !E('canvas').innerHTML.includes('Cloudy in 1 lap')
-    );
-    run("editorAdd('wxconditions')");
-    say(
-      'track conditions widget: a picture set, where the values come from, the units, the four parts, the degrees and the layout; the numbers of its own are hidden',
-      h().includes('None (the icons are drawn)') &&
-        h().includes('data-opt="values"') &&
-        h().includes('data-opt="units"') &&
-        ['showTrack', 'showAir', 'showWind', 'showDir', 'showDegrees'].every(k => h().includes('data-opt="' + k + '"')) &&
-        h().includes('data-opt="layout"') &&
-        !h().includes('data-opt="ownDryTrack"') &&
-        !h().includes('Your own values') &&
-        /<option value="system" selected>The weather system of the race/.test(h())
-    );
-    say(
-      '...only the sets of the kind Track conditions are offered, and the canvas shows the dry numbers of the standard weather system',
-      h().includes('>Gauges</option>') &&
-        !h().includes('>Rubber</option>') &&
-        !h().includes('>Skies</option>') &&
-        E('canvas').innerHTML.includes('30 °C') &&
-        E('canvas').innerHTML.includes('10 km/h')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'values' }, value: 'own', type: 'select-one' } });
-    say(
-      '...choosing My own values shows the note and the numbers of every state of the weather (16), starting with the standard ones',
-      sel().opt.values === 'own' &&
-        h().includes('Your own values') &&
-        (h().match(/data-opt="own(Dry|Cloudy|Wet|Clearing)(Track|Air|Wind|Dir)"/g) || []).length === 16 &&
-        /id="o-ownDryTrack"[^>]*value="30"/.test(h()) &&
-        /id="o-ownWetWind"[^>]*value="22"/.test(h()) &&
-        /id="o-ownClearingDir"[^>]*max="359"[^>]*value="295"|id="o-ownClearingDir"[^>]*value="295"/.test(h())
-    );
-    E('side').oninput({ target: { id: 'o-ownDryTrack', type: 'number', value: '44', dataset: { opt: 'ownDryTrack' } } });
-    say(
-      '...a number is stored in the widget (as a number) and the canvas follows it',
-      sel().opt.ownDryTrack === 44 && E('canvas').innerHTML.includes('44 °C')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'units' }, value: 'imperial', type: 'select-one' } });
-    say(
-      '...the units are redrawn too: the numbers that were not changed start from the standard in the new units (86 degrees, 6 mph), the canvas shows them',
-      sel().opt.units === 'imperial' &&
-        /id="o-ownDryAir"[^>]*value="75"/.test(h()) &&
-        /id="o-ownDryWind"[^>]*value="6"/.test(h()) &&
-        E('canvas').innerHTML.includes('°F')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'values' }, value: 'system', type: 'select-one' } });
-    say(
-      '...and back to the weather system the numbers of its own are hidden again (they are kept in the widget)',
-      !h().includes('data-opt="ownDryTrack"') && sel().opt.ownDryTrack !== undefined
-    );
-    run('state.editing.imageSets = []');
-    run('state.editing.imageSets = []');
+    say('the widgets of the removed systems are gone (tyres, weather forecast, track conditions, push and save)', ['tyre', 'wxforecast', 'wxconditions', 'pace'].every(t => !run(`Widgets.def('${t}')`)));
     run("editorAdd('dbestlap')");
     say(
       'delta badge: size, outline, bold and italic of the badge',
@@ -4230,19 +4065,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'the calls are in folders, one per group, all closed to start, each saying how many of its calls are on (the calls that talk a lot are off in the default set)',
       all() === run('new Set(Announcer.CALLS.map(c=>c.group)).size') &&
         openCount() === 0 &&
-        html().includes('<strong>Car Failures</strong> <span class="muted">7 of 7 calls on</span>') &&
-        html().includes('<strong>Tyre wear</strong> <span class="muted">6 of 6 calls on</span>') &&
-        html().includes('<strong>Endurance</strong> <span class="muted">4 of 5 calls on</span>') &&
-        html().includes('<strong>Damage</strong> <span class="muted">7 of 8 calls on</span>') &&
-        html().includes('<strong>Weather</strong> <span class="muted">8 of 8 calls on</span>') &&
-        html().includes('<strong>Balance of Power</strong> <span class="muted">2 of 2 calls on</span>') &&
+        ['Car Failures', 'Tyre wear', 'Endurance', 'Damage', 'Weather', 'Balance of Power', 'Time tokens', 'Pit and fuel'].every(g => !html().includes('<strong>' + g + '</strong>')) &&
         html().includes('<strong>Start</strong> <span class="muted">7 of 7 calls on</span>') &&
-        html().includes('<strong>Laps and records</strong>') &&
-        html().includes('<strong>Flags</strong> <span class="muted">6 of 6 calls on</span>') &&
-        html().includes('<strong>Time tokens</strong> <span class="muted">2 of 4 calls on</span>') &&
+        html().includes('<strong>Flags</strong> <span class="muted">5 of 7 calls on</span>') &&
         html().includes('<strong>Safety</strong> <span class="muted">0 of 4 calls on</span>') &&
         html().includes('<strong>Laps and records</strong> <span class="muted">3 of 5 calls on</span>') &&
-        html().includes('<strong>Pit and fuel</strong> <span class="muted">4 of 6 calls on</span>') &&
         html().includes('<strong>Penalties</strong> <span class="muted">3 of 6 calls on</span>')
     );
     say(
@@ -4254,7 +4081,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'every call sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 134 &&
+        run('Announcer.CALLS.length') === 65 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
@@ -4473,21 +4300,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       at = (k: string) => h.indexOf(k),
       grp = (g: string) => at(`data-group="${g}"`),
       checked = (id: string) => new RegExp(`data-on="${id}" checked`).test(h);
-    const fresh = [
-      'firstlap',
-      'nearrecord',
-      'fuelhalf',
-      'refuelled',
-      'penaltyserved',
-      'penaltyforgiven',
-      'penaltytime',
-      'lanecall',
-      'nolap',
-      'trackmatelost',
-      'trackmateback',
-      'tokenadded',
-      'tokenfree'
-    ];
+    const fresh = ['firstlap', 'nearrecord', 'penaltyserved', 'penaltyforgiven', 'penaltytime', 'lanecall', 'nolap', 'trackmatelost', 'trackmateback'];
     say(
       'a new Safety folder comes after Flags and before Finish, with the call from a lane, no lap for a while, and the Trackmate lost and back',
       grp('Flags') < grp('Safety') &&
@@ -4497,21 +4310,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         )
     );
     say(
-      '...and the other new calls sit in their folders: laps and records, pit and fuel, penalties, time tokens',
+      '...and the other new calls sit in their folders: laps and records, penalties (the folders Pit and fuel and Time tokens are gone)',
+      grp('Pit and fuel') < 0 && grp('Time tokens') < 0 &&
       ([
-        ['firstlap', 'Laps and records', 'Pit and fuel'],
-        ['nearrecord', 'Laps and records', 'Pit and fuel'],
-        ['fuelhalf', 'Pit and fuel', 'Penalties'],
-        ['refuelled', 'Pit and fuel', 'Penalties'],
+        ['firstlap', 'Laps and records', 'Penalties'],
+        ['nearrecord', 'Laps and records', 'Penalties'],
         ['penaltyserved', 'Penalties', 'Flags'],
         ['penaltyforgiven', 'Penalties', 'Flags'],
-        ['penaltytime', 'Penalties', 'Flags'],
-        ['tokenadded', 'Time tokens', null],
-        ['tokenfree', 'Time tokens', null]
+        ['penaltytime', 'Penalties', 'Flags']
       ] as [string, string, string | null][]).every(([id, from, to]) => at(`data-on="${id}"`) > grp(from) && (!to || at(`data-on="${id}"`) < grp(to)))
     );
     say(
-      'all 13 new calls are off in a new set',
+      'all 9 new calls are off in a new set',
       fresh.every(id => at(`data-on="${id}"`) > 0 && !checked(id))
     );
     say(
@@ -4519,7 +4329,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       h.includes('id="au-nearrecord" min="0.01" max="5" step="0.01" value="0.1"') &&
         h.includes('id="au-nolap" min="5" max="600" step="1" value="30"') &&
         at('id="au-nearrecord"') > at('data-on="nearrecord"') &&
-        at('id="au-nearrecord"') < at('data-on="fuelhalf"') &&
+        at('id="au-nearrecord"') < h.indexOf('</fieldset>', at('data-on="nearrecord"')) &&
         at('id="au-nolap"') > at('data-on="nolap"') &&
         at('id="au-nolap"') < at('data-on="trackmatelost"')
     );
@@ -4528,14 +4338,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       [
         'firstlap:{time}',
         'nearrecord:{off}',
-        'fuelhalf:{fuel}',
-        'refuelled:{refuelled}',
         'penaltyserved:{penalty}',
         'penaltytime:{added}',
         'lanecall:{lane}',
         'nolap:{seconds}',
-        'tokenadded:{added}',
-        'pitout:{pit}',
         'trackrecord:{improved}',
         'personalbest:{record}'
       ].every(x => {
@@ -4546,7 +4352,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'variable help names compatible calls and keeps legacy values',
-      ['gapahead', 'record', 'improved', 'off', 'pit', 'refuelled', 'added'].every(v => h.includes('<code>{' + v + '}</code>')) &&
+      ['gapahead', 'record', 'improved', 'off', 'added'].every(v => h.includes('<code>{' + v + '}</code>')) &&
         h.includes('New leader') &&
         h.includes('Track record') &&
         !h.includes('Every call about a driver')
@@ -4596,7 +4402,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const cond = (id: string, n: number, k: string, v: string) => E('setupbox').onchange({ target: { dataset: { cond: k, line: `${id}:${n}` }, value: v } });
     say(
       'a call about a driver has an Only if box under every sentence, with the driver, the top and the gap (and the lap time where a time is said)',
-      ['newleader', 'overtake', 'pitin', 'fastestlap'].every(
+      ['newleader', 'overtake', 'penalty', 'fastestlap'].every(
         id =>
           within(id, 'data-cond="driver" data-line="' + id + ':0"') &&
           within(id, 'data-cond="top" data-line="' + id + ':0"') &&
@@ -4604,14 +4410,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       ) &&
         within('fastestlap', 'data-cond="time" data-line="fastestlap:0"') &&
         !within('newleader', 'data-cond="time"') &&
-        !within('pitin', 'data-cond="time"')
+        !within('penalty', 'data-cond="time"')
     );
     say(
-      '...a Time Token call only has the driver; a call that is not about a driver has none',
-      within('tokenwarning', 'data-cond="driver"') &&
-        !within('tokenwarning', 'data-cond="top"') &&
-        !within('tokenwarning', 'data-cond="gap"') &&
-        !within('yellowflag', 'class="audcond"') &&
+      '...a call that is not about a driver has none',
+      !within('yellowflag', 'class="audcond"') &&
         !within('finished', 'class="audcond"') &&
         !within('countdown5', 'class="audcond"')
     );
@@ -4678,21 +4481,21 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         tim('') === undefined
     );
     const gp = (v: string) => {
-      cond('pitin', 0, 'gap', v);
-      const o = run<BAudioOnly | undefined>('audEd.draft.calls.pitin.lines[0].only');
+      cond('penalty', 0, 'gap', v);
+      const o = run<BAudioOnly | undefined>('audEd.draft.calls.penalty.lines[0].only');
       return o ? o.gap : undefined;
     };
     say(
       'the gap is from 0.1 to 600 seconds; empty or 0 takes it away',
       gp('2.5') === 2.5 && gp('9999') === 600 && gp('0.01') === 0.1 && gp('0') === undefined && gp('1.5') === 1.5 && gp('') === undefined
     );
-    cond('pitin', 0, 'gap', '2');
-    cond('pitin', 0, 'driver', 'd1');
-    cond('pitin', 0, 'gap', '');
-    cond('pitin', 0, 'driver', '');
+    cond('penalty', 0, 'gap', '2');
+    cond('penalty', 0, 'driver', 'd1');
+    cond('penalty', 0, 'gap', '');
+    cond('penalty', 0, 'driver', '');
     say(
       'when every condition is taken away the sentence has none at all (nothing empty is stored)',
-      run('audEd.draft.calls.pitin.lines[0].only') === undefined && !('only' in run<object>('audEd.draft.calls.pitin.lines[0]'))
+      run('audEd.draft.calls.penalty.lines[0].only') === undefined && !('only' in run<object>('audEd.draft.calls.penalty.lines[0]'))
     );
     cond('newleader', 0, 'top', '4'); // keep one for the saving tests below
     run('audCond.add("newleader:1")');
@@ -4718,10 +4521,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     };
     say(
       'every call except the start countdown and the finish has a "not again within" box (empty to begin with), and the calls about a driver choose whom it counts for',
-      ['newleader', 'yellowflag', 'tokenwarning', 'lapstogo', 'trackmatelost'].every(id =>
+      ['newleader', 'yellowflag', 'penalty', 'lapstogo', 'trackmatelost'].every(id =>
         within(id, `data-cool="${id}" min="1" max="3600" step="1" value=""`)
       ) &&
-        ['newleader', 'tokenwarning'].every(id =>
+        ['newleader', 'penalty'].every(id =>
           within(
             id,
             `<select data-coolfor="${id}"><option value="all">for the whole call</option><option value="driver">for each driver</option></select>`
@@ -4767,15 +4570,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     run('Sound.state.backend = null');
     // deleting a sentence closes the boxes of that call (the numbers of the sentences after it change)
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'pitin' } }) } });
-    run('audCond.add("pitin:1")');
+    const nPen = run<number>('audEd.draft.calls.penalty.lines.length');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'penalty' } }) } });
+    run('audCond.add("penalty:1")');
     run('audCond.add("newleader:1")');
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'pitin:1' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'penalty:1' } }) } });
     say(
       'deleting a sentence closes the Only if boxes of its call, and of no other call',
-      run('audCond.has("pitin:1")') === false &&
+      run('audCond.has("penalty:1")') === false &&
         run('audCond.has("newleader:1")') === true &&
-        run('audEd.draft.calls.pitin.lines.length') === 2
+        run('audEd.draft.calls.penalty.lines.length') === nPen
     );
   }
   // ---------- 1.48.0: the folder of the Ambient Race Sounds ----------
@@ -4809,15 +4613,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       fold().includes('No sounds are included') && fold().includes('A sound without a file stays silent')
     );
     say(
-      '...thirty-seven sounds (15 of release 1, 17 of release 2, 5 of release 3), in ten sections, each with its own box to switch it on or off; they are not counted as calls (the fieldsets of the calls are still one per call)',
-      (fold().match(/class="audcall ambcall"/g) || []).length === 39 &&
-        run('Announcer.AMBIENT.length') === 39 &&
+      '...twenty sounds (the sounds of the removed race systems are gone), in seven sections, each with its own box to switch it on or off; they are not counted as calls (the fieldsets of the calls are still one per call)',
+      (fold().match(/class="audcall ambcall"/g) || []).length === 20 &&
+        run('Announcer.AMBIENT.length') === 20 &&
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
-          'On the track|Pit lane|The start|Flags|Race moments|The crowd|Trouble|Driver swaps and time tokens|Background sounds|Weather' &&
+          'On the track|The start|Flags|Race moments|The crowd|Trouble|Background sounds' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 134
+        (h().match(/class="audcall"/g) || []).length === 65
     );
-    say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 39 sounds have a file'));
+    say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 20 sounds have a file'));
     say(
       '...the settings of the whole folder: the volume (80 percent), lowering while a call is spoken (on, to 35 percent), the most sounds at once (6)',
       h().includes('id="au-ambvol" min="0" max="100" step="5" value="80"') &&
@@ -4895,7 +4699,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'a sound with a file shows Remove file and a Test button that works; the header counts it',
       h().includes('data-nofile="ambpass:0">Remove file') &&
         !/data-ambtest="ambpass:0" disabled/.test(h()) &&
-        fold().includes('1 of 39 sounds have a file')
+        fold().includes('1 of 20 sounds have a file')
     );
     run('globalThis.__amb = []; Sound.state.ambBackend = { play(u, v, e) { __amb.push([u, v]); return { stop() {}, volume() {} }; } }');
     opt('vol', 'ambpass', '60');
@@ -4919,13 +4723,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('a row can be deleted again', call('ambpass').lines.length === 1);
     // the options of a sound
     say(
-      'the options are where they belong: which cars only for the passing car, the stop at the pit exit only for the pit crew, the wait between plays only for the sounds that repeat',
+      'the options are where they belong: which cars only for the passing car, no stop at the pit exit any more (the pit crew sounds are gone), the wait between plays only for the sounds that repeat',
       h().includes('data-ambopt="who:ambpass"') &&
         !h().includes('data-ambopt="who:ambleader"') &&
-        h().includes('data-ambopt="cut:ambpitwork"') &&
-        !h().includes('data-ambopt="cut:ambpitin"') &&
+        !h().includes('data-ambopt="cut:') &&
         ['ambpass', 'ambleader', 'ambfastest', 'ambovertake'].every(id => h().includes(`data-cool="${id}"`)) &&
-        !h().includes('data-cool="ambpitin"') &&
+        !h().includes('data-cool="ambbeep"') &&
         !h().includes('data-cool="ambyellow"') &&
         fold().includes('for the whole sound') &&
         fold().includes('the sound is held back')
@@ -4961,14 +4764,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (opt('who', 'ambpass', 'anything'), call('ambpass').who === undefined && call('ambpass').near === undefined) &&
         (opt('who', 'ambpass', 'close'), opt('near', 'ambpass', '2'), call('ambpass').who === 'close' && call('ambpass').near === 2)
     );
-    say(
-      'the pit crew stops when the car leaves the pits unless the box is unticked (then cut is false); ticked again, it is the usual and is not kept',
-      h().includes('data-ambopt="cut:ambpitwork" checked') &&
-        (opt('cut', 'ambpitwork', '', { checked: false }),
-        call('ambpitwork').cut === false && !h().includes('data-ambopt="cut:ambpitwork" checked')) &&
-        (opt('cut', 'ambpitwork', '', { checked: true }), call('ambpitwork').cut === undefined) &&
-        (opt('cut', 'ambpitwork', '', { checked: false }), call('ambpitwork').cut === false)
-    );
     E('setupbox').onchange({ target: { dataset: { cool: 'ambpass' }, value: '12' } });
     E('setupbox').onchange({ target: { dataset: { coolfor: 'ambpass' }, value: 'driver' } });
     say(
@@ -4979,10 +4774,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const secs = () => (fold().match(/<details class="ambsection"/g) || []).length,
       openSecs = () => (fold().match(/<details class="ambsection"[^>]* open/g) || []).length;
     say(
-      '1.50.0: the ten sections of the ambient folder are folders of their own, all closed to start, each with its name and how many of its sounds have a file',
-      secs() === 10 &&
+      '1.50.0: the seven sections of the ambient folder are folders of their own, all closed to start, each with its name and how many of its sounds have a file',
+      secs() === 7 &&
         openSecs() === 0 &&
-        fold().includes('<summary><strong>Trouble</strong> <span class="muted">0 of 7 sounds have a file</span></summary>') &&
+        fold().includes('<summary><strong>Trouble</strong> <span class="muted">0 of 2 sounds have a file</span></summary>') &&
         fold().includes('<summary><strong>Background sounds</strong> <span class="muted">0 of 2 sounds have a file</span></summary>') &&
         fold().includes('<summary><strong>On the track</strong> <span class="muted">1 of 1 sound has a file</span></summary>')
     );
@@ -4992,24 +4787,24 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('renderAudioSetEditor(document.getElementById("setupbox"))'),
       openSecs() === 1 && h().includes('<details class="ambsection" data-section="Trouble" open>')) &&
         (await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } }),
-        openSecs() === 10 && run('audSecOpen.size') === 10) &&
+        openSecs() === 7 && run('audSecOpen.size') === 7) &&
         (await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '0' } }) } }),
         openSecs() === 0 && run('audSecOpen.size') === 0)
     );
     say(
       '...the sounds are inside their folders (a sound has the header of its section above it)',
-      fold().indexOf('data-section="Trouble"') < fold().indexOf('data-on="ambdamagehit"') &&
-        fold().indexOf('data-on="ambdamagehit"') < fold().indexOf('data-section="Driver swaps and time tokens"') &&
-        fold().indexOf('data-on="ambrain"') > fold().indexOf('data-section="Weather"')
+      fold().indexOf('data-section="Trouble"') < fold().indexOf('data-on="ambpenalty"') &&
+        fold().indexOf('data-on="ambpenalty"') < fold().indexOf('data-section="Background sounds"') &&
+        fold().indexOf('data-on="ambcrowd"') > fold().indexOf('data-section="Background sounds"')
     );
     // loops (1.50.0)
     say(
-      'the sounds that keep playing (the paddock, the crowd, the rain, dry weather) have fade in and fade out; the others do not; and they say that they play again and again',
-      ['ambparaddock', 'ambcrowd', 'ambrain', 'ambdry'].every(
+      'the sounds that keep playing (the paddock, the crowd) have fade in and fade out; the others do not; and they say that they play again and again',
+      ['ambparaddock', 'ambcrowd'].every(
         id => h().includes(`data-ambopt="fadein:${id}"`) && h().includes(`data-ambopt="fadeout:${id}"`)
       ) &&
         !h().includes('data-ambopt="fadein:ambpass"') &&
-        !h().includes('data-ambopt="fadein:ambthunder"') &&
+        !h().includes('data-ambopt="fadein:ambwinner"') &&
         h().includes('data-ambopt="fadein:ambcrowd" min="0" max="30" step="0.5" value="" placeholder="2"') &&
         h().includes('data-ambopt="fadeout:ambcrowd" min="0" max="30" step="0.5" value="" placeholder="3"')
     );
@@ -5041,33 +4836,25 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // release 2 (1.49.0)
     say(
-      '1.49.0: the sounds that can come quickly after each other (a hit, a penalty) have "not again within" too; the others of the new sounds (the winner, a swap) have not',
-      h().includes('data-cool="ambdamagehit"') &&
-        h().includes('data-cool="ambpenalty"') &&
-        !h().includes('data-cool="ambwinner"') &&
-        !h().includes('data-cool="ambswapdue"') &&
-        !h().includes('data-cool="ambtokenout"')
+      '1.49.0: the sounds that can come quickly after each other (a penalty) have "not again within" too; the others of the new sounds (the winner) have not',
+      h().includes('data-cool="ambpenalty"') &&
+        !h().includes('data-cool="ambwinner"')
     );
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'ambtokenwarn' } }) } });
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'ambwinner' } }) } });
     say(
-      '...the Only if box of a time token sound has the driver only (a Time Token Session has no places or gaps); the box of the winner has the driver, the top places and the gap',
-      h().includes('data-cond="driver" data-line="ambtokenwarn:0"') &&
-        !h().includes('data-cond="top" data-line="ambtokenwarn:0"') &&
-        !h().includes('data-cond="gap" data-line="ambtokenwarn:0"') &&
+      '...the Only if box of the winner has the driver, the top places and the gap',
+      h().includes('data-cond="driver" data-line="ambwinner:0"') &&
         h().includes('data-cond="top" data-line="ambwinner:0"') &&
         h().includes('data-cond="gap" data-line="ambwinner:0"')
     );
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'ambtokenwarn:0' } }) } });
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'ambwinner:0' } }) } });
     say(
-      '...and the new sounds are in their sections: the trouble sounds after the crowd, the swaps and tokens last',
+      '...and the new sounds are in their sections: the trouble sounds after the crowd',
       [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)]
         .map(m => m[1])
-        .slice(-4, -2)
-        .join('|') === 'Trouble|Driver swaps and time tokens' &&
-        fold().indexOf('A car takes a hit') > fold().indexOf('A driver moves up a place') &&
-        fold().indexOf('The time of a lane is up') > fold().indexOf('A car is out of the race')
+        .slice(-3, -1)
+        .join('|') === 'The crowd|Trouble' &&
+        fold().indexOf('data-on="ambpenalty"') > fold().indexOf('A driver moves up a place')
     );
     E('setupbox').onchange({ target: { dataset: { on: 'ambyellow' }, checked: false } });
     say(
@@ -5112,7 +4899,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   say('...and the distance to the record and the time without a lap', addA && addA[2].nearRecord === 0.25 && addA[2].noLapSeconds === 45);
   say(
-    '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, which cars, how close, stop at the pit exit, not again within), and a sound that is switched off',
+    '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, which cars, how close, not again within), and a sound that is switched off',
     addA &&
       addA[2].ambVolume === 0.5 &&
       addA[2].ambDuck === false &&
@@ -5125,7 +4912,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       addA[2].calls.ambpass.near === 2 &&
       addA[2].calls.ambpass.cooldown === 12 &&
       addA[2].calls.ambpass.coolFor === 'driver' &&
-      addA[2].calls.ambpitwork.cut === false &&
       addA[2].calls.ambyellow.on === false &&
       addA[2].calls.ambcrowd.fadeIn === 1.5 &&
       addA[2].calls.ambcrowd.fadeOut === 4
@@ -5137,7 +4923,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       addA[2].calls.newleader.lines[0].only.top === 4 &&
       addA[2].calls.overtake.cooldown === 45 &&
       addA[2].calls.overtake.coolFor === 'driver' &&
-      !('only' in addA[2].calls.pitin.lines[0]) &&
+      !('only' in addA[2].calls.penalty.lines[0]) &&
       addA[2].calls.fastestlap.lines[0].only === undefined &&
       addA[2].calls.winner.cooldown === undefined
   );
@@ -5145,11 +4931,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 50));
   say('the saved set is in the list', E('setupbox').innerHTML.includes('Commentator'));
   say(
-    '1.48.0: the list counts the calls that are on out of the 92 calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
+    '1.48.0: the list counts the calls that are on out of the calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 134 && Number(m[1]) === on && on <= 92 && Object.keys(addA![2].calls).length > 92;
+      return !!m && Number(m[2]) === 65 && Number(m[1]) === on && on <= 65 && Object.keys(addA![2].calls).length > 65;
     })()
   );
   store.drivers = [
@@ -5199,7 +4985,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('setupbox').innerHTML.includes('id="au-ambmax" min="1" max="16" step="1" value="3"') &&
       E('setupbox').innerHTML.includes('data-nofile="ambpass:0">Remove file') &&
       E('setupbox').innerHTML.includes('data-ambopt="vol:ambpass" min="0" max="100" step="5" value="60"') &&
-      E('setupbox').innerHTML.includes('1 of 39 sounds have a file')
+      E('setupbox').innerHTML.includes('1 of 20 sounds have a file')
   );
   await E('au-back').onclick();
   await new Promise(r => setTimeout(r, 50));
@@ -5227,7 +5013,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       dupA[2].calls.ambpass.lines[0].file === 'data:audio/mp3;base64,AAAA' &&
       dupA[2].calls.ambpass.vol === 60 &&
       dupA[2].calls.ambpass.who === 'close' &&
-      dupA[2].calls.ambpitwork.cut === false &&
       dupA[2].calls.ambyellow.on === false &&
       dupA[2].calls.ambcrowd.fadeIn === 1.5 &&
       dupA[2].calls.ambcrowd.fadeOut === 4
@@ -6186,11 +5971,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     '...and under the cards, Start from a kind, with a button for each kind',
     sg.includes('Start from a kind') &&
-      ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens'].every(k => sg.includes('data-rskind="' + k + '"'))
+      ['practice', 'qualifying', 'race', 'heats', 'solo'].every(k => sg.includes('data-rskind="' + k + '"')) &&
+      !/data-rskind="(endurance|tokens)"/.test(sg)
   );
   say(
-    'the row of kinds filters: All, Practice, Qualifying, Race, Heats, Endurance, Time tokens',
-    ['all', 'practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens'].every(k => sg.includes('data-rsf="' + k + '"')) &&
+    'the row of kinds filters: All, Practice, Qualifying, Race, Heats, Solo (no Endurance, no Time tokens)',
+    ['all', 'practice', 'qualifying', 'race', 'heats', 'solo'].every(k => sg.includes('data-rsf="' + k + '"')) &&
+      !/data-rsf="(endurance|tokens)"/.test(sg) &&
       /class="btn on" data-rsf="all"/.test(sg)
   );
   await E('setupmgr').onclick({ target: { closest: () => ({ dataset: { rsf: 'heats' } }) } });
@@ -6345,7 +6132,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       note = (id: string) => g('rs-note-' + id).textContent,
       rowNote = (id: string) => g('rs-row-' + id).textContent,
       off = (id: string) => g('rs-rail-' + id).hidden;
-    const IDS = ['race', 'heats', 'start', 'endurance', 'rules', 'screens', 'service', 'advanced']; // (2.4.0, Setup Sheet: The race holds the session and its length, Start and flags the lights, the start and Track Call)
+    const IDS = ['race', 'heats', 'start', 'rules', 'screens', 'advanced']; // (2.4.0, Setup Sheet: The race holds the session and its length, Start and flags the lights, the start and Track Call)
     const marks: Record<string, boolean> = {},
       scrolled: string[] = [],
       opts: BScrollOptions[] = [],
@@ -6393,8 +6180,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         g('rs-dot-race').title === 'Filled in or changed'
     );
     say(
-      '...the line of a closed section is longer than its note (the track, the swaps)',
-      rowNote('race') === 'Race, one race, no driver swaps, on Living room; 10 laps, first to finish wins'
+      '...the line of a closed section is longer than its note (the track)',
+      rowNote('race') === 'Race, one race, on Living room; 10 laps, first to finish wins'
     );
     typed('f-name', '');
     say(
@@ -6408,9 +6195,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     typed('f-laps', '10');
     say(
-      'a section that has nothing to show now is not in the rail: a race has no Heats and no Driver swaps, and the other rows stay',
+      'a section that has nothing to show now is not in the rail: a race has no Heats, and the other rows stay',
       off('heats') === true &&
-        off('endurance') === true &&
         off('race') === false &&
         off('start') === false &&
         off('advanced') === false &&
@@ -6420,7 +6206,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and in the form itself they are hidden too',
       reg['[data-fg="heats"]'] &&
         reg['[data-fg="heats"]'].hidden === true &&
-        reg['[data-fg="endurance"]'].hidden === true &&
         reg['[data-fg="race"]'].hidden === false
     );
     changed('f-sessionType', 'heats');
@@ -6443,15 +6228,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       dot('advanced') === 'rsdot ok' && note('advanced') === 'Timing hardware' && rowNote('advanced').includes('Changed: timing hardware.')
     );
     typed('f-startPower', 'on');
-    changed('f-sessionType', 'tokens');
-    say(
-      '...a setting that is hidden counts for nothing: with a Time Token Session the yellow flag has nothing to show, so Advanced is an open ring again and names only what is left (Trackmate: the box and the pads are not for a Time Token Session either)',
-      dot('advanced') === 'rsdot off' &&
-        note('advanced') === 'Timing hardware' &&
-        rowNote('advanced') === 'Timing hardware. Nothing changed.' &&
-        !rowNote('advanced').toLowerCase().includes('yellow') &&
-        off('advanced') === false
-    );
     changed('f-sessionType', 'race');
     typed('f-startPower', 'on');
     // a row of the rail
@@ -6590,11 +6366,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     fill();
     const h = E('dlg').innerHTML;
     say(
-      'the form has no Session type dropdown any more: Kind of session (six cards, 2.4.0: Heats and Endurance are cards, the Format cards are gone) and Teams swap drivers in the pits take its place, and the dropdown is still there, hidden (it holds the value)',
+      'the form has no Session type dropdown any more: Kind of session (six cards, 2.4.0: Heats is a card, the Format cards are gone; no Endurance, Time tokens or driver swaps any more) takes its place, and the dropdown is still there, hidden (it holds the value)',
       h.includes('Kind of session') &&
-        ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens'].every(k => h.includes('data-kind="' + k + '"')) &&
+        ['practice', 'qualifying', 'shootout', 'race', 'heats', 'solo'].every(k => h.includes('data-kind="' + k + '"')) &&
+        !/data-kind="(endurance|tokens)"/.test(h) &&
         !h.includes('data-format="') &&
-        h.includes('data-swaps="1"') &&
+        !h.includes('data-swaps="1"') &&
         /<select id="f-sessionType" hidden/.test(h) &&
         !h.includes('for="f-sessionType"') &&
         !/>Session type</.test(h)
@@ -6611,68 +6388,40 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and every setting of the form is still in it, once, as a field with its own id (including plugin race rules)',
       run<BSchemaField[]>('state.schema.racesetups.fields')
         .filter(f => f.type !== 'trackcallsummary' && f.group !== 'box')
-        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 104
-    ); // (2.4.0: + the Balance of Power and Time Token profiles; 2.5.0: + The cars, Swap Seats; 2.5.2: + Which lane the car is on, Solo)
+        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 62
+    ); // (2.4.0: + the Balance of Power and Time Token profiles; 2.5.0: + The cars, Swap Seats; 2.5.2: + Which lane the car is on, Solo; Stage clean-up: the fields of the removed systems are gone)
     g('f-sessionType').value = 'race';
     g('f-raceBy').value = 'time';
     g('f-heatBy').value = 'laps';
     g('f-track').value = 't1';
-    g('f-enduranceBy').value = 'time';
     click({ kind: 'practice' });
-    say(
-      'a click on Free practice stores practice, says so in words, and hides the format and the swaps',
-      g('f-sessionType').value === 'practice' && words().includes('free practice') && g('fu-race').hidden === true
-    );
+    say('a click on Free practice stores practice and says so in words', g('f-sessionType').value === 'practice' && words().includes('free practice'));
     click({ kind: 'race' });
-    say(
-      '...and a click on Race brings the race back as it was (one race, no swaps; the swaps are only under Heats)',
-      g('f-sessionType').value === 'race' && g('fu-race').hidden === true && g('f-raceBy').value === 'time'
-    );
+    say('...and a click on Race brings the race back as it was (one race)', g('f-sessionType').value === 'race' && g('f-raceBy').value === 'time');
     click({ kind: 'heats' });
     say(
-      'Heats stores heats (and shows the swaps under it), and the race is over after the same unit (time) for the heats: the setting of the heats takes the answer of the race',
+      'Heats stores heats, and the race is over after the same unit (time) for the heats: the setting of the heats takes the answer of the race',
       g('f-sessionType').value === 'heats' &&
         g('f-heatBy').value === 'time' &&
         words().includes('race in heats') &&
         reg['[data-key="heats"]'].hidden === false &&
-        reg['[data-fg="heats"]'].hidden === false &&
-        g('fu-race').hidden === false
-    );
-    click({ swaps: '1' });
-    say(
-      '...and Teams swap drivers in the pits makes it an Endurance Race of heats: stored as endurance with heats, and the words say so',
-      g('f-sessionType').value === 'endurance' &&
-        g('f-enduranceBy').value === 'heats' &&
-        words().includes('race in heats with driver swaps') &&
-        reg['[data-fg="endurance"]'].hidden === false &&
-        reg['[data-key="enduranceBy"]'].hidden === true
-    );
-    click({ kind: 'endurance' });
-    say(
-      '...the Endurance card: one race with swaps is an Endurance Race of the same unit (time), and the setting for its length is asked again',
-      g('fu-race').hidden === true &&
-        g('f-sessionType').value === 'endurance' &&
-        g('f-enduranceBy').value === 'time' &&
-        reg['[data-key="enduranceBy"]'].hidden === false &&
-        reg['[data-key="duration"]'].hidden === false &&
-        reg['[data-fg="heats"]'].hidden === true
+        reg['[data-fg="heats"]'].hidden === false
     );
     click({ kind: 'race' });
     say(
-      '...and the Race card makes it one race without swaps again (the unit goes back to the race)',
+      '...and the Race card makes it one race again (the unit goes back to the race)',
       g('f-sessionType').value === 'race' && g('f-raceBy').value === 'time' && reg['[data-key="duration"]'].hidden === false
     );
     click({ kind: 'heats' });
-    click({ swaps: '1' });
-    const hs = [g('f-sessionType').value, g('f-enduranceBy').value].join();
+    const hs = g('f-sessionType').value;
     click({ kind: 'heats' });
-    const hs2 = [g('f-sessionType').value, g('f-enduranceBy').value].join();
+    const hs2 = g('f-sessionType').value;
     click({ kind: 'qualifying' });
     const q = g('f-sessionType').value;
     click({ kind: 'heats' });
     say(
-      'the Heats card again keeps heats with swaps; another kind and back to Heats is heats (2.4.0: each card is its own kind)',
-      hs === 'endurance,heats' && hs2 === 'endurance,heats' && q === 'qualifying' && g('f-sessionType').value === 'heats'
+      'the Heats card again keeps heats; another kind and back to Heats is heats (2.4.0: each card is its own kind)',
+      hs === 'heats' && hs2 === 'heats' && q === 'qualifying' && g('f-sessionType').value === 'heats'
     );
     click({ kind: 'race' });
     click({ pick: 'raceBy', val: 'distance' });
@@ -6755,7 +6504,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     g('f-name').value = 'Both';
     g('f-track').value = 't1';
     click({ kind: 'heats' });
-    click({ swaps: '1' });
     click({ pick: 'heatBy', val: 'time' });
     g('f-duration').value = '7';
     click({ pick: 'resultByTime', val: 'points' });
@@ -6766,9 +6514,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     {
       const sv = (calls.find(c => c[0] === 'add' && c[1] === 'racesetups') || [])[2] || {};
       say(
-        'saving stores the same settings as before: an endurance race of heats, heats by time, the result by points, the best heats, an A and B final, no beeps',
-        sv.sessionType === 'endurance' &&
-          sv.enduranceBy === 'heats' &&
+        'saving stores the same settings as before: a race of heats, heats by time, the result by points, the best heats, an A and B final, no beeps',
+        sv.sessionType === 'heats' &&
+          sv.enduranceBy === undefined &&
           sv.heatBy === 'time' &&
           sv.duration === 7 &&
           sv.resultByTime === 'points' &&
@@ -6783,7 +6531,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         sv.points === '10, 8, 6, 5, 4, 3, 2, 1' &&
           sv.dropWorst === 'no' &&
           sv.heatPlan === 'manual' &&
-          sv.bop === 'off' &&
+          sv.bop === undefined &&
           sv.startPower === 'on' &&
           sv.raceBy === 'laps' &&
           sv.endRule === 'all'
@@ -6806,21 +6554,19 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // an old setup opens as it was
     run(
-      `openForm('racesetups', ${JSON.stringify({ id: 'o1', name: 'Old', sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'distance', track: 't1', points: '6, 4, 2', dropWorst: 'yes', bop: 'on' })})`
+      `openForm('racesetups', ${JSON.stringify({ id: 'o1', name: 'Old', sessionType: 'heats', heatBy: 'distance', track: 't1', points: '6, 4, 2', dropWorst: 'yes', bop: 'on' })})`
     );
     const o = E('dlg').innerHTML;
     say(
-      'a setup that was made before opens as it was: an endurance race of heats shows the Heats card and the swaps on, and its points, its switches and its distance are as saved',
+      'a setup that was made before opens as it was: a race of heats shows the Heats card, and its points, its switches and its distance are as saved (an old Balance of Power value has no switch)',
       /class="fu-card on"[^>]*data-kind="heats"/.test(o) &&
         (o.match(/class="fu-card on"[^>]*data-kind=/g) || []).length === 1 &&
-        !/id="fu-race" hidden/.test(o) &&
-        /class="fu-sw on" aria-checked="true"[^>]*data-swaps/.test(o) &&
+        !o.includes('data-swaps') &&
         o.includes('data-pb="2" value="2"') &&
         !o.includes('data-pb="3"') &&
         /class="fu-sw on"[^>]*data-pick="dropWorst"/.test(o) &&
-        /class="fu-sw on"[^>]*data-pick="bop"/.test(o) &&
+        !o.includes('data-pick="bop"') &&
         /class="fu-b on"[^>]*data-val="distance"/.test(o) &&
-        /<option value="endurance" selected>/.test(o) &&
         /<option value="heats" selected>/.test(o)
     );
     run(`openForm('racesetups', ${JSON.stringify({ id: 'o2', name: 'Older', sessionType: 'race', track: 't1', laps: 5 })})`);
@@ -6885,22 +6631,19 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const f = E('dlg').innerHTML,
       ps = parts(f);
     say(
-      'the Race Setup form has its settings in 13 groups that make 8 sections, in this order: The race, Heats, Start and flags, Driver swaps, Race systems, Screen and sound, Pits and service, Timing hardware (2.4.0, Setup Sheet; 1.1.0: the group of the retired SlotForge box is in none of them)',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
-        sch.groups.length === 14 &&
-        sch.rail.map(r => r.id).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
-        sch.rail.flatMap(r => r.groups).join() ===
-          'session,length,rounds,heats,scoring,lights,start,call,endurance,rules,screens,service,trackmate'
+      'the Race Setup form has its settings in 11 groups that make 7 sections, in this order: The race, Rounds, Heats, Start and flags, Race systems, Screen and sound, Timing hardware (2.4.0, Setup Sheet; the Driver swaps and Pits and service sections went with the removed systems)',
+      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,rounds,heats,start,rules,screens,advanced' &&
+        sch.groups.length === 11 &&
+        sch.rail.map(r => r.id).join() === 'race,rounds,heats,start,rules,screens,advanced' &&
+        sch.rail.flatMap(r => r.groups).join() === 'session,length,rounds,heats,scoring,lights,start,call,rules,screens,trackmate'
     );
     say(
-      'Start and flags owns the lights, the start and Track Calls, Pits and service the pit sensing; systems and service retain separate sections',
+      'Start and flags owns the lights, the start and Track Calls; the pit hold (which serves a penalty) is in Race systems',
       ['lightsMin', 'lightsMax'].every(k => sch.fields.find(f => f.key === k)!.group === 'lights') &&
         ['restartAfterRed', 'firstLap', 'redFlagSeconds'].every(k => sch.fields.find(f => f.key === k)!.group === 'start') &&
         sch.fields.find(f => f.key === 'trackCallAction')!.group === 'call' &&
-        sch.fields.find(f => f.key === 'pitHold')!.group === 'service' &&
-        sch.fields.find(f => f.key === 'disabledSystems')!.group === 'rules' &&
-        sch.fields.find(f => f.key === 'serviceStop')!.group === 'service' &&
-        !sch.fields.some(f => ['yellowTarget', 'padPoints', 'lightsAfter'].includes(f.key))
+        sch.fields.find(f => f.key === 'pitHold')!.group === 'rules' &&
+        !sch.fields.some(f => ['yellowTarget', 'padPoints', 'lightsAfter', 'disabledSystems', 'serviceStop', 'bop', 'fuel', 'weather'].includes(f.key))
     );
     {
       const groupOf = (k: string) => {
@@ -6909,7 +6652,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       }; // (the group a setting is drawn in: the last group opened before it)
       say(
         'every setting is in its own group, once, and nowhere else (the name is in the header, above the sections)',
-        sch.fields.length === 108 &&
+        sch.fields.length === 62 &&
           sch.fields.filter(k => k.group !== 'box').every(
             k =>
               (f.match(new RegExp('data-key="' + k.key + '"', 'g')) || []).length === 1 &&
@@ -6920,10 +6663,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           )
       );
       say(
-        '1.1.0: the settings of the retired SlotForge box (its group stays in the schema) are not drawn in the form at all',
-        sch.fields.filter(k => k.group === 'box').length === 4 &&
-          sch.fields.filter(k => k.group === 'box').every(k => !f.includes('data-key="' + k.key + '"')) &&
-          !f.includes(sch.groups.find(x => x.id === 'box')!.title)
+        '1.1.0: the settings of the retired SlotForge box are not in the schema nor in the form',
+        sch.fields.filter(k => k.group === 'box').length === 0 && !sch.groups.some(x => x.id === 'box') && !f.includes('data-key="boxBeeps"')
       );
     }
     say(
@@ -6937,14 +6678,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'Session, Heats and Ends and winner are open, the others closed (the Heats section is hidden until the session is a heat-based race)',
-      ps.map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0)).join('') === '111100000'
+      ps.map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0)).join('') === '1111000'
     );
     say(
       'the form has a rail instead of Open all and Close all: a row for every section (This setup), Advanced under Only if you need it, and a click on a row goes to its section',
       !f.includes('data-fgall') &&
         f.includes('<nav class="rsrail"') &&
         f.includes('This setup') &&
-        ['race', 'heats', 'start', 'endurance', 'rules', 'screens', 'service', 'advanced'].every(
+        ['race', 'heats', 'start', 'rules', 'screens', 'advanced'].every(
           id =>
             f.includes('data-rail="' + id + '"') &&
             f.includes('id="rs-rail-' + id + '"') &&
@@ -6952,7 +6693,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             f.includes('id="rs-dot-' + id + '"') &&
             f.includes('id="rs-row-' + id + '"')
         ) &&
-        f.indexOf('Only if you need it') < f.indexOf('data-rail="service"') &&
         f.indexOf('Only if you need it') < f.indexOf('data-rail="advanced"') &&
         f.indexOf('data-rail="screens"') < f.indexOf('Only if you need it') &&
         f.includes('class="fgrid"')
@@ -6984,11 +6724,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         last = ex[ex.length - 1];
       say(
         'a setting that is in no group is not lost: it goes into a last section, More, which the rail lists under Only if you need it',
-        ex.length === 10 &&
+        ex.length === 8 &&
           /^ data-fg="_more"/.test(last) &&
           last.includes('data-key="zzz"') &&
           last.includes('<strong>More</strong>') &&
-          ex.slice(0, 9).every(x => !x.includes('data-key="zzz"')) &&
+          ex.slice(0, 7).every(x => !x.includes('data-key="zzz"')) &&
           E('dlg').innerHTML.indexOf('data-rail="_more"') > E('dlg').innerHTML.indexOf('Only if you need it')
       );
     }
@@ -6996,25 +6736,25 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     openForm_();
     say(
       '...and without such a setting there is no More section',
-      parts(E('dlg').innerHTML).length === 9 && !E('dlg').innerHTML.includes('data-rail="_more"')
+      parts(E('dlg').innerHTML).length === 7 && !E('dlg').innerHTML.includes('data-rail="_more"')
     );
     // opening and closing is remembered for the next time the form is opened
-    const mine: { dataset: { fg: string }; open: boolean; hidden: boolean; ontoggle?: () => void }[] = ['race', 'rounds', 'heats', 'start', 'endurance', 'rules', 'screens', 'service', 'advanced'].map(id => ({
+    const mine: { dataset: { fg: string }; open: boolean; hidden: boolean; ontoggle?: () => void }[] = ['race', 'rounds', 'heats', 'start', 'rules', 'screens', 'advanced'].map(id => ({
       dataset: { fg: id },
       open: id === 'race' || id === 'rounds' || id === 'heats' || id === 'start',
       hidden: false
     }));
     E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? mine : []);
     openForm_();
-    mine[5].open = true;
-    mine[5].ontoggle!();
+    mine[4].open = true;
+    mine[4].ontoggle!();
     mine[0].open = false;
     mine[0].ontoggle!();
     openForm_();
     const f2 = parts(E('dlg').innerHTML)
       .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
       .join('');
-    say('a section you opened stays open the next time the form opens, and one you closed stays closed', f2 === '011101000');
+    say('a section you opened stays open the next time the form opens, and one you closed stays closed', f2 === '0111100');
     run('delete formOpen.racesetups');
     openForm_();
     say(
@@ -7022,7 +6762,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       !('zzz' in run<object>('formOpen')) &&
         parts(E('dlg').innerHTML)
           .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
-          .join('') === '111100000'
+          .join('') === '1111000'
     );
     // a group with nothing to show is hidden: Ends and winner in a free practice
     const reg: Record<string, BFormPart> = {};
@@ -7038,12 +6778,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     setv('f-trackcall', 'yellowred');
     E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'practice' } });
     say(
-      'The race and Start and flags remain visible in practice (the kind, the starts and Track Calls), and the pit sensing in Pits and service',
+      'The race and Start and flags remain visible in practice (the kind, the starts and Track Calls), and the pit hold in Race systems',
       reg['[data-fg="race"]'].hidden === false &&
         reg['[data-fg="start"]'].hidden === false &&
         reg['[data-key="laps"]'].hidden === true &&
         reg['[data-key="pitHold"]'].hidden === false &&
-        reg['[data-fg="service"]'].hidden === false
+        reg['[data-fg="rules"]'].hidden === false
     );
     setv('f-sessionType', 'race');
     E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'race' } });
@@ -7060,10 +6800,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         reg['[data-key="laps"]'].hidden === true &&
         reg['[data-key="endRule"]'].hidden === true
     );
-    setv('f-sessionType', 'tokens');
-    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'tokens' } });
+    setv('f-sessionType', 'solo');
+    E('dlg').onchange({ target: { tagName: 'SELECT', id: 'f-sessionType', dataset: {}, type: 'select-one', value: 'solo' } });
     say(
-      'Time Tokens keeps Advanced hardware controls and has no retired yellow fields',
+      'Solo keeps Advanced hardware controls and has no retired yellow fields',
       reg['[data-fg="advanced"]'].hidden === false && !sch.fields.some(f => ['yellowTarget', 'yellowPoints'].includes(f.key))
     );
     setv('f-sessionType', 'race');
@@ -7072,10 +6812,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       const g = sch.groups.find(x => x.id === 'rules')!,
         inside = sch.fields.filter(f => f.group === 'rules').map(f => f.key);
       say(
-        'Race systems contains the optional systems; pit entry belongs to Pits and service',
+        'Race systems contains the penalty system, the classes and the plugin rules, and the pit hold that serves a penalty (the removed systems are gone)',
         g.title === 'Race systems' &&
-          ['penaltySystem', 'damageSystem', 'fuelRules', 'bop', 'weather', 'safetyCar', 'pushSave'].every(k => inside.includes(k)) &&
-          sch.fields.find(f => f.key === 'pitHold')!.group === 'service'
+          ['penaltySystem', 'pitHold', 'multiClass', 'rulePlugin'].every(k => inside.includes(k)) &&
+          !['damageSystem', 'fuelRules', 'bop', 'weather', 'safetyCar', 'pushSave'].some(k => inside.includes(k)) &&
+          sch.fields.find(f => f.key === 'pitHold')!.group === 'rules'
       );
     }
     setv('f-sessionType', 'timed');
@@ -7137,14 +6878,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     open?: boolean;
     scrollIntoView?(): void;
     querySelector?: () => null;
-  }
-  /** a stand-in for a button of a ready-made system: the page marks it on or off */
-  interface FormPresetButton {
-    dataset: Record<string, string>;
-    on: boolean | null;
-    attrs: Record<string, string>;
-    setAttribute(n: string, v: string): void;
-    classList?: { toggle(c: string, on: boolean): void };
   }
   /** the values a test puts in the fields of a form: the name, and the other settings by their key */
   interface FormFillValues {
@@ -7308,9 +7041,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           'Basics',
           'Name, nickname and the three-letter callsign',
           1,
-          ['name', 'nickname', 'callsign', 'color', 'retired', 'driverType', 'raceClass']
+          ['name', 'nickname', 'callsign', 'color', 'retired', 'raceClass']
         ],
-        ['virtualrival', 'Virtual Rival', 'The recorded sequence loaded when this virtual driver is selected', 1, ['virtualRivalSystem']],
         ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag']],
         ['avatar', 'Avatar', 'The picture on driver cards and timing screens', 1, ['avatar']]
       ], // (2.4.0, Driver Sheet: a sheet shows every section)
@@ -7338,160 +7070,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           ['serviceInterval', 'lapsDriven', 'lapsSinceService', 'serviceDate', 'servicesDone']
         ]
       ],
-      fuelrules: [
-        ['basics', 'Basics', 'Name, tank size, fuel used per lap and refuelling speed', 1, ['name', 'tank', 'perLap', 'rate', 'fuelMath']],
-        ['pace', 'Pace reference', 'An optional Track or Manual reference for Push & Save', 1, ['paceSource', 'paceTrack', 'paceManual']],
-        ['empty', 'Empty tank', 'What happens when the fuel runs out', 1, ['empty']]
-      ],
-      weathersystems: [
-        ['basics', 'Counting', 'In laps of the leader or in minutes of racing', 1, ['name', 'unit']],
-        [
-          'forecast',
-          'When and how long',
-          'When it starts and how long it lasts, with the clouds before and the drying after',
-          1,
-          [
-            'wxLine',
-            'startMode',
-            'startAt',
-            'startFrom',
-            'startTo',
-            'rainMode',
-            'rainFor',
-            'rainMin',
-            'rainMax',
-            'cloudyFor',
-            'clearingFor',
-            'sameInHeats'
-          ]
-        ],
-        [
-          'tyres',
-          'Tyres and penalties',
-          'Which tyres a pit stop gives, and the points for staying on the wrong tyres',
-          0,
-          ['cloudyTyre', 'clearingTyre', 'react', 'wetPoints', 'dryPoints', 'repeat']
-        ],
-        [
-          'hinder',
-          'Hindering the cars',
-          'The fuel-strategy cost of the wrong tyres: fuel use, refuelling and tank size',
-          1,
-          [
-            'hinder',
-            'hUse',
-            'hRate',
-            'hTank',
-            'wxHinder',
-            ...['dry', 'cloudy', 'wet', 'clearing'].flatMap(st => ['Dry', 'Inter', 'Wet'].map(c => st + 'On' + c))
-          ]
-        ],
-        [
-          'conditions',
-          'Track conditions',
-          'Track and air temperature, wind speed and direction for every weather state (shown by the Track Conditions widget, said by the audio)',
-          0,
-          [
-            'units',
-            'wxCond',
-            ...['Dry', 'Cloudy', 'Wet', 'Clearing'].flatMap(st => ['trackTemp', 'airTemp', 'windSpeed', 'windDir'].map(b => b + st))
-          ]
-        ]
-      ],
-      tyrewearsystems: [
-        ['basics', 'Counting', 'Per lap or per distance, and where wear counts', 1, ['name', 'unit', 'practice', 'qualifying']],
-        ['tyres', 'Tyres', 'How long a fresh set lasts at normal pace', 1, ['tyres']],
-        [
-          'temperature',
-          'Temperature & Warm-Up',
-          'Optional simulated temperature, working ranges and extra wear',
-          0,
-          ['tempOn', 'temperature']
-        ],
-        [
-          'effect',
-          'What worn tyres do',
-          'Helping and hindering the car through the fuel rules, and what happens at 0%',
-          1,
-          ['effect', 'eUse', 'eRate', 'eTank', 'zero', 'zeroPoints']
-        ],
-        ['pit', 'Tyre change', 'How long changing tyres takes', 0, ['changeSeconds', 'stop']],
-        [
-          'weather',
-          'Wear in the weather',
-          'How much faster or slower a tyre wears in dry, cloudy, wet and clearing weather (only used in a race with a Weather System)',
-          0,
-          ['mult']
-        ],
-        [
-          'mand',
-          'Mandatory stops',
-          'Stops for tyres, and two different dry tyres, that every car must have made by the finish',
-          0,
-          ['mandStops', 'mandTwo', 'mandPenalty', 'mandSeconds', 'mandPoints']
-        ],
-        [
-          'sets',
-          'Sets',
-          'How many sets of every tyre a car or a team has, and what the Race Director can queue for the next stop',
-          0,
-          ['setsMode', 'sets']
-        ],
-        [
-          'warn',
-          'Warnings',
-          'Where the life of the tyres turns amber and red on the widgets, and when the audio set speaks',
-          0,
-          ['warn', 'crit', 'call1', 'call2', 'call3']
-        ]
-      ],
-      pushsavesystems: [
-        [
-          'basics',
-          'Basics',
-          'Name, a ready-made system, and whether pace changes tyres, fuel or both',
-          1,
-          ['name', 'presets', 'tyres', 'fuel']
-        ],
-        [
-          'pace',
-          'Pace',
-          'App Settings selects the pace benchmark; use a Track here only to preview the times',
-          1,
-          ['mode', 'previewTrack', 'paceLine', 'pushAt', 'saveAt', 'normal']
-        ],
-        [
-          'wear',
-          'Wear',
-          'How much more or less the tyres and fuel are used up at full push and full save',
-          1,
-          ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave']
-        ],
-        ['laps', 'Which laps count', 'The start of the race, very slow laps and the yellow flag', 0, ['from', 'slow', 'yellowSave']]
-      ],
       penaltysystems: [
         ['basics', 'Basics', 'Name, and what a driver’s growing point total does', 1, ['name', 'ruleMode', 'rules']],
         ['special', 'Special penalties', 'Named penalties the Race Director can give straight away', 1, ['types']],
         [
           'limits',
-          'Disqualification and automatic points',
-          'When a driver is out, and points for an empty tank',
+          'Disqualification',
+          'When a driver is out, by points or by penalties left unserved',
           0,
-          ['dqOn', 'dqPoints', 'dqUnserved', 'fuelPoints']
+          ['dqOn', 'dqPoints', 'dqUnserved']
         ]
-      ],
-      damagesystems: [
-        ['basics', 'Basics', 'Name, the stop in the pits and the damage of a deslot', 1, ['name', 'stop', 'deslotPoints']],
-        ['levels', 'Levels', 'How much damage asks for which stop in the pits', 1, ['levels']],
-        ['incidents', 'Incidents', 'What the Race Director can give a car with a button', 1, ['incidents']],
-        [
-          'failures',
-          'Car Failures',
-          'Failures that strike a car at random during a race (off to begin with)',
-          0,
-          ['failuresOn', 'failures', 'failFrom', 'failTo', 'failMax']
-        ],
-        ['fines', 'Penalty points', 'For a stop that is late, and for leaving too early', 0, ['latePoints', 'earlyPoints']]
       ]
     };
     for (const e of Object.keys(DESIGN)) {
@@ -7623,7 +7211,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         'what is open in one kind of form is not copied to another (opening the Avatar group does not change the slot car form)',
         openState(E('dlg').innerHTML) === '1100' &&
-          run('Array.from(formOpen.drivers).join()') === 'basics,personal,avatar,virtualrival' &&
+          run('Array.from(formOpen.drivers).join()') === 'basics,personal,avatar' &&
           run('Array.from(formOpen.slotcars).join()') === 'basics,technical'
       );
     }
@@ -7659,12 +7247,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         /id="f-lapsDriven"/.test(st) && !/id="f-lapsDriven"[^>]*disabled/.test(st)
       );
     }
-    // the fuel system: the empty tank group comes before the fast and slow laps, and the list columns did not change
-    say(
-      'the fuel system list shows name, tank, consumption and refuel rate',
-      run('state.schema.fuelrules.list.join()') === 'name,tank,perLap,rate' &&
-        run('state.schema.fuelrules.card.join()') === 'tank,perLap,rate'
-    );
+    say('the system kinds of the removed systems are not in the schema', ['fuelrules', 'damagesystems', 'weathersystems', 'tyrewearsystems', 'safetycarsystems', 'pushsavesystems'].every(k => run('state.schema.' + k) === undefined));
     say(
       'the penalty system list shows name, rule mode and disqualification points',
       run('state.schema.penaltysystems.list.join()') === 'name,ruleMode,dqPoints' &&
@@ -7673,7 +7256,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the driver and slot car tables list every field in the order of the form (as before the groups)',
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
-        'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,avatar' &&
+        'name,nickname,callsign,color,retired,raceClass,dateOfBirth,flag,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
           'raceClass,brand,manufacturer,model,number,colour,availability,scale,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
@@ -7692,326 +7275,26 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         sp.includes('id="pt-box"') && sp.includes('data-ptadd="1"') && !basics.includes('id="pt-box"')
       );
     }
-    // 1.10.0: the damage system form: the levels and the incidents, with the examples to start with
-    store.damagesystems = []; // (the fake store of the test has no damage systems yet)
-    run('delete formOpen.damagesystems');
-    openF('damagesystems', null);
-    {
-      const ps = parts(E('dlg').innerHTML),
-        lv = ps.find(x => /data-fg="levels"/.test(x))!,
-        ic = ps.find(x => /data-fg="incidents"/.test(x))!,
-        bs = ps.find(x => /data-fg="basics"/.test(x))!;
-      say(
-        '1.10.0 the damage system form: the levels are in their group with an Add button, the incidents in theirs',
-        lv.includes('id="dl-box"') &&
-          lv.includes('data-dladd="1"') &&
-          ic.includes('id="di-box"') &&
-          ic.includes('data-diadd="1"') &&
-          !bs.includes('id="dl-box"') &&
-          !bs.includes('id="di-box"')
-      );
-      say(
-        '...a new damage system starts with the four examples (light, medium, heavy, critical damage) and three incidents',
-        lv.split('data-dlk="name"').length === 5 &&
-          ['Light damage', 'Medium damage', 'Heavy damage', 'Critical damage'].every(n => lv.includes('value="' + n + '"')) &&
-          ic.split('data-dik="name"').length === 4 &&
-          ['Deslot', 'Contact', 'Hard crash'].every(n => ic.includes('value="' + n + '"'))
-      );
-      say(
-        '...a level has its name, the points it starts at, the seconds, the urgency, the deadline and what the stop does',
-        lv.includes('data-dlk="from" value="3"') &&
-          lv.includes('data-dlk="seconds" value="10"') &&
-          lv.includes('<option value="asap" selected>As fast as you can</option>') &&
-          lv.includes('data-dlk="within" value="3"') &&
-          lv.includes('<option value="retire" selected>Retires the car</option>') &&
-          lv.includes('Whenever you can') &&
-          lv.includes('Disqualifies the car')
-      );
-      say(
-        '...the column headers say what each column is',
-        lv.includes('From (damage points)') &&
-          lv.includes('Stand still (s)') &&
-          lv.includes('Within (laps, 0 = no deadline)') &&
-          lv.includes('The stop')
-      );
-    }
-    {
-      const click = (d: Record<string, string>) => E('dlg').onclick({ target: { closest: () => ({ dataset: d }) } }),
-        type = (attr: string, i: number, k: string, v: string) => E('dlg').oninput({ target: { dataset: { [attr]: String(i), [attr + 'k']: k }, value: v } });
-      click({ dladd: '1' });
-      let b: string = document.getElementById('dl-box').innerHTML;
-      say(
-        'Add a level adds a row 3 points above the last (a new level at 13)',
-        b.split('data-dlk="name"').length === 6 && b.includes('data-dlk="from" value="13"')
-      );
-      click({ dldel: '0' });
-      b = document.getElementById('dl-box').innerHTML;
-      say(
-        'Remove takes that row away',
-        b.split('data-dlk="name"').length === 5 && !b.includes('value="Light damage"') && b.includes('value="Medium damage"')
-      );
-      type('dl', 0, 'name', 'Bent axle');
-      type('dl', 0, 'from', '4');
-      type('dl', 0, 'seconds', '7.5');
-      type('dl', 0, 'urgency', 'asap');
-      type('dl', 0, 'within', '2');
-      type('dl', 0, 'action', 'dq');
-      click({ didel: '1' });
-      click({ diadd: '1' });
-      type('di', 2, 'name', 'Roll');
-      type('di', 2, 'points', '5');
-      type('di', 1, 'points', '3.8');
-      const setv = (id: string, v: string) => {
-        document.getElementById(id).value = v;
-      };
-      setv('f-name', 'Club damage');
-      setv('f-stop', 'add');
-      setv('f-deslotPoints', '2');
-      setv('f-latePoints', '3');
-      setv('f-earlyPoints', '0');
-      const nb = calls.length;
-      await E('frm').onsubmit({ preventDefault() {} });
-      const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'damagesystems');
-      say(
-        '1.10.0 saving a damage system keeps its settings, the levels as edited and the incidents as edited',
-        saved &&
-          saved[2].name === 'Club damage' &&
-          saved[2].stop === 'add' &&
-          Number(saved[2].deslotPoints) === 2 &&
-          Number(saved[2].latePoints) === 3 &&
-          Number(saved[2].earlyPoints) === 0
-      );
-      say(
-        '...a level: name, points, seconds (7.5), urgency, deadline and what the stop does',
-        saved &&
-          JSON.stringify(saved[2].levels[0]) ===
-            JSON.stringify({ name: 'Bent axle', from: 4, seconds: 7.5, urgency: 'asap', within: 2, action: 'dq' }) &&
-          saved[2].levels.length === 4
-      );
-      say(
-        '...the other levels as they were, in order (heavy 9, critical 10, and the added one at 13, which has no name yet)',
-        saved && saved[2].levels.map((l: { from: number }) => l.from).join() === '4,9,10,13' && saved[2].levels[3].name === ''
-      );
-      say(
-        '...the incidents: the one that was removed is gone, points are whole numbers, a new one has its name',
-        saved &&
-          JSON.stringify(saved[2].incidents) ===
-            JSON.stringify([
-              { name: 'Deslot', points: 1 },
-              { name: 'Hard crash', points: 3 },
-              { name: 'Roll', points: 5 }
-            ])
-      );
-    }
-    store.damagesystems = [{ id: 'dm1', name: 'Empty' }];
-    run('delete formOpen.damagesystems');
-    openF('damagesystems', {
-      id: 'dm1',
-      name: 'Empty',
-      levels: [
-        { name: '', from: 0, seconds: 'x', urgency: 'zz', within: '-3', action: 'weird' },
-        { name: 'Keep', from: '7', seconds: '', urgency: '', within: '', action: '' }
-      ],
-      incidents: [
-        { name: '', points: 4 },
-        { name: 'Hit', points: 0 }
-      ]
-    });
-    {
-      const lv = E('dlg').innerHTML;
-      const nb = calls.length;
-      await E('frm').onsubmit({ preventDefault() {} });
-      const saved =
-        calls.slice(nb).find(c => c[0] === 'update' && c[1] === 'damagesystems') || calls.slice(nb).find(c => c[1] === 'damagesystems');
-      say(
-        'an edited damage system shows what it has (not the examples), and saving cleans the rows: an empty row goes, wrong numbers become 0, an unknown choice the first',
-        lv.includes('value="Keep"') &&
-          !lv.includes('Light damage') &&
-          saved &&
-          JSON.stringify((saved[3] || saved[2]).levels) ===
-            JSON.stringify([{ name: 'Keep', from: 7, seconds: 0, urgency: 'whenever', within: 0, action: 'repair' }]) &&
-          JSON.stringify((saved[3] || saved[2]).incidents) === JSON.stringify([{ name: 'Hit', points: 1 }])
-      );
-    }
-    run('delete formOpen.damagesystems');
-    openF('damagesystems', { id: 'dm2', name: 'None' });
-    say(
-      'a damage system without levels says so',
-      E('dlg').innerHTML.includes('No levels yet') && E('dlg').innerHTML.includes('No incidents yet')
-    );
-    // 1.43.0: Car Failures in the damage system form: a table of failures, with the standard ones to start with, following the levels, and cleaned when saved
-    store.damagesystems = [];
-    run('delete formOpen.damagesystems');
-    openF('damagesystems', null);
-    {
-      const ps = parts(E('dlg').innerHTML),
-        cf = ps.find(x => /data-fg="failures"/.test(x))!;
-      say(
-        '1.43.0 the damage system form: the Car Failures are in their own group, with the switch (off to begin with), the table, an Add button and one for the standard failures',
-        cf.includes('id="f-failuresOn"') &&
-          cf.includes('id="cf-box"') &&
-          cf.includes('data-cfadd="1"') &&
-          cf.includes('data-cfstd="1"') &&
-          cf.includes('id="f-failFrom"') &&
-          cf.includes('id="f-failTo"') &&
-          cf.includes('id="f-failMax"') &&
-          !ps.find(x => /data-fg="levels"/.test(x))!.includes('id="cf-box"')
-      );
-      say(
-        '...a new damage system starts with the four standard failures, each with the level whose rules it takes, the chance and the seconds',
-        ['Lift and Coast', 'Slow Puncture', 'Brakes not working', 'Engine Failure, Box to Retire'].every(n =>
-          cf.includes('value="' + n + '"')
-        ) &&
-          cf.split('data-cfk="name"').length === 5 &&
-          cf.includes('data-cfk="chance" value="10"') &&
-          cf.includes('data-cfk="chance" value="2"') &&
-          cf.includes('data-cfk="seconds" value="15"') &&
-          cf.includes('<option value="Critical damage" selected>Critical damage</option>') &&
-          cf.includes('<option value="Light damage" selected>Light damage</option>')
-      );
-      say(
-        '...the column headers say what each column is, and every level of the system can be chosen',
-        cf.includes('Level (its rules)') &&
-          cf.includes('Chance (%)') &&
-          cf.includes('Stand still (s)') &&
-          ['Light damage', 'Medium damage', 'Heavy damage', 'Critical damage'].every(n => cf.includes('<option value="' + n + '"'))
-      );
-    }
-    {
-      const click = (d: Record<string, string>) => E('dlg').onclick({ target: { closest: () => ({ dataset: d }) } }),
-        type = (attr: string, i: number, k: string, v: string) => E('dlg').oninput({ target: { dataset: { [attr]: String(i), [attr + 'k']: k }, value: v } }),
-        box = () => document.getElementById('cf-box').innerHTML;
-      click({ cfadd: '1' });
-      let b: string = box();
-      say(
-        'Add a failure adds a row with the first level, 5% and 10 seconds',
-        b.split('data-cfk="name"').length === 6 && b.includes('data-cfk="chance" value="5"') && b.includes('data-cfk="seconds" value="10"')
-      );
-      click({ cfdel: '4' });
-      b = box();
-      say('Remove takes that row away', b.split('data-cfk="name"').length === 5);
-      click({ cfdel: '0' });
-      click({ cfdel: '0' });
-      click({ cfdel: '0' });
-      click({ cfdel: '0' });
-      b = box();
-      say('a table with no failures says so', b.includes('No failures yet') && !b.includes('data-cfk="name"'));
-      click({ cfstd: '1' });
-      b = box();
-      say('Add the standard failures brings the four back', b.split('data-cfk="name"').length === 5 && b.includes('value="Slow Puncture"'));
-      click({ cfstd: '1' });
-      b = box();
-      say('...and pressing it again adds none that are there already', b.split('data-cfk="name"').length === 5);
-      type('dl', 0, 'name', 'Tiny damage');
-      b = box();
-      say(
-        'a failure follows its level when the level is renamed (the level in the table of failures is renamed with it)',
-        b.includes('<option value="Tiny damage" selected>Tiny damage</option>') &&
-          !b.includes('Light damage') &&
-          !b.includes('no such level')
-      );
-      click({ dldel: '2' });
-      b = box();
-      say(
-        'when the level of a failure is taken away the failure says it has no level (and is saved with the name it had)',
-        b.includes('Heavy damage (no such level)') && b.split('(no such level)').length === 3
-      );
-      click({ dladd: '1' });
-      b = box();
-      say(
-        '...a new level shows in the choices of every failure',
-        b.includes('<option value="">') && b.split('<option value="Tiny damage"').length === 5
-      );
-      type('cf', 0, 'name', 'Flat tyre');
-      type('cf', 0, 'level', 'Medium damage');
-      type('cf', 0, 'chance', '12.5');
-      type('cf', 0, 'seconds', '7');
-      type('cf', 1, 'name', '   ');
-      type('cf', 2, 'chance', '250');
-      type('cf', 2, 'seconds', '-3');
-      type('cf', 3, 'chance', 'x');
-      const setv = (id: string, v: string) => {
-        document.getElementById(id).value = v;
-      };
-      setv('f-name', 'Failing');
-      setv('f-failuresOn', 'on');
-      setv('f-failFrom', '20');
-      setv('f-failTo', '60');
-      setv('f-failMax', '2');
-      const nb = calls.length;
-      await E('frm').onsubmit({ preventDefault() {} });
-      const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'damagesystems');
-      say(
-        '1.43.0 saving a damage system keeps the Car Failures switch, the window and the most for a car',
-        saved &&
-          saved[2].failuresOn === 'on' &&
-          Number(saved[2].failFrom) === 20 &&
-          Number(saved[2].failTo) === 60 &&
-          Number(saved[2].failMax) === 2
-      );
-      say(
-        '...and the failures as edited: a row without a name goes, a chance is 0 to 100, seconds are never negative, wrong numbers are 0, the level keeps the name',
-        saved &&
-          JSON.stringify(saved[2].failures.map(({ rules, ...x }: { rules: unknown; [k: string]: unknown }) => x)) ===
-            JSON.stringify([
-              { name: 'Flat tyre', level: 'Medium damage', chance: 12.5, seconds: 7 },
-              { name: 'Brakes not working', level: 'Heavy damage', chance: 100, seconds: 0 },
-              { name: 'Engine Failure, Box to Retire', level: 'Critical damage', chance: 0, seconds: 0 }
-            ])
-      );
-      say(
-        '...a failure also keeps the pit rules of its level, for when that level is renamed or removed later',
-        saved && saved[2].failures[0].rules && typeof saved[2].failures[0].rules === 'object'
-      );
-    }
-    store.damagesystems = [{ id: 'dm9', name: 'Old' }];
-    run('delete formOpen.damagesystems');
-    openF('damagesystems', {
-      id: 'dm9',
-      name: 'Old',
-      levels: [{ name: 'Level', from: 3, seconds: 5, urgency: 'whenever', within: 0, action: 'repair' }]
-    });
-    {
-      const cf = parts(E('dlg').innerHTML).find(x => /data-fg="failures"/.test(x))!;
-      say(
-        'a damage system from before 1.43.0 has Car Failures off and no failures (the standard ones can be added with the button)',
-        cf.includes('No failures yet') &&
-          cf.includes('data-cfstd="1"') &&
-          cf.includes('id="f-failuresOn"') &&
-          /id="f-failuresOn"[\s\S]*?<option value="off"( selected)?>Off<\/option>/.test(cf) &&
-          !/<option value="on" selected>/.test(cf)
-      );
-    }
     // 1.73.0: the forms of the Penalty and Damage systems have the frame of a race setup: the header words, the rail with a note and a dot for every section, Used by, and the words that follow what is typed
     {
       const g = (id: string) => document.getElementById(id),
         typed = (id: string, v: string) => {
           g(id).value = v;
           E('dlg').oninput({ target: { id, dataset: {}, className: '' } });
-        },
-        changed = (id: string, v: string) => {
-          g(id).value = v;
-          E('dlg').onchange({ target: { id, dataset: {}, type: 'select-one' } });
         };
-      const click = (d: Record<string, string>) => E('dlg').onclick({ target: { closest: () => ({ dataset: d }) } }),
-        row = (attr: string, i: number, k: string, v: string) => E('dlg').oninput({ target: { dataset: { [attr]: String(i), [attr + 'k']: k }, value: v } });
       const fill = (o: FormFillValues) => {
         Object.keys(o).forEach(k => {
           g('f-' + k).value = String(o[k]);
         });
         typed('f-name', o.name);
       }; /* (the stand-in for the window does not put the values of an item in its fields: they are put there, and the words are drawn again) */
-      const noteOf = (id: string) => g('rs-note-' + id).textContent,
-        dotOf = (id: string) => g('rs-dot-' + id).className,
-        words = () => g('rssay').innerHTML,
-        pills = () => g('rspills').innerHTML,
-        live = () => g('rs-live-basics').innerHTML,
+      const words = () => g('rssay').innerHTML,
         reg: Record<string, FormRegEl> = {};
       E('dlg').querySelector = (sel: string) =>
         reg[sel] || (reg[sel] = { hidden: false, open: false, scrollIntoView() {}, querySelector: () => null });
       const keepRefs = run('state.refs.racesetups');
       run(
-        "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', penaltySystem: 'p1', damageSystem: 'dm1' }, { id: 'r2', name: 'Endurance 2 hours', penaltySystem: 'p1' }, { id: 'r3', name: 'Another', penaltySystem: 'zz', damageSystem: 'zz' }, { id: 'r4', name: '', penaltySystem: 'p1' }, { id: 'r5', name: 'Friday night sprint', damageSystem: 'dm1' }]"
+        "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', penaltySystem: 'p1' }, { id: 'r2', name: 'Endurance 2 hours', penaltySystem: 'p1' }, { id: 'r3', name: 'Another', penaltySystem: 'zz', damageSystem: 'zz' }, { id: 'r4', name: '', penaltySystem: 'p1' }, { id: 'r5', name: 'Friday night sprint', damageSystem: 'dm1' }]"
       );
       const modernPenalty = {
         id: 'p1',
@@ -8076,1878 +7359,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'a new penalty system needs a name and has editable defaults',
         g('rsready').innerHTML.includes('Give it a name') && E('dlg').innerHTML.includes('Add a special penalty')
       );
-      // the damage system
-      const LV = [
-        { name: 'Light damage', from: 3, seconds: 10, urgency: 'whenever', within: 0, action: 'repair' },
-        { name: 'Medium damage', from: 6, seconds: 15, urgency: 'whenever', within: 0, action: 'repair' },
-        { name: 'Critical damage', from: 10, seconds: 0, urgency: 'asap', within: 1, action: 'retire' }
-      ];
-      store.damagesystems = [{ id: 'dm1', name: 'Club damage' }];
-      run('delete formOpen.damagesystems');
-      openF('damagesystems', {
-        id: 'dm1',
-        name: 'Club damage',
-        stop: 'overlap',
-        deslotPoints: 1,
-        latePoints: 1,
-        earlyPoints: 1,
-        failuresOn: 'off',
-        levels: LV,
-        incidents: [
-          { name: 'Deslot', points: 1 },
-          { name: 'Contact', points: 2 }
-        ],
-        failures: []
-      });
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        fill({
-          name: 'Club damage',
-          stop: 'overlap',
-          deslotPoints: 1,
-          latePoints: 1,
-          earlyPoints: 1,
-          failuresOn: 'off',
-          failFrom: 10,
-          failTo: 90,
-          failMax: 1
-        });
-        say(
-          '1.73.0 the damage system form has the same frame in its own colour: (2.4.0) four sections, the penalty points with the levels and the failures under Only if you need it, and Used by names its race setups',
-          f.startsWith('<form id="frm" class="rsform setupform ss-dmg">') &&
-            f.includes('Edit damage system') &&
-            f.includes('>Save damage system</button>') &&
-            ['basics', 'levels', 'incidents', 'failures'].every(id => f.includes('id="rs-rail-' + id + '"')) &&
-            !f.includes('id="rs-rail-fines"') &&
-            f.includes('<section class="rssub" data-fg="fines">') &&
-            f.indexOf('id="rs-rail-incidents"') < f.indexOf('id="rs-optional"') &&
-            f.indexOf('id="rs-optional"') < f.indexOf('id="rs-rail-failures"') &&
-            f.indexOf('Club race 10 laps') > 0 &&
-            f.includes('Friday night sprint') &&
-            !f.includes('Endurance 2 hours') &&
-            f.includes('data-key="levels"') &&
-            f.includes('class="field full listfield" data-key="incidents"') &&
-            g('rstile').innerHTML === run("Icons.svg('damage', { size: 26, stroke: 1.6 })")
-        );
-      }
-      say(
-        '...the bar of the levels is drawn: a part for the stretch before the first level and one for each level, with the numbers under it',
-        g('rs-strip').innerHTML.includes('class="rsbar"') &&
-          ['No stop', 'Light damage', 'Medium damage', 'Critical damage'].every(n =>
-            g('rs-strip').innerHTML.includes('>' + n + '</span>')
-          ) &&
-          g('rs-strip').innerHTML.includes('10 damage points')
-      );
-      say(
-        '...the words at the top: a deslot, the first level, the last one, the stop and the failures; the pills and Ready to use',
-        words().includes('A deslot gives a car <b>1 damage point</b>') &&
-          words().includes('<b>Light damage</b> repair') &&
-          words().includes('<b>Critical damage</b> <b>retires</b>') &&
-          words().includes('<b>at the same time</b>') &&
-          words().includes('Car failures are <b>off</b>') &&
-          pills().includes('Repair from 3 points') &&
-          pills().includes('3 levels') &&
-          pills().includes('2 incidents') &&
-          pills().includes('Car failures off') &&
-          g('rsready').innerHTML.includes('Ready to use')
-      );
-      say(
-        '...the rail: levels, incidents and failures, as they are now',
-        noteOf('basics') === 'At the same time · deslot 1 point' &&
-          noteOf('levels') === '3 levels from 3 points' &&
-          noteOf('incidents') === 'Deslot · Contact' &&
-          noteOf('failures') === 'Off' &&
-          noteOf('fines') === 'Late 1 · too early 1' &&
-          dotOf('fines') === 'rsdot off' &&
-          dotOf('failures') === 'rsdot off'
-      );
-      click({ dldel: '1' });
-      say(
-        '...a level that is taken away changes the words, the pill and the bar at once',
-        pills().includes('2 levels') &&
-          noteOf('levels') === '2 levels from 3 points' &&
-          !g('rs-strip').innerHTML.includes('Medium damage') &&
-          g('rs-strip').innerHTML.includes('Critical damage') &&
-          dotOf('levels') === 'rsdot ok'
-      );
-      click({ diadd: '1' });
-      row('di', 2, 'name', 'Roll over');
-      row('di', 2, 'points', '4');
-      click({ didel: '0' });
-      say(
-        '...the incidents are read as they are edited too (one taken away, one added)',
-        pills().includes('2 incidents') && noteOf('incidents') === 'Contact · Roll over' && dotOf('incidents') === 'rsdot ok'
-      );
-      row('dl', 0, 'from', '5');
-      typed('f-deslotPoints', '2');
-      say(
-        '...and so are the numbers of a level and of the system (from 5 points; a deslot gives 2)',
-        pills().includes('Repair from 5 points') &&
-          words().includes('<b>2 damage points</b>') &&
-          noteOf('levels') === '2 levels from 5 points' &&
-          noteOf('basics') === 'At the same time · deslot 2 points'
-      );
-      changed('f-failuresOn', 'on');
-      click({ cfadd: '1' });
-      row('cf', 0, 'name', 'Flat tyre');
-      say(
-        '...the car failures switched on: the pill, the sentence and the rail say how many there are',
-        pills().includes('1 car failure') &&
-          words().includes('Car failures are <b>on</b>') &&
-          noteOf('failures') === 'On · 1 failure' &&
-          dotOf('failures') === 'rsdot ok'
-      );
-      changed('f-stop', 'add');
-      typed('f-latePoints', '3');
-      say(
-        '...the stop one after the other, and the penalty points that changed',
-        words().includes('<b>one after the other</b>') &&
-          noteOf('basics') === 'One after the other · deslot 2 points' &&
-          noteOf('fines') === 'Late 3 · too early 1' &&
-          dotOf('fines') === 'rsdot ok'
-      );
-      typed('f-name', '');
-      say(
-        '...no name: Give it a name, and Basics is amber',
-        g('rsready').innerHTML.includes('Give it a name') && dotOf('basics') === 'rsdot todo'
-      );
-      typed('f-name', 'Club damage');
-      {
-        const nb = calls.length;
-        await E('frm').onsubmit({ preventDefault() {} });
-        const upd = calls.slice(nb).find(c => c[0] === 'update' && c[1] === 'damagesystems');
-        say(
-          '...saving stores the values as before: the levels, the incidents and the failures as edited',
-          upd &&
-            upd[2] === 'dm1' &&
-            upd[3].name === 'Club damage' &&
-            upd[3].stop === 'add' &&
-            Number(upd[3].deslotPoints) === 2 &&
-            Number(upd[3].latePoints) === 3 &&
-            upd[3].levels.length === 2 &&
-            upd[3].levels[0].from === 5 &&
-            upd[3].incidents.map((x: { name: string }) => x.name).join() === 'Contact,Roll over' &&
-            upd[3].failuresOn === 'on' &&
-            upd[3].failures.length === 1 &&
-            upd[3].failures[0].name === 'Flat tyre'
-        );
-      }
-      run('delete formOpen.damagesystems');
-      openF('damagesystems', { id: 'dm7', name: 'Bare' });
-      await new Promise(r => setTimeout(r, 20));
-      fill({
-        name: 'Bare',
-        stop: 'overlap',
-        deslotPoints: 1,
-        latePoints: 1,
-        earlyPoints: 1,
-        failuresOn: 'off',
-        failFrom: 10,
-        failTo: 90,
-        failMax: 1
-      });
-      say(
-        '...a damage system from before (no levels, nothing else) opens without trouble: no bar, "No levels", an open ring',
-        g('rs-strip').innerHTML === '' &&
-          pills().includes('No levels') &&
-          noteOf('levels') === 'No levels' &&
-          dotOf('levels') === 'rsdot off' &&
-          words().includes('There are no levels yet')
-      );
-      // 1.74.0: the Weather system has the same frame, in its own colour, with a bar of the weather, a table for the hindering and one for the conditions
-      const WXD = JSON.parse(run('JSON.stringify(Wx.DEFAULTS)')),
-        WXI = {
-          name: 'Club weather',
-          unit: 'laps',
-          startMode: 'point',
-          startAt: 8,
-          rainMode: 'fixed',
-          rainFor: 6,
-          cloudyFor: 2,
-          clearingFor: 2,
-          sameInHeats: 'same',
-          cloudyTyre: 'wet',
-          clearingTyre: 'dry',
-          react: 2,
-          wetPoints: 2,
-          dryPoints: 2,
-          repeat: 'once',
-          hinder: 'on',
-          hUse: 'on',
-          hRate: 'on',
-          hTank: 'off',
-          units: 'metric'
-        };
-      const hid = (k: string) =>
-        reg['[data-key="' + k + '"]'] &&
-        reg['[data-key="' + k + '"]'].hidden; /* (what the form hides: refreshShown sets hidden on the element of every setting) */
-      const fillW = (o: Partial<FormFillValues>) => {
-        Object.entries({ ...WXD, ...o }).forEach(([k, v]) => {
-          g('f-' + k).value = String(v);
-        });
-        typed('f-name', o.name === undefined ? '' : o.name);
-      };
-      run(
-        "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', weather: 'w1' }, { id: 'r2', name: 'Endurance 2 hours', weather: 'w1' }, { id: 'r3', name: 'Another', weather: 'zz' }, { id: 'r4', name: '', weather: 'w1' }, { id: 'r5', name: 'Friday night sprint' }]"
-      );
-      store.weathersystems = [{ id: 'w1', name: 'Club weather' }];
-      run('delete formOpen.weathersystems');
-      openF('weathersystems', { id: 'w1', ...WXI });
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        fillW(WXI);
-        say(
-          '1.74.0 the weather system form has the frame of a race setup, in the colour of the system: the words of the system in the header, the rail and the footer',
-          f.startsWith('<form id="frm" class="rsform setupform ss-wx">') &&
-            f.includes('Edit weather system') &&
-            f.includes('>This system</p>') &&
-            f.includes('The sections of this weather system') &&
-            f.includes('>Save weather system</button>') &&
-            f.includes('placeholder="Name this weather system"') &&
-            !f.includes('The sections of this race setup')
-        );
-        say(
-          '2.4.0 ...the rail has The rain (with how it is counted) and Tyres, and under Only if you need it the hindering of the cars and the track conditions',
-          ['forecast', 'tyres', 'hinder', 'conditions'].every(id => f.includes('id="rs-rail-' + id + '"')) &&
-            !f.includes('id="rs-rail-basics"') &&
-            f.includes('<section class="rssub" data-fg="basics">') &&
-            f.indexOf('id="rs-rail-tyres"') < f.indexOf('id="rs-optional"') &&
-            f.indexOf('id="rs-optional"') < f.indexOf('id="rs-rail-hinder"') &&
-            f.indexOf('id="rs-rail-hinder"') < f.indexOf('id="rs-rail-conditions"') &&
-            ['The rain', 'Tyres', 'Hindering the cars', 'Track conditions'].every(t => f.includes('<strong>' + t + '</strong>'))
-        );
-        say(
-          '...the sections that open at once are The rain and the hindering; Tyres and the conditions are closed in the markup (the page opens them all)',
-          /<details class="fgroup rssec" data-fg="forecast" open/.test(f) &&
-            /<details class="fgroup rssec" data-fg="hinder" open/.test(f) &&
-            /<details class="fgroup rssec" data-fg="tyres">/.test(f) &&
-            /<details class="fgroup rssec" data-fg="conditions">/.test(f)
-        );
-        say(
-          '...Used by names the race setups that choose this system (in the order of the list; one without a name is called (unnamed); one that chooses another system or none is not there)',
-          f.includes('id="rs-used"') &&
-            f.indexOf('Club race 10 laps') > 0 &&
-            f.indexOf('Club race 10 laps') < f.indexOf('Endurance 2 hours') &&
-            f.indexOf('Endurance 2 hours') < f.indexOf('(unnamed)') &&
-            !f.includes('Another') &&
-            !f.includes('Friday night sprint')
-        );
-        say(
-          '...when the rain comes is three cards (a set moment, a random moment, the Race Director), what is counted is two buttons, and the number of the moment is a sentence with the unit in its box',
-          f.includes('data-pick="startMode"') &&
-            (f.match(/data-pick="startMode"/g) || []).length === 3 &&
-            f.includes('data-pick="unit" data-val="laps"') &&
-            f.includes('data-pick="unit" data-val="time"') &&
-            f.includes('<span>The rain starts after</span>') &&
-            /id="f-startAt" type="number"[^>]*value="8"[^>]*><span data-unitword="1">laps<\/span>/.test(f) &&
-            f.includes('<span>The rain starts at the earliest after</span>') &&
-            f.includes('<span>and at the latest after</span>')
-        );
-        say(
-          '...the bar of the weather sits in the form where the forecast is asked, and a number that follows the unit has it as a word (cloud 2 laps)',
-          f.includes('class="field full fu wxfield" data-key="wxLine"') &&
-            f.includes('id="rs-strip"') &&
-            /id="f-cloudyFor"[^>]*value="2"[^>]*>\s*<span[^>]*data-unitword="1">laps<\/span>/.test(f) &&
-            /id="f-react"[^>]*value="2"[^>]*>\s*<span>laps<\/span>/.test(f) &&
-            /id="f-wetPoints"[^>]*>\s*<span>points<\/span>/.test(f)
-        );
-        say(
-          '...the hindering has its three ways as switches on one row, and a visual map of the twelve percentages (the state of the weather against the kind of tyre)',
-          f.includes('<div class="fgrid c3">') &&
-            ['hUse', 'hRate', 'hTank'].every(k => f.includes('data-pick="' + k + '"')) &&
-            (f.match(/class="field fu fu-switchfield"/g) || []).length === 3 &&
-            f.includes('id="wx-hinder-map"') &&
-            (f.match(/data-wxhcell="1"/g) || []).length === 12 &&
-            (f.match(/class="wxin"/g) || []).length >= 12 &&
-            ['dryOnDry', 'dryOnInter', 'dryOnWet', 'cloudyOnDry', 'wetOnInter', 'wetOnWet', 'clearingOnDry', 'clearingOnWet'].every(k =>
-              new RegExp('id="f-' + k + '"[^>]*data-wxh="1"').test(f)
-            ) &&
-            /id="f-wetOnDry"[^>]*min="0" max="90"/.test(f) &&
-            ['Dry tyres', 'Intermediate', 'Wet'].every(h => f.includes('>' + h + '<')) &&
-            ['Dry', 'Cloudy', 'Wet', 'Clearing'].every(n => f.includes('>' + n + '</span>')) &&
-            f.includes('fuel strategy, never the measured lap time')
-        );
-        say(
-          '...the map has Standard, Gentle, Strong and No fuel handicap profiles, with Standard marked from the established values',
-          ['standard', 'gentle', 'strong', 'none'].every(k => f.includes('data-wxhprofile="' + k + '"')) &&
-            /data-wxhprofile="standard"[^>]*>Standard<\/button>/.test(f) &&
-            f.includes('aria-pressed="true" data-wxhprofile="standard"')
-        );
-        click({ wxhprofile: 'strong' });
-        say(
-          '...Strong fills the ordinary editable values (Wet on Dry tyres becomes 50%), without adding a stored setting',
-          Number(g('f-wetOnDry').value) === 50 &&
-            Number(g('f-dryOnWet').value) === 40 &&
-            Number(g('f-clearingOnWet').value) === 20 &&
-            run("state.schema.weathersystems.fields.filter(f=>f.type==='wxhinder').length") === 1
-        );
-        click({ wxhprofile: 'standard' });
-        say(
-          '...Standard restores the established weather table',
-          Number(g('f-wetOnDry').value) === 25 && Number(g('f-dryOnWet').value) === 20 && Number(g('f-clearingOnWet').value) === 10
-        );
-        say(
-          '...the track conditions have the choice of units and a table with the track and air temperature, the wind speed and the direction of every state of the weather, the units in its head',
-          f.includes('data-pick="units" data-val="metric"') &&
-            f.includes('data-pick="units" data-val="imperial"') &&
-            f.includes('class="wxtab wxcond"') &&
-            ['trackTempDry', 'airTempCloudy', 'windSpeedWet', 'windDirClearing'].every(k =>
-              new RegExp('id="f-' + k + '" type="number"').test(f)
-            ) &&
-            /id="f-windDirWet"[^>]*min="0" max="359"/.test(f) &&
-            /id="f-windSpeedDry"[^>]*min="0"[^>]*value/.test(f) &&
-            !/id="f-trackTempDry"[^>]*min=/.test(f) &&
-            f.includes('data-condunit="temp">°C<') &&
-            f.includes('data-condunit="speed">km/h<')
-        );
-        say(
-          '...the pictures in the header and the rail: the tile is the weather icon, the sections have their own',
-          g('rstile').innerHTML === run("Icons.svg('weather', { size: 26, stroke: 1.6 })") &&
-            ['weather', 'tyre', 'wind', 'thermo'].every(n => f.includes(run("Icons.svg('" + n + "', { size: 20, stroke: 1.7 })")))
-        );
-        say(
-          '...the words at the top: the sentence, the pills (the rain is marked) and Ready to use',
-          words().includes('<b>8 laps</b>') &&
-            words().includes('with <b>2 laps</b> of cloud before it') &&
-            words().includes('<b>the same weather</b>') &&
-            words().includes('<b>use more fuel</b>') &&
-            pills().includes('rspill hi">Rain after 8 laps<') &&
-            pills().includes('Lasts 6 laps') &&
-            pills().includes('Counted in laps') &&
-            pills().includes('Same in every heat') &&
-            g('rsready').innerHTML.includes('Ready to use')
-        );
-        say(
-          '...the bar of the weather is drawn: Dry, Cloudy, Wet, Clearing and Dry, with the laps they start at and the unit',
-          ['Dry', 'Cloudy', 'Wet', 'Clearing'].every(n => g('rs-strip').innerHTML.includes('>' + n + '</span>')) &&
-            g('rs-strip').innerHTML.includes('rsseg wx-wet') &&
-            g('rs-strip').innerHTML.includes('laps of the leader') &&
-            g('rs-strip').innerHTML.includes('>14<')
-        );
-        say(
-          '...the rail: a note and a dot for every section (green when changed, an open ring when nothing changed from the standard)',
-          noteOf('basics') === 'Counted in laps' &&
-            dotOf('basics') === 'rsdot ok' &&
-            noteOf('forecast') === 'After 8 laps · lasts 6 laps' &&
-            dotOf('forecast') === 'rsdot off' &&
-            noteOf('tyres') === 'Wet 2 points · dry 2 points' &&
-            dotOf('tyres') === 'rsdot off' &&
-            noteOf('hinder') === 'Wrong tyres hinder: yes' &&
-            dotOf('hinder') === 'rsdot off' &&
-            noteOf('conditions') === 'Celsius · km/h' &&
-            dotOf('conditions') === 'rsdot off'
-        );
-        typed('f-startAt', '12');
-        typed('f-cloudyFor', '0');
-        typed('f-wetPoints', '3');
-        say(
-          '...typing changes the words, the pills, the bar and the rail (rain after 12 laps, no cloud, 3 points for the dry tyres in the rain)',
-          words().includes('<b>12 laps</b>') &&
-            words().includes('with no cloud before it and <b>2 laps</b> of clearing after it') &&
-            words().includes('<b>3 penalty points</b> for staying on dry tyres in the rain') &&
-            pills().includes('Rain after 12 laps') &&
-            noteOf('forecast') === 'After 12 laps · lasts 6 laps' &&
-            dotOf('forecast') === 'rsdot ok' &&
-            dotOf('tyres') === 'rsdot ok' &&
-            noteOf('tyres') === 'Wet 3 points · dry 2 points' &&
-            !g('rs-strip').innerHTML.includes('>Cloudy</span>') &&
-            g('rs-strip').innerHTML.includes('>18<')
-        );
-        typed('f-startAt', '8');
-        typed('f-cloudyFor', '2');
-        typed('f-wetPoints', '2');
-        say(
-          '...putting the standard back puts the open ring back',
-          dotOf('forecast') === 'rsdot off' && dotOf('tyres') === 'rsdot off' && noteOf('forecast') === 'After 8 laps · lasts 6 laps'
-        );
-        click({ pick: 'unit', val: 'time' });
-        say(
-          '...counting minutes instead of laps: the words, the pills, the bar and the rail all say minutes',
-          words().includes('counted in <b>minutes</b> of racing') &&
-            words().includes('<b>8 minutes</b>') &&
-            pills().includes('Counted in minutes') &&
-            pills().includes('Rain after 8 minutes') &&
-            noteOf('basics') === 'Counted in minutes' &&
-            noteOf('forecast') === 'After 8 minutes · lasts 6 minutes' &&
-            g('rs-strip').innerHTML.includes('minutes of racing')
-        );
-        {
-          const u1 = { textContent: 'laps', dataset: {} },
-            c1 = { textContent: '°C', dataset: { condunit: 'temp' } },
-            c2 = { textContent: 'km/h', dataset: { condunit: 'speed' } },
-            keepQ = E('dlg').querySelectorAll;
-          E('dlg').querySelectorAll = (sel: string) => (sel === '[data-unitword]' ? [u1] : sel === '[data-condunit]' ? [c1, c2] : []);
-          click({ pick: 'unit', val: 'laps' });
-          click({ pick: 'units', val: 'imperial' });
-          say(
-            '...and the words of the units in the form follow: laps/minutes on the boxes, degrees and speed in the head of the conditions (Fahrenheit and mph)',
-            u1.textContent === 'laps' &&
-              c1.textContent === '°F' &&
-              c2.textContent === 'mph' &&
-              noteOf('conditions') === 'Fahrenheit · mph' &&
-              dotOf('conditions') === 'rsdot ok'
-          );
-          click({ pick: 'units', val: 'metric' });
-          say(
-            '...(metric again: Celsius and km/h, and the open ring)',
-            c1.textContent === '°C' &&
-              c2.textContent === 'km/h' &&
-              noteOf('conditions') === 'Celsius · km/h' &&
-              dotOf('conditions') === 'rsdot off'
-          );
-          E('dlg').querySelectorAll = keepQ;
-        }
-        click({ pick: 'startMode', val: 'random' });
-        typed('f-startFrom', '5');
-        typed('f-startTo', '12');
-        say(
-          '...rain at a random moment: the sentence and the pill give the range, and the bar says that it draws the middle',
-          words().includes('at a random moment between <b>5 and 12 laps</b>') &&
-            pills().includes('Rain after 5–12 laps') &&
-            noteOf('forecast') === 'After 5–12 laps · lasts 6 laps' &&
-            g('rs-strip').innerHTML.includes('A random moment or length is drawn in the middle here.')
-        );
-        say(
-          '...which settings are asked follows the card: a random moment hides the single number and shows the two limits, the length of the rain and the heats; a set moment shows the single number',
-          hid('startAt') === true &&
-            hid('startFrom') === false &&
-            hid('startTo') === false &&
-            hid('rainMode') === false &&
-            hid('rainFor') === false &&
-            hid('sameInHeats') === false &&
-            hid('cloudyFor') === false &&
-            hid('clearingFor') === false
-        );
-        click({ pick: 'startMode', val: 'director' });
-        say(
-          '...with the Race Director nothing of the forecast is asked (the moment, the length, the cloud and clearing, the heats), and the cards and the tyres stay',
-          ['startAt', 'startFrom', 'rainMode', 'rainFor', 'rainMin', 'cloudyFor', 'clearingFor', 'sameInHeats'].every(
-            k => hid(k) === true
-          ) &&
-            hid('startMode') === false &&
-            hid('react') === false &&
-            hid('wetPoints') === false
-        );
-        click({ pick: 'startMode', val: 'point' });
-        say(
-          '...a set moment with a set length asks the two single numbers, and not the limits or the heats; a random length asks its two limits and brings the question about the heats back',
-          hid('startAt') === false &&
-            hid('startFrom') === true &&
-            hid('rainFor') === false &&
-            hid('rainMin') === true &&
-            hid('rainMax') === true &&
-            hid('sameInHeats') === true &&
-            (click({ pick: 'rainMode', val: 'random' }),
-            hid('rainFor') === true && hid('rainMin') === false && hid('rainMax') === false && hid('sameInHeats') === false)
-        );
-        click({ pick: 'rainMode', val: 'fixed' });
-        click({ pick: 'startMode', val: 'director' });
-        say(
-          '...the Race Director decides: one pill, no bar, a line of words instead, and the rail says so',
-          pills().includes('The Race Director decides') &&
-            !pills().includes('Counted in') &&
-            noteOf('forecast') === 'Race Director decides' &&
-            !g('rs-strip').innerHTML.includes('rsseg') &&
-            g('rs-strip').innerHTML.includes('No forecast: the Race Director sets the weather with the buttons.') &&
-            words().includes('<b>only when the Race Director says so</b>')
-        );
-        click({ pick: 'startMode', val: 'point' });
-        click({ pick: 'hinder', on: 'on', off: 'off' });
-        say(
-          '...hindering switched off: the three ways and the table are not asked any more (the switch itself stays), and they are back when it is switched on',
-          hid('hUse') === true &&
-            hid('hRate') === true &&
-            hid('hTank') === true &&
-            hid('wxHinder') === true &&
-            hid('hinder') === false &&
-            (click({ pick: 'hinder', on: 'on', off: 'off' }),
-            hid('hUse') === false && hid('wxHinder') === false && (click({ pick: 'hinder', on: 'on', off: 'off' }), true))
-        );
-        say(
-          '...hindering switched off (again): the sentence and the rail say the cars are not hindered (the dot is green: it is changed)',
-          words().includes('<b>do not hinder</b>') && noteOf('hinder') === 'Wrong tyres hinder: no' && dotOf('hinder') === 'rsdot ok'
-        );
-        click({ pick: 'hinder', on: 'on', off: 'off' });
-        typed('f-wetOnDry', '40');
-        say(
-          '...a number in the hindering table changes the rail at once (up to 40% hindered)',
-          g('rs-row-hinder').textContent.includes('(up to 40% hindered)') && dotOf('hinder') === 'rsdot ok'
-        );
-        typed('f-wetOnDry', '25');
-        typed('f-name', '');
-        say(
-          '...no name: Give it a name, and Basics is amber',
-          g('rsready').innerHTML.includes('Give it a name') && dotOf('basics') === 'rsdot todo'
-        );
-        typed('f-name', 'Club weather v2');
-        typed('f-startAt', '10');
-        typed('f-trackTempDry', '35');
-        {
-          const nb = calls.length;
-          await E('frm').onsubmit({ preventDefault() {} });
-          const upd = calls.slice(nb).find(c => c[0] === 'update' && c[1] === 'weathersystems'),
-            keys = upd
-              ? Object.keys(upd[3])
-                  .filter(k => k !== 'id' && k !== 'custom')
-                  .sort()
-                  .join()
-              : '';
-          const want = run(
-            "state.schema.weathersystems.fields.filter(f => !['wxtimeline','wxhinder','wxcond'].includes(f.type)).map(f => f.key).sort().join()"
-          );
-          say(
-            '...saving stores the values as before: every setting of the system under its own name, as edited',
-            upd &&
-              upd[2] === 'w1' &&
-              upd[3].name === 'Club weather v2' &&
-              upd[3].unit === 'laps' &&
-              upd[3].startMode === 'point' &&
-              Number(upd[3].startAt) === 10 &&
-              Number(upd[3].rainFor) === 6 &&
-              Number(upd[3].cloudyFor) === 2 &&
-              upd[3].hinder === 'on' &&
-              upd[3].hTank === 'off' &&
-              Number(upd[3].wetOnDry) === 25 &&
-              Number(upd[3].trackTempDry) === 35 &&
-              upd[3].units === 'metric'
-          );
-          say(
-            '...and the three pictures of the form (the bar, the table of the hindering, the table of the conditions) are not stored as settings: the keys are the keys of the settings, no more and no less',
-            keys === want &&
-              upd![3].wxLine === undefined &&
-              upd![3].wxHinder === undefined &&
-              upd![3].wxCond === undefined &&
-              keys.split(',').length >= 50
-          );
-        }
-      }
-      run('delete formOpen.weathersystems');
-      openF('weathersystems', { id: 'w9', name: 'Old one' });
-      await new Promise(r => setTimeout(r, 20));
-      Object.keys(WXD).forEach(k => {
-        g('f-' + k).value = '';
-      });
-      typed('f-name', 'Old one'); /* (a system from before has no values: the boxes are empty, as the window would draw them) */
-      say(
-        '...a weather system from before (a name and nothing else) opens without trouble: the standard weather in the words, an open ring in every section but the name',
-        pills().includes('Rain after 8 laps') &&
-          words().includes('The rain starts after <b>8 laps</b>') &&
-          noteOf('forecast') === 'After 8 laps · lasts 6 laps' &&
-          ['forecast', 'tyres', 'hinder', 'conditions'].every(id => dotOf(id) === 'rsdot off') &&
-          !/undefined|NaN|null/.test(words() + pills() + g('rs-strip').innerHTML) &&
-          E('dlg').innerHTML.includes('Not used yet. Choose it under Rules and systems in a race setup.')
-      );
-      run('delete formOpen.weathersystems');
-      openF('weathersystems', { id: 'w2', name: 'In minutes', unit: 'time', startMode: 'point', startAt: 12, units: 'imperial' });
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        say(
-          '...a weather system that counts minutes and has the imperial units opens with those words from the start: minutes in the sentence and next to the boxes, Fahrenheit and mph in the head of the conditions',
-          (f.match(/data-unitword="1">minutes</g) || []).length >= 3 &&
-            !/data-unitword="1">laps</.test(f) &&
-            /id="f-react"[^>]*>\s*<span>laps<\/span>/.test(f) &&
-            f.includes('data-condunit="temp">°F<') &&
-            f.includes('data-condunit="speed">mph<') &&
-            !f.includes('data-condunit="temp">°C<')
-        );
-      }
-      run('delete formOpen.weathersystems');
-      openF('weathersystems', null);
-      await new Promise(r => setTimeout(r, 20));
-      say(
-        '...a weather system that is new says New, is not used yet and is not ready until it has a name',
-        E('dlg').innerHTML.includes('New weather system') &&
-          E('dlg').innerHTML.includes('Not used yet.') &&
-          (typed('f-name', ''), g('rsready').innerHTML.includes('Give it a name'))
-      );
-      // 1.75.0: the Tyre wear system has the same frame, in its own colour, with the tyre table, the weather table and the sets drawn as before
-      const TWD = JSON.parse(run('JSON.stringify(TyreWear.defaults())')),
-        TWI = { id: 't1', ...TWD, name: 'Club tyres' };
-      const nbsp = (t: string) => t.replace(/\u00a0/g, ' '),
-        noteT = (id: string) => nbsp(noteOf(id));
-      const fillT = (o: Partial<FormFillValues>) => {
-        Object.entries({ ...TWD, ...o }).forEach(([k, v]) => {
-          if (['tyres', 'mult', 'sets'].includes(k)) return;
-          g('f-' + k).value = String(v);
-        });
-        typed('f-name', o.name === undefined ? '' : o.name);
-      };
-      const twin = (code: string, k: string, v: string) => E('dlg').oninput({ target: { dataset: { tw: code, twk: k }, value: String(v) } }),
-        twset = (code: string, v: string) => E('dlg').oninput({ target: { dataset: { tws: code }, value: String(v) } }),
-        twmul = (st: string, c: string, v: string) => E('dlg').oninput({ target: { dataset: { twm: st, twmc: c }, value: String(v) } });
-      const sw = (k: string, on = 'on', off = 'off') => click({ pick: k, on, off }),
-        pick = (k: string, val: string) => click({ pick: k, val });
-      run(
-        "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', tyreWear: 't1' }, { id: 'r2', name: 'Endurance 2 hours', tyreWear: 't1' }, { id: 'r3', name: 'Another', tyreWear: 'zz' }, { id: 'r4', name: '', tyreWear: 't1' }, { id: 'r5', name: 'Friday night sprint' }]"
-      );
-      run('delete formOpen.tyrewearsystems');
-      openF('tyrewearsystems', TWI);
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        fillT(TWI);
-        say(
-          '1.75.0 the tyre wear system form has the frame of a race setup, in the colour of the system (purple): the words of the system in the header, the rail and the footer',
-          f.startsWith('<form id="frm" class="rsform setupform ss-tyre">') &&
-            f.includes('Edit tyre wear system') &&
-            f.includes('>This system</p>') &&
-            f.includes('The sections of this tyre wear system') &&
-            f.includes('>Save tyre wear system</button>') &&
-            f.includes('placeholder="Name this tyre wear system"') &&
-            !f.includes('The sections of this race setup')
-        );
-        say(
-          '2.4.0 ...the rail has Wear, Worn tyres, Pit stops and sets and Warnings, and under Only if you need it Temperature and Weather',
-          ['basics', 'effect', 'pit', 'warn', 'temperature', 'weather'].every(id => f.includes('id="rs-rail-' + id + '"')) &&
-            !['tyres', 'mand', 'sets'].some(id => f.includes('id="rs-rail-' + id + '"')) &&
-            f.indexOf('id="rs-rail-effect"') < f.indexOf('id="rs-rail-pit"') &&
-            f.indexOf('id="rs-rail-pit"') < f.indexOf('id="rs-rail-warn"') &&
-            f.indexOf('id="rs-rail-warn"') < f.indexOf('id="rs-optional"') &&
-            f.indexOf('id="rs-optional"') < f.indexOf('id="rs-rail-temperature"') &&
-            f.indexOf('id="rs-rail-temperature"') < f.indexOf('id="rs-rail-weather"') &&
-            ['Wear', 'Worn tyres', 'Pit stops and sets', 'Warnings', 'Temperature', 'Weather'].every(t =>
-              f.includes('<strong>' + t + '</strong>')
-            )
-        );
-        say(
-          '...the sections that open at once are Wear and Worn tyres; the others are closed in the markup (the page opens them all)',
-          /<details class="fgroup rssec" data-fg="basics" open/.test(f) &&
-            /<details class="fgroup rssec" data-fg="effect" open/.test(f) &&
-            ['pit', 'warn', 'temperature', 'weather'].every(id => new RegExp('<details class="fgroup rssec" data-fg="' + id + '">').test(f))
-        );
-        const secOf = (id: string) => {
-          const i = f.indexOf('data-fg="' + id + '"'),
-            j = f.indexOf('<details class="fgroup rssec"', i + 10);
-          return f.slice(i, j < 0 ? f.length : j);
-        };
-        say(
-          '...a place for a note under the settings is in Wear, Warnings and Temperature only, and three settings sit on a row in Wear and in Worn tyres only',
-          (f.match(/id="rs-live-/g) || []).length === 3 &&
-            secOf('temperature').includes('id="rs-live-temperature"') &&
-            secOf('basics').includes('id="rs-live-basics"') &&
-            secOf('warn').includes('id="rs-live-warn"') &&
-            secOf('basics').includes('fgrid c3') &&
-            secOf('effect').includes('fgrid c3') &&
-            !['pit', 'weather', 'warn'].some(id => secOf(id).includes('fgrid c3'))
-        );
-        say(
-          '...Used by names the race setups that choose this system (in the order of the list; one without a name is called (unnamed); one that chooses another system or none is not there)',
-          f.includes('id="rs-used"') &&
-            f.indexOf('Club race 10 laps') > 0 &&
-            f.indexOf('Club race 10 laps') < f.indexOf('Endurance 2 hours') &&
-            f.indexOf('Endurance 2 hours') < f.indexOf('(unnamed)') &&
-            !f.includes('Another') &&
-            !f.includes('Friday night sprint')
-        );
-        say(
-          '...the way to count is two buttons, practice and qualifying are two switches on one row, and the settings of What worn tyres do are switches (the three ways to hinder on one row) and cards',
-          f.includes('data-pick="unit" data-val="lap"') &&
-            f.includes('data-pick="unit" data-val="distance"') &&
-            f.includes('data-pick="practice"') &&
-            f.includes('data-pick="qualifying"') &&
-            f.includes('<div class="fgrid c3">') &&
-            ['effect', 'eUse', 'eRate', 'eTank'].every(k => f.includes('data-pick="' + k + '"')) &&
-            (f.match(/data-pick="zero"/g) || []).length === 4 &&
-            (f.match(/data-pick="stop"/g) || []).length === 2 &&
-            (f.match(/data-pick="mandPenalty"/g) || []).length === 4 &&
-            (f.match(/data-pick="setsMode"/g) || []).length === 3 &&
-            f.includes('data-pick="mandTwo"')
-        );
-        {
-          const card = (v: string) => {
-              const x: number = f.indexOf('data-pick="stop" data-val="' + v + '"');
-              return f.slice(x, f.indexOf('</button>', x));
-            },
-            ic = (n: string) => run<string>("Icons.svg('" + n + "', { size: 18, stroke: 1.8 })");
-          say(
-            '...the two cards of a pit stop have their own pictures: two lines for at the same time, an arrow for one after the other',
-            card('overlap').includes(ic('parallel')) &&
-              !card('overlap').includes(ic('arrow')) &&
-              card('add').includes(ic('arrow')) &&
-              !card('add').includes(ic('parallel'))
-          );
-        }
-        say(
-          '...the numbers have their unit in the box (seconds, points, stops, percents), as a word next to the number',
-          /id="f-changeSeconds"[^>]*>\s*<span>seconds<\/span>/.test(f) &&
-            /id="f-zeroPoints"[^>]*>\s*<span>points<\/span>/.test(f) &&
-            /id="f-mandStops"[^>]*>\s*<span>stops<\/span>/.test(f) &&
-            /id="f-warn"[^>]*>\s*<span>%<\/span>/.test(f) &&
-            /id="f-call3"[^>]*>\s*<span>%<\/span>/.test(f)
-        );
-        say(
-          '...the tables draw all nine tyres with their numbers, ready-made systems, curve, weather values and sets',
-          f.includes('<div class="field full listfield" data-key="tyres">') &&
-            f.includes('<div class="field full listfield" data-key="mult">') &&
-            f.includes('<div class="field full listfield" data-key="sets">') &&
-            f.includes('id="tw-table"') &&
-            (f.match(/data-twlife="/g) || []).length === 9 &&
-            f.includes('class="twseg"') &&
-            /class="btn on" aria-pressed="true" data-twpreset="standard"/.test(f) &&
-            /class="btn" aria-pressed="false" data-twpreset="sprint"/.test(f) &&
-            f.includes('id="tw-curve"') &&
-            (f.match(/data-twm="/g) || []).length === 12 &&
-            (f.match(/data-tws="/g) || []).length === 9
-        );
-        say(
-          '...the pictures in the header and the rail: the tile is the tyre, the sections have their own (a dial for what worn tyres do, a bell for the warnings)',
-          g('rstile').innerHTML === run("Icons.svg('tyre', { size: 26, stroke: 1.6 })") &&
-            ['tyre', 'gauge', 'garage', 'weather', 'bell'].every(n => f.includes(run("Icons.svg('" + n + "', { size: 20, stroke: 1.7 })")))
-        );
-        say(
-          '...the words at the top name the full nine-tyre range and Ready to use',
-          words().includes('Wear is counted <b>per lap</b>, in races only.') &&
-            words().includes(
-              'A new <b>Hard</b> tyre lasts about <b>50 laps</b>, a <b>Soft</b> about <b>22 laps</b> and a <b>Supersoft</b> about <b>14 laps</b>'
-            ) &&
-            words().includes(
-              'hinder the car through <b>the fuel use</b> and <b>the refuelling speed</b>, and at <b>0%</b> a car gets <b>2 penalty points</b> every lap'
-            ) &&
-            words().includes('Changing tyres takes <b>4 seconds</b>, <b>at the same time</b> as the other work in the stop.') &&
-            words().includes('amber at <b>25%</b> life left and red at <b>10%</b>') &&
-            pills().includes('rspill hi">Wear per lap<') &&
-            pills().includes('9 tyres') &&
-            pills().includes('Change takes 4 s') &&
-            pills().includes('At 0%: 2 points a lap') &&
-            g('rsready').innerHTML.includes('Ready to use')
-        );
-        say(
-          '...the rail says the standard nine-compound range and the other tyre-wear settings',
-          noteT('basics') === 'Per lap · race only' &&
-            dotOf('basics') === 'rsdot ok' &&
-            noteT('tyres') === 'Standard · 9 tyres' &&
-            dotOf('tyres') === 'rsdot off' &&
-            noteT('effect') === 'Fuel rules · 0%: 2 points' &&
-            dotOf('effect') === 'rsdot off' &&
-            noteT('pit') === '4 s · with other work' &&
-            dotOf('pit') === 'rsdot off' &&
-            noteT('weather') === 'Standard numbers' &&
-            dotOf('weather') === 'rsdot off' &&
-            noteT('mand') === 'None' &&
-            dotOf('mand') === 'rsdot off' &&
-            noteT('sets') === 'Each car has its own' &&
-            dotOf('sets') === 'rsdot off' &&
-            noteT('warn') === 'Amber 25% · red 10%' &&
-            dotOf('warn') === 'rsdot off' &&
-            live().includes('Time Token Session never does') &&
-            g('rs-live-basics').hidden === false &&
-            g('rs-live-warn').hidden === true
-        );
-        {
-          let n = 0;
-          const base = els['tw-box'];
-          els['tw-box'] = new Proxy(base, {
-            set: (t, k, v) => {
-              if (k === 'innerHTML') n++;
-              t[k as string] = v;
-              return true;
-            }
-          });
-          changed('f-changeSeconds', '4');
-          els['tw-box'] = base;
-          say(
-            '...a change in the form before the way of counting is touched leaves the table of tyres alone (the table is drawn again only when that way changes)',
-            n === 0
-          );
-        }
-        twin('S', 'wear', '10');
-        say(
-          '...a number in the table changes the words, note and dot at once',
-          words().includes('a <b>Soft</b> about <b>10 laps</b>') &&
-            noteT('tyres') === 'Own numbers · 9 tyres' &&
-            dotOf('tyres') === 'rsdot ok' &&
-            g('rs-row-tyres').textContent.includes('Soft lasts about 10 laps')
-        );
-        {
-          const pbtn = ['standard', 'sprint', 'endurance'].map(k => {
-            const b: FormPresetButton = {
-              dataset: { twpreset: k },
-              on: null,
-              attrs: {},
-              setAttribute(n: string, v: string) {
-                b.attrs[n] = v;
-              }
-            };
-            b.classList = {
-              toggle(_c: string, on: boolean) {
-                b.on = on;
-              }
-            };
-            return b;
-          });
-          E('dlg').querySelectorAll = (sel: string) => (sel === '[data-twpreset]' ? pbtn : [mk(), mk(), mk()]);
-          twin('S', 'wear', '9');
-          say(
-            '...typing a number in the table takes the mark off every ready-made system (the buttons are marked as the numbers say, for a screen reader too)',
-            pbtn.every(b => b.on === false && b.attrs['aria-pressed'] === 'false')
-          );
-          twin('S', 'wear', '4.5');
-          say(
-            '...and typing the numbers of the Standard back marks Standard and no other',
-            pbtn[0].on === true &&
-              pbtn[0].attrs['aria-pressed'] === 'true' &&
-              pbtn[1].on === false &&
-              pbtn[1].attrs['aria-pressed'] === 'false' &&
-              pbtn[2].on === false &&
-              pbtn[2].attrs['aria-pressed'] === 'false'
-          );
-          E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
-        }
-        click({ twpreset: 'sprint' });
-        say(
-          '...a ready-made system fills the full table and names Sprint',
-          words().includes('lasts about <b>29 laps</b>') &&
-            noteT('tyres') === 'Sprint · 9 tyres' &&
-            dotOf('tyres') === 'rsdot ok' &&
-            /data-twlife="S"[^>]*value="12.5"/.test(g('tw-box').innerHTML) &&
-            /class="btn on" aria-pressed="true" data-twpreset="sprint"/.test(g('tw-box').innerHTML)
-        );
-        click({ twpreset: 'standard' });
-        say(
-          '...Standard brings the open ring back',
-          words().includes('lasts about <b>50 laps</b>') && noteT('tyres') === 'Standard · 9 tyres' && dotOf('tyres') === 'rsdot off'
-        );
-        pick('unit', 'distance');
-        say(
-          '...counting per distance (the button, which gives no change event): the words, the pill, the note and the heading of the table all say per 100 m, and what a tyre lasts is in metres',
-          words().includes('Wear is counted <b>per 100 m</b>') &&
-            words().includes('lasts about <b>5000 m</b>') &&
-            pills().includes('Wear per 100 m') &&
-            noteT('basics') === 'Per distance · race only' &&
-            g('tw-box').innerHTML.includes('Wear per 100 m (%)') &&
-            g('tw-box').innerHTML.includes('value="5000"') &&
-            g('tw-box').innerHTML.includes('<em>m</em>')
-        );
-        pick('unit', 'lap');
-        say(
-          '...and back to laps',
-          words().includes('Wear is counted <b>per lap</b>') &&
-            g('tw-box').innerHTML.includes('Wear per lap (%)') &&
-            g('tw-box').innerHTML.includes('value="50"') &&
-            g('tw-box').innerHTML.includes('<em>laps</em>')
-        );
-        {
-          let n = 0;
-          const base = els['tw-box'];
-          els['tw-box'] = new Proxy(base, {
-            set: (t, k, v) => {
-              if (k === 'innerHTML') n++;
-              t[k as string] = v;
-              return true;
-            }
-          });
-          const quiet = 0;
-          g('f-unit').value = 'distance';
-          changed('f-changeSeconds', '4');
-          changed('f-changeSeconds', '4');
-          const once = n;
-          g('f-unit').value = 'lap';
-          changed('f-changeSeconds', '4');
-          els['tw-box'] = base;
-          say(
-            '...the table of tyres is drawn again only when the way of counting changes (a change somewhere else leaves it alone, so a number that is being typed in it keeps its place)',
-            quiet === 0 && once === 1 && n === 2 && String(base.innerHTML).includes('Wear per lap (%)')
-          );
-        }
-        run("state.settings.distanceUnit='ft'");
-        pick('unit', 'distance');
-        say(
-          '...with the app counting in feet: per 100 ft in the words, the pill and the heading of the table, and what a tyre lasts is in feet',
-          words().includes('Wear is counted <b>per 100 ft</b>') &&
-            words().includes('lasts about <b>5000 ft</b>') &&
-            pills().includes('Wear per 100 ft') &&
-            g('tw-box').innerHTML.includes('Wear per 100 ft (%)') &&
-            g('tw-box').innerHTML.includes('value="5000"') &&
-            g('tw-box').innerHTML.includes('<em>ft</em>')
-        );
-        run('state.settings.distanceUnit=undefined');
-        pick('unit', 'lap');
-        sw('practice');
-        sw('qualifying');
-        say(
-          '...practice and qualifying: the words and the note say where tyre wear counts',
-          words().includes('in races, practice and qualifying.') && noteT('basics') === 'Per lap · race, practice, qualifying'
-        );
-        sw('practice');
-        sw('qualifying');
-        sw('effect');
-        say(
-          '...the fuel rules switched off: the three ways are not asked, the words say the tyres do not change the car, and the note and the dot say it',
-          hid('eUse') === true &&
-            hid('eRate') === true &&
-            hid('eTank') === true &&
-            hid('effect') === false &&
-            words().includes('Worn tyres <b>do not change</b> the car') &&
-            noteT('effect') === 'No fuel rules · 0%: 2 points' &&
-            dotOf('effect') === 'rsdot ok'
-        );
-        sw('effect');
-        say(
-          '...and back on: the three ways are asked again',
-          hid('eUse') === false && hid('eRate') === false && hid('eTank') === false && dotOf('effect') === 'rsdot off'
-        );
-        pick('zero', 'retire');
-        say(
-          '...at 0% the car retires: the points are not asked any more, and the words, the pill and the note say so',
-          hid('zeroPoints') === true &&
-            words().includes('at <b>0%</b> the car <b>retires</b>') &&
-            pills().includes('At 0%: car retires') &&
-            noteT('effect') === 'Fuel rules · 0%: retires' &&
-            dotOf('effect') === 'rsdot ok'
-        );
-        pick('zero', 'points');
-        typed('f-zeroPoints', '5');
-        say(
-          '...penalty points every lap are asked again, and 5 points are in the words',
-          hid('zeroPoints') === false &&
-            words().includes('<b>5 penalty points</b> every lap') &&
-            pills().includes('At 0%: 5 points a lap') &&
-            noteT('effect') === 'Fuel rules · 0%: 5 points'
-        );
-        typed('f-zeroPoints', '2');
-        typed('f-changeSeconds', '0');
-        pick('stop', 'add');
-        say(
-          '...no time to change tyres: the words say the new set is on when the stop starts, and the note and the pill say it; one after the other is in the note of a stop that takes time',
-          words().includes('Changing tyres takes <b>no time</b>') &&
-            pills().includes('Change takes no time') &&
-            noteT('pit') === 'No time to change' &&
-            dotOf('pit') === 'rsdot ok'
-        );
-        typed('f-changeSeconds', '6');
-        say(
-          '...6 seconds, one after the other',
-          words().includes('<b>6 seconds</b>, <b>one after the other</b> with the other work in the stop') &&
-            noteT('pit') === '6 s · one after the other'
-        );
-        pick('stop', 'overlap');
-        typed('f-changeSeconds', '4');
-        say('...(the standard again: an open ring)', dotOf('pit') === 'rsdot off' && noteT('pit') === '4 s · with other work');
-        typed('f-mandStops', '2');
-        sw('mandTwo');
-        say(
-          '...mandatory stops: a pill, a sentence and the note say 2 stops and two kinds of tyres, and what a car gets that did not keep the rule',
-          pills().includes('2 mandatory stops · Two dry tyres') &&
-            words().includes(
-              'Every car must make <b>2 stops for tyres</b> and <b>two different dry tyres</b> by the finish; one that does not gets <b>30 seconds</b> added to its race time.'
-            ) &&
-            noteT('mand') === '2 stops · two tyres' &&
-            dotOf('mand') === 'rsdot ok' &&
-            hid('mandSeconds') === false &&
-            hid('mandPoints') === true
-        );
-        pick('mandPenalty', 'points');
-        say(
-          '...penalty points as the penalty: the seconds are not asked, the points are',
-          hid('mandSeconds') === true && hid('mandPoints') === false && words().includes('one that does not gets <b>3 penalty points</b>')
-        );
-        pick('mandPenalty', 'time');
-        typed('f-mandStops', '0');
-        sw('mandTwo');
-        say(
-          '...no rule again: no pill, no sentence, an open ring',
-          !pills().includes('mandatory') && !words().includes('Every car must') && noteT('mand') === 'None' && dotOf('mand') === 'rsdot off'
-        );
-        pick('setsMode', 'none');
-        say(
-          '...no limit on the sets: the compound numbers are not asked, the words say the sets are not limited, and the note says no limit',
-          hid('sets') === true &&
-            words().includes('The sets are <b>not limited</b>') &&
-            noteT('sets') === 'No limit' &&
-            dotOf('sets') === 'rsdot ok'
-        );
-        pick('setsMode', 'team');
-        twset('W', '0');
-        say(
-          '...the team shares its sets, and a tyre with no set is not allowed',
-          hid('sets') === false &&
-            words().includes('The team shares its sets of tyres') &&
-            words().includes('Wet</b> is not allowed') === false &&
-            words().includes('Wet is not allowed in the race.') &&
-            pills().includes('8 tyres') &&
-            noteT('sets') === 'The team shares them' &&
-            dotOf('sets') === 'rsdot ok'
-        );
-        twset('W', '2');
-        pick('setsMode', 'car');
-        say(
-          '...each car has its own sets again, and the standard numbers: back to the open ring',
-          noteT('sets') === 'Each car has its own' &&
-            dotOf('sets') === 'rsdot off' &&
-            pills().includes('9 tyres') &&
-            !words().includes('sets')
-        );
-        twmul('wet', 'dry', '4');
-        say(
-          '...a number in the weather table: the note says own numbers and the dot is green',
-          noteT('weather') === 'Own numbers' && dotOf('weather') === 'rsdot ok'
-        );
-        twmul('wet', 'dry', '2.5');
-        say('...(2.5 is the standard again)', noteT('weather') === 'Standard numbers' && dotOf('weather') === 'rsdot off');
-        typed('f-warn', '30');
-        typed('f-crit', '5');
-        typed('f-call3', '');
-        say(
-          '...the warnings: the words, the note and the row say the levels and the audio calls that are left',
-          words().includes('amber at <b>30%</b> life left and red at <b>5%</b>') &&
-            noteT('warn') === 'Amber 30% · red 5%' &&
-            dotOf('warn') === 'rsdot ok' &&
-            g('rs-row-warn').textContent.includes('The audio set speaks at 50% and 25%')
-        );
-        typed('f-crit', '40');
-        say(
-          '...a red level above the amber level: a warning under the settings, the header says what is wrong, and the dot is amber',
-          g('rs-live-warn').hidden === false &&
-            g('rs-live-warn').innerHTML.includes('is higher than the warning (amber) level') &&
-            g('rsready').innerHTML.includes('Red must be at or below amber') &&
-            dotOf('warn') === 'rsdot todo'
-        );
-        {
-          const nb = calls.length;
-          await E('frm').onsubmit({ preventDefault() {} });
-          say(
-            '...and the system is not saved like that (as before)',
-            g('err').textContent.includes('critical (red) level must be at or below') &&
-              !calls.slice(nb).some(c => c[0] === 'update' && c[1] === 'tyrewearsystems')
-          );
-        }
-        typed('f-warn', '25');
-        typed('f-crit', '10');
-        typed('f-call3', '10');
-        say(
-          '...with the standard back, the warning goes and the ring is open',
-          g('rs-live-warn').hidden === true && dotOf('warn') === 'rsdot off' && g('rsready').innerHTML.includes('Ready to use')
-        );
-        typed('f-name', '');
-        say(
-          '...no name: Give it a name, and Basics is amber',
-          g('rsready').innerHTML.includes('Give it a name') && dotOf('basics') === 'rsdot todo'
-        );
-        typed('f-name', 'Club tyres v2');
-        typed('f-changeSeconds', '5');
-        sw('practice');
-        pick('zero', 'lap');
-        twin('H', 'wear', '1.5');
-        twset('SS', '3');
-        twmul('clearing', 'wet', '1');
-        {
-          const nb = calls.length;
-          await E('frm').onsubmit({ preventDefault() {} });
-          const upd = calls.slice(nb).find(c => c[0] === 'update' && c[1] === 'tyrewearsystems'),
-            keys = upd
-              ? Object.keys(upd[3])
-                  .filter(k => k !== 'id' && k !== 'custom')
-                  .sort()
-                  .join()
-              : '';
-          const want = run('state.schema.tyrewearsystems.fields.map(f => f.key).sort().join()');
-          say(
-            '...saving stores the values as before: every setting under its own name, as edited, and the three tables cleaned (every number a number)',
-            upd &&
-              upd[2] === 't1' &&
-              upd[3].name === 'Club tyres v2' &&
-              upd[3].unit === 'lap' &&
-              upd[3].practice === 'on' &&
-              upd[3].qualifying === 'off' &&
-              upd[3].zero === 'lap' &&
-              Number(upd[3].changeSeconds) === 5 &&
-              upd[3].effect === 'on' &&
-              upd[3].setsMode === 'car' &&
-              upd[3].tyres.H.wear === 1.5 &&
-              upd[3].tyres.S.wear === 4.5 &&
-              upd[3].mult.clearing.wet === 1 &&
-              upd[3].mult.wet.dry === 2.5 &&
-              upd[3].sets.SS === 3 &&
-              upd[3].sets.W === 2
-          );
-          say(
-            '...the keys are the keys of the settings, no more and no less (the old group Where it applies is part of Basics: practice and qualifying are still saved under their own names)',
-            keys === want && keys.split(',').length === 28 && upd![3].practice !== undefined && upd![3].qualifying !== undefined
-          );
-        }
-      }
-      let oldN = 0;
-      {
-        const base = els['tw-box'] || (els['tw-box'] = mk());
-        els['tw-box'] = new Proxy(base, {
-          set: (t, k, v) => {
-            if (k === 'innerHTML') oldN++;
-            t[k as string] = v;
-            return true;
-          }
-        });
-        g('f-unit').value = 'distance';
-      } /* (the window of a system that counts per distance has the unit in its box from the start, as the real one does) */
-      run('delete formOpen.tyrewearsystems');
-      openF('tyrewearsystems', { id: 't9', name: 'Old one', unit: 'distance', tyres: { S: { wear: 30, bonus: 0, cliff: 30, hind: 30 } } });
-      await new Promise(r => setTimeout(r, 20));
-      Object.keys(TWD).forEach(k => {
-        if (!['tyres', 'mult', 'sets'].includes(k)) g('f-' + k).value = '';
-      });
-      g('f-unit').value = 'distance';
-      typed('f-name', 'Old one'); /* (a system from before has no values: the boxes are empty, as the window would draw them) */
-      say(
-        '...an old tyre-wear system opens with the expanded standard range',
-        words().includes('Wear is counted <b>per 100 m</b>') &&
-          words().includes('<b>333 m</b>') &&
-          words().includes('The sets are <b>not limited</b>') &&
-          words().includes('<b>2 penalty points</b> every lap') &&
-          words().includes('Changing tyres takes <b>4 seconds</b>') &&
-          noteT('sets') === 'No limit' &&
-          noteT('effect') === 'Fuel rules · 0%: 2 points' &&
-          dotOf('effect') === 'rsdot off' &&
-          dotOf('pit') === 'rsdot off' &&
-          noteT('tyres') === 'Own numbers · 9 tyres' &&
-          g('rsready').innerHTML.includes('Ready to use')
-      );
-      changed('f-changeSeconds', '4');
-      say(
-        '...it opens drawn per 100 m, and neither the opening nor a change somewhere else draws the table of tyres again',
-        oldN === 0 && E('dlg').innerHTML.includes('Wear per 100 m (%)')
-      );
-      run('delete formOpen.tyrewearsystems');
-      openF('tyrewearsystems', null);
-      await new Promise(r => setTimeout(r, 20));
-      say(
-        '...a new tyre-wear system starts with the Standard nine-compound system',
-        E('dlg').innerHTML.includes('New tyre wear system') &&
-          E('dlg').innerHTML.includes('Not used yet.') &&
-          (typed('f-name', ''), g('rsready').innerHTML.includes('Give it a name')) &&
-          noteT('tyres') === 'Standard · 9 tyres' &&
-          dotOf('tyres') === 'rsdot off' &&
-          /class="btn on" aria-pressed="true" data-twpreset="standard"/.test(E('dlg').innerHTML)
-      );
-      // 1.76.0: the Safety car, Push and save and Fuel systems have the same frame, each in its own colour
-      const secP = (f: string, id: string) => {
-        const i = f.indexOf('<details class="fgroup rssec" data-fg="' + id + '"'),
-          j = f.indexOf('<details class="fgroup rssec"', i + 10);
-        return f.slice(i, j < 0 ? f.length : j);
-      };
-      const ic20 = (n: string) => run<string>("Icons.svg('" + n + "', { size: 20, stroke: 1.7 })"),
-        ic26 = (n: string) => run<string>("Icons.svg('" + n + "', { size: 26, stroke: 1.6 })");
-      const USED176 =
-        "[{ id: 'r1', name: 'Club race 10 laps', safetyCar: 's1', pushSave: 'p1', fuelRules: 'f1' }, { id: 'r2', name: 'Endurance 2 hours', safetyCar: 's1', pushSave: 'p1', fuelRules: 'f1' }, { id: 'r3', name: 'Another', safetyCar: 'zz', pushSave: 'zz', fuelRules: 'zz' }, { id: 'r4', name: '', safetyCar: 's1', pushSave: 'p1', fuelRules: 'f1' }, { id: 'r5', name: 'Friday night sprint' }]";
-      run('state.refs.racesetups = ' + USED176);
-      const saveCall = async (e: string) => {
-        const nb = calls.length;
-        await E('frm').onsubmit({ preventDefault() {} });
-        return calls.slice(nb).find(c => c[0] === 'update' && c[1] === e);
-      };
-      const fillGeneric = (base: FormFillValues, o: Partial<FormFillValues>) => {
-        const v = { ...base, ...o };
-        Object.entries(v).forEach(([k, x]) => {
-          if (k !== 'name') g('f-' + k).value = String(x);
-        });
-        typed('f-name', v.name);
-      };
-      // ---- the Safety car system
-      const SCV = {
-        name: 'Club safety car',
-        target: 15,
-        points: 1,
-        pitPercent: 50,
-        rndOn: 'off',
-        rndMode: 'atleast',
-        rndMin: 2,
-        rndMax: 4,
-        rndMore: 30,
-        rndChance: 100,
-        rndFrom: 10,
-        rndTo: 90,
-        rndGap: 30,
-        rndFree: 20,
-        rndEnd: 'timer',
-        rndLenMode: 'fixed',
-        rndLen: 30,
-        rndLenMax: 60,
-        rndWarn: 0
-      };
-      const fillS = (o: Partial<FormFillValues>) => fillGeneric(SCV, o);
-      run('delete formOpen.safetycarsystems');
-      openF('safetycarsystems', { id: 's1', ...SCV });
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        fillS({});
-        say(
-          '1.76.0 the safety car system form has the frame of a race setup, in the colour of the system: the words of the system in the header, the rail and the footer',
-          f.startsWith('<form id="frm" class="rsform setupform ss-sc">') &&
-            f.includes('Edit safety car system') &&
-            f.includes('>This system</p>') &&
-            f.includes('The sections of this safety car system') &&
-            f.includes('>Save safety car system</button>') &&
-            f.includes('placeholder="Name this safety car system"') &&
-            !f.includes('The sections of this race setup')
-        );
-        say(
-          '...the rail has Behind the Safety Car, and under Only if you need it the Random flags; Behind the Safety Car is open at once and the random flags are closed',
-          ['behind', 'flags'].every(id => f.includes('id="rs-rail-' + id + '"')) &&
-            f.indexOf('id="rs-rail-behind"') < f.indexOf('id="rs-optional"') &&
-            f.indexOf('id="rs-optional"') < f.indexOf('id="rs-rail-flags"') &&
-            /data-fg="behind" open>/.test(f) &&
-            /data-fg="flags">/.test(f)
-        );
-        say(
-          '...(1.76.0: Basics, Lap times and Pit stops are one section, Behind the Safety Car, as on the board; there are no sections of their own for them any more)',
-          !f.includes('<strong>Basics</strong>') &&
-            !f.includes('<strong>Lap times</strong>') &&
-            !f.includes('<strong>Pit stops</strong>') &&
-            !f.includes('id="rs-rail-basics"')
-        );
-        say(
-          '...a place for a note under the settings is in Behind the Safety Car only, with the three numbers on a row; the random flags have no note of their own',
-          (f.match(/id="rs-live-/g) || []).length === 1 &&
-            secP(f, 'behind').includes('id="rs-live-behind"') &&
-            secP(f, 'behind').includes('fgrid c3') &&
-            !secP(f, 'flags').includes('rs-live-')
-        );
-        say(
-          '...the random flags are three parts in one section: the switch with the bar and the numbers of flags, When (the only one with a title and a line), and How a flag ends and how long it lasts',
-          ((x: string) =>
-            ['random', 'when', 'ends'].every(id => x.includes('<section class="rssub" data-fg="' + id + '">')) &&
-            x.indexOf('data-fg="random"') < x.indexOf('data-fg="when"') &&
-            x.indexOf('data-fg="when"') < x.indexOf('data-fg="ends"') &&
-            (x.match(/<h4 class="rssubt"/g) || []).length === 1 &&
-            x.includes('<h4 class="rssubt">When</h4>') &&
-            (x.match(/class="muted hint rssubn"/g) || []).length === 1 &&
-            x.includes('<p class="muted hint rssubn">Between which moments in the race a flag can come, and how far apart</p>') &&
-            !x.includes('Yellow flags (the Safety Car) at random moments') &&
-            !x.includes('How a flag ends, how long it lasts') &&
-            (x.match(/<div class="fgrid c3">/g) || []).length === 3)(secP(f, 'flags'))
-        );
-        say(
-          '...the switch, then the bar (a line asking where a flag can come), then the choice of how many flags (cards) and the numbers',
-          ((x: string) =>
-            x.indexOf('data-key="rndOn"') < x.indexOf('data-key="rndLine"') &&
-            x.indexOf('data-key="rndLine"') < x.indexOf('data-key="rndMode"') &&
-            x.indexOf('data-key="rndMode"') < x.indexOf('data-key="rndMin"') &&
-            x.includes('id="rs-strip"') &&
-            x.includes('data-pick="rndMode" data-val="exact"') &&
-            x.includes('data-pick="rndMode" data-val="atleast"') &&
-            x.includes('data-pick="rndEnd" data-val="director"') &&
-            x.includes('data-pick="rndLenMode" data-val="range"') &&
-            x.includes('data-pick="rndOn" data-on="on" data-off="off"'))(secP(f, 'flags'))
-        );
-        say(
-          '...Used by names the race setups that choose this system (in the order of the list; one without a name is called (unnamed); one that chooses another system or none is not there)',
-          f.includes('id="rs-used"') &&
-            f.indexOf('Club race 10 laps') > 0 &&
-            f.indexOf('Club race 10 laps') < f.indexOf('Endurance 2 hours') &&
-            f.indexOf('Endurance 2 hours') < f.indexOf('(unnamed)') &&
-            !f.includes('Another') &&
-            !f.includes('Friday night sprint')
-        );
-        say(
-          '...the numbers have their unit in the box, as a word next to the number (the labels say what the number does)',
-          [
-            ['target', 'seconds'],
-            ['points', 'points'],
-            ['pitPercent', 'percent'],
-            ['rndMore', 'percent'],
-            ['rndChance', 'percent'],
-            ['rndFrom', '% of the race'],
-            ['rndTo', '% of the race'],
-            ['rndGap', 'seconds'],
-            ['rndFree', 'minutes'],
-            ['rndLen', 'seconds'],
-            ['rndLenMax', 'seconds'],
-            ['rndWarn', 'seconds']
-          ].every(([k, u]) => new RegExp('id="f-' + k + '"[^>]*>\\s*<span>' + u + '</span>').test(f)) &&
-            f.includes('Target lap time') &&
-            f.includes('Penalty points for failing target lap time') &&
-            f.includes('Shorter by · How much less work a stop has')
-        );
-        say(
-          '...the pictures in the header and the rail: the tile is the Safety Car, the sections have their own (the Safety Car, the dice)',
-          g('rstile').innerHTML === ic26('safetycar') && f.includes(ic20('safetycar')) && f.includes(ic20('dice'))
-        );
-        say(
-          '...the words at the top: the sentence of the design, the pills (the lap limit is marked) and Ready to use',
-          words().includes('The Safety Car is out while the yellow flag is up') &&
-            words().includes(
-              'Cars must drive laps <b>slower than 15 seconds</b>, and a lap that is too fast gives <b>1 penalty point</b>.'
-            ) &&
-            words().includes('The work in a pit stop takes <b>50% less time</b>.') &&
-            !words().includes('Random yellow flags') &&
-            pills().includes('Laps slower than 15 s') &&
-            pills().includes('Pit work 50% shorter') &&
-            !pills().includes('Random flags on') &&
-            g('rsready').innerHTML.includes('Ready to use')
-        );
-        say(
-          '...the rail: a note and a dot for every section (green when changed, an open ring when nothing changed from the standard), a note under the settings that says what the Safety Car does, and no bar while the flags are off',
-          noteT('behind') === 'Slower than 15 s · 1 point' &&
-            dotOf('behind') === 'rsdot off' &&
-            noteT('flags') === 'Off' &&
-            dotOf('flags') === 'rsdot off' &&
-            g('rs-live-behind').hidden === false &&
-            g('rs-live-behind').innerHTML.includes('Work in the pits goes faster behind it.') &&
-            g('rs-live-behind').innerHTML.includes('Penalty points need a penalty system in the race setup.') &&
-            g('rs-strip').innerHTML === ''
-        );
-        say(
-          '...with the random flags off, the bar, the choices and the numbers of the flags are not asked (the switch is)',
-          hid('rndLine') === true &&
-            hid('rndMode') === true &&
-            hid('rndMin') === true &&
-            hid('rndFrom') === true &&
-            hid('rndEnd') === true &&
-            hid('rndWarn') === true &&
-            !hid('rndOn')
-        );
-        typed('f-target', '20');
-        typed('f-points', '3');
-        say(
-          '...a number in Behind the Safety Car changes the words, the pill, the note and the dot at once',
-          words().includes('<b>slower than 20 seconds</b>') &&
-            words().includes('<b>3 penalty points</b>') &&
-            pills().includes('Laps slower than 20 s') &&
-            noteT('behind') === 'Slower than 20 s · 3 points' &&
-            dotOf('behind') === 'rsdot ok'
-        );
-        typed('f-target', '0');
-        say(
-          '...no limit on the lap time: the words, the pill, the note and the line under the settings say so',
-          words().includes('There is <b>no limit</b> on the lap time.') &&
-            pills().includes('No limit on lap times') &&
-            noteT('behind') === 'No lap limit' &&
-            g('rs-live-behind').innerHTML.includes('no lap is too fast, so no penalty points are given.')
-        );
-        typed('f-target', '15');
-        typed('f-points', '1');
-        say('...(the standard again: an open ring)', dotOf('behind') === 'rsdot off' && noteT('behind') === 'Slower than 15 s · 1 point');
-        sw('rndOn');
-        say(
-          '...random flags on: the bar, the choices and the numbers are asked, the pill says so, and the sentence tells what the flags do',
-          hid('rndLine') === false &&
-            hid('rndMode') === false &&
-            hid('rndMin') === false &&
-            hid('rndFrom') === false &&
-            hid('rndEnd') === false &&
-            pills().includes('Random flags on') &&
-            words().includes(
-              'Random yellow flags are <b>on</b>: every race gets <b>at least 2 flags</b>, somewhere between <b>10%</b> and <b>90%</b> of the race and at least <b>30 seconds</b> apart.'
-            ) &&
-            words().includes('each further flag has a <b>30% chance</b>') &&
-            words().includes('Each flag lasts <b>30 seconds</b> and <b>ends by itself</b>.')
-        );
-        say(
-          '...the note and the dot of the flags: at least 2 flags between 10% and 90%, green',
-          noteT('flags') === 'At least 2 · 10% to 90%' &&
-            dotOf('flags') === 'rsdot ok' &&
-            g('rs-row-flags').textContent.includes('Random yellow flags: at least 2, 30 s each, between 10% and 90% of the race')
-        );
-        say(
-          '...the bar of the flags is drawn: no flags, the part where flags can come, no flags, with the moments under it (the last one at the edge) and a text for a screen reader',
-          ((x: string) =>
-            x.includes('class="rsbar"') &&
-            x.includes('>Random flags can come here</span>') &&
-            (x.match(/>No flags<\/span>/g) || []).length === 2 &&
-            x.includes('aria-label="Random flags can come between 10% and 90% of the race"') &&
-            x.includes('left:10%;width:80%') &&
-            x.includes('>10%<') &&
-            x.includes('>90%<') &&
-            x.includes('<span style="right:0">100%</span>') &&
-            x.includes('background:var(--line)') &&
-            !/background:[^;"]*10[1-9]%/.test(x))(g('rs-strip').innerHTML)
-        );
-        typed('f-rndFrom', '30');
-        typed('f-rndTo', '60');
-        say(
-          '...a moment typed in the form moves the bar, the words, the note (30% to 60%) at once',
-          g('rs-strip').innerHTML.includes('left:30%;width:30%') &&
-            words().includes('between <b>30%</b> and <b>60%</b> of the race') &&
-            noteT('flags') === 'At least 2 · 30% to 60%'
-        );
-        typed('f-rndTo', '30');
-        say(
-          '...both moments the same: the bar becomes a line of words, and the words say at 30% of the race',
-          !g('rs-strip').innerHTML.includes('rsbar') &&
-            g('rs-strip').innerHTML.includes('A flag can only come at 30% of the race.') &&
-            words().includes('at <b>30%</b> of the race')
-        );
-        typed('f-rndFrom', '10');
-        typed('f-rndTo', '90');
-        pick('rndMode', 'exact');
-        typed('f-rndMin', '3');
-        typed('f-rndChance', '60');
-        say(
-          '...exactly 3 flags in 60% of the races: the sentence, the note and the row say so',
-          words().includes('<b>60%</b> of the races get exactly <b>3 flags</b>') &&
-            noteT('flags') === '3 flags · 10% to 90%' &&
-            g('rs-row-flags').textContent.includes('3 flags (60% chance in a race)')
-        );
-        pick('rndEnd', 'director');
-        pick('rndLenMode', 'range');
-        typed('f-rndWarn', '5');
-        say(
-          '...a flag that stays up until the Race Director lifts it, and a warning: in the sentence and in the row',
-          words().includes('A flag stays up <b>until the Race Director lifts it</b>.') &&
-            words().includes('A warning comes <b>5 seconds</b> before a flag.') &&
-            g('rs-row-flags').textContent.includes('until the Race Director lifts them')
-        );
-        pick('rndEnd', 'timer');
-        pick('rndLenMode', 'fixed');
-        typed('f-rndWarn', '0');
-        typed('f-rndChance', '0');
-        say(
-          '...a chance of 0%: the words, the note and the bar say that no race gets a flag',
-          words().includes('the chance is <b>0%</b>, so no race gets any.') &&
-            noteT('flags') === 'On · no flag will come' &&
-            g('rs-strip').innerHTML.includes('No race gets a flag.') &&
-            !g('rs-strip').innerHTML.includes('rsbar')
-        );
-        typed('f-rndChance', '100');
-        pick('rndMode', 'atleast');
-        typed('f-rndMin', '2');
-        typed('f-name', '');
-        say(
-          '...no name: Give it a name, and Behind the Safety Car is amber',
-          g('rsready').innerHTML.includes('Give it a name') && dotOf('behind') === 'rsdot todo'
-        );
-        typed('f-name', 'Club safety car v2');
-        typed('f-target', '12');
-        typed('f-pitPercent', '40');
-        typed('f-rndMore', '10');
-        pick('rndLenMode', 'range');
-        typed('f-rndLenMax', '90');
-        {
-          const upd = await saveCall('safetycarsystems'),
-            keys = upd
-              ? Object.keys(upd[3])
-                  .filter(k => k !== 'id' && k !== 'custom')
-                  .sort()
-                  .join()
-              : '',
-            want = run("state.schema.safetycarsystems.fields.filter(f => f.type !== 'sctimeline').map(f => f.key).sort().join()");
-          say(
-            '...saving stores the values as before: every setting under its own name, as edited, also the ones in the closed section and the ones that are not asked (the bar is not a setting and is not kept)',
-            upd &&
-              upd[2] === 's1' &&
-              upd[3].name === 'Club safety car v2' &&
-              Number(upd[3].target) === 12 &&
-              Number(upd[3].pitPercent) === 40 &&
-              upd[3].rndOn === 'on' &&
-              upd[3].rndMode === 'atleast' &&
-              Number(upd[3].rndMore) === 10 &&
-              upd[3].rndLenMode === 'range' &&
-              Number(upd[3].rndLenMax) === 90 &&
-              Number(upd[3].rndFrom) === 10 &&
-              Number(upd[3].rndTo) === 90
-          );
-          say(
-            '...the keys are the keys of the settings, no more and no less (16 and the name; no key for the bar)',
-            keys === want && !keys.split(',').includes('rndLine') && keys.split(',').length === 25
-          );
-        }
-      }
-      run('delete formOpen.safetycarsystems');
-      openF('safetycarsystems', null);
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const n = E('dlg').innerHTML;
-        fillS({ name: '' });
-        changed(
-          'f-rndOn',
-          'off'
-        ); /* (the stand-in keeps the values of the form before: the choice is made again, so that the form hides what it hides) */
-        say(
-          '...a safety car system that is new says New, is not used yet, starts with the standard numbers and the random flags off, and is not ready until it has a name',
-          n.includes('New safety car system') &&
-            n.includes('Not used yet.') &&
-            /id="f-target"[^>]*value="15"/.test(n) &&
-            /id="f-points"[^>]*value="1"/.test(n) &&
-            /id="f-pitPercent"[^>]*value="50"/.test(n) &&
-            n.includes('<option value="off" selected>Off</option>') &&
-            g('rsready').innerHTML.includes('Give it a name') &&
-            noteT('behind') === 'Slower than 15 s · 1 point' &&
-            dotOf('behind') === 'rsdot todo' &&
-            noteT('flags') === 'Off' &&
-            dotOf('flags') === 'rsdot off' &&
-            hid('rndLine') === true &&
-            words().includes('slower than 15 seconds')
-        );
-      }
-      // ---- the Push and save system
-      const PSV = {
-        mode: 'legacy',
-        name: 'Club push and save',
-        normal: 3,
-        saveAt: 8,
-        from: 3,
-        slow: 150,
-        yellowSave: 'on',
-        tyres: 'on',
-        tyreExtra: 40,
-        tyreSave: 30,
-        fuel: 'on',
-        fuelExtra: 25,
-        fuelSave: 20
-      };
-      const fillP = (o: Partial<FormFillValues>) => fillGeneric(PSV, o);
-      run('delete formOpen.pushsavesystems');
-      openF('pushsavesystems', { id: 'p1', ...PSV });
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const f = E('dlg').innerHTML;
-        fillP({});
-        say(
-          '1.76.0 the push and save system form has the frame of a race setup, in the colour of the system: the words of the system in the header, the rail and the footer',
-          f.startsWith('<form id="frm" class="rsform setupform ss-ps">') &&
-            f.includes('Edit push and save system') &&
-            f.includes('>This system</p>') &&
-            f.includes('The sections of this push and save system') &&
-            f.includes('>Save push and save system</button>') &&
-            f.includes('placeholder="Name this push and save system"')
-        );
-        say(
-          '...the rail has Basics, Pace and Wear, and under Only if you need it Which laps count; the first three are open at once, the last is closed',
-          ['basics', 'pace', 'wear', 'laps'].every(id => f.includes('id="rs-rail-' + id + '"')) &&
-            f.indexOf('id="rs-rail-wear"') < f.indexOf('id="rs-optional"') &&
-            f.indexOf('id="rs-optional"') < f.indexOf('id="rs-rail-laps"') &&
-            ['basics', 'pace', 'wear'].every(id => new RegExp('data-fg="' + id + '" open>').test(f)) &&
-            /data-fg="laps">/.test(f)
-        );
-        say(
-          '...a place for a note under the settings is in Pace only; three settings sit on a row in Wear only (a switch and its two numbers)',
-          (f.match(/id="rs-live-/g) || []).length === 1 &&
-            secP(f, 'pace').includes('id="rs-live-pace"') &&
-            secP(f, 'wear').includes('fgrid c3') &&
-            !secP(f, 'pace').includes('fgrid c3') &&
-            !secP(f, 'basics').includes('fgrid c3') &&
-            !secP(f, 'laps').includes('fgrid c3')
-        );
-        say(
-          '...Used by names the race setups that choose this system',
-          f.includes('id="rs-used"') &&
-            f.indexOf('Club race 10 laps') > 0 &&
-            f.indexOf('Club race 10 laps') < f.indexOf('Endurance 2 hours') &&
-            f.indexOf('Endurance 2 hours') < f.indexOf('(unnamed)') &&
-            !f.includes('Another') &&
-            !f.includes('Friday night sprint')
-        );
-        say(
-          '...the ready-made systems are three cards (a name, a line and a check), the way to start; the Standard one is on, and the old line of buttons is gone',
-          (f.match(/class="fu-card[ "][^>]*data-pspreset="/g) || []).length === 3 &&
-            /class="fu-card on" aria-pressed="true" data-pspreset="standard"/.test(f) &&
-            /class="fu-card" aria-pressed="false" data-pspreset="gentle"/.test(f) &&
-            /class="fu-card" aria-pressed="false" data-pspreset="strong"/.test(f) &&
-            !f.includes('id="f-presets"') &&
-            f.includes('<b>Gentle</b>') &&
-            f.includes('Pushing is expensive and saving is worth it')
-        );
-        say(
-          'Pace shows its curve before thresholds; Basics has both switches and Wear keeps four separate amounts',
-          ((x: string) => x.indexOf('data-key="paceLine"') < x.indexOf('data-key="pushAt"') && x.includes('id="ps-curve-box"'))(secP(f, 'pace')) &&
-            ['tyres', 'fuel'].every(k => secP(f, 'basics').includes('data-key="' + k + '"')) &&
-            ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].every(k => secP(f, 'wear').includes('data-key="' + k + '"')) &&
-            !hid('tyreExtra') &&
-            !hid('fuelSave')
-        );
-        say(
-          '...the numbers have the % (or lap) in the box, and the labels say what the number does, without the old "(%)"',
-          [
-            ['normal', '%'],
-            ['saveAt', '%'],
-            ['tyreExtra', '%'],
-            ['tyreSave', '%'],
-            ['fuelExtra', '%'],
-            ['fuelSave', '%'],
-            ['from', 'lap'],
-            ['slow', '% of the reference lap']
-          ].every(([k, u]) => new RegExp('id="f-' + k + '"[^>]*>\\s*<span>' + u + '</span>').test(f)) &&
-            f.includes('Normal pace: the best lap plus') &&
-            !f.includes('plus (%)') &&
-            f.includes('Tyres: wear when flat out is more by') &&
-            f.includes('Fuel: use at the most saving pace is less by')
-        );
-        say(
-          '...the yellow flag is a choice of two cards (saving, or like any other lap), the pictures: the tile is the dial, the sections have their own (sliders, dial, tyre, flag)',
-          f.includes('data-pick="yellowSave" data-val="on"') &&
-            f.includes('data-pick="yellowSave" data-val="off"') &&
-            g('rstile').innerHTML === ic26('pushsave') &&
-            ['sliders', 'pushsave', 'tyre', 'flag'].every(n => f.includes(ic20(n)))
-        );
-        say(
-          '...the words at the top: the sentence of the design, the pills (the normal pace is marked) and Ready to use',
-          words().includes(
-            'A car at its best lap is flat out, <b>3%</b> over it is <b>normal pace</b> and <b>8%</b> over it is the <b>most saving pace</b>.'
-          ) &&
-            words().includes('Flat out wears the tyres <b>40% more</b> and uses <b>25% more fuel</b>.') &&
-            words().includes('The effect starts at lap <b>3</b>') &&
-            pills().includes('Normal: best lap + 3%') &&
-            pills().includes('Most saving: best lap + 8%') &&
-            pills().includes('Tyres and fuel') &&
-            g('rsready').innerHTML.includes('Ready to use')
-        );
-        say(
-          '...the rail: a note and a dot for every section (the Standard system leaves them all as open rings), and the note under Pace is not there',
-          noteT('basics') === 'Standard' &&
-            dotOf('basics') === 'rsdot off' &&
-            noteT('pace') === 'Normal +3% · saving +8%' &&
-            dotOf('pace') === 'rsdot off' &&
-            noteT('wear') === 'Tyres +40% / −30% · fuel +25% / −20%' &&
-            dotOf('wear') === 'rsdot off' &&
-            noteT('laps') === 'From lap 3 · yellow is saving' &&
-            dotOf('laps') === 'rsdot off' &&
-            g('rs-live-pace').hidden === true
-        );
-        say(
-          '...the pace bar is drawn: Pushing, Saving more and more and Most saving, with the three moments under it',
-          ((x: string) =>
-            ['Pushing', 'Saving more and more', 'Most saving'].every(n => x.includes('>' + n + '</span>')) &&
-            x.includes('Flat out · the best lap') &&
-            x.includes('Normal · +3%') &&
-            x.includes('Most saving · +8%') &&
-            x.includes(
-              'aria-label="Flat out is the best lap, normal pace is the best lap plus 3% and the most saving pace is the best lap plus 8%"'
-            ) &&
-            !/background:[^;"]*10[1-9]%/.test(x))(g('rs-strip').innerHTML)
-        );
-        {
-          const pbtn = ['standard', 'gentle', 'strong'].map(k => {
-            const b: FormPresetButton = {
-              dataset: { pspreset: k },
-              on: null,
-              attrs: {},
-              setAttribute(n: string, v: string) {
-                b.attrs[n] = v;
-              }
-            };
-            b.classList = {
-              toggle(_c: string, on: boolean) {
-                b.on = on;
-              }
-            };
-            return b;
-          });
-          E('dlg').querySelectorAll = (sel: string) => (sel === '[data-pspreset]' ? pbtn : [mk(), mk(), mk()]);
-          typed('f-tyreExtra', '41');
-          say(
-            '...typing one of the four numbers takes the mark off every ready-made system (the cards are marked as the numbers say, for a screen reader too), and the note says Own numbers',
-            pbtn.every(b => b.on === false && b.attrs['aria-pressed'] === 'false') &&
-              noteT('basics') === 'Own numbers' &&
-              dotOf('basics') === 'rsdot ok' &&
-              dotOf('wear') === 'rsdot ok'
-          );
-          typed('f-tyreExtra', '40');
-          say(
-            '...and typing the numbers of the Standard back marks Standard and no other',
-            pbtn[0].on === true &&
-              pbtn[0].attrs['aria-pressed'] === 'true' &&
-              pbtn[1].on === false &&
-              pbtn[2].on === false &&
-              noteT('basics') === 'Standard' &&
-              dotOf('basics') === 'rsdot off'
-          );
-          click({ pspreset: 'gentle' });
-          say(
-            '...a card of a ready-made system fills the four numbers (Gentle: 20, 15, 12, 10), the words, the pill and the note follow, and the card is marked',
-            ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => g('f-' + k).value).join() === '20,15,12,10' &&
-              words().includes('wears the tyres <b>20% more</b> and uses <b>12% more fuel</b>') &&
-              words().includes('wears them <b>15% less</b> and uses <b>10% less</b>') &&
-              noteT('basics') === 'Gentle' &&
-              dotOf('basics') === 'rsdot ok' &&
-              pbtn[1].on === true &&
-              pbtn[1].attrs['aria-pressed'] === 'true' &&
-              pbtn[0].on === false &&
-              pbtn[2].on === false
-          );
-          click({ pspreset: 'standard' });
-          say(
-            '...Standard brings the open ring back',
-            words().includes('<b>40% more</b>') &&
-              noteT('basics') === 'Standard' &&
-              dotOf('basics') === 'rsdot off' &&
-              pbtn[0].on === true &&
-              pbtn[1].on === false
-          );
-          E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
-        }
-        typed('f-normal', '5');
-        typed('f-saveAt', '12');
-        say(
-          '...the paces move the bar, the words, the pills and the note at once (5% and 12%)',
-          words().includes('<b>5%</b> over it is <b>normal pace</b> and <b>12%</b> over it') &&
-            pills().includes('Normal: best lap + 5%') &&
-            noteT('pace') === 'Normal +5% · saving +12%' &&
-            dotOf('pace') === 'rsdot ok' &&
-            g('rs-strip').innerHTML.includes('Normal · +5%') &&
-            g('rs-live-pace').hidden === true
-        );
-        typed('f-saveAt', '4');
-        say(
-          '...a most saving pace that is not above the normal pace: a warning under the settings, the header says what is wrong, the dot is amber, and the pace shown is the one the race would use',
-          g('rs-live-pace').hidden === false &&
-            g('rs-live-pace').className === 'rsnote warn' &&
-            g('rs-live-pace').innerHTML.includes('has to be more than the normal pace') &&
-            g('rsready').innerHTML.includes('Saving pace must be above normal') &&
-            dotOf('pace') === 'rsdot todo' &&
-            words().includes('<b>6%</b> over it is the <b>most saving pace</b>')
-        );
-        {
-          const nb = calls.length;
-          await E('frm').onsubmit({ preventDefault() {} });
-          say(
-            '...and the system is not saved like that (as before)',
-            g('err').textContent.includes('The most saving pace must be more than the normal pace') &&
-              !calls.slice(nb).some(c => c[0] === 'update' && c[1] === 'pushsavesystems')
-          );
-        }
-        typed('f-normal', '3');
-        typed('f-saveAt', '8');
-        say(
-          '...with the standard back, the warning goes and the ring is open',
-          g('rs-live-pace').hidden === true && dotOf('pace') === 'rsdot off' && g('rsready').innerHTML.includes('Ready to use')
-        );
-        sw('tyres');
-        say(
-          '...the tyres switched off: the words say the tyres wear as usual, the pill and the note say it, and the numbers stay in the form (as on the board)',
-          words().includes('Flat out uses <b>25% more fuel</b>') &&
-            words().includes('The tyres wear <b>as usual</b>.') &&
-            pills().includes('Fuel only') &&
-            noteT('wear') === 'Tyres off · fuel +25% / −20%' &&
-            dotOf('wear') === 'rsdot ok' &&
-            !hid('tyreExtra') &&
-            Number(g('f-tyreExtra').value) === 40
-        );
-        sw('fuel');
-        say(
-          '...and the fuel too: nothing changes the wear',
-          words().includes('The pace changes <b>nothing</b>') &&
-            pills().includes('No wear changed') &&
-            noteT('wear') === 'Tyres off · fuel off'
-        );
-        sw('tyres');
-        sw('fuel');
-        say('...(both on again: an open ring)', dotOf('wear') === 'rsdot off' && pills().includes('Tyres and fuel'));
-        typed('f-from', '5');
-        pick('yellowSave', 'off');
-        say(
-          '...the first lap and the yellow flag: lap 5, and a lap under yellow that counts like any other lap',
-          words().includes('starts at lap <b>5</b>') &&
-            words().includes('<b>counts like any other lap</b>') &&
-            noteT('laps') === 'From lap 5 · yellow is a normal lap' &&
-            dotOf('laps') === 'rsdot ok'
-        );
-        typed('f-from', '3');
-        pick('yellowSave', 'on');
-        typed('f-name', '');
-        say(
-          '...no name: Give it a name, and Basics is amber',
-          g('rsready').innerHTML.includes('Give it a name') && dotOf('basics') === 'rsdot todo'
-        );
-        typed('f-name', 'Club push and save v2');
-        typed('f-normal', '4');
-        typed('f-slow', '200');
-        typed('f-tyreExtra', '50');
-        pick('yellowSave', 'off');
-        sw('fuel');
-        {
-          const upd = await saveCall('pushsavesystems'),
-            keys = upd
-              ? Object.keys(upd[3])
-                  .filter(k => k !== 'id' && k !== 'custom')
-                  .sort()
-                  .join()
-              : '',
-            want = run(
-              "state.schema.pushsavesystems.fields.filter(f => !['pstimeline','pspresets'].includes(f.type)).map(f => f.key).sort().join()"
-            );
-          say(
-            '...saving stores the values as before: every setting under its own name, as edited (the four wear numbers also while a side is switched off)',
-            upd &&
-              upd[2] === 'p1' &&
-              upd[3].name === 'Club push and save v2' &&
-              Number(upd[3].normal) === 4 &&
-              Number(upd[3].slow) === 200 &&
-              Number(upd[3].tyreExtra) === 50 &&
-              upd[3].yellowSave === 'off' &&
-              upd[3].fuel === 'off' &&
-              upd[3].tyres === 'on' &&
-              Number(upd[3].fuelExtra) === 25
-          );
-          say(
-            '...the keys are the keys of the settings, no more and no less (no key for the bar)',
-            keys === want && !keys.split(',').includes('paceLine') && keys.split(',').length === 15
-          );
-        }
-      }
-      run('delete formOpen.pushsavesystems');
-      openF('pushsavesystems', null);
-      await new Promise(r => setTimeout(r, 20));
-      {
-        const n = E('dlg').innerHTML;
-        fillP({ name: '' });
-        say(
-          '...a push and save system that is new says New, is not used yet, starts as the Standard system (its card is on), and is not ready until it has a name',
-          n.includes('New push and save system') &&
-            n.includes('Not used yet.') &&
-            /id="f-normal"[^>]*value="3"/.test(n) &&
-            /id="f-saveAt"[^>]*value="8"/.test(n) &&
-            /id="f-tyreExtra"[^>]*value="40"/.test(n) &&
-            /class="fu-card on" aria-pressed="true" data-pspreset="standard"/.test(n) &&
-            g('rsready').innerHTML.includes('Give it a name') &&
-            noteT('basics') === 'Standard' &&
-            dotOf('basics') === 'rsdot todo' &&
-            words().includes('flat out')
-        );
-      }
-      // ---- the Fuel system
-      const FUV = {
-        id: 'f1',
-        name: 'Club fuel',
-        tank: 120,
-        perLap: 2,
-        rate: 10,
-        empty: 'retire',
-        paceSource: 'manual',
-        paceManual: 8,
-        paceTrack: ''
-      };
-      store.fuelrules = [FUV];
-      openF('fuelrules', FUV);
-      fill(FUV);
-      {
-        const h = E('dlg').innerHTML;
-        say(
-          'Fuel editor has separate Basics, Pace reference and Empty tank sections',
-          ['basics', 'pace', 'empty'].every(id => h.includes('id="rs-rail-' + id + '"')) &&
-            !h.includes('id="f-maxExtra"') &&
-            !h.includes('id="f-maxSaving"')
-        );
-        say(
-          'Fuel shows tank, use, refuel rate and reference selection',
-          ['tank', 'perLap', 'rate', 'paceSource', 'paceTrack', 'paceManual', 'empty'].every(k => h.includes('id="f-' + k + '"')) &&
-            words().includes('120') &&
-            words().includes('60 laps')
-        );
-      }
-      typed('f-rate', '12');
-      typed('f-paceManual', '7.5');
-      typed('f-name', 'Club fuel revised');
-      {
-        const upd = await saveCall('fuelrules');
-        say(
-          'Fuel saves edited physical use and manual reference without retired pace variations',
-          upd &&
-            upd[3].rate === 12 &&
-            upd[3].paceManual === 7.5 &&
-            upd[3].paceSource === 'manual' &&
-            upd[3].perLap === 2 &&
-            !('maxExtra' in upd[3]) &&
-            !('maxSaving' in upd[3])
-        );
-      }
-      openF('fuelrules', null);
-      fill({ name: '', tank: 120, perLap: 2, rate: 10, paceSource: 'track', paceTrack: '', paceManual: '', empty: 'retire' });
-      say(
-        'new Fuel Systems require a name and offer track references',
-        g('rsready').innerHTML.includes('Give it a name') && E('dlg').innerHTML.includes('id="f-paceTrack"')
-      );
+      // (the forms of the Damage, Weather, Tyre wear, Safety car, Push and save and Fuel systems went with those systems)
       run('state.refs.racesetups = ' + JSON.stringify(keepRefs || []));
       if (keepRefs === undefined) run('delete state.refs.racesetups');
       run('delete formOpen.penaltysystems');
@@ -9958,38 +7370,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     }
     // saving reads the fields in closed groups too (the saved items are taken out of the store again afterwards)
     const keepStore: Record<string, SF.RecordBase[]> = {};
-    ['fuelrules', 'penaltysystems', 'drivers', 'slotcars'].forEach(e => {
+    ['penaltysystems', 'drivers', 'slotcars'].forEach(e => {
       keepStore[e] = store[e];
       store[e] = (store[e] || []).slice();
     });
-    run('delete formOpen.fuelrules');
     E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
-    openF('fuelrules', null);
-    {
-      const setv = (id: string, v: string) => {
-        document.getElementById(id).value = v;
-      };
-      setv('f-name', 'Closed groups');
-      setv('f-tank', '90');
-      setv('f-perLap', '1.5');
-      setv('f-paceSource', 'manual');
-      setv('f-paceManual', '8');
-      setv('f-empty', 'warn');
-      setv('f-rate', '7');
-      const nb = calls.length;
-      await E('frm').onsubmit({ preventDefault() {} });
-      const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'fuelrules');
-      say(
-        'the fuel system: the pace reference and empty-tank settings are saved with the rest',
-        saved &&
-          saved[2].name === 'Closed groups' &&
-          Number(saved[2].tank) === 90 &&
-          saved[2].paceSource === 'manual' &&
-          Number(saved[2].paceManual) === 8 &&
-          saved[2].empty === 'warn' &&
-          Number(saved[2].rate) === 7
-      );
-    }
     run('delete formOpen.penaltysystems');
     openF('penaltysystems', null);
     {
@@ -10000,16 +7385,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       setv('f-ruleMode', 'time');
       setv('f-dqOn', 'on');
       setv('f-dqPoints', '30');
-      setv('f-fuelPoints', '2');
       const nb = calls.length;
       await E('frm').onsubmit({ preventDefault() {} });
       const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'penaltysystems');
       say(
-        'the penalty system: the settings in the closed group (disqualification, fuel points) are saved with the rest',
+        'the penalty system: the settings in the closed group (disqualification) are saved with the rest, and no fuel points',
         saved &&
           saved[2].name === 'Strict' &&
           Number(saved[2].dqPoints) === 30 &&
-          Number(saved[2].fuelPoints) === 2 &&
+          !('fuelPoints' in saved[2]) &&
           saved[2].dqOn === 'on' &&
           saved[2].ruleMode === 'time'
       );
@@ -10259,8 +7643,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run("openExtra('drivers')");
     const dopts = options(E('dlg').innerHTML, '<select id="xg"');
     say(
-      'another kind of item shows its own groups (Basics, Virtual Rival, Personal details, Avatar, More for drivers)',
-      dopts!.map(o => o.t).join() === 'Basics,Virtual Rival,Personal details,Avatar,More'
+      'another kind of item shows its own groups (Basics, Personal details, Avatar, More for drivers)',
+      dopts!.map(o => o.t).join() === 'Basics,Personal details,Avatar,More'
     );
     await run("openExtra('tracks')");
     say(
@@ -10637,152 +8021,19 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('...and a result that was not adjusted has nothing about it', !E('resbody').innerHTML.includes('adjusted'));
   }
   {
-    const keepS = store.sessions; // 1.3.0: what Balance of Power did shows in the results
-    store.sessions = [
-      { ...keepS[0], standings: [{ ...(keepS[0].standings as SF.Standing[])[0], bopNote: 'hindered 20% (from the start to lap 12)' }] },
-      {
-        id: 's8',
-        setupName: 'Heats',
-        sessionType: 'heats',
-        resultBy: 'laps',
-        trackId: 't1',
-        trackName: 'Living room',
-        date: '2026-10-13T18:30:00Z',
-        standings: [
-          { pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'NSR', laps: 9, points: 0, best: 5000, total: null }
-        ],
-        heatResults: [
-          {
-            heat: 1,
-            rows: [
-              { pos: 1, driverName: 'Alex', laps: 5, points: 0, bopNote: 'helped 15% (laps 2 to 4)' },
-              { pos: 2, driverName: 'Sam', laps: 3, points: 0 }
-            ]
-          }
-        ]
-      }
-    ];
-    await run('render()');
-    const html = E('resbody').innerHTML;
-    say(
-      '1.3.0: a driver who had Balance of Power has what it did next to the name, muted',
-      html.includes('Alex <span class="muted">(Balance of Power: hindered 20% (from the start to lap 12))</span>')
-    );
-    say(
-      '...and a heat says it in its row',
-      html.includes('Alex (5 laps, Balance of Power: helped 15% (laps 2 to 4))') && html.includes('Sam (3 laps)')
-    );
-    store.sessions = keepS;
-    await run('render()');
-    say('...and a result without it has nothing about it', !E('resbody').innerHTML.includes('Balance of Power'));
-  }
-  {
-    const keepS = store.sessions; // 1.4.0: what the weather and the tyres did shows in the results
+    const keepS = store.sessions; // the notes of the removed systems (Balance of Power, tyres, weather, damage) in an old session are not shown
     store.sessions = [
       {
         ...keepS[0],
-        weatherNote: 'Cloudy from lap 8, rain from lap 10',
-        standings: [{ ...(keepS[0].standings as SF.Standing[])[0], bopNote: 'helped 10% (from the start)', tyreNote: 'Wet tyres after lap 9' }]
-      },
-      {
-        id: 's9',
-        setupName: 'Heats',
-        sessionType: 'heats',
-        resultBy: 'laps',
-        trackId: 't1',
-        trackName: 'Living room',
-        date: '2026-10-14T18:30:00Z',
-        standings: [
-          { pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'NSR', laps: 9, points: 0, best: 5000, total: null }
-        ],
-        heatResults: [
-          {
-            heat: 1,
-            weatherNote: 'Rain from lap 3',
-            rows: [
-              { pos: 1, driverName: 'Alex', laps: 5, points: 0, tyreNote: 'Wet tyres after lap 4' },
-              { pos: 2, driverName: 'Sam', laps: 3, points: 0 }
-            ]
-          }
-        ]
+        weatherNote: 'Cloudy from lap 8',
+        standings: [{ ...(keepS[0].standings as SF.Standing[])[0], bopNote: 'helped 10%', tyreNote: 'Wet tyres', damageNote: '5 damage points' }]
       }
     ];
     await run('render()');
     const html = E('resbody').innerHTML;
     say(
-      '1.4.0: a driver whose tyres were changed has it next to the name, muted, after Balance of Power',
-      html.includes('Alex <span class="muted">(Balance of Power: helped 10% (from the start); Tyres: Wet tyres after lap 9)</span>')
-    );
-    say(
-      '...the weather is said under the table, and a heat says its own weather and the tyres in its row',
-      html.includes('<p class="muted">Weather: Cloudy from lap 8, rain from lap 10</p>') &&
-        html.includes('Weather: Rain from lap 3') &&
-        html.includes('Alex (5 laps, Tyres: Wet tyres after lap 4)')
-    );
-    store.sessions = keepS;
-    await run('render()');
-    say(
-      '...and a result without it has nothing about it',
-      !E('resbody').innerHTML.includes('Weather:') && !E('resbody').innerHTML.includes('Tyres:')
-    );
-  }
-  {
-    const keepS = store.sessions; // 1.23.0: the damage of a heat-based race shows in the results (behind the name, and in the row of every heat)
-    store.sessions = [
-      {
-        id: 's10',
-        setupName: 'Heats',
-        sessionType: 'heats',
-        resultBy: 'laps',
-        trackId: 't1',
-        trackName: 'Living room',
-        date: '2026-10-14T18:30:00Z',
-        standings: [
-          {
-            pos: 1,
-            driverId: 'd1',
-            carId: 'c1',
-            driverName: 'Alex',
-            carName: 'NSR',
-            laps: 9,
-            points: 0,
-            best: 5000,
-            total: null,
-            damageNote: '15 damage points in 2 heats, 1 repair (10 seconds in the pits), retired by damage in 1 heat'
-          },
-          { pos: 2, driverId: 'd2', carId: 'c2', driverName: 'Sam', carName: 'Sly', laps: 8, points: 0, best: 5200, total: null }
-        ],
-        heatResults: [
-          {
-            heat: 1,
-            rows: [
-              { pos: 1, driverName: 'Alex', laps: 5, points: 0, damageNote: '5 damage points, 1 repair (10 seconds in the pits)' },
-              { pos: 2, driverName: 'Sam', laps: 3, points: 0 }
-            ]
-          },
-          {
-            heat: 2,
-            rows: [
-              { pos: 1, driverName: 'Sam', laps: 5, points: 0 },
-              { pos: 2, driverName: 'Alex', laps: 1, points: 0, damageNote: '10 damage points, retired by damage', damageOut: 'retire' }
-            ]
-          }
-        ]
-      }
-    ];
-    await run('render()');
-    const html = E('resbody').innerHTML;
-    say(
-      '1.23.0: a heat-based race says what the damage did: behind the name of the driver, muted, and in the row of each heat',
-      html.includes(
-        'Alex <span class="muted">(Damage: 15 damage points in 2 heats, 1 repair (10 seconds in the pits), retired by damage in 1 heat)</span>'
-      ) &&
-        html.includes('Alex (5 laps, Damage: 5 damage points, 1 repair (10 seconds in the pits))') &&
-        html.includes('Alex (1 laps, Damage: 10 damage points, retired by damage)')
-    );
-    say(
-      '...a driver without damage has nothing about it',
-      html.includes('Sam (3 laps)') && !html.includes('Sam <span class="muted">(Damage')
+      'an old session with the notes of the removed systems shows none of them',
+      html.includes('Alex') && !html.includes('Balance of Power') && !html.includes('Weather:') && !html.includes('Tyres:') && !html.includes('Damage:')
     );
     store.sessions = keepS;
     await run('render()');
@@ -11235,7 +8486,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         'the check boxes of columns that only some sessions have say so when you hold the mouse over them (Points, Pit stops)',
         rb4.innerHTML.includes('title="Shown only in a race that is decided on points"') &&
-          rb4.innerHTML.includes('title="Shown only when the race had fuel or pit stops"')
+          rb4.innerHTML.includes('title="Shown only when the race had pit stops"')
       );
       const before = JSON.stringify(run('state.settings.viewSettings'));
       await rb4.onchange({ target: { dataset: { vs: 'nothing/here', key: 'x' }, checked: false } });
@@ -11245,114 +8496,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         JSON.stringify(run('state.settings.viewSettings')) === before
       );
     }
-    Object.assign(store, {
-      sessions: [
-        {
-          id: 'k1',
-          setupName: 'Open evening',
-          sessionType: 'tokens',
-          trackId: 't1',
-          trackName: 'Living room',
-          date: '2026-10-11T19:00:00Z',
-          token: { stint: 'a', lane: 2, bought: 600000, carried: 0, left: 0 },
-          standings: [
-            { pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'NSR', laps: 2, lateLaps: 0, best: 5000, total: 10200 }
-          ]
-        }
-      ],
-      laps: [
-        {
-          id: 'k1l1',
-          sessionId: 'k1',
-          token: true,
-          stint: 'a',
-          lane: 2,
-          driverId: 'd1',
-          carId: 'c1',
-          trackId: 't1',
-          lapNumber: 1,
-          time: 5200,
-          date: '2026-10-11T19:01:00Z'
-        },
-        {
-          id: 'k1l2',
-          sessionId: 'k1',
-          token: true,
-          stint: 'a',
-          lane: 2,
-          driverId: 'd1',
-          carId: 'c1',
-          trackId: 't1',
-          lapNumber: 2,
-          time: 5000,
-          date: '2026-10-11T19:02:00Z'
-        }
-      ]
-    });
-    const tb = mk();
-    await run<DResPool>('renderResultsPool')(tb, 'tokens');
-    h = tb.innerHTML;
-    say(
-      'a stint has the average lap and the average speed besides its old columns (the lane 2 of a track with equal lanes: 10 m)',
-      heads(h, 'data-folder="tresults:sessions"').join() ===
-        'Driver,Car,Lane,Time bought,Laps,Late laps,Best lap,Total time,Average lap,Average speed' &&
-        h.includes('<td>5.100</td>') &&
-        h.includes('<td>7.1 km/h</td>')
-    );
-    {
-      run("state.settings.speedUnit='mph'");
-      const tm = mk();
-      await run<DResPool>('renderResultsPool')(tm, 'tokens');
-      say(
-        '1.22.0: with the speed unit mph the average speed of a stint is in mph (7.1 km/h is 4.4 mph)',
-        tm.innerHTML.includes('<td>4.4 mph</td>') && !tm.innerHTML.includes('km/h')
-      );
-      run('state.settings.speedUnit=undefined');
-    }
-    {
-      const vs0 = JSON.stringify(run('state.settings.viewSettings') ?? null);
-      run('state.settings.viewSettings = { results: { stints: { distance: true } } }');
-      const tm0 = mk();
-      await run<DResPool>('renderResultsPool')(tm0, 'tokens');
-      run("state.settings.distanceUnit='ft'");
-      const tm = mk();
-      await run<DResPool>('renderResultsPool')(tm, 'tokens');
-      say(
-        '1.27.0: the distance of a stint is in metres, and with the distance unit feet and miles in feet (20 m is 66 ft), the speed staying in km/h',
-        tm0.innerHTML.includes('<td>20 m</td>') &&
-          !tm0.innerHTML.includes(' ft</td>') &&
-          tm.innerHTML.includes('<td>66 ft</td>') &&
-          !tm.innerHTML.includes('<td>20 m</td>') &&
-          tm.innerHTML.includes('<td>7.1 km/h</td>')
-      );
-      run(
-        'delete state.settings.distanceUnit; state.settings.viewSettings = ' +
-          vs0 +
-          '; if (state.settings.viewSettings === null) delete state.settings.viewSettings'
-      );
-    }
-    say(
-      '...its bar has the group Stints, with its own columns',
-      h.includes('<legend>Stints</legend>') &&
-        h.includes('data-vs="results/stints" data-key="distance"') &&
-        !h.includes('data-vs="results/sessions"')
-    );
-    await tb.onchange({ target: { dataset: { vs: 'results/stints', key: 'late' }, checked: false } });
-    say(
-      '...turning one off changes the stints and not the sessions of the racing pool',
-      !heads(tb.innerHTML, 'data-folder="tresults:sessions"').includes('Late laps') &&
-        JSON.stringify(run('state.settings.viewSettings.results.stints')) === '{"late":false}' &&
-        JSON.stringify(run('state.settings.viewSettings.results.sessions')) === '{}'
-    );
-    // a stint on a track without a length has no speed and no distance (and the average lap stays)
-    store.tracks[0].length = '';
-    const tb2 = mk();
-    await run<DResPool>('renderResultsPool')(tb2, 'tokens');
-    say(
-      'a track without a length: no speed and distance columns for a stint, the average lap stays',
-      !heads(tb2.innerHTML, 'data-folder="tresults:sessions"').some((c) => /speed|Distance/.test(c)) &&
-        heads(tb2.innerHTML, 'data-folder="tresults:sessions"').includes('Average lap')
-    );
+    // (the stints of the Token Records pool went with the Time Token Sessions)
     run('state.settings.viewSettings=undefined; viewBars.clear()');
     Object.assign(store, keep);
     api.setSettings = keepSet;
@@ -11396,7 +8540,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...the list shows every field to start, as it always did',
       th(h).join() ===
-        'Name,Number of lanes,Scale,Track Surface,Track length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Fuel reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
+        'Name,Number of lanes,Scale,Track Surface,Track length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
     );
     const click = (el: SF.ScreenTestElement, attrs: Record<string, string>) => el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });
     await click(sv, { viewbar: 'mgr:tracks' });
@@ -11848,443 +8992,29 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run('folderClosed.clear()');
   }
   {
-    // Racing Records and Token Records are two pools that never mix
-    const keep = { sessions: store.sessions, laps: store.laps, drivers: store.drivers, slotcars: store.slotcars };
-    Object.assign(store, {
-      drivers: [{ id: 'd1', name: 'Alex' }],
-      slotcars: [{ id: 'c1', brand: 'Car' }],
-      sessions: [
-        {
-          id: 's1',
-          setupName: 'S',
-          sessionType: 'race',
-          trackId: 't1',
-          trackName: 'Living room',
-          date: '2026-01-01T10:00:00Z',
-          standings: [{ pos: 1, driverId: 'd1', driverName: 'Alex', carName: 'c', laps: 2, best: 5000, total: 10000 }]
-        },
-        {
-          id: 'k1',
-          setupName: 'Club night',
-          sessionType: 'tokens',
-          trackId: 't1',
-          trackName: 'Living room',
-          date: '2026-02-01T10:00:00Z',
-          endedBy: 'The time ran out',
-          token: { stint: 1, lane: 2, bought: 600000, carried: 0, left: 0 },
-          standings: [
-            {
-              pos: 1,
-              driverId: 'd1',
-              carId: 'c1',
-              driverName: 'Alex',
-              carName: 'Car',
-              laps: 2,
-              lateLaps: 1,
-              best: 4000,
-              total: 9000,
-              lane: 2,
-              bought: 600000
-            }
-          ]
-        },
-        {
-          id: 'k2',
-          setupName: 'Club night',
-          sessionType: 'tokens',
-          trackId: 't1',
-          trackName: 'Living room',
-          date: '2026-02-01T11:00:00Z',
-          endedBy: 'The driver changed',
-          token: { stint: 2, lane: 1, bought: 90000, carried: 30000, left: 20000 },
-          standings: [
-            {
-              pos: 1,
-              driverId: '',
-              carId: 'c1',
-              driverName: 'Guest',
-              carName: 'Car',
-              laps: 1,
-              lateLaps: 0,
-              best: 3000,
-              total: 3000,
-              lane: 1,
-              bought: 90000
-            }
-          ]
-        }
-      ],
-      laps: [
-        { id: 'l1', sessionId: 's1', driverId: 'd1', carId: 'c1', trackId: 't1', lapNumber: 1, time: 5000, date: '2026-01-01T10:00:00Z' },
-        { id: 'l2', sessionId: 's1', driverId: 'd1', carId: 'c1', trackId: 't1', lapNumber: 2, time: 6000, date: '2026-01-01T10:00:00Z' },
-        {
-          id: 't1',
-          sessionId: 'k1',
-          driverId: 'd1',
-          carId: 'c1',
-          trackId: 't1',
-          lapNumber: 1,
-          time: 4000,
-          date: '2026-02-01T10:00:00Z',
-          token: true,
-          stint: 1,
-          lane: 2
-        },
-        {
-          id: 't2',
-          sessionId: 'k1',
-          driverId: 'd1',
-          carId: 'c1',
-          trackId: 't1',
-          lapNumber: 2,
-          time: 2000,
-          date: '2026-02-01T10:00:00Z',
-          token: true,
-          stint: 1,
-          lane: 2,
-          late: true,
-          invalid: true,
-          noTrackRecord: true,
-          noPersonalBest: true
-        },
-        {
-          id: 't3',
-          sessionId: 'k2',
-          driverId: '',
-          carId: 'c1',
-          trackId: 't1',
-          lapNumber: 1,
-          time: 3000,
-          date: '2026-02-01T11:00:00Z',
-          token: true,
-          stint: 2,
-          lane: 1
-        }
-      ]
-    });
-    run('folderClosed.clear()');
-    const rr = mk();
-    await run<DResPool>('renderResultsPool')(rr, 'racing');
-    const tr = mk();
-    await run<DResPool>('renderResultsPool')(tr, 'tokens');
-    const rh = rr.innerHTML,
-      th = tr.innerHTML,
-      pt = (h: string, a: string, b: string) => h.split(a)[1].split(b)[0];
-    say(
-      'Racing Records holds the raced sessions and laps only: the token laps are not in the records or the sessions',
-      rh.includes('5.000') &&
-        !rh.includes('4.000') &&
-        !rh.includes('3.000') &&
-        !rh.includes('2.000') &&
-        rh.includes('<strong>Sessions</strong> <span class="muted">1 session</span>') &&
-        !rh.includes('Club night')
-    );
-    say(
-      'Token Records has the same three folders, but the sessions are called Stints',
-      (th.match(/<details class="dbfolder"[^>]*>/g) || []).length === 3 &&
-        th.includes('<strong>Track records</strong>') &&
-        th.includes('<strong>Personal bests</strong>') &&
-        th.includes('<strong>Stints</strong> <span class="muted">2 stints</span>') &&
-        !th.includes('<strong>Sessions</strong>')
-    );
-    say(
-      '...each pool has its own folders to open and close (a different page key)',
-      th.includes('data-folder="tresults:tracks"') && rh.includes('data-folder="results:tracks"') && !th.includes('data-folder="results:')
-    );
-    say(
-      '...the track record is the fastest valid token lap (a Guest can hold it), a late lap never counts',
-      pt(th, 'Track records', 'Personal bests').includes('3.000') &&
-        pt(th, 'Track records', 'Personal bests').includes('Guest') &&
-        !pt(th, 'Track records', 'Personal bests').includes('2.000') &&
-        !pt(th, 'Track records', 'Personal bests').includes('5.000')
-    );
-    say(
-      '...personal bests are for drivers (a Guest has none), and not from the racing laps',
-      th.includes('<strong>Personal bests</strong> <span class="muted">1 personal best</span>') &&
-        pt(th, 'Personal bests', 'Stints').includes('4.000') &&
-        !pt(th, 'Personal bests', 'Stints').includes('Guest') &&
-        !pt(th, 'Personal bests', 'Stints').includes('5.000')
-    );
-    say(
-      '...a stint shows its lane, driver, time bought and laps in its title',
-      th.includes('<b>Alex</b>') &&
-        th.includes('Lane 2 · 10 min · 2 laps') &&
-        th.includes('<b>Guest</b>') &&
-        th.includes('Lane 1 · 1 min 30 s · 1 lap ·')
-    );
-    say(
-      '...and in its table: time bought, late laps, best lap; the time that came over and the time not used',
-      th.includes('<th>Time bought</th>') &&
-        th.includes('<th>Late laps</th>') &&
-        th.includes('The time ran out') &&
-        th.includes('30 s came over from the driver before') &&
-        th.includes('20 s was not used')
-    );
-    say(
-      '...the late lap is struck through and says why',
-      th.includes('<s class="lapbad" title="Late lap: driven after the time was up">2: 2.000</s>') && th.includes('1: 4.000')
-    );
-    say('...the stint has the same stand-out Export to PDF button', /class="btn primary pdfbtn" type="button" data-pdf="k1"/.test(th));
-    say(
-      '...a stint can be exported and deleted',
-      th.includes('data-pdf="k1"') && th.includes('data-delsession="k1"') && th.includes('Delete this stint')
-    );
-    // the page with its two tabs
+    // Results and Records: one pool now (the Token Records of the Time Token Sessions are gone)
     run("state.tab='database'; state.sub='results'; state.resultsSub='racing'");
     await run('render()');
     say(
-      'Results and Records has two tabs, Racing Records first',
-      E('respool').innerHTML.includes('Racing Records') &&
-        E('respool').innerHTML.includes('Token Records') &&
-        E('respool').innerHTML.indexOf('Racing Records') < E('respool').innerHTML.indexOf('Token Records') &&
-        E('resbody').innerHTML.includes('<strong>Sessions</strong>')
+      'Results and Records has no Token Records tab any more, and shows the sessions of the races',
+      !E('respool').innerHTML.includes('Token Records') && E('resbody').innerHTML.includes('<strong>Sessions</strong>')
     );
-    run("state.resultsSub='tokens'");
-    await run('render()');
-    say(
-      '...and Token Records shows the other pool',
-      E('resbody').innerHTML.includes('<strong>Stints</strong>') && !E('resbody').innerHTML.includes('<strong>Sessions</strong>')
-    );
-    store.sessions = store.sessions.filter((x) => x.sessionType !== 'tokens');
-    const te = mk();
-    await run<DResPool>('renderResultsPool')(te, 'tokens');
-    say(
-      'with no token results the page says where they come from',
-      te.innerHTML.includes('No token results yet.') && !te.innerHTML.includes('dbfolder')
-    );
-    store.sessions = keep.sessions.filter((x) => x.sessionType === 'tokens');
-    const re = mk();
-    await run<DResPool>('renderResultsPool')(re, 'racing');
-    say(
-      '...and with only token results Racing Records is empty',
-      re.innerHTML.includes('No results yet.') && !re.innerHTML.includes('dbfolder')
-    );
-    run("state.resultsSub='racing'");
-    Object.assign(store, keep);
     run('folderClosed.clear()');
   }
   {
-    // 1.9.0: the race setup form for an Endurance Race
-    const F = run<DSchemaField[]>('state.schema.racesetups.fields'),
-      isShown = run<DIsShown>('isShown'),
-      fld = (k: string) => F.find((f) => f.key === k) as DPickField;
-    const shown = (type: string, extra: Record<string, string> = {}) =>
-      F.filter((f) =>
-        isShown(
-          f,
-          (k: string) =>
-            ({
-              sessionType: type,
-              enduranceBy: 'time',
-              swapMode: 'every',
-              swapConfirm: 'both',
-              swapEarly: 'allow',
-              heatBy: 'laps',
-              heatPlan: 'manual',
-              resultBy: 'laps',
-              trackcall: 'yellowred',
-              ...extra
-            })[k]
-        )
-      ).map((f) => f.key);
-    const swapKeys = F.filter((f) => f.group === 'endurance').map((f) => f.key),
-      has = (list: string[], ...keys: string[]) => keys.every(k => list.includes(k));
-    say(
-      'the session types have the Endurance Race, between the heat-based race and the Time Token Session',
-      fld('sessionType')
-        .options.map((o) => o[0])
-        .join() === 'practice,qualifying,shootout,race,heats,endurance,tokens,solo' &&
-        fld('sessionType').options.find((o) => o[0] === 'endurance')![1] === 'Endurance Race'
-    );
-    say(
-      'Driver swaps follows Start and flags (2.4.0: its groups Start lights, The first lap and a red flag, Track Call) and retains its 26 settings',
-      run<string>('state.schema.racesetups.groups.map(g => g.id).join()').startsWith(
-        'session,length,rounds,heats,scoring,lights,start,call,endurance,service'
-      ) &&
-        run("state.schema.racesetups.groups.find(g => g.id === 'endurance').title") === 'Driver swaps' &&
-        swapKeys.length === 26
-    );
-    const e = shown('endurance');
-    say(
-      'an Endurance Race asks the swaps in minutes or laps, when a swap is needed, the stints, the totals, the warning, how the swap is made, who steps in, the grace, what a late swap costs and what an early swap costs',
-      has(
-        e,
-        'swapUnit',
-        'swapMode',
-        'swapEvery',
-        'stintMin',
-        'stintMax',
-        'totalMin',
-        'totalMax',
-        'swapWarn',
-        'swapConfirm',
-        'swapSeconds',
-        'swapNext',
-        'swapGrace',
-        'swapLate',
-        'swapPenalty',
-        'swapRepeat',
-        'swapEarly',
-        'minPenalty'
-      ) && !e.includes('swapMoments')
-    );
-    say(
-      '...none of the swap settings show for any other kind of session',
-      ['practice', 'qualifying', 'race', 'timed', 'heats', 'tokens'].every(
-        t => swapKeys.every((k) => !shown(t).includes(k)) && !shown(t).includes('enduranceBy')
-      )
-    );
-    say(
-      '...a swap every so often asks the interval, fixed moments ask the list of moments, a free swap asks neither',
-      has(shown('endurance', { swapMode: 'every' }), 'swapEvery') &&
-        !shown('endurance', { swapMode: 'every' }).includes('swapMoments') &&
-        has(shown('endurance', { swapMode: 'moments' }), 'swapMoments') &&
-        !shown('endurance', { swapMode: 'moments' }).includes('swapEvery') &&
-        !has(shown('endurance', { swapMode: 'free' }), 'swapEvery') &&
-        !shown('endurance', { swapMode: 'free' }).includes('swapMoments')
-    );
-    say(
-      '...the seconds on the pit sensor only when the sensor makes the swap (not when only the button does)',
-      has(shown('endurance', { swapConfirm: 'both' }), 'swapSeconds') &&
-        has(shown('endurance', { swapConfirm: 'sensor' }), 'swapSeconds') &&
-        !shown('endurance', { swapConfirm: 'button' }).includes('swapSeconds')
-    );
-    say(
-      '...an Endurance Race by time asks the duration, by laps the number of laps, and neither asks the heat settings',
-      has(shown('endurance', { enduranceBy: 'time' }), 'duration') &&
-        !shown('endurance', { enduranceBy: 'time' }).includes('laps') &&
-        has(shown('endurance', { enduranceBy: 'laps' }), 'laps') &&
-        !shown('endurance', { enduranceBy: 'laps' }).includes('duration') &&
-        ['time', 'laps'].every((b) =>
-          ['heatPlan', 'heats', 'countBy', 'finals', 'breakSeconds', 'rotation', 'teamDriver'].every(
-            k => !shown('endurance', { enduranceBy: b }).includes(k)
-          )
-        )
-    );
-    say(
-      '...a heat-based Endurance Race asks the heat settings (the plan, the heats, how they add up, the finals, the break, the rotation, the driver of the team) and the length of a heat',
-      has(
-        shown('endurance', { enduranceBy: 'heats' }),
-        'heatBy',
-        'heatPlan',
-        'heats',
-        'countBy',
-        'finals',
-        'breakSeconds',
-        'rotation',
-        'teamDriver'
-      ) &&
-        has(shown('endurance', { enduranceBy: 'heats', heatBy: 'laps' }), 'laps') &&
-        has(shown('endurance', { enduranceBy: 'heats', heatBy: 'time' }), 'duration')
-    );
-    say(
-      '...all of them also ask the start, the penalties, the fuel and the screens, like every race',
-      ['time', 'laps', 'heats'].every((b) =>
-        has(shown('endurance', { enduranceBy: b }), 'lightsMin', 'penaltySystem', 'fuelRules', 'layout', 'audioSet')
-      )
-    );
-    say(
-      '...an early swap asks nothing more; the penalty for a driver who drove too little is a setting of its own, with a penalty system needed',
-      fld('swapEarly')
-        .options.map((o) => o[0])
-        .join() === 'allow,penalty' &&
-        fld('minPenalty').default === 0 &&
-        /penalty system/.test(fld('minPenalty').hint) &&
-        /penalty system/.test(fld('swapEarly').hint) &&
-        /Penalty points for every driver who drove less/.test(fld('minPenalty').label!)
-    );
-    {
-      const lt = run<(i: Partial<SF.RaceSetup>) => string>('limitText');
-      say(
-        'the list of race setups shows how long an Endurance Race is: the minutes, the laps, or the heats (the laps or minutes of a heat)',
-        lt({ sessionType: 'endurance', enduranceBy: 'time', duration: 120 }) === '120 min' &&
-          lt({ sessionType: 'endurance', enduranceBy: 'laps', laps: 300 }) === '300 laps' &&
-          lt({ sessionType: 'endurance', enduranceBy: 'laps', laps: 1 }) === '1 lap' &&
-          lt({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'laps', laps: 20 }) === '20 laps per heat' &&
-          lt({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', duration: 30 }) === '30 min per heat'
-      );
-      say(
-        '1.62.0: the list of race setups shows the minutes of a Race limited by a time, the laps of a race by laps (also when raceBy was never saved) and nothing for a time that is not filled in',
-        lt({ sessionType: 'race', raceBy: 'time', duration: 12, laps: 20 }) === '12 min' &&
-          lt({ sessionType: 'race', raceBy: 'laps', laps: 20, duration: 12 }) === '20 laps' &&
-          lt({ sessionType: 'race', laps: 8 }) === '8 laps' &&
-          lt({ sessionType: 'race', raceBy: 'time', duration: '' }) === '' &&
-          lt({ sessionType: 'race', raceBy: 'time' }) === ''
-      );
-      say(
-        '...and the history names a race "Race" (it was "Race by laps or distance") and a race that ran for a time "Timed race"',
-        run<Record<string, string>>('SESSION_LABEL').race === 'Race' &&
-          run<Record<string, string>>('SESSION_LABEL').timed === 'Timed race' &&
-          run<Record<string, string>>('SESSION_LABEL').heats === 'Heat-based race'
-      );
-      say(
-        '...with nothing filled in it shows nothing (and an older setup without the setting is by time)',
-        lt({ sessionType: 'endurance', enduranceBy: 'laps', laps: '' }) === '' &&
-          lt({ sessionType: 'endurance', enduranceBy: 'time', duration: '' }) === '' &&
-          lt({ sessionType: 'endurance', laps: 5 }) === '' &&
-          lt({ sessionType: 'endurance', duration: 90 }) === '90 min'
-      );
-    }
-    say(
-      '...every setting of the folder explains itself where the choice is not plain (the unit, when a swap is needed, the stints, the totals, the warning, the sensor, who steps in, the grace, the penalty, the repeat)',
-      [
-        'swapUnit',
-        'swapMode',
-        'swapMoments',
-        'stintMin',
-        'stintMax',
-        'totalMin',
-        'totalMax',
-        'swapWarn',
-        'swapSeconds',
-        'swapNext',
-        'swapGrace',
-        'swapPenalty',
-        'swapRepeat',
-        'swapEarly',
-        'minPenalty'
-      ].every(k => fld(k).hint && fld(k).hint.length > 40)
-    );
-  }
-  {
-    // the race setup form for a Time Token Session
+    // the race setup form (the Time Token Session is gone)
     const F = run<DSchemaField[]>('state.schema.racesetups.fields'),
       isShown = run<DIsShown>('isShown');
     const shown = (type: string, extra: Record<string, string> = {}) =>
       F.filter((f) =>
         isShown(f, (k: string) => ({ sessionType: type, heatBy: 'laps', heatPlan: 'manual', resultBy: 'laps', trackcall: 'yellowred', ...extra })[k])
       ).map((f) => f.key);
-    const tok = shown('tokens'),
-      race = shown('race');
+    const race = shown('race');
     say(
-      'Session type has Time Token Session, and says that each kind shows only its own settings (2.4.0: the shorter hint)',
-      run<string>("state.schema.racesetups.fields.find(f=>f.key==='sessionType').options.map(o=>o.join(':')).join()").includes(
-        'tokens:Time Token Session'
-      ) && /Each kind shows only its own settings/.test(run("state.schema.racesetups.fields.find(f=>f.key==='sessionType').hint"))
+      'Session type has no Time Token Session or Endurance Race, and says that each kind shows only its own settings (2.4.0: the shorter hint)',
+      !/tokens:|endurance:/.test(run<string>("state.schema.racesetups.fields.find(f=>f.key==='sessionType').options.map(o=>o.join(':')).join()")) &&
+        /Each kind shows only its own settings/.test(run("state.schema.racesetups.fields.find(f=>f.key==='sessionType').hint"))
     );
-    say(
-      'a Time Token Session asks for a name, track, layouts, audio set and the Trackmate settings, and nothing about lights, laps, fuel or penalties',
-      tok.join() === 'name,sessionType,track,tokenSystem,trackCallAction,layout,layout2,audioSet,startPower,trackCallSummary'
-    );
-    {
-      const b = F.filter((f) => f.group === 'box') as DPickField[]; // 1.37.0: the SlotForge box folder
-      say(
-        '1.37.0: the SlotForge box folder has four settings with their defaults (what starts a pit stop, the lane power of a retired car, the beeps, the lane lights)',
-        b.map((f) => f.key + '=' + f.default).join() === 'boxPit=both,boxLanePower=retired,boxBeeps=yes,boxLaneLights=no' &&
-          b.every((f) => f.type === 'select' && f.options.length >= 2 && f.options.some((o) => o[0] === f.default))
-      );
-      say(
-        '...they are asked in every racing session (practice, qualifying, race, a race limited by a time, heats, endurance) and not in a Time Token Session',
-        [
-          shown('practice'),
-          shown('qualifying'),
-          shown('race'),
-          shown('race', { raceBy: 'time' }),
-          shown('heats'),
-          shown('endurance')
-        ].every(l => b.every((f) => l.includes(f.key))) && b.every((f) => !tok.includes(f.key))
-      );
-    }
     say(
       '...a race still asks for all of them',
       [
@@ -12294,7 +9024,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'restartAfterRed',
         'firstLap',
         'penaltySystem',
-        'fuelRules',
         'pitHold',
         'laps',
         'endRule'
@@ -12309,11 +9038,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         !shown('race', { raceBy: 'time' }).includes('laps') &&
         !shown('race', { raceBy: 'time' }).includes('endRule') &&
         shown('race', { raceBy: 'laps' }).includes('endRule')
-    );
-    say(
-      '1.10.0 the race setup asks for a Damage system in a race (also one limited by a time), heats and an Endurance Race, but not in a practice or a qualifying (or a Time Token Session)',
-      [shown('race'), shown('race', { raceBy: 'time' }), shown('heats'), shown('endurance')].every(l => l.includes('damageSystem')) &&
-        ['practice', 'qualifying', 'tokens'].every(t => !shown(t).includes('damageSystem'))
     );
     {
       const hs = (plan: string, extra?: Record<string, string>) => shown('heats', { heatPlan: plan, ...extra }),
@@ -12494,7 +9218,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     } // (2.4.0: in Points and finals)
   }
   {
-    // starting a Time Token Session from the Home tab: drivers and cars are optional
+    // starting a race from the Home tab needs drivers and cars (the Time Token Session, which did not, is gone)
     const keep = {
       racesetups: store.racesetups,
       tracks: store.tracks,
@@ -12502,24 +9226,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       asg: run('state.settings.assignments')
     };
     store.tracks = [{ id: 't1', name: 'Living room', lanes: 2 }];
-    store.racesetups = [{ id: 'k1', name: 'Club night', sessionType: 'tokens', track: 't1' }];
-    run("state.settings.lastSetupId = 'k1'; state.settings.assignments = {}; state.tab = 'home'");
-    await run('render()');
-    const hh = E('view').innerHTML;
-    say(
-      'a Time Token Session can be started with no drivers and cars: the lanes say Guest and (no car), nothing is reported missing',
-      hh.includes('Guest (no driver)') &&
-        hh.includes('(no car)') &&
-        !hh.includes('class="issues"') &&
-        !hh.includes('needs a driver') &&
-        /<button class="btn primary big" id="start" >/.test(hh)
-    );
-    say(
-      '...the button says Open the session, and a line explains how time is added',
-      hh.includes('Open the session') &&
-        !hh.includes('>Start race<') &&
-        hh.includes('A Time Token Session starts with every lane switched off')
-    );
+    run("state.settings.assignments = {}; state.tab = 'home'");
     store.racesetups = [{ id: 'k2', name: 'Friday', sessionType: 'race', track: 't1', laps: 5 }];
     run("state.settings.lastSetupId = 'k2'");
     await run('render()');
@@ -12856,36 +9563,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await home();
     say('...and one that runs is lit', status().includes(item('ok', 'Shared on the network')));
     delete api.netStatus;
-    // a Time Token Session: nothing is needed, so every light is lit; only token sessions raced: the right side is still empty
-    store.racesetups = [{ id: 'kt', name: 'Club night', sessionType: 'tokens', track: 't1' }];
-    store.sessions = [{ id: 'T1', setupName: 'Club night', sessionType: 'tokens', date: '2026-10-11T18:00:00.000Z', standings: [] }];
-    store.laps = [lapRow(3000, { token: true })];
-    run("state.settings.lastSetupId = 'kt'; state.settings.assignments = {}");
-    hh = await home();
-    say(
-      'a Time Token Session has every light lit, and its sessions never show on Home as a race',
-      (hh.match(/<i class="on" style="--c:/g) || []).length === 3 &&
-        hh.includes('All 3 lanes are ready.') &&
-        side().includes('class="card hm-empty"') &&
-        !side().includes('Record to beat')
-    );
-    {
-      const keepConfirm = ctx.confirm,
-        asked = [];
-      ctx.confirm = (m: string) => {
-        asked.push(m);
-        return false;
-      };
-      run("Trackmate.link.setConnected(false); state.settings.timingHw = 'trackmate'; state.race = null");
-      await E('view').onclick({ target: { closest: () => ({ id: 'start', dataset: {} }) } });
-      await new Promise(r => setTimeout(r, 20));
-      say(
-        '1.39.0: a Time Token Session does not count laps from the hardware, so Open the session does not ask about it',
-        asked.length === 0 && !!run('state.race')
-      );
-      ctx.confirm = keepConfirm;
-      run("delete state.settings.timingHw; state.race = null; state.tab = 'home'");
-    }
     Object.assign(store, {
       racesetups: keep.racesetups,
       tracks: keep.tracks,
@@ -13138,12 +9815,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         cell('shortcuts').includes('class="card hm-shortcuts"')
     );
     say(
-      '...the rules of the race setup: the kind, the laps, the penalty system and the fuel system by name, and what it has not is Off',
+      '...the rules of the race setup: the kind, the laps and the penalty system by name; no rows of the removed systems (fuel, weather)',
       cell('rules').includes('<span class="hm-tag">Club race</span>') &&
         cell('rules').includes('<span class="muted">Length</span><strong>20 laps</strong>') &&
         cell('rules').includes('<strong>Club penalties</strong>') &&
-        cell('rules').includes('<strong>Sprint fuel</strong>') &&
-        /<span class="muted">Weather<\/span><strong>Off<\/strong>/.test(cell('rules'))
+        !cell('rules').includes('Sprint fuel') &&
+        !/<span class="muted">(Weather|Fuel)<\/span>/.test(cell('rules'))
     );
     const now = new Date(),
       nowIso = now.toISOString(),
@@ -13496,18 +10173,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         ) &&
         hh.includes('id="hg-layout" data-hopt="layout"')
     );
-    {
-      const sel = (id: string) => hh.split(`id="${id}"`)[1].split('</select>')[0];
-      say(
-        '...a picture set can be chosen from the sets of the right kind: weather pictures from the sets of weather, icons from the sets of conditions, never the set of tyres',
-        sel('hg-weatherSet').includes('<option value="">None (drawn)</option>') &&
-          sel('hg-weatherSet').includes('<option value="is1">My weather</option>') &&
-          !sel('hg-weatherSet').includes('My tyres') &&
-          !sel('hg-weatherSet').includes('My icons') &&
-          sel('hg-condSet').includes('<option value="is3">My icons</option>') &&
-          !sel('hg-condSet').includes('My weather')
-      );
-    }
+    say('...the Weather card has no picture sets to choose any more (the picture set kinds of weather and conditions are gone)', !hh.includes('id="hg-weatherSet"') && !hh.includes('id="hg-condSet"'));
     hh = await change({ hopt: 'state' }, 'wet');
     hh = await change({ hopt: 'line' }, 'Clearing after lunch', 'text');
     hh = await change({ hopt: 'track' }, '31', 'number');
@@ -13549,29 +10215,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'the ticks and the way to put the values are saved: degrees too, no air temperature, in a row',
       cell('weather').includes('<b>SW 225°</b>') && !cell('weather').includes('>Air<') && cell('weather').includes('hm-ctiles cd-row')
     );
-    hh = await change({ hopt: 'weatherSet' }, 'is1');
-    hh = await change({ hopt: 'condSet' }, 'is3');
-    say(
-      'a picture set for the weather and one for the icons: their pictures are in the card (the Wet picture and the track temperature icon); the other icons are drawn',
-      cell('weather').includes(`<img class="wxic" src="${IMG}" alt="Wet">`) &&
-        cell('weather').includes(`<img class="wxic" src="${IMG}T" alt="Track temperature">`) &&
-        cell('weather').includes('aria-label="Wind speed"') &&
-        /id="hg-weatherSet" data-hopt="weatherSet"><option value="">None \(drawn\)<\/option><option value="is1" selected>My weather<\/option>/.test(
-          hh
-        )
-    );
-    hh = await change({ hopt: 'weatherSet' }, 'is2');
-    say(
-      '...a set of another kind is not used (a set of tyres cannot be the weather: the weather is drawn), and neither is a set that was deleted',
-      !cell('weather').includes('AAAAX') &&
-        cell('weather').includes('aria-label="Wet"') &&
-        (await change({ hopt: 'weatherSet' }, 'ghost'),
-        cell('weather').includes('aria-label="Wet"') && !cell('weather').includes('<img class="wxic" src="' + IMG + '" alt="Wet">'))
-    );
     // the settings of the Tyres Available card
     hh = await click({ hsel: '2' });
     say(
-      'Customize shows the settings of Tyres Available: a row for each of the nine tyres (a tick, your name, how many), then how many to show, the way to put the tyres and a picture set',
+      'Customize shows the settings of Tyres Available: a row for each of the nine tyres (a tick, your name, how many), then how many to show, the way to put the tyres (no picture set any more)',
       hh.includes('<legend>Card 3: Tyres Available (column 4, row 1)</legend>') &&
         (hh.match(/class="hm-orow"/g) || []).length === 9 &&
         hh.includes('id="hg-on_H" type="checkbox" data-hopt="on_H" checked') &&
@@ -13586,7 +10233,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         hh.includes(
           'id="hg-layout" data-hopt="layout"><option value="column" selected>In a column</option><option value="row">In a row</option>'
         ) &&
-        hh.includes('id="hg-tyreSet" data-hopt="tyreSet"')
+        !hh.includes('id="hg-tyreSet"')
     );
     say(
       '...a row has its tick, its name and its number in one line (one block per tyre, in the order of the weather system)',
@@ -13617,7 +10264,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (n, k, all) => k === 0 || cell('tyres').indexOf(`>${n}</span>`) > cell('tyres').indexOf(`>${all[k - 1]}</span>`)
       ) &&
         !cell('tyres').includes('>Hard<') &&
-        cell('tyres').includes('aria-label="Soft tyres"') &&
+        cell('tyres').includes('>S</text>') &&
         hh.includes('id="hg-name_S" data-hopt="name_S" type="text" maxlength="24" value="Grippy"')
     );
     hh = await change({ hopt: 'showCount' }, true, 'checkbox');
@@ -13629,15 +10276,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         cell('tyres').includes('<span class="n">Medium</span><span class="hm-pips" aria-label="4 sets">') &&
         cell('tyres').includes('hm-tyres hm-ty-row') &&
         board('tyres').opt.count_S === '6'
-    );
-    hh = await change({ hopt: 'tyreSet' }, 'is2');
-    say(
-      'a picture set of tyres: its picture for the Soft tyre, the others are drawn',
-      cell('tyres').includes(`<img class="wxic" src="${IMG}S" alt="Soft tyres">`) &&
-        cell('tyres').includes('aria-label="Medium tyres"') &&
-        /id="hg-tyreSet" data-hopt="tyreSet"><option value="">None \(drawn\)<\/option><option value="is2" selected>My tyres<\/option>/.test(
-          hh
-        )
     );
     for (const k of ['M', 'S', 'SS']) await change({ hopt: 'on_' + k }, false, 'checkbox');
     say(
@@ -14496,18 +11134,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   }
   // ---- 1.47.1: Race Setup pages: a card without a picture shows the icon of the system or setup, in the colour of its sub-tab ----
   {
-    const ents = [
-        'penaltysystems',
-        'damagesystems',
-        'tyrewearsystems',
-        'weathersystems',
-        'fuelrules',
-        'safetycarsystems',
-        'pushsavesystems',
-        'racesetups'
-      ],
+    const ents = ['penaltysystems', 'racesetups'],
       keep: Record<string, SF.RecordBase[] | undefined> = {},
-      RAILED = ['penaltysystems', 'damagesystems', 'tyrewearsystems', 'weathersystems', 'fuelrules', 'safetycarsystems', 'pushsavesystems'];
+      RAILED = ['penaltysystems'];
     ents.forEach(k => {
       keep[k] = store[k];
     });
@@ -14516,12 +11145,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       keepRefs = run('JSON.stringify(state.refs.tracks || null)');
     const cases = [
       ['penalties', 'penaltysystems', 'penalty', 'pen'],
-      ['damage', 'damagesystems', 'damage', 'dmg'],
-      ['tyrewear', 'tyrewearsystems', 'tyre', 'tyre'],
-      ['weather', 'weathersystems', 'weather', 'wx'],
-      ['fuel', 'fuelrules', 'fuel', 'fuel'],
-      ['safetycar', 'safetycarsystems', 'safetycar', 'sc'],
-      ['pushsave', 'pushsavesystems', 'pushsave', 'ps'],
       ['setups', 'racesetups', 'racesetups', 'race']
     ];
     run("state.settings.dbView='grid'; state.settings.setupView='grid'; state.tab='setup'");
@@ -14620,41 +11243,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   run("state.refs.fuelrules=[{id:'fr1',name:'Std'}]; openForm('racesetups', null)");
   say(
-    'the setup form has the fuel rules choice and the pit hold time (the fuel settings moved to Fuel rules)',
-    ['f-fuelRules', 'f-pitHold'].every(id => E('dlg').innerHTML.includes('id="' + id + '"')) &&
-      !E('dlg').innerHTML.includes('id="f-fuelTank"')
-  );
-  run("state.setupSub='fuel'");
-  await run('render()');
-  say(
-    'Race Setup has a Fuel Systems sub-tab',
-    E('setuptabs').innerHTML.includes('Fuel Systems') && E('setupmgr').innerHTML.includes('id="add"')
-  );
-  run("openForm('fuelrules', null)");
-  say(
-    'the fuel rule form: tank, consumption, Track or Manual pace reference, empty-tank choices and refuel speed',
-    ['f-tank', 'f-perLap', 'f-paceSource', 'f-paceTrack', 'f-paceManual', 'f-empty', 'f-rate'].every(id =>
-      E('dlg').innerHTML.includes('id="' + id + '"')
-    ) && ['retire', 'stop', 'warn'].every(v => E('dlg').innerHTML.includes('value="' + v + '"'))
+    'the setup form has the pit hold time (it serves a penalty) and no fuel settings or Fuel rules choice',
+    E('dlg').innerHTML.includes('id="f-pitHold"') && !E('dlg').innerHTML.includes('id="f-fuelRules"') && !E('dlg').innerHTML.includes('id="f-fuelTank"')
   );
   run("state.setupSub='setups'");
   run("document.getElementById('dlg').close && 0");
+  await run('render()');
+  say('Race Setup has no Fuel Systems sub-tab any more', !E('setuptabs').innerHTML.includes('Fuel Systems'));
   await openEditor();
-  run("editorAdd('fuel')");
-  const fs1 = E('side').innerHTML;
-  say(
-    'Fuel widget settings: display mode, colour limits and colours, and no picture uploads of its own',
-    ['mode', 'lowAt', 'lowColor', 'critAt', 'critColor', 'imageSet'].every(k => fs1.includes('data-opt="' + k + '"')) &&
-      fs1.includes('Bar and number') &&
-      fs1.includes('Pictures from the picture set') &&
-      !fs1.includes('data-optimglist') &&
-      !fs1.includes('data-opt="steps"')
-  );
-  E('side').oninput({ target: { dataset: { opt: 'mode' }, type: 'select-one', value: 'images' } });
-  say('the display mode is stored', run('state.editing.sel[0].opt.mode') === 'images');
+  say('the Fuel widget is gone', !run("Widgets.def('fuel')"));
   run("editorAdd('pitstop')");
   say('Pitstop time widget can be added', run('state.editing.sel[0].type') === 'pitstop');
-  run('state.editing.draft.widgets.splice(-2); state.editing.sel = []');
+  run('state.editing.draft.widgets.splice(-1); state.editing.sel = []');
   // ---- batch F: text styling, layout note, car widgets in the editor ----
   await openEditor();
   run("editorAdd('bestlap')");
@@ -14739,9 +11339,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('side').innerHTML.includes('Add a team with a picture to see a preview')
     );
     say(
-      'the palette lists the Team widgets in the folder Team and Swaps (the team, and for an Endurance Race the driver at the wheel, the next driver, the swap timer and the swap signal)',
-      run('Widgets.REGISTRY.filter(d => d.group === "Team and Swaps").map(d => d.type).join()') ===
-        'teamname,teampicture,stints,currentdriver,nextdriver,swaptimer,swapsignal,stinttime'
+      'the palette lists the Team widgets in the folder Team (the team name and picture; the swap widgets went with the Endurance Race)',
+      run('Widgets.REGISTRY.filter(d => d.group === "Team").map(d => d.type).join()') ===
+        'teamname,teampicture' && !run('Widgets.REGISTRY.some(d => d.group === "Team and Swaps")')
     );
     run('state.editing.draft.widgets.splice(-2); state.editing.sel = []');
   }
@@ -15114,14 +11714,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   }
   /** the page's handler of api.onHwChoose: it shows the devices and answers when one is picked */
   type EchoChooser = (kind: string, list: EchoDevice[]) => Promise<unknown>;
-  /** what the stand-in DS Electronics port records (the DS Electronics page test) */
-  interface EchoDsPort {
-    opened: unknown[];
-    sig: unknown[];
-    writes: unknown[];
-    closes: number;
-    ctl: ReadableStreamDefaultController | null;
-  }
   /** the counts of an editor's undo history (history.stats() of renderer/undo.ts) */
   interface EchoUndoStats {
     undo: number;
@@ -15209,10 +11801,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     ].every(i => E('hwbox').innerHTML.includes('id="' + i + '"')) && E('hwbox').innerHTML.includes('No device chosen')
   );
   say(
-    'Timing Hardware has sub-tabs (2.4.0, Timing Desk): Overview, Trackmate, DS Electronics and Forgotten devices, no Other',
+    'Timing Hardware has sub-tabs (2.4.0, Timing Desk): Overview, Trackmate and Forgotten devices, no Other, no DS Electronics (SlotForge Stage)',
     E('hwtabs').innerHTML.includes('Overview') &&
       E('hwtabs').innerHTML.includes('Trackmate') &&
-      E('hwtabs').innerHTML.includes('DS Electronics') &&
+      !E('hwtabs').innerHTML.includes('DS Electronics') &&
       E('hwtabs').innerHTML.includes('Forgotten devices') &&
       !E('hwtabs').innerHTML.includes('>Other<') &&
       E('settingstabs').innerHTML.includes('Timing Hardware')
@@ -15364,14 +11956,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const t = E('hwtabs').innerHTML,
       at = (k: string) => t.indexOf(k);
     say(
-      '1.37.0 (2.4.0, Timing Desk; 1.1.0): the Timing Hardware sub-tabs are Overview, Trackmate, SlotForge Nano, SlotForge Uno, SlotForge Mega, DS Electronics, Forgotten devices (in this order)',
+      '1.37.0 (2.4.0, Timing Desk; 1.1.0): the Timing Hardware sub-tabs are Overview, Trackmate, SlotForge Nano, SlotForge Uno, SlotForge Mega, Forgotten devices (in this order)',
       at('Overview') > -1 &&
         at('Overview') < at('>Trackmate<') &&
         at('>Trackmate<') < at('>SlotForge Nano<') &&
         at('>SlotForge Nano<') < at('>SlotForge Uno<') &&
         at('>SlotForge Uno<') < at('>SlotForge Mega<') &&
-        at('>SlotForge Mega<') < at('DS Electronics') &&
-        at('DS Electronics') < at('Forgotten devices') &&
+        at('>SlotForge Mega<') < at('Forgotten devices') &&
         !t.includes('data-id="arduino"')
     );
     run("state.hwSub='nano'; state.settings.mgVirtual=false");
@@ -15399,7 +11990,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       api.hwChosen = (id: string) => picked.push(id);
       await run('render()');
       say(
-        '1.38.1: the SlotForge page waits for the port list of the main process (like the Trackmate and DS Electronics pages)',
+        '1.38.1: the SlotForge page waits for the port list of the main process (like the Trackmate page)',
         typeof ask === 'function' && html().includes('id="mg-pick"')
       );
       const pick = (i: string) => E('mg-pick').onclick({ stopPropagation() {}, target: { closest: () => ({ dataset: { pickport: i } }) } });
@@ -15490,22 +12081,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     appConsole.expected = false;
     run("state.tab = 'settings'");
-    await run('render()');
-  }
-  // ---- App Settings > Timing Hardware > oXigen Digital (1.38.0; 2.4.0: a card on the overview, no page of its own) ----
-  {
-    run("state.hwSub='overview'");
-    await run('render()');
-    const h = E('hwbox').innerHTML,
-      card = h.slice(h.indexOf('oXigen Digital'));
-    say(
-      '2.4.0: oXigen Digital is a card on the overview that says it is coming, without buttons; it has no tab of its own',
-      h.includes('oXigen Digital') &&
-        card.includes('Coming later') &&
-        !/<button/.test(card.slice(0, card.indexOf('</article>'))) &&
-        !E('hwtabs').innerHTML.includes('oxigen')
-    );
-    run("state.hwSub='trackmate'");
     await run('render()');
   }
   // ---- 1.39.0: the timing hardware in use, chosen at the top of Timing Hardware (one at a time) ----
@@ -15658,449 +12233,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     delete ctx.ReadableStream;
     delete ctx.WritableStream;
   }
-  // ---- App Settings > Timing Hardware > DS Electronics: the listening version ----
-  {
-    const t = E('hwtabs').innerHTML,
-      at = (k: string) => t.indexOf(k);
-    say(
-      'the sub-tabs are in this order: Trackmate, DS Electronics, Forgotten devices',
-      at('>Trackmate<') > -1 && at('>Trackmate<') < at('DS Electronics') && at('DS Electronics') < at('Forgotten devices')
-    );
-    const ds: EchoDsPort = { opened: [], sig: [], writes: [], closes: 0, ctl: null },
-      fresh = () =>
-        new ReadableStream({
-          start(c) {
-            ds.ctl = c;
-          }
-        });
-    const port = {
-      getInfo: () => ({ usbVendorId: 0x0403, usbProductId: 0x6001 }),
-      readable: null as ReadableStream | null,
-      writable: {
-        getWriter() {
-          ds.writes.push('getWriter');
-          return { write: (b: unknown) => ds.writes.push(b), releaseLock() {} };
-        }
-      },
-      open: async function (o: unknown) {
-        ds.opened.push(o);
-        this.readable = fresh();
-      },
-      close: async function () {
-        if (this.readable && this.readable.locked) throw new Error('the stream is still locked');
-        ds.closes++;
-        this.readable = null;
-      },
-      setSignals: async (x: unknown) => {
-        ds.sig.push(x);
-      },
-      getSignals: async () => ({ clearToSend: false, dataSetReady: true, dataCarrierDetect: false, ringIndicator: false })
-    };
-    const wait = (ms: number) => new Promise(r => setTimeout(r, ms)),
-      msg = () => E('ds-msg').textContent,
-      log = () => E('ds-log').textContent,
-      box = () => E('hwbox'),
-      html = () => E('hwbox').innerHTML;
-    const blobs: Blob[] = [],
-      keepBlob = ctx.Blob,
-      keepURL = URL.createObjectURL,
-      copied: string[] = [],
-      anchors: SF.ScreenTestElement[] = [],
-      keepCreate = document.createElement;
-    ctx.Blob = Blob;
-    URL.createObjectURL = (b: Blob) => {
-      blobs.push(b);
-      return 'blob:x';
-    };
-    document.createElement = () => {
-      const a = mk();
-      anchors.push(a);
-      return a;
-    };
-    document.body.appendChild = () => {};
-    ctx.navigator = {
-      userAgent: 'Mozilla/5.0 SlotForge-Stage/9.8.7 Electron/33.0.0 Safari/537.36',
-      serial: undefined,
-      clipboard: {
-        writeText: async (x: string) => {
-          copied.push(x);
-        }
-      }
-    };
-    run("state.hwSub='ds'; state.settings.dsType=undefined");
-    await run('render()');
-    say(
-      'the DS Electronics page says it is a listening version that sends nothing, with all six capture models to choose from',
-      html().includes('DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing') &&
-        html().includes('SlotForge Stage sends no DS power commands') &&
-        ['ds030:DS-030', 'ds200:DS-200', 'ds200b:DS-200b', 'ds300:DS-300', 'ds300rc:DS-300 RC', 'ds0045:DS-0045'].every(x =>
-          html().includes(`name="dstype" value="${x.split(':')[0]}"> ${x.split(':')[1]}</label>`)
-        ) &&
-        !/checked> DS/.test(html()) &&
-        E('hwtabs').innerHTML.includes('aria-selected="true" data-id="ds"')
-    );
-    say(
-      '...and the serial settings, the note field, the log with its buttons and the connection light',
-      [
-        'ds-find',
-        'ds-conn',
-        'ds-led',
-        'ds-baud',
-        'ds-data',
-        'ds-parity',
-        'ds-stop',
-        'ds-dtr',
-        'ds-rts',
-        'ds-note',
-        'ds-addnote',
-        'ds-copy',
-        'ds-save',
-        'ds-clear',
-        'ds-log',
-        'ds-stats'
-      ].every(i => html().includes(`id="${i}"`)) && html().includes('How to make a capture')
-    );
-    say(
-      '...the speed starts at 9600 with 8 data bits, no parity and 1 stop bit, DTR and RTS on, and the speeds to choose from are listed',
-      html().includes('<option selected>9600</option>') &&
-        html().includes('<option>1200</option>') &&
-        html().includes('<option>115200</option>') &&
-        html().includes('id="ds-dtr" checked') &&
-        html().includes('id="ds-rts" checked')
-    );
-    say(
-      'without COM port support (a browser) there is nothing to find or connect, and it says why',
-      html().includes('id="ds-find" disabled') &&
-        html().includes('id="ds-conn" disabled') &&
-        html().includes('COM ports can only be used in the desktop app.')
-    );
-    // the main process lists the ports, the person picks one
-    {
-      let ask = null;
-      const picked: string[] = [];
-      api.onHwChoose = (f: EchoChooser) => {
-        ask = f;
-      };
-      api.hwChosen = (id: string) => picked.push(id);
-      await run('render()');
-      say('the page waits for the port list of the main process', typeof ask === 'function');
-      let done = ask!('serial', [
-        { displayName: 'USB Serial A', portName: 'COM3', portId: 'p3', vendorId: 0x0403, productId: 0x6001 },
-        { displayName: 'Communications Port', portName: 'COM1', portId: 'p1' }
-      ]);
-      await wait(5);
-      say(
-        'the ports found are shown, with their USB numbers when they have them',
-        E('ds-pick').innerHTML.includes('USB Serial A') &&
-          E('ds-pick').innerHTML.includes('COM3') &&
-          E('ds-pick').innerHTML.includes('(0403:6001)') &&
-          E('ds-pick').innerHTML.includes('data-pick="1"') &&
-          E('ds-pick').innerHTML.includes('data-pick="-1"')
-      );
-      E('ds-pick').onclick({ target: { closest: () => ({ dataset: { pick: '1' } }) } });
-      await done;
-      say('the chosen port goes back to the main process', picked.join() === 'p1');
-      done = ask!('serial', []);
-      await wait(5);
-      say('with no ports the page says so', E('ds-pick').innerHTML.includes('No ports found'));
-      E('ds-pick').onclick({ target: { closest: () => ({ dataset: { pick: '-1' } }) } });
-      await done;
-      say('Cancel sends nothing back but an empty choice', picked.join() === 'p1,');
-      delete api.onHwChoose;
-      delete api.hwChosen;
-    }
-    // with Web Serial: find the port, choose the model, connect
-    ctx.navigator.serial = { requestPort: async () => port };
-    await run('render()');
-    say(
-      'with COM port support the find button works, Connect still waits',
-      !/id="ds-find" disabled/.test(html()) && html().includes('id="ds-conn" disabled') && html().includes('No port chosen.')
-    );
-    await E('ds-find').onclick();
-    say(
-      'after Find the port is named (with its USB numbers), and the page asks for the model before connecting',
-      html().includes('COM port (USB 0403:6001)') &&
-        html().includes('Choose the model above to connect.') &&
-        html().includes('id="ds-conn" disabled')
-    );
-    {
-      const n = calls.length;
-      await withMerge(async () => {
-        await box().onchange({ target: { name: 'dstype', value: 'ds999' } });
-        await box().onchange({ target: { name: 'other', value: 'ds300' } });
-        await wait(120);
-      });
-      say(
-        'a model that does not exist, or a change of something else, is ignored',
-        calls.slice(n).filter(c => c[0] === 'settings' && 'dsType' in c[1]).length === 0 && run('state.settings.dsType') === undefined
-      );
-      await withMerge(async () => {
-        await box().onchange({ target: { name: 'dstype', value: 'ds300' } });
-        await wait(120);
-      });
-      say(
-        'choosing a model saves it, and Connect is then ready',
-        calls.slice(n).some(c => c[0] === 'settings' && c[1].dsType === 'ds300') &&
-          run('state.settings.dsType') === 'ds300' &&
-          /id="ds-conn" >/.test(html()) &&
-          html().includes('name="dstype" value="ds300" checked> DS-300</label>') &&
-          !html().includes('Choose the model above to connect.')
-      );
-    }
-    await E('ds-baud').onchange({ target: { value: '19200' } });
-    await E('ds-parity').onchange({ target: { value: 'even' } });
-    await E('ds-rts').onchange({ target: { checked: false } });
-    say(
-      'the serial settings are kept while the app runs',
-      run('JSON.stringify(dsc.cfg)') === '{"baud":19200,"data":8,"parity":"even","stop":1,"dtr":true,"rts":false}'
-    );
-    await E('ds-conn').onclick();
-    await wait(120);
-    say(
-      'Connect opens the port with those settings and sets DTR and RTS as chosen',
-      ds.opened.length === 1 &&
-        JSON.stringify(ds.opened[0]) === '{"baudRate":19200,"dataBits":8,"stopBits":1,"parity":"even","flowControl":"none"}' &&
-        JSON.stringify(ds.sig[0]) === '{"dataTerminalReady":true,"requestToSend":false}'
-    );
-    say(
-      '...the light is on, the button says Disconnect, the speed cannot be changed while connected, the device is named with its model',
-      html().includes('class="led on" id="ds-led"') &&
-        html().includes('Disconnect</button>') &&
-        /id="ds-baud" disabled/.test(html()) &&
-        html().includes('DS-300 on COM port (USB 0403:6001) is connected')
-    );
-    say(
-      '...the log says what it connected to, and the page says that nothing has arrived yet',
-      log().includes(
-        '-- connected to DS-300 / COM port (USB 0403:6001) at 19200 baud, 8 data bits, parity even, 1 stop bit(s), DTR on, RTS off --'
-      ) && E('ds-stats').textContent.startsWith('Connected. No data yet')
-    );
-    say(
-      '...the control lines are written to the log when they change (once, not every time they are read)',
-      (log().match(/LINES  CTS=0 DSR=1 DCD=0 RI=0/g) || []).length === 1
-    );
-    say(
-      'the Trackmate connection is a separate thing: it is not touched',
-      run('hw.open') === false && run('hw.dev') === null && run('hw.lines.length') === run('hw.lines.length')
-    );
-    // data arrives
-    ds.ctl!.enqueue(new Uint8Array([0x41, 0x0d, 0x0a]));
-    ds.ctl!.enqueue(new Uint8Array([0x4c, 0x31, 0x20, 0x30, 0x37, 0x2e, 0x33, 0x35, 0x0d, 0x0a]));
-    await wait(120);
-    say(
-      'what arrives is written to the log with the time, the number of bytes, the hex and the text',
-      /\d\.\d{3}  <-    3 B  41 0d 0a  \|A\.\.\|/.test(log()) && /<-   10 B  4c 31 20 30 37 2e 33 35 0d 0a  \|L1 07\.35\.\.\|/.test(log())
-    );
-    say(
-      '...and the page counts the bytes and the pieces',
-      E('ds-stats').textContent.startsWith('Received: 13 byte(s) in 2 piece(s). The last one came ')
-    );
-    // notes
-    E('ds-note').value = 'lane 1: car over the sensor';
-    E('ds-addnote').onclick();
-    await wait(120);
-    say(
-      'a note is written to the log with the time, and the field is emptied',
-      /\d\.\d{3}  NOTE  lane 1: car over the sensor/.test(log()) && E('ds-note').value === ''
-    );
-    E('ds-note').value = '   ';
-    E('ds-addnote').onclick();
-    const lines0 = run<number>('dsc.lines.length');
-    E('ds-note').value = 'with Enter';
-    let prevented = false;
-    E('ds-note').onkeydown({
-      key: 'a',
-      preventDefault() {
-        prevented = true;
-      }
-    });
-    const lines1 = run('dsc.lines.length');
-    E('ds-note').onkeydown({
-      key: 'Enter',
-      preventDefault() {
-        prevented = true;
-      }
-    });
-    await wait(120);
-    say(
-      'an empty note is not added; Enter adds the note (and does not submit anything), other keys do nothing',
-      /NOTE  with Enter/.test(log()) &&
-        run('dsc.lines.length') === lines0 + 1 &&
-        lines1 === lines0 &&
-        prevented &&
-        E('ds-note').value === '' &&
-        !/NOTE  \s*$/m.test(log())
-    );
-    // A connected capture keeps the same model identity.
-    {
-      const n = calls.length;
-      await withMerge(async () => {
-        await box().onchange({ target: { name: 'dstype', value: 'ds200' } });
-        await wait(120);
-      });
-      say(
-        'the model stays locked while connected and no model update is saved',
-        !calls.slice(n).some(c => c[0] === 'settings' && c[1].dsType === 'ds200') &&
-          run('state.settings.dsType') === 'ds300' &&
-          /name="dstype"[^>]*disabled/.test(html())
-      );
-      await withMerge(async () => {
-        await box().onchange({ target: { name: 'dstype', value: 'ds300' } });
-        await wait(120);
-      });
-    }
-    // save and copy: the whole log with the top lines
-    {
-      const lines = run<string[]>('dsc.lines.slice()');
-      E('ds-save').onclick();
-      const text = await blobs[0].text(),
-        a = anchors[anchors.length - 1];
-      say(
-        'Save log makes a text file named after the model, with the top lines and then every line of the log',
-        a.download === 'ds-electronics-ds300-log.txt' &&
-          text.startsWith('SlotForge Stage 9.8.7 - DS Electronics capture\r\n') &&
-          text.includes('\r\nUnit: DS-300\r\n') &&
-          text.includes('\r\nPort: COM port (USB 0403:6001)\r\n') &&
-          lines.every(l => text.includes(l)) &&
-          text.indexOf(lines[0]) > text.indexOf('Port:')
-      );
-      await E('ds-copy').onclick();
-      say(
-        'Copy log copies the same text (the time of saving apart)',
-        copied.length === 1 && copied[0].replace(/Saved: [^\r]*/, '') === text.replace(/Saved: [^\r]*/, '') && msg() === 'Copied.'
-      );
-    }
-    say('nothing was ever sent to the unit', ds.writes.length === 0);
-    E('ds-clear').onclick();
-    say(
-      'Clear removes old payload and records that the capture is incomplete',
-      log().includes('log cleared by user') && !log().includes('41 0d 0a') && run('dsc.lines.length') === 1 && run<number>('dsc.omitted') > 0
-    );
-    // disconnect
-    await E('ds-conn').onclick();
-    await wait(120);
-    say(
-      'Disconnect closes the port and the light goes out (the port is not left open and locked)',
-      ds.closes === 1 &&
-        run('dsc.open') === false &&
-        /class="led" id="ds-led"/.test(html()) &&
-        html().includes('Connect</button>') &&
-        !msg().includes('Could not')
-    );
-    say(
-      '...the log says how much came in, and the page remembers it',
-      log().includes('-- disconnected: 13 byte(s) received in 2 piece(s) --') &&
-        E('ds-stats').textContent === 'Last connection: 13 byte(s) received in 2 piece(s).'
-    );
-    E('ds-note').value = 'not connected';
-    E('ds-addnote').onclick();
-    say('a note cannot be added without a connection', !log().includes('not connected  ') && !/NOTE  not connected/.test(log()));
-    // connect again, then the unit goes away
-    await E('ds-conn').onclick();
-    await wait(120);
-    ds.ctl!.enqueue(new Uint8Array([0x42]));
-    await wait(120);
-    say(
-      'connecting again starts the counts again',
-      ds.opened.length === 2 && E('ds-stats').textContent.startsWith('Received: 1 byte(s) in 1 piece(s)')
-    );
-    port.readable = null;
-    ds.ctl!.error(new Error('gone'));
-    await wait(120);
-    say(
-      'when the unit goes away the error and the loss are in the log, the light goes out and Connect is back',
-      /ERROR  Error: gone/.test(log()) &&
-        log().includes('-- receive stream ended --') &&
-        run('dsc.open') === false &&
-        html().includes('Connect</button>')
-    );
-    // a stream that simply ends (and no new one comes) also means the unit is gone: the reading must not start over and over
-    ctx.navigator.serial = { requestPort: async () => port };
-    await run('render()');
-    await E('ds-find').onclick();
-    await E('ds-conn').onclick();
-    await wait(120);
-    ds.ctl!.close();
-    await wait(120);
-    say(
-      'a stream that ends is treated as the unit going away (no endless reading)',
-      log().includes('-- receive stream ended --') && run('dsc.open') === false && html().includes('Connect</button>')
-    );
-    // a wrong speed gives the same error over and over: one line with a count, not thousands of lines
-    {
-      let n = 0,
-        cur: ReadableStream | null = null;
-      const mkBad = () =>
-        new ReadableStream({
-          start(c) {
-            setTimeout(() => {
-              c.error(Object.assign(new Error('Framing error.'), { name: 'FramingError' }));
-              n++;
-              cur = n < 5 ? mkBad() : null;
-            }, 1);
-          }
-        });
-      const bad = {
-        ...port,
-        open: async () => {
-          cur = mkBad();
-        },
-        close: async () => {},
-        get readable() {
-          return cur;
-        }
-      };
-      ctx.navigator.serial = { requestPort: async () => bad };
-      await run('render()');
-      await E('ds-find').onclick();
-      await E('ds-clear').onclick();
-      await E('ds-conn').onclick();
-      await wait(120);
-      const errLines = log()
-        .split('\n')
-        .filter((l: string) => l.includes('ERROR'));
-      say(
-        'five framing errors in a row make one ERROR line with the count, and the loss of the port after them is noted',
-        errLines.length === 1 &&
-          errLines[0].includes('FramingError: Framing error.  (5 times)') &&
-          log().includes('-- receive stream ended --') &&
-          run('dsc.open') === false
-      );
-      say('...the reading never spins: it stopped after those five errors', n === 5);
-    }
-    // a port that cannot be opened
-    {
-      const busy = {
-        ...port,
-        open: async () => {
-          throw new Error('Failed to open serial port.');
-        }
-      };
-      ctx.navigator.serial = { requestPort: async () => busy };
-      await run('render()');
-      await E('ds-find').onclick();
-      await E('ds-conn').onclick();
-      say(
-        'a port that cannot be opened is explained, with the likely cause',
-        msg().startsWith('Could not connect: Failed to open serial port.') &&
-          msg().includes('is another program using this port?') &&
-          run('dsc.open') === false
-      );
-    }
-    // what the person sees if the saved model is not one of ours
-    run("state.settings.dsType='bogus'");
-    await run('render()');
-    say('a saved model that is not in the list shows no model as chosen', !/value="ds\w+" checked/.test(html()));
-    run('state.settings.dsType=undefined');
-    delete ctx.navigator;
-    delete document.body.appendChild;
-    ctx.Blob = keepBlob;
-    URL.createObjectURL = keepURL;
-    document.createElement = keepCreate;
-    run("state.hwSub='trackmate'");
-    await run('render()');
-    say('back on the Trackmate page everything is as it was', html().includes('id="hw-serial"') && !html().includes('ds-log'));
-  }
   run("state.settingsSub='general'");
   // ---- App Settings > Network access ----
   run("state.tab='settings'; state.settingsSub='general'");
@@ -16128,17 +12260,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     const g = () => E('settingsbox').innerHTML;
     say(
-      'the page has a field for the values of each group (penalty points, damage points, time, laps, championship points) with the standard values, a layout choice and a preview of the five pads',
-      ['pad-points', 'pad-damage', 'pad-time', 'pad-laps', 'pad-champ'].every(i => g().includes(`id="${i}"`)) &&
-        g().includes('value="1, 2, 4"') &&
+      'the page has a field for the values of each group (penalty points, time, laps, championship points) with the standard values, a layout choice and a preview of the four pads (no damage points)',
+      ['pad-points', 'pad-time', 'pad-laps', 'pad-champ'].every(i => g().includes(`id="${i}"`)) &&
+        !g().includes('id="pad-damage"') &&
         g().includes('value="1, 2, 5"') &&
         g().includes('value="5, 10, 30"') &&
         g().includes('value="1, 2"') &&
         g().includes('data-padlayout="h" aria-pressed="true"') &&
         g().includes('data-padlayout="v" aria-pressed="false"') &&
         g().includes('id="pad-preview"') &&
-        (g().match(/data-pad="/g) || []).length === 5 &&
-        g().includes('Damage points')
+        (g().match(/data-pad="/g) || []).length === 4 &&
+        !g().includes('Damage points')
     );
     say(
       '...the preview cannot be used by mistake (it is inert and hidden from a screen reader), and the page says where the values are used',
@@ -16187,12 +12319,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('settingsbox').onclick({ target: { closest: () => ({ id: 'pad-reset', dataset: {} }) } });
     await new Promise(r => setTimeout(r, 60));
     say(
-      'Back to the standard values puts all five lists back (the layout stays)',
+      'Back to the standard values puts all four lists back (the layout stays)',
       JSON.stringify(
-        run(
-          '[state.settings.padPoints, state.settings.padDamage, state.settings.padSeconds, state.settings.padLaps, state.settings.padChamp]'
-        )
-      ) === '[[1,2,5],[1,2,4],[5,10,30],[1,2],[1,2,5]]' &&
+        run('[state.settings.padPoints, state.settings.padSeconds, state.settings.padLaps, state.settings.padChamp]')
+      ) === '[[1,2,5],[5,10,30],[1,2],[1,2,5]]' &&
         run('state.settings.padLayout') === 'v' &&
         g().includes('value="5, 10, 30"')
     );
@@ -16470,37 +12600,26 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('setupbox').innerHTML.includes('id="newset"') && E('setupbox').innerHTML.includes('No picture sets yet')
   );
   await E('setupbox').onclick({ target: { closest: () => ({ id: 'newset', dataset: {} }) } });
+  const FK = run<string[]>('Widgets.FLAG_STATES.map(x => x[0])');
   say(
-    'a new set opens an editor: name, type, number of pictures and a slot per picture',
+    'a new set opens an editor: name, type and a slot per picture; it starts as a flag set (the fuel sets with their number of pictures are gone)',
     E('setupbox').innerHTML.includes('id="is-name"') &&
       E('setupbox').innerHTML.includes('id="is-kind"') &&
-      E('setupbox').innerHTML.includes('id="is-steps"') &&
-      (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === 10 &&
-      E('setupbox').innerHTML.includes('1 (full)') &&
-      E('setupbox').innerHTML.includes('10 (empty)')
+      !E('setupbox').innerHTML.includes('id="is-steps"') &&
+      !E('setupbox').innerHTML.includes('value="fuel"') &&
+      (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === FK.length
   );
   run("resizeImage = async () => 'data:pic'");
-  E('is-steps').onchange({ target: { value: '4' } });
-  say('the number of picture slots follows (2 to 20)', (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === 4);
-  await E('setupbox').onchange({ target: { dataset: { slot: '0' }, files: [{}] } });
-  await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
+  await E('setupbox').onchange({ target: { dataset: { slot: FK[0] }, files: [{}] } });
+  await E('setupbox').onchange({ target: { dataset: { slot: FK[3] }, files: [{}] } });
   say('a picture can be added to a slot and removed again', (E('setupbox').innerHTML.match(/data-clear=/g) || []).length === 2);
-  E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: '3' } }) } });
+  E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: FK[3] } }) } });
   say('...removed', (E('setupbox').innerHTML.match(/data-clear=/g) || []).length === 1);
   E('is-name').oninput({ target: { value: 'My tank' } });
   const nI = calls.length;
   await E('is-save').onclick();
   const addI = calls.slice(nI).find(c => c[0] === 'add' && c[1] === 'imagesets');
-  say(
-    'saving stores the set',
-    addI &&
-      addI[2].name === 'My tank' &&
-      addI[2].kind === 'fuel' &&
-      addI[2].steps === 4 &&
-      addI[2].images.length === 4 &&
-      addI[2].images[0] === 'data:pic' &&
-      addI[2].images[3] === ''
-  );
+  say('saving stores the set', addI && addI[2].name === 'My tank' && addI[2].kind === 'flag' && addI[2].images[FK[0]] === 'data:pic' && !addI[2].images[FK[3]]);
   E('is-kind').onchange({ target: { value: 'flag' } });
   say(
     'a flag set has a slot per race flag state',
@@ -16601,7 +12720,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'the list shows the set with its picture count',
-    E('setupbox').innerHTML.includes('My tank') && E('setupbox').innerHTML.includes('1 of 4')
+    E('setupbox').innerHTML.includes('My tank') && E('setupbox').innerHTML.includes('1 of ' + FK.length)
   );
   const setId = store.imagesets[0].id;
   await E('setupbox').onclick({ target: { closest: () => ({ dataset: { dup: setId } }) } });
@@ -16609,49 +12728,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   // choosing a set in a widget
   run("state.editing=null; state.customSub='layouts'");
   await openEditor();
-  run("editorAdd('fuel')");
-  let fsd = E('side').innerHTML;
-  say(
-    'the Fuel widget offers the fuel sets and no picture uploads of its own',
-    fsd.includes('data-opt="imageSet"') &&
-      fsd.includes('My tank') &&
-      fsd.includes('>None<') &&
-      !fsd.includes('data-optimglist="stepImages"')
-  );
-  E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: setId } });
-  fsd = E('side').innerHTML;
-  say(
-    "with a set chosen the widget's own picture uploads are hidden and the canvas uses the set",
-    run('state.editing.draft.widgets[0].opt.imageSet') === setId &&
-      !fsd.includes('data-optimglist="stepImages"') &&
-      !E('canvas').innerHTML.includes('class="fbar"') &&
-      E('canvas').innerHTML.includes('src="data:pic"')
-  );
-  E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: '' } });
-  say(
-    '...and without a set the widget shows its bar again',
-    !E('side').innerHTML.includes('data-optimglist="stepImages"') && E('canvas').innerHTML.includes('class="fbar"')
-  );
-  run("state.editing.draft.widgets[0].opt.stepImages=['data:own','data:own2']; state.editing.draft.widgets[0].opt.steps=2");
-  E('side').innerHTML = run('sideHtml()');
-  say('a widget with its own pictures can save them as a set', E('side').innerHTML.includes('data-saveset="1"'));
-  const nJ = calls.length;
-  E('side').onclick({ target: { closest: () => ({ dataset: { saveset: '1' } }) } });
-  await new Promise(r => setTimeout(r, 30));
-  const addJ = calls.slice(nJ).find(c => c[0] === 'add' && c[1] === 'imagesets');
-  say(
-    '...which is stored and chosen in the widget',
-    addJ &&
-      addJ[2].kind === 'fuel' &&
-      addJ[2].images.join() === 'data:own,data:own2' &&
-      addJ[2].steps === 2 &&
-      run('state.editing.draft.widgets[0].opt.imageSet') === store.imagesets[store.imagesets.length - 1].id
-  );
+  run("state.editing.draft.widgets.push({ type: 'x' }); state.editing.sel=[]"); // (a stand-in for the line below, which takes one widget off)
   run("state.editing.draft.widgets.pop(); state.editing.sel=[]; editorAdd('flag'); state.editing.sel[0].opt = { flagStyle: 'images' }");
   E('side').innerHTML = run('sideHtml()');
   say(
-    'the Race flag widget offers flag sets, not fuel sets',
-    E('side').innerHTML.includes('data-opt="imageSet"') && !E('side').innerHTML.includes('My tank')
+    'the Race flag widget offers the flag sets',
+    E('side').innerHTML.includes('data-opt="imageSet"') && E('side').innerHTML.includes('My tank')
   );
   run('state.editing.draft.widgets.pop(); state.editing.sel=[]');
   // ---- 0.91.0: the Delta Timers folder and the settings of a Delta Timer ----
@@ -16891,7 +12973,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   say('...and the text of its cells is fitted to the cells', ctx.__fits > 0);
   say('cells show no lane badge or title', !E('canvas').innerHTML.includes('lw-lane') && !E('canvas').innerHTML.includes('lw-title'));
-  run("editorAdd('fuel')");
+  run("editorAdd('pitstop')");
   say(
     'a widget can be added, with no lane',
     rd().widgets.length === 7 &&
@@ -17664,7 +13746,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     redoKey();
     say('...and redone together', run('state.editing.draft.ratioH') === 100 && run('state.editing.draft.gap') === 12);
-    run("editorAdd('fuel')");
+    run("editorAdd('pitstop')");
     {
       const n = widgets().length;
       run('state.editing.sel=[state.editing.draft.widgets[state.editing.draft.widgets.length-1]]');
@@ -17899,61 +13981,53 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         E('is-redo').disabled === true &&
         html().includes('(Ctrl+Z)')
     );
-    E('is-steps').onchange({ target: { value: '4' } });
-    say('the number of pictures is a step', (html().match(/data-slot=/g) || []).length === 4 && hs('imgEd').undo === 1);
-    E('is-undo').onclick();
-    say(
-      'Undo gives the ten slots back, and Redo the four',
-      (html().match(/data-slot=/g) || []).length === 10 &&
-        E('is-msg').textContent === 'Undone.' &&
-        (E('is-redo').onclick(), (html().match(/data-slot=/g) || []).length === 4)
-    );
-    await E('setupbox').onchange({ target: { dataset: { slot: '0' }, files: [{}] } });
-    await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
-    say('every picture added is a step', (html().match(/data-clear=/g) || []).length === 2 && hs('imgEd').undo === 3);
+    const FK2 = run<string[]>('Widgets.FLAG_STATES.map(x => x[0])'); // (a new set is a flag set: the fuel sets with their number of pictures are gone)
+    await E('setupbox').onchange({ target: { dataset: { slot: FK2[0] }, files: [{}] } });
+    await E('setupbox').onchange({ target: { dataset: { slot: FK2[3] }, files: [{}] } });
+    say('every picture added is a step', (html().match(/data-clear=/g) || []).length === 2 && hs('imgEd').undo === 2);
     undoKey();
     say(
       'Ctrl+Z takes the last picture away',
-      (html().match(/data-clear=/g) || []).length === 1 && run('imgEd.draft.images[3]') === undefined
+      (html().match(/data-clear=/g) || []).length === 1 && !run(`imgEd.draft.images['${FK2[3]}']`)
     );
-    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: '0' } }) } });
+    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: FK2[0] } }) } });
     say('removing a picture is a step', (html().match(/data-clear=/g) || []).length === 0);
     undoKey();
     say(
       '...and Undo puts the picture back',
-      (html().match(/data-clear=/g) || []).length === 1 && run('imgEd.draft.images[0]') === 'data:pic'
+      (html().match(/data-clear=/g) || []).length === 1 && run(`imgEd.draft.images['${FK2[0]}']`) === 'data:pic'
     );
     E('is-name').oninput({ target: { value: 'Tank' } });
     E('is-name').oninput({ target: { value: 'Tank pictures' } });
     undoKey();
     say('a typed name is one step', run('imgEd.draft.name') === 'New picture set');
     redoKey();
-    E('is-kind').onchange({ target: { value: 'flag' } });
+    E('is-kind').onchange({ target: { value: 'avatars' } });
     say(
-      'the kind of a new set is a step: a flag set has its seven states',
-      (html().match(/data-slot=/g) || []).length === 7 && run('imgEd.draft.kind') === 'flag'
+      'the kind of a new set is a step: an avatar set has its eight lanes',
+      (html().match(/data-slot=/g) || []).length === 8 && run('imgEd.draft.kind') === 'avatars'
     );
     undoKey();
     say(
-      '...and Undo goes back to the fuel set with its pictures',
-      run('imgEd.draft.kind') === 'fuel' &&
-        (html().match(/data-slot=/g) || []).length === 4 &&
+      '...and Undo goes back to the flag set with its pictures',
+      run('imgEd.draft.kind') === 'flag' &&
+        (html().match(/data-slot=/g) || []).length === FK2.length &&
         (html().match(/data-clear=/g) || []).length === 1 &&
         run('imgEd.draft.name') === 'Tank pictures'
     );
     // a big picture is kept once, however many steps hold it
     run('resizeImage = async () => "data:image/png;base64," + "A".repeat(5000)');
-    for (const slot of ['1', '2', '3']) await E('setupbox').onchange({ target: { dataset: { slot }, files: [{}] } });
+    for (const slot of [FK2[1], FK2[2], FK2[3]]) await E('setupbox').onchange({ target: { dataset: { slot }, files: [{}] } });
     say(
       'a big picture is kept once, however many steps hold it',
       hs('imgEd').pictures === 1 && (html().match(/data-clear=/g) || []).length === 4
     );
     undoKey();
     undoKey();
-    say('...and the steps bring it back', (html().match(/data-clear=/g) || []).length === 2 && run<number>('imgEd.draft.images[1].length') > 5000);
+    say('...and the steps bring it back', (html().match(/data-clear=/g) || []).length === 2 && run<number>(`imgEd.draft.images['${FK2[1]}'].length`) > 5000);
     redoKey();
     redoKey();
-    say('...forward too', (html().match(/data-clear=/g) || []).length === 4 && run<number>('imgEd.draft.images[3].length') > 5000);
+    say('...forward too', (html().match(/data-clear=/g) || []).length === 4 && run<number>(`imgEd.draft.images['${FK2[3]}'].length`) > 5000);
     run('resizeImage = async () => "data:pic"');
     say(
       'a new picture set that was never saved is unsaved, also at the start state',
@@ -17969,7 +14043,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'saving a set: nothing is unsaved',
       calls.slice(nIm).some(c => c[0] === 'add' && c[1] === 'imagesets') && run('imgEd.dirty') === false
     );
-    E('is-steps').onchange({ target: { value: '6' } });
+    await E('setupbox').onchange({ target: { dataset: { slot: FK2[2] }, files: [{}] } });
     say('a change after saving is unsaved', run('imgEd.dirty') === true);
     undoKey();
     say('...and undoing it is clean', run('imgEd.dirty') === false);
@@ -18038,168 +14112,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         )
     );
     await E('is-back').onclick();
-    // 1.5.0: picture sets for the Tyres, Weather Forecast and Track Conditions widgets
+    // 1.5.0: the picture sets for the Tyres, Weather Forecast and Track Conditions widgets (and the fuel sets) went with those widgets
     await open('images', 'newset');
     say(
-      'Image Settings (1.5.0): the choices of what a set is for are fuel, flag, lights, avatars, tyres, weather, conditions',
-      run('SET_KINDS.map(k=>k[0]).join()') === 'fuel,flag,lights,avatars,tyres,weather,conditions' &&
-        ['Tyres (a picture per tyre)', 'Weather (a picture per state of the weather)', 'Track conditions (an icon per item)'].every(t =>
-          html().includes(t)
-        )
-    );
-    E('is-kind').onchange({ target: { value: 'tyres' } });
-    say(
-      '...a set of Tyres has nine slots, including historical compounds, each with a drawn fallback',
-      (html().match(/data-slot=/g) || []).length === 9 &&
-        [
-          'Hard (H)',
-          'Medium (M)',
-          'Soft (S)',
-          'Supersoft (SS)',
-          'Ultrasoft (US)',
-          'Hypersoft (HS)',
-          'Superhard (SH)',
-          'Intermediate (INT)',
-          'Wet (W)'
-        ].every(t =>
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .includes('<b>' + t + '</b>')
-        ) &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="setslot"/g) || []
-        ).length === 9 &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/<svg class="wxic"/g) || []
-        ).length === 9 &&
-        html().includes('drawn in the colours of Formula 1') &&
-        html().includes('Soft tyres')
-    );
-    say(
-      '...the Tyre tiles keep the modern/historical compound order',
-      [
-        'Hard (H)',
-        'Medium (M)',
-        'Soft (S)',
-        'Supersoft (SS)',
-        'Ultrasoft (US)',
-        'Hypersoft (HS)',
-        'Superhard (SH)',
-        'Intermediate (INT)',
-        'Wet (W)'
-      ].every((t, i, a) => i === 0 || html().indexOf('<b>' + a[i - 1] + '</b>') < html().indexOf('<b>' + t + '</b>'))
-    );
-    await E('setupbox').onchange({ target: { dataset: { slot: 'SS' }, files: [{}] } });
-    say(
-      '...a picture added for the Supersoft is kept under "SS", and only that tyre stops showing the standard picture',
-      run('imgEd.draft.images["SS"]') === 'data:pic' &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="setslot"/g) || []
-        ).length === 8 &&
-        (html().match(/data-clear=/g) || []).length === 1
-    );
-    E('is-name').oninput({ target: { value: 'Rubber' } });
-    const nTy = calls.length;
-    await E('is-save').onclick();
-    say(
-      '...it is saved as a set of the kind tyres with that picture',
-      calls
-        .slice(nTy)
-        .some(
-          c => c[0] === 'add' && c[1] === 'imagesets' && c[2].kind === 'tyres' && c[2].name === 'Rubber' && c[2].images.SS === 'data:pic'
-        )
+      'Image Settings: the choices of what a set is for are flag, lights, avatars',
+      run('SET_KINDS.map(k=>k[0]).join()') === 'flag,lights,avatars' && !html().includes('Tyres (a picture per tyre)')
     );
     await E('is-back').onclick();
-    await open('images', 'newset');
-    E('is-kind').onchange({ target: { value: 'weather' } });
-    say(
-      '...a set of Weather has four slots: Dry, Cloudy, Wet and Clearing, with the drawn pictures dimmed',
-      (html().match(/data-slot=/g) || []).length === 4 &&
-        ['Dry', 'Cloudy', 'Wet', 'Clearing'].every(t =>
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .includes('<b>' + t + '</b>')
-        ) &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="setslot"/g) || []
-        ).length === 4 &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/<svg class="wxic"/g) || []
-        ).length === 4 &&
-        html().includes('One picture for each state of the weather')
-    );
-    say(
-      '...its tiles come in the order Dry, Cloudy, Wet, Clearing',
-      html().indexOf('<b>Dry</b>') < html().indexOf('<b>Cloudy</b>') &&
-        html().indexOf('<b>Cloudy</b>') < html().indexOf('<b>Wet</b>') &&
-        html().indexOf('<b>Wet</b>') < html().indexOf('<b>Clearing</b>')
-    );
-    await E('setupbox').onchange({ target: { dataset: { slot: 'clearing' }, files: [{}] } });
-    E('is-name').oninput({ target: { value: 'Skies' } });
-    const nWe = calls.length;
-    await E('is-save').onclick();
-    say(
-      '...and is saved as a set of the kind weather',
-      calls.slice(nWe).some(c => c[0] === 'add' && c[1] === 'imagesets' && c[2].kind === 'weather' && c[2].images.clearing === 'data:pic')
-    );
-    await E('is-back').onclick();
-    await open('images', 'newset');
-    E('is-kind').onchange({ target: { value: 'conditions' } });
-    say(
-      '...a set of Track conditions has four slots: track temperature, air temperature, wind speed and wind direction (to be drawn pointing up)',
-      (html().match(/data-slot=/g) || []).length === 4 &&
-        ['Track temperature', 'Air temperature', 'Wind speed'].every(t =>
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .includes('<b>' + t + '</b>')
-        ) &&
-        html().includes('Wind direction (draw it pointing up') &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="setslot"/g) || []
-        ).length === 4 &&
-        html().includes('Draw the wind direction pointing up')
-    );
-    say(
-      '...its items come in the order track temperature, air temperature, wind speed, wind direction',
-      html().indexOf('<b>Track temperature</b>') < html().indexOf('<b>Air temperature</b>') &&
-        html().indexOf('<b>Air temperature</b>') < html().indexOf('<b>Wind speed</b>') &&
-        html().indexOf('<b>Wind speed</b>') < html().indexOf('<b>Wind direction')
-    );
-    await E('setupbox').onchange({ target: { dataset: { slot: 'winddir' }, files: [{}] } });
-    E('is-name').oninput({ target: { value: 'Gauges' } });
-    const nCo = calls.length;
-    await E('is-save').onclick();
-    say(
-      '...and is saved as a set of the kind conditions',
-      calls.slice(nCo).some(c => c[0] === 'add' && c[1] === 'imagesets' && c[2].kind === 'conditions' && c[2].images.winddir === 'data:pic')
-    );
-    await E('is-back').onclick();
-    say(
-      'the list of the sets says how many pictures of nine tyres, four weather states and four conditions it has',
-      await (async () => {
-        await open('images');
-        const h = html();
-        return (
-          h.includes('Tyres (a picture per tyre)') &&
-          h.includes('Weather (a picture per state of the weather)') &&
-          h.includes('Track conditions (an icon per item)') &&
-          h.includes('>1 of 9<') &&
-          (h.match(/>1 of 4</g) || []).length >= 2
-        );
-      })()
-    );
     // switching to another tab of Customization closes the editor and forgets its steps
     await open('images', 'newset');
     E('is-steps').onchange({ target: { value: '5' } });
@@ -18223,7 +14142,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         ctx.__t = { dataset: { id } };
         await E('customtabs').onclick({ target: { closest: () => ctx.__t } });
       };
-      store.imagesets.push({ id: 'iq1', name: 'Saved one', kind: 'fuel', steps: 10, images: [] });
+      store.imagesets.push({ id: 'iq1', name: 'Saved one', kind: 'flag', images: {} });
       store.customwidgets = store.customwidgets || [];
       store.customwidgets.push({ id: 'wq1', name: 'Saved line', type: 'textlane', text: '{name}', w: 300, h: 60, textSize: 40 });
       const openEdit = async (sub: string, id: string) => {
@@ -18240,7 +14159,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         was && asked.length === 0 && run('imgEd') === null && run('state.customSub') === 'audio'
       );
       await openEdit('images', 'iq1');
-      E('is-steps').onchange({ target: { value: '5' } });
+      await E('setupbox').onchange({ target: { dataset: { slot: run<string>('Widgets.FLAG_STATES[0][0]') }, files: [{}] } });
       const h1 = run<EchoHistory>('imgEd.history');
       E('setupbox').innerHTML += '<!--still here-->';
       await tab('audio');
@@ -18260,7 +14179,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       undoKey();
       say(
         '...Undo still takes the change back, and then the set has no changes (no question)',
-        run('imgEd.draft.steps') === 10 && run('imgEd.dirty') === false
+        !run(`imgEd.draft.images['${run<string>('Widgets.FLAG_STATES[0][0]')}']`) && run('imgEd.dirty') === false
       );
       redoKey();
       await tab('audio');
@@ -18301,7 +14220,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       // the same tab as the one you are on: its editor would be closed too
       asked.length = 0;
       await openEdit('images', 'iq1');
-      E('is-steps').onchange({ target: { value: '6' } });
+      await E('setupbox').onchange({ target: { dataset: { slot: run<string>('Widgets.FLAG_STATES[1][0]') }, files: [{}] } });
       await tab('images');
       say('clicking the Image Settings tab while its own editor has changes asks too', asked.length === 1 && run('imgEd') !== null);
       answer = true;
@@ -18623,36 +14542,33 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     // the picture set editor
     run('imgEd=null; resizeImage = async () => "data:pic"');
     await open('images', 'newset');
-    E('is-steps').onchange({ target: { value: '6' } });
-    E('is-kind').onchange({ target: { value: 'flag' } });
-    const flag0 = run('Widgets.FLAG_STATES[0][0]');
-    await E('setupbox').onchange({ target: { dataset: { slot: flag0 }, files: [{}] } });
+    const FL = run<string[]>('Widgets.FLAG_STATES.map(x => x[0])'); // (a new set is a flag set; the fuel sets with their number of pictures are gone)
+    E('is-kind').onchange({ target: { value: 'avatars' } });
+    await E('setupbox').onchange({ target: { dataset: { slot: '1' }, files: [{}] } });
     undoKey();
     say(
-      'the kind and a picture are two steps: Undo takes the picture away, and the set stays a flag set',
-      run('imgEd.draft.kind') === 'flag' && !run('imgEd.draft.images["' + flag0 + '"]')
+      'the kind and a picture are two steps: Undo takes the picture away, and the set stays an avatar set',
+      run('imgEd.draft.kind') === 'avatars' && !run('imgEd.draft.images["1"]')
     );
     undoKey();
-    say('...and then Undo makes it the fuel set again', run('imgEd.draft.kind') === 'fuel' && run('imgEd.draft.steps') === 6);
+    say('...and then Undo makes it the flag set again', run('imgEd.draft.kind') === 'flag');
     for (let i = 0; i < 5; i++) undoKey();
-    await E('setupbox').onchange({ target: { dataset: { slot: '0' }, files: [{}] } });
-    await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
-    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: '0' } }) } });
-    await E('setupbox').onchange({ target: { dataset: { slot: '2' }, files: [{}] } });
+    await E('setupbox').onchange({ target: { dataset: { slot: FL[0] }, files: [{}] } });
+    await E('setupbox').onchange({ target: { dataset: { slot: FL[3] }, files: [{}] } });
+    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: FL[0] } }) } });
+    await E('setupbox').onchange({ target: { dataset: { slot: FL[2] }, files: [{}] } });
     undoKey();
+    const img = (k: string) => run(`imgEd.draft.images['${k}']`);
     say(
       'removing a picture and adding another are two steps: Undo takes the added one away, and the first stays removed',
-      !run('imgEd.draft.images[2]') && !run('imgEd.draft.images[0]') && run('imgEd.draft.images[3]') === 'data:pic'
+      !img(FL[2]) && !img(FL[0]) && img(FL[3]) === 'data:pic'
     );
     undoKey();
-    say('...and then Undo brings the removed one back', run('imgEd.draft.images[0]') === 'data:pic');
-    E('is-steps').onchange({ target: { value: '8' } });
+    say('...and then Undo brings the removed one back', img(FL[0]) === 'data:pic');
+    await E('setupbox').onchange({ target: { dataset: { slot: FL[4] }, files: [{}] } });
     E('is-name').oninput({ target: { value: 'Typed set name' } });
     undoKey();
-    say(
-      'a typed name is noted as a change (Undo takes it back, and only it)',
-      run('imgEd.draft.name') !== 'Typed set name' && run('imgEd.draft.steps') === 8
-    );
+    say('a typed name is noted as a change (Undo takes it back, and only it)', run('imgEd.draft.name') !== 'Typed set name' && img(FL[4]) === 'data:pic');
     E('is-name').oninput({ target: { value: '  Padded set  ' } });
     run('imgEd.history.commit()');
     {
@@ -18661,7 +14577,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       api.add = async (...a: unknown[]) => {
         if (!during) {
           during = true;
-          E('is-steps').onchange({ target: { value: '5' } });
+          await E('setupbox').onchange({ target: { dataset: { slot: FL[5] }, files: [{}] } });
         }
         return pa(...a);
       };
@@ -18672,7 +14588,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say('saving takes the spaces off the name', saved && saved[2].name === 'Padded set' && run('imgEd.draft.name') === 'Padded set');
       say(
         'a change made while the set is being written is not saved yet: the set is unsaved',
-        saved && saved[2].steps === 8 && run('imgEd.dirty') === true
+        saved && !saved[2].images[FL[5]] && run('imgEd.dirty') === true
       );
     }
     undoKey();
@@ -19356,34 +15272,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         h.includes('10 pts') &&
         !h.includes('12 pts')
     );
-    store.sessions = [
-      {
-        ...heatSession({ countBy: 'average', bestHeats: 2, dropWorst: true, fastestBonus: 2, tieBreak: 'default' }),
-        sessionType: 'endurance'
-      }
-    ];
-    await run('render()');
-    h = E('resbody').innerHTML;
-    say(
-      '1.9.0: an endurance race in heats counts like a heat race: Result column, the way it was counted and the bonus',
-      h.includes('<th>Result</th>') &&
-        h.includes('<td>9 avg</td>') &&
-        h.includes('Overall result: the average per heat;') &&
-        h.includes('12 pts incl. 2 for the fastest lap')
-    );
-    store.sessions = [
-      {
-        ...heatSession({ countBy: 'average', bestHeats: 2, dropWorst: true, fastestBonus: 2, tieBreak: 'default' }),
-        sessionType: 'endurance',
-        heatResults: undefined
-      }
-    ];
-    await run('render()');
-    h = E('resbody').innerHTML;
-    say(
-      '...an endurance race in one go (no heats) has no Result column and no counting line, whatever is stored',
-      !h.includes('<th>Result</th>') && !h.includes('Overall result:')
-    );
+    // (the Endurance Race is gone: its sessions are not counted as heat races any more)
     const finSession = (mode: string) => ({
       ...heatSession(mode === 'added' ? { countBy: 'total', bestHeats: 2, dropWorst: false, fastestBonus: 0, tieBreak: 'default' } : null),
       finals: { finals: 'ab', finalMode: mode },

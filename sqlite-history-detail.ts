@@ -80,8 +80,8 @@ function rebuildSession(s: WorkingStore, id: string, force = true, preserveRefs 
     figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map((f: Record<string, unknown>) =>
       FIGURES.map(k => (Number.isFinite(f[k]) || f[k] === null ? f[k] : String(f[k])))
     );
-  // Only numeric lap-derived figures are cached. Saved pit/penalty/tyre metadata
-  // is composed on read, preserving undefined properties and current tyre rules.
+  // Only numeric lap-derived figures are cached. Saved pit/penalty metadata
+  // is composed on read, preserving undefined properties.
   s.statement('INSERT INTO history_details VALUES(?,?,?,?)').run(id, laps.length, JSON.stringify(figures), signature);
 }
 function stamp(s: WorkingStore) {

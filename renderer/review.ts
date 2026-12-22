@@ -3,7 +3,6 @@
 const Review = (() => {
   const ui: SF.ReviewUi = {
     open: new Set(),
-    openStints: new Set(),
     adjust: new Set(),
     del: null,
     filter: 'all',
@@ -15,39 +14,23 @@ const Review = (() => {
 
   // The laps of one car, each with what can be done to it.
   // mid: the race is still going on - the newest lap first, and a car that has finished only takes a lap out of the records (the rest is for the review after the race).
-  // late(n): the lap was driven after the paid time was up (Time Token Session): it stays invalid.
-  // Push and Save (1.54.0): what the pace of a lap did to the wear ("PUSH +0.4%, tyres ×1.35, fuel ×1.22"), or why the lap wore as usual
-  function paceTag(c: SF.Car, n: number) {
-    const p = c.ps && c.ps[n];
-    if (!p || typeof PushSave === 'undefined') return '';
-    if (p.p === null || p.p === undefined) return PushSave.whyText(p.w) ? `usual wear: ${PushSave.whyText(p.w)}` : '';
-    return [
-      `${PushSave.kindText(p.k)} ${PushSave.pctText(p.p)}`,
-      p.t !== 1 ? `tyres ${PushSave.multText(p.t)}` : '',
-      p.f !== 1 ? `fuel ${PushSave.multText(p.f)}` : ''
-    ]
-      .filter(Boolean)
-      .join(', ');
-  }
-  function lapListHtml(c: SF.Car, i: number, mid: boolean, late: ((n: number) => boolean) | null, sc: boolean) {
+  function lapListHtml(c: SF.Car, i: number, mid: boolean) {
     const order = c.laps.map((_: number, n: number) => n);
     if (mid) order.reverse();
     return `<div class="rv-laps">${
       order
         .map((n: number) => {
           const t = c.laps[n],
-            after = !!late && late(n),
-            inv = after || c.invalid.includes(n),
+            inv = c.invalid.includes(n),
             rem = c.removed.includes(n),
             slow = c.bad[n];
           const red = (c.redLaps || []).includes(n);
           const resumed = (c.resumedLaps || []).includes(n);
           const tags = [
             red ? 'red flag — interrupted lap' : resumed ? 'first lap after a pause' : slow ? 'too slow' : '',
-            after ? 'after the time ran out' : inv ? 'invalid' : '',
+            inv ? 'invalid' : '',
             rem ? 'not in the records' : '',
-            (c.yellowFast || []).includes(n) ? (sc ? 'faster than the Safety Car limit' : 'faster than the yellow flag target') : '',
-            paceTag(c, n)
+            (c.yellowFast || []).includes(n) ? 'faster than the yellow flag target' : ''
           ].filter(Boolean);
           const del =
             ui.del === `${i}:${n}`
@@ -57,7 +40,7 @@ const Review = (() => {
             <button class="btn" data-rv="delcancel">Cancel</button></span>`
               : `<button class="btn" data-rv="deltry" data-car="${i}" data-lap="${n}">Delete…</button>`;
           return `<div class="rv-lap${inv || rem ? ' rv-bad' : ''}"><span class="num">${n + 1}</span> <span class="rv-t">${fmt(t)}</span> ${tags.map(g => `<small class="muted">${g}</small>`).join(' ')}
-          ${after || red ? '' : `<button class="btn" data-rv="invalid" data-car="${i}" data-lap="${n}" data-on="${inv ? 0 : 1}">${inv ? 'Mark valid' : 'Mark invalid'}</button>`} ${del}</div>`;
+          ${red ? '' : `<button class="btn" data-rv="invalid" data-car="${i}" data-lap="${n}" data-on="${inv ? 0 : 1}">${inv ? 'Mark valid' : 'Mark invalid'}</button>`} ${del}</div>`;
         })
         .join('') || '<span class="muted">No laps</span>'
     }</div>`;
@@ -115,11 +98,7 @@ const Review = (() => {
           pen = eng.penMs(c),
           name = esc(c.driverName);
         const adjText = Stats.adjustedText({ adjMs: c.adjMs, adjLaps: c.adjLaps, adjPoints: c.adjPoints }),
-          adjMs = c.adjMs || 0,
-          bopNote = eng.bopNoteOf ? eng.bopNoteOf(i) : '',
-          damageNote = eng.damageNoteOf ? eng.damageNoteOf(i) : '',
-          failureNote = eng.failureNoteOf ? eng.failureNoteOf(i) : '',
-          tyreNote = eng.tyreNoteOf ? eng.tyreNoteOf(i) : ''; // (what Balance of Power and the tyres did to the car)
+          adjMs = c.adjMs || 0;
         const timeCell = c.dq
           ? '<strong>DQ</strong>'
           : `<strong>${fmt(eng.timeOf ? eng.timeOf(c) : c.total + pen + adjMs)}</strong>${pen ? `<br><small class="muted">includes +${fmt(pen)}</small>` : ''}`;
@@ -137,9 +116,7 @@ const Review = (() => {
           .join('');
         const secRow = sectorRowHtml(eng, c, i, cols);
         const open = ui.open.has(i);
-        const laps = !open
-          ? ''
-          : `<tr class="rv-sub"><td></td><td colspan="${cols - 1}">${lapListHtml(c, i, false, null, !!eng.safetyCar)}</td></tr>`;
+        const laps = !open ? '' : `<tr class="rv-sub"><td></td><td colspan="${cols - 1}">${lapListHtml(c, i, false)}</td></tr>`;
         const adjOpen = canAdjust && ui.adjust.has(i),
           adjRow = !adjOpen
             ? ''
@@ -148,7 +125,7 @@ const Review = (() => {
         const pointsCell = !champ
           ? ''
           : `<td class="num rv-champ">${((o.champ!.list || [])[x.pos - 1] || 0) + (c.adjPoints || 0) + ((eng.pluginPointsOf?.(c, x.pos) as number) || 0)}</td>`;
-        return `<tr><td>${x.pos}</td><td>${wins(x) ? cup + ' ' : ''}${name}${c.dq ? ' <span class="muted">(disqualified)</span>' : c.retired ? ` <span class="muted">(${c.dmgOut ? 'out by damage' : c.failOut ? 'out by a failure' : c.retiredBy === 'director' ? 'DNF: retired by the Race Director' : 'out'})</span>` : ''}${adjText ? `<br><small class="muted">adjusted: ${esc(adjText)}</small>` : ''}${bopNote ? `<br><small class="muted">Balance of Power: ${esc(bopNote)}</small>` : ''}${tyreNote ? `<br><small class="muted">Tyres: ${esc(tyreNote)}</small>` : ''}${damageNote ? `<br><small class="muted">Damage: ${esc(damageNote)}</small>` : ''}${failureNote ? `<br><small class="muted">Failures: ${esc(failureNote)}</small>` : ''}</td><td class="num">${lapsCell}</td>
+        return `<tr><td>${x.pos}</td><td>${wins(x) ? cup + ' ' : ''}${name}${c.dq ? ' <span class="muted">(disqualified)</span>' : c.retired ? ` <span class="muted">(${c.retiredBy === 'director' ? 'DNF: retired by the Race Director' : 'out'})</span>` : ''}${adjText ? `<br><small class="muted">adjusted: ${esc(adjText)}</small>` : ''}</td><td class="num">${lapsCell}</td>
         <td class="num">${timeCell}</td>${pointsCell}<td>${on ? `${c.points} pts${pen ? ` · ${secs(pen)}` : ''}${c.pending.length ? ` · ${c.pending.length} not served` : ''}` : ''}</td>
         <td class="actions">${on && c.points ? `<button class="btn" data-rv="nullify" data-car="${i}">Clear points</button> ` : ''}${on && c.undoPoints ? `<button class="btn" data-rv="restorepoints" data-car="${i}">Restore (${c.undoPoints} pts)</button> ` : ''}${c.retiredBy === 'director' && !c.dq ? `<button class="btn" data-rv="undnf" data-car="${i}">Undo DNF</button> ` : ''}${c.dq ? `<button class="btn" data-rv="undq" data-car="${i}">Reinstate</button>` : `<button class="btn" data-rv="dq" data-car="${i}">Disqualify</button>`}
         ${canAdjust ? `<button class="btn" data-rv="adjopen" data-car="${i}" aria-expanded="${adjOpen}" title="Add or take off race time, laps${champ ? ' or championship points' : ''}">${adjOpen ? 'Hide adjust' : 'Adjust'}</button> ` : ''}<button class="btn" data-rv="laps" data-car="${i}" aria-expanded="${open}">${open ? 'Hide laps' : 'Laps'}</button></td></tr>${secRow}${pending}${adjRow}${laps}`;
@@ -165,7 +142,7 @@ const Review = (() => {
 
   // The main computer gets a proper finishing desk (2.4.0, SlotForgeRestyle.md "Scrutineering"): the classification as slim rows, each with a tiny chart of
   // its laps (a strange lap shows at a glance), and a lap explorer for the driver that is picked: a chart of every lap (a click goes to it), the figures,
-  // filters (marked, suspect, flags, pit), the stints, and several laps marked at once. It uses the very same commands as html(): only the presentation differs.
+  // filters (marked, suspect, flags, pit), and several laps marked at once. It uses the very same commands as html(): only the presentation differs.
   const median = (list: number[]) => {
     const a = list.filter(Number.isFinite).sort((x: number, y: number) => x - y);
     if (!a.length) return null;
@@ -174,7 +151,7 @@ const Review = (() => {
   };
   const sign = (ms: number) => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + (Math.abs(ms) / 1000).toFixed(3);
   // what a lap is: its kind (for the colour) and its tags (for the words). med: the median of the clean laps of the car
-  function lapFacts(c: SF.Car, n: number, med: number | null | undefined, sc: boolean | undefined) {
+  function lapFacts(c: SF.Car, n: number, med: number | null | undefined) {
     const t = c.laps[n],
       inv = c.invalid.includes(n),
       rem = c.removed.includes(n),
@@ -191,7 +168,7 @@ const Review = (() => {
     if (resumed) tags.push(['flag', 'After a pause']);
     if (pit) tags.push(['pit', 'Pit']);
     if (slow) tags.push(['flag', 'Too slow']);
-    if (yellow) tags.push(['flag', sc ? 'Faster than the Safety Car' : 'Faster than the yellow target']);
+    if (yellow) tags.push(['flag', 'Faster than the yellow target']);
     if (short) tags.push(['sus', 'Very short: counted twice?']);
     if (long) tags.push(['sus', `About ${Math.round(t / med)} laps: a crossing missed?`]);
     if (inv) tags.push(['bad', 'Invalid']);
@@ -206,7 +183,7 @@ const Review = (() => {
     const n = c.laps.length;
     if (!n) return '';
     const med = o.med,
-      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med, o.sc)),
+      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med)),
       // (the scale is that of the clean laps: a lap counted twice, a pit stop or a missed crossing does not flatten the others, it runs into the top)
       clean = c.laps.filter((_t: number, k: number) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
       base = clean.length ? clean : c.laps,
@@ -237,8 +214,7 @@ const Review = (() => {
     if (!c) return '';
     const n = c.laps.length,
       med = cleanMedian(c),
-      sc = !!eng.safetyCar,
-      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med, sc));
+      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med));
     const clean = c.laps.filter((_t: number, k: number) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
       avg = clean.length ? clean.reduce((a: number, b: number) => a + b, 0) / clean.length : null,
       sd = clean.length > 1 ? Math.sqrt(clean.reduce((a: number, b: number) => a + (b - avg!) ** 2, 0) / (clean.length - 1)) : null,
@@ -291,29 +267,21 @@ const Review = (() => {
           `<button type="button" class="btn${x.index === i ? ' on' : ''}" data-rv="laps" data-excl="1" data-car="${x.index}" aria-pressed="${x.index === i}" style="--c:${esc(color(x.car.lane))}"><i></i>${esc(x.car.driverName)}</button>`
       )
       .join('');
-    const stints = c.en && Array.isArray(c.en.stints) && c.en.stints.length > 1 ? c.en.stints : null,
-      nameOf = (d: string) => ((c.roster || []).find(r => r.id === d) || ({} as { name?: string })).name || '';
     const rows = shown
       .map((k: number) => {
         const f = facts[k],
           dBest = ref === null ? null : f.t - ref,
           span = med && ref !== null ? Math.max(0, Math.min(1, (f.t - ref) / Math.max(1, med * 0.4))) : 0;
-        const sAt = stints ? stints.findIndex(x => x.l0 === k) : -1,
-          head =
-            sAt >= 0 && filter === 'all'
-              ? `<tr class="rx-stint"><td colspan="7">Stint ${sAt + 1}${nameOf(stints![sAt].d) ? ` · ${esc(nameOf(stints![sAt].d))}` : ''} · from lap ${k + 1}</td></tr>`
-              : '';
         const acts =
           ui.del === `${i}:${k}`
             ? `<span class="rv-del">Remove lap ${k + 1}: <button class="btn sm" data-rv="removelap" data-car="${i}" data-lap="${k}" data-recalc="0">From the records only</button> ${o.mid && c.done ? '' : `<button class="btn sm danger" data-rv="removelap" data-car="${i}" data-lap="${k}" data-recalc="1">From the race too (recalculate)</button> `}<button class="btn sm" data-rv="delcancel">Cancel</button></span>`
             : `${f.red ? '' : `<button class="btn sm" data-rv="invalid" data-car="${i}" data-lap="${k}" data-on="${f.inv ? 0 : 1}">${f.inv ? 'Mark valid' : 'Mark invalid'}</button>`}${f.rem ? `<button class="btn sm" data-rv="restorelap" data-car="${i}" data-lap="${k}">Back in the records</button>` : `<button class="btn sm" data-rv="deltry" data-car="${i}" data-lap="${k}">Delete…</button>`}`;
-        const pace = paceTag(c, k);
-        return `${head}<tr class="rx-row rx-k-${f.kind}${k === bestAt && !bestSus ? ' rx-best' : ''}${ui.checked.has(k) ? ' rx-picked' : ''}${ui.focus === k ? ' rx-on' : ''}" data-rx-lap="${k}">
+        return `<tr class="rx-row rx-k-${f.kind}${k === bestAt && !bestSus ? ' rx-best' : ''}${ui.checked.has(k) ? ' rx-picked' : ''}${ui.focus === k ? ' rx-on' : ''}" data-rx-lap="${k}">
           <td class="rx-ck"><input type="checkbox" data-rv="rxpick" data-car="${i}" data-lap="${k}" aria-label="Pick lap ${k + 1}"${ui.checked.has(k) ? ' checked' : ''}></td>
           <td class="rx-n">${k + 1}</td><td class="rx-t">${fmt(f.t)}</td>
           <td class="rx-d">${k === bestAt && !bestSus ? '<b>best</b>' : dBest === null ? '' : sign(dBest)}</td>
           <td class="rx-bar"><i style="width:${Math.round(span * 100)}%"></i></td>
-          <td class="rx-tags"><div>${f.tags.map(([k2, w]) => `<span class="rx-tag rx-tag-${k2}">${esc(w)}</span>`).join('')}${pace ? `<span class="rx-pace">${esc(pace)}</span>` : ''}</div></td>
+          <td class="rx-tags"><div>${f.tags.map(([k2, w]) => `<span class="rx-tag rx-tag-${k2}">${esc(w)}</span>`).join('')}</div></td>
           <td class="rx-acts">${acts}</td></tr>`;
       })
       .join('');
@@ -325,7 +293,7 @@ const Review = (() => {
       <header class="rx-head"><div class="rx-who seg" role="group" aria-label="Driver">${who}</div>
         <span class="rx-nav">${st.length > 1 ? `<button type="button" class="btn icon sm" data-rv="laps" data-excl="1" data-car="${prev}" aria-label="The driver before" title="The driver before">‹</button><button type="button" class="btn icon sm" data-rv="laps" data-excl="1" data-car="${next}" aria-label="The next driver" title="The next driver">›</button>` : ''}<button type="button" class="btn sm ghost" data-rv="laps" data-excl="1" data-car="${i}" data-close="1" aria-expanded="true">Close</button></span></header>
       <div class="rx-stats">${stat('Laps', n)}${stat('Best', hasBest ? fmt(c.best!) : '–', bestAt >= 0 ? `lap ${bestAt + 1}${bestSus ? ' · <em class="rx-warn">suspect: it goes in the records</em>' : ''}` : '')}${stat('Median', med ? fmt(Math.round(med)) : '–')}${stat('Average', avg ? fmt(Math.round(avg)) : '–', 'clean laps')}${stat('Consistency', sd ? '±' + (sd / 1000).toFixed(3) : '–', 'spread of clean laps')}${stat('Marked', counts.marked, counts.sus ? `${counts.sus} suspect` : '')}</div>
-      <div class="rx-chartbox">${lapChart(c, { cls: 'rx-chart', h: 100, med, sc, click: true, car: i, focus: ui.focus, label: `Lap times of ${c.driverName}: a bar for every lap` })}
+      <div class="rx-chartbox">${lapChart(c, { cls: 'rx-chart', h: 100, med, click: true, car: i, focus: ui.focus, label: `Lap times of ${c.driverName}: a bar for every lap` })}
         <p class="rx-legend"><span class="rx-k-ok">Clean</span><span class="rx-best">Best</span><span class="rx-k-pit">Pit</span><span class="rx-k-flag">Flag</span><span class="rx-k-sus">Suspect</span><span class="rx-k-bad">Invalid</span><span class="rx-k-out">Not in the records</span><span class="rx-medl">Median</span><span class="rx-tip">A bar shows its lap in the list.</span></p></div>
       <div class="rx-tools"><span class="seg" role="group" aria-label="Show">${seg}</span>
         <span class="rx-bulk${picked.length ? ' on' : ''}">${picked.length ? `<b>${picked.length} picked</b><button type="button" class="btn sm" data-rv="rxbulk" data-car="${i}" data-do="invalid">Mark invalid</button><button type="button" class="btn sm" data-rv="rxbulk" data-car="${i}" data-do="valid">Mark valid</button><button type="button" class="btn sm" data-rv="rxbulk" data-car="${i}" data-do="records">Take out of the records</button><button type="button" class="btn sm ghost" data-rv="rxpicknone">Clear</button>` : `<button type="button" class="btn sm ghost" data-rv="rxpickall" data-car="${i}" data-laps="${shown.join(',')}"${shown.length ? '' : ' disabled'}>Pick the ${shown.length} shown</button>`}</span></div>
@@ -354,7 +322,7 @@ const Review = (() => {
       const redCount = (c.redLaps || []).filter((n: number) => !c.removed.includes(n)).length,
         marked = new Set([...c.invalid, ...c.removed]).size,
         sus = c.laps.filter((_t: number, k: number) => {
-          const f = lapFacts(c, k, med, !!eng.safetyCar);
+          const f = lapFacts(c, k, med);
           return f.short || f.long;
         }).length;
       const state = c.dq ? 'Disqualified' : c.retired ? 'Out' : wins(x) ? 'Winner' : `Position ${x.pos}`;
@@ -385,7 +353,7 @@ const Review = (() => {
         <div class="rf-row">
           <span class="rfinish-place">${c.dq ? 'DQ' : x.pos}</span>
           <div class="rf-who"><strong>${wins(x) ? Icons.trophy({ size: 16 }) + ' ' : ''}${esc(c.driverName)}</strong><span class="muted">Lane ${c.lane + 1}${c.carName ? ` · ${esc(c.carName)}` : ''} · <b class="rfinish-state">${esc(state)}</b></span>${chips ? `<span class="rf-chips">${chips}</span>` : ''}</div>
-          <button type="button" class="rf-spark" data-rv="laps" data-excl="1" data-car="${i}" title="The laps of ${esc(c.driverName)}" aria-label="Open the laps of ${esc(c.driverName)}">${lapChart(c, { cls: 'rf-sparkline', h: 32, med, sc: !!eng.safetyCar, label: `Laps of ${c.driverName}` })}</button>
+          <button type="button" class="rf-spark" data-rv="laps" data-excl="1" data-car="${i}" title="The laps of ${esc(c.driverName)}" aria-label="Open the laps of ${esc(c.driverName)}">${lapChart(c, { cls: 'rf-sparkline', h: 32, med, label: `Laps of ${c.driverName}` })}</button>
           ${num('Laps', eng.lapsOf(c), c.adjLaps ? `${c.laps.length} driven` : '')}${num('Total', c.dq ? 'DQ' : fmt(total), gap)}${num('Best lap', c.best === null || c.best === undefined ? '–' : fmt(c.best))}${champ ? num('Points', ((o.champ!.list || [])[x.pos - 1] || 0) + (c.adjPoints || 0) + ((eng.pluginPointsOf?.(c, x.pos) as number) || 0)) : ''}${on ? num('Penalties', `${c.points || 0} pts`) : ''}
           <div class="rfinish-actions"><button class="btn sm${open ? ' on' : ''}" data-rv="laps" data-excl="1" data-car="${i}" aria-expanded="${open}">${open ? 'Hide laps' : 'Review laps'}${redCount ? ` (${redCount} red-flag ${redCount === 1 ? 'lap' : 'laps'})` : ''}</button>${canAdjust ? `<button class="btn sm" data-rv="adjopen" data-car="${i}" aria-expanded="${adjOpen}">${adjOpen ? 'Hide adjustments' : 'Adjust result'}</button>` : ''}${on && c.points ? `<button class="btn sm" data-rv="nullify" data-car="${i}">Clear points</button>` : ''}${on && c.undoPoints ? `<button class="btn sm" data-rv="restorepoints" data-car="${i}">Restore points</button>` : ''}${c.retiredBy === 'director' && !c.dq ? `<button class="btn sm" data-rv="undnf" data-car="${i}" title="Classify this car by its laps again">Undo DNF</button>` : ''}${c.dq ? `<button class="btn sm" data-rv="undq" data-car="${i}">Reinstate driver</button>` : `<button class="btn sm danger" data-rv="dq" data-car="${i}">Disqualify driver</button>`}</div>
         </div>
@@ -454,7 +422,7 @@ const Review = (() => {
           marked = new Set([...c.invalid, ...c.removed]).size;
         return `<button type="button" class="rx-pickrow${pick === i ? ' on' : ''}" data-rv="laps" data-excl="1" data-car="${i}" aria-pressed="${pick === i}" style="--c:${esc(color(c.lane))}">
           <span class="rx-pl">${c.lane + 1}</span><span class="rx-pw"><b>${esc(c.driverName)}</b><small>${c.laps.length} ${c.laps.length === 1 ? 'lap' : 'laps'} · last ${last} · best ${best}${marked ? ` · ${marked} marked` : ''}</small></span>
-          ${lapChart(c, { cls: 'rf-sparkline', h: 28, med, sc: !!eng.safetyCar, label: `Laps of ${c.driverName}` })}</button>`;
+          ${lapChart(c, { cls: 'rf-sparkline', h: 28, med, label: `Laps of ${c.driverName}` })}</button>`;
       })
       .join('');
     return `<div class="race-finish rx-live"><h3 class="rx-livetitle">Review laps</h3><p class="muted rx-livenote">Pick a driver to go through their laps while the race goes on: mark a lap invalid, take it out of the records or put it back. The review after the race stays.</p>
@@ -481,8 +449,8 @@ const Review = (() => {
   }
 
   // During the race (any session type): the laps of every car, to mark a lap invalid or take it out. The review after the race stays as it is.
-  // o.late(car, lap): see lapListHtml. Corrections go to the race as the same operations as in the review after the race.
-  function lapsHtml(eng: SF.Race, o: SF.ReviewOptions = {}) {
+  // Corrections go to the race as the same operations as in the review after the race.
+  function lapsHtml(eng: SF.Race) {
     const cars = eng.cars.map((c: SF.Car, i: number) => ({ c, i })).sort((a, b) => a.c.lane - b.c.lane);
     const blocks = cars
       .map(({ c, i }) => {
@@ -492,64 +460,11 @@ const Review = (() => {
         return `<div class="rv-car"><div class="rv-head"><strong>Lane ${c.lane + 1}</strong> <span>${esc(c.driverName)}${c.dq ? ' <span class="muted">(disqualified)</span>' : ''}</span>
           <span class="muted rv-sum">${c.laps.length} ${c.laps.length === 1 ? 'lap' : 'laps'} · last ${last} · best ${best}</span>
           <button class="btn" data-rv="laps" data-car="${i}" aria-expanded="${open}">${open ? 'Hide laps' : 'Laps'}</button></div>
-        ${open ? lapListHtml(c, i, true, o.late ? (n: number) => o.late!(i, n) : null, !!eng.safetyCar) : ''}</div>`;
+        ${open ? lapListHtml(c, i, true) : ''}</div>`;
       })
       .join('');
     return `<h3>Review laps</h3><p class="muted">Mark a lap invalid, or take it out of the records, while the race goes on. The newest lap is on top. The review after the race stays.</p>
       <div class="rv-cars">${blocks}</div>`;
-  }
-
-  // the time bought, as words: 5 min, 2 min 30 s
-  const boughtText = (ms: number) => {
-    const sec = Math.round(Number(ms) / 1000);
-    if (!Number.isFinite(sec)) return '';
-    const m = Math.floor(sec / 60),
-      r = sec % 60;
-    return !r ? `${m} min` : m ? `${m} min ${r} s` : `${r} s`;
-  };
-  const STINT_END = { expired: 'Time ran out', cleared: 'Lane switched off', driver: 'Driver changed', session: 'Session ended' };
-  const stintLapsHtml = (s: SF.TokenClosedStint) =>
-    `<div class="rv-laps">${
-      s.laps
-        .map((l, n: number) => {
-          const inv = !!l.late || !!l.invalid,
-            rem = !!l.removed;
-          const tags = [
-            l.bad ? 'too slow' : '',
-            l.late ? 'after the time ran out' : l.invalid ? 'invalid' : '',
-            rem ? 'not in the records' : ''
-          ].filter(Boolean);
-          const del =
-            ui.del === `s${s.id}:${n}`
-              ? `<span class="rv-del">Remove lap ${n + 1}:
-          <button class="btn" data-rv="tkremove" data-sid="${s.id}" data-lap="${n}" data-recalc="0">From the records only</button>
-          <button class="btn danger" data-rv="tkremove" data-sid="${s.id}" data-lap="${n}" data-recalc="1">From the stint too</button>
-          <button class="btn" data-rv="delcancel">Cancel</button></span>`
-              : `<button class="btn" data-rv="deltry" data-sid="${s.id}" data-lap="${n}">Delete…</button>`;
-          return `<div class="rv-lap${inv || rem ? ' rv-bad' : ''}"><span class="num">${n + 1}</span> <span class="rv-t">${fmt(l.t)}</span> ${tags.map(g => `<small class="muted">${g}</small>`).join(' ')}
-        ${l.late ? '' : `<button class="btn" data-rv="tkinvalid" data-sid="${s.id}" data-lap="${n}" data-on="${inv ? 0 : 1}">${inv ? 'Mark valid' : 'Mark invalid'}</button>`} ${del}</div>`;
-        })
-        .join('') || '<span class="muted">No laps</span>'
-    }</div>`;
-
-  // The review at the end of a Time Token Session: every stint (one driver's run on one lane) with its laps. Nothing is saved before Finalize.
-  function stintsHtml(list: SF.TokenClosedStint[], o: SF.ReviewOptions = {}) {
-    const rows = list
-      .map(s => {
-        const who = s.who || {},
-          counted = s.laps.filter(l => !l.late),
-          lateN = s.laps.length - counted.length,
-          open = ui.openStints.has(s.id);
-        return `<tr><td>${s.lane + 1}</td><td>${esc(who.driverName || 'Guest')}${who.carName ? `<br><small class="muted">${esc(who.carName)}</small>` : ''}</td><td class="num">${boughtText(s.bought)}</td>
-        <td class="num">${counted.length}${lateN ? `<br><small class="muted">+${lateN} after the time</small>` : ''}</td><td class="num">${s.best === null || s.best === undefined ? '–' : fmt(s.best)}</td><td>${esc((STINT_END as Record<string, string>)[s.closedBy] || '')}</td>
-        <td class="actions"><button class="btn" data-rv="laps" data-sid="${s.id}" aria-expanded="${open}">${open ? 'Hide laps' : 'Laps'}</button></td></tr>
-        ${open ? `<tr class="rv-sub"><td></td><td colspan="6">${stintLapsHtml(s)}</td></tr>` : ''}`;
-      })
-      .join('');
-    return `<h3>Session review</h3><p class="muted">The session is over. Check the stints and fix the laps if needed, then press Finalize to save them as Token Records. Nothing is saved before that.</p>
-      <div class="wrap"><table class="fields rv-table"><thead><tr><th>Lane</th><th>Driver</th><th>Time bought</th><th>Laps</th><th>Best lap</th><th>Ended</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${o.failed ? `<p class="muted" role="alert">${esc(o.failed)}</p>` : ''}
-      <div class="row"><button class="btn primary" data-rv="finalize">Finalize results</button> <button class="btn danger" data-rv="discard" data-what="session" title="Nothing from this session is saved in the database">Delete all data</button></div>`;
   }
 
   // Clicks on a review panel. Corrections go to send({op, ...}); unfolding things is only on screen, so redraw() does that.
@@ -565,18 +480,14 @@ const Review = (() => {
       if (!b || b.disabled) return;
       const d = b.dataset,
         op = d.rv,
-        car = d.car === undefined ? undefined : Number(d.car),
-        sid = d.sid === undefined ? undefined : Number(d.sid);
+        car = d.car === undefined ? undefined : Number(d.car);
       if (op === 'discard') {
-        const session = d.what === 'session',
-          heatsDone = d.heats === undefined ? null : Number(d.heats) || 0;
+        const heatsDone = d.heats === undefined ? null : Number(d.heats) || 0;
         if (
           !(await Dialog.confirm(
-            session
-              ? "Delete all data of this session?\n\nNo stint is recorded in the database: no laps, no results, no Token Records.\n\nThis can't be undone."
-              : heatsDone !== null
-                ? `Delete the whole race?\n\nNothing is recorded in the database: no laps, no results, no records.${heatsDone ? ` The ${heatsDone === 1 ? 'race that is' : heatsDone + ' races that are'} already finalized ${heatsDone === 1 ? 'is' : 'are'} deleted too.` : ''}\n\nTo race only this heat again, choose Run again instead. This can't be undone.`
-                : "Delete all data of this race?\n\nNothing is recorded in the database: no laps, no results, no records.\n\nThis can't be undone.",
+            heatsDone !== null
+              ? `Delete the whole race?\n\nNothing is recorded in the database: no laps, no results, no records.${heatsDone ? ` The ${heatsDone === 1 ? 'race that is' : heatsDone + ' races that are'} already finalized ${heatsDone === 1 ? 'is' : 'are'} deleted too.` : ''}\n\nTo race only this heat again, choose Run again instead. This can't be undone.`
+              : "Delete all data of this race?\n\nNothing is recorded in the database: no laps, no results, no records.\n\nThis can't be undone.",
             { ok: heatsDone !== null ? 'Delete the whole race' : 'Delete all data', cancel: 'Keep reviewing', danger: true }
           ))
         )
@@ -615,8 +526,8 @@ const Review = (() => {
         });
       }
       if (op === 'laps') {
-        const set = sid === undefined ? ui.open : ui.openStints,
-          key = sid === undefined ? car! : sid;
+        const set = ui.open,
+          key = car!;
         if (d.excl === '1') {
           // (the finishing desk: the laps of one driver at a time; the driver buttons of the explorer always open, the others open and close)
           const was = set.has(key);
@@ -665,7 +576,7 @@ const Review = (() => {
         return redraw();
       }
       if (op === 'deltry') {
-        ui.del = sid === undefined ? `${car}:${d.lap}` : `s${sid}:${d.lap}`;
+        ui.del = `${car}:${d.lap}`;
         return redraw();
       }
       if (op === 'delcancel') {
@@ -678,11 +589,10 @@ const Review = (() => {
         send({ op, car, ms: Math.round((Number.isFinite(s) ? s : 0) * 1000) });
         return send({ op: 'forgive', car, k: Number(d.k) }); // the penalty is settled
       }
-      if (op === 'removelap' || op === 'tkremove') ui.del = null;
+      if (op === 'removelap') ui.del = null;
       send({
         op,
         car,
-        sid,
         k: d.k === undefined ? undefined : Number(d.k),
         lap: d.lap === undefined ? undefined : Number(d.lap),
         on: d.on === '1',
@@ -695,7 +605,6 @@ const Review = (() => {
   // a new race or session: nothing is unfolded yet
   function reset() {
     ui.open.clear();
-    ui.openStints.clear();
     ui.adjust.clear();
     ui.del = null;
     ui.filter = 'all';
@@ -882,12 +791,10 @@ const Review = (() => {
     keepChanges,
     lapsHtml,
     lapDeskHtml,
-    stintsHtml,
     bind,
     apply,
     reset,
     render,
-    boughtText,
     ui,
     lapFacts,
     median

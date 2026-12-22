@@ -40,7 +40,7 @@ for (const d of g.Widgets.REGISTRY) {
     for (const k of `${main} ${more}`.split(' '))
       if (k && k[0] !== '@' && !['showName', 'holdSeconds', 'measure', 'compare', 'targetLane', 'leftShows', 'showsystems'].includes(k))
         assert.ok(keys.has(k), `${d.type}: ${k} is an option`);
-  const w = make(d.type, { pair: 'lanes', columns: 3, mode: d.type === 'fuel' ? 'images' : undefined }),
+  const w = make(d.type, { pair: 'lanes', columns: 3 }),
     c = P.content(d.type, items(w), w.opt, { '@iconSize': '' }),
     html = c.quick + c.subs.map((s: any) => s.main + (s.more || '')).join('');
   for (const o of d.options || [])
@@ -49,19 +49,18 @@ for (const d of g.Widgets.REGISTRY) {
 
 // the subjects and what they say
 {
-  const w = make('fuel'),
-    c = P.content('fuel', items(w), w.opt);
-  assert.deepEqual(names(c.subs), ['Bar', 'Figure', 'Warnings']);
-  assert.equal(c.subs[2].state, '25% and 10%');
-  assert.ok(c.subs[2].main.includes('title="Warning colour below (% of tank)">Low below (%)'), 'the full name stays as the tooltip');
+  const w = make('dlaptime'),
+    c = P.content('dlaptime', items(w), w.opt);
+  assert.deepEqual(names(c.subs), ['Compare', 'Badge', 'Colours']);
+  assert.ok(c.subs[2].main.includes('title="Colour when faster">Faster'), 'the full name stays as the tooltip');
   const z = P.content('clock', items(make('clock', {}, null)), {});
   assert.equal(z.subs.length, 0, 'a widget with a few options shows them directly');
 }
 
 // a picture set draws pictures whatever Show says: it can always be chosen and taken off
-for (const opt of [{}, { imageSet: 's1' }, { mode: 'number' }, { mode: 'images' }]) {
-  const w = make('fuel', opt),
-    c = P.content('fuel', items(w), w.opt);
+for (const opt of [{}, { imageSet: 's1' }, { lightStyle: 'gantry' }, { lightStyle: 'theme' }]) {
+  const w = make('lights', opt, null),
+    c = P.content('lights', items(w), w.opt);
   assert.ok(c.subs.some((x: any) => (x.main + (x.more || '')).includes('data-opt="imageSet"')), JSON.stringify(opt));
 }
 // what stands directly in a folder has its way back too
@@ -98,16 +97,16 @@ for (const opt of [{}, { imageSet: 's1' }, { mode: 'number' }, { mode: 'images' 
 // its own, and back to standard
 {
   const L = layout({ widgetAppearance: { borderWidth: 5 } }),
-    w = make('tyrelife', { look: 'ring' });
+    w = make('lastlap', { latestLap: 'spotlight' });
   w.appearance = { borderWidth: 5, fill: 'gradient' };
   w.textSize = 40;
   w.glow = { text: true };
   assert.equal(P.isOwn(w, 'appearance.borderWidth', L), false, 'as the layout has it');
   assert.equal(P.isOwn(w, 'appearance.fill', L), true);
-  assert.equal(P.isOwn(w, 'opt.barStyle', L), false, 'as a new widget has it');
-  assert.equal(P.isOwn(w, 'opt.look', L), true);
-  P.reset(w, ['appearance.fill', 'opt.look', 'opt.barStyle', 'textSize', 'glow', 'effects.trail']);
-  assert.deepEqual([w.appearance, w.opt, w.textSize, w.glow], [{ borderWidth: 5 }, { barStyle: 'original' }, '', undefined]);
+  assert.equal(P.isOwn(w, 'opt.columns', L), false, 'as a new widget has it');
+  assert.equal(P.isOwn(w, 'opt.latestLap', L), true);
+  P.reset(w, ['appearance.fill', 'opt.latestLap', 'opt.columns', 'textSize', 'glow', 'effects.trail']);
+  assert.deepEqual([w.appearance, w.opt, w.textSize, w.glow], [{ borderWidth: 5 }, {}, '', undefined]);
   for (const d of g.Widgets.REGISTRY) {
     const fresh = make(d.type, {}, d.perLane ? 0 : null),
       s = P.shared([fresh], layout(), pieces);

@@ -46,7 +46,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'racelimit.js', 'multiclass.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'boardorder.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -97,7 +97,7 @@ const count = (h: string, s: string) => h.split(s).length - 1;
   h = await home();
   say('...the driver and the car each sit in a box with a little picture in front (a helmet, a car) and an arrow behind', count(rowsOf(h)[0], '<div class="hs-sel">') === 2 && rowsOf(h)[0].includes('class="hs-sico"') && rowsOf(h)[0].includes(run("Icons.svg('driver', { size: 17 })")) && rowsOf(h)[0].includes(run("Icons.svg('car', { size: 22 })")) && count(rowsOf(h)[0], 'class="hs-chev"') === 2);
   say('...the choices keep their names and what they say for the screen: the driver and the car of the row, with the value that was assigned', /<select data-k="driverId" aria-label="Driver for row 1">.*?<option value="d1" selected>Alex<\/option>/.test(rowsOf(h)[0].replace(/\n\s*/g, '')) && /<select data-k="carId" aria-label="Car for row 2">.*?<option value="c2" selected>Car2<\/option>/.test(rowsOf(h)[1].replace(/\n\s*/g, '')));
-  say('...2.4.0: no line above the lanes for a normal race (as in the design); what to do is the name of the lanes for a screen reader', !h.includes('<span class="hs-label hs-muted">Lanes</span>') && h.includes('role="group" aria-label="Choose a human driver and car, or a Virtual Rival and its replay."'));
+  say('...2.4.0: no line above the lanes for a normal race (as in the design); what to do is the name of the lanes for a screen reader', !h.includes('<span class="hs-label hs-muted">Lanes</span>') && h.includes('role="group" aria-label="Choose a driver and a car for every lane."'));
 
   // ---------- ready, or not ----------
   say('when every lane is filled in each row has a green tick that says "Ready", nothing is marked as needed, and there is no list of problems', count(h, 'hs-tick ok') === 2 && count(h, 'aria-label="Ready"') === 2 && !h.includes('hs-tick warn') && !/class="lane[^"]*\bneed\b/.test(h) && !h.includes('<ul class="issues">') && !h.includes('hs-why'));
@@ -115,9 +115,7 @@ const count = (h: string, s: string) => h.split(s).length - 1;
   say('a lane that needs something and a problem of the whole grid together: the lane says its own, the list has the other one only', h.includes('<span class="hs-why">Lane 3 needs a driver and a car.</span>') && h.includes('<ul class="issues"><li>A driver is used more than once.</li></ul>') && count(h, 'Lane 3 needs a driver and a car.') === 1);
   say('...three of the four lanes are filled in', h.includes('<span class="hm-ready">3 of 4 lanes are ready.</span>') && count(h, 'hs-tick ok') === 3 && count(h, 'hs-tick warn') === 1);
 
-  // ---------- teams, a rotation, a Time Token Session, no setup ----------
-  h = await home({ sessionType: 'endurance', enduranceBy: 'laps', laps: 6, endRule: 'all', swapUnit: 'laps', swapMode: 'every', swapEvery: 2 }, [{ teamId: 'T1', carId: 'c1', driverId: '' }, { teamId: '', carId: 'c2', driverId: '' }]);
-  say('an Endurance Race: its lanes are teams, so the row needs a team, and says so inside the row; the line under the title says every lane is a team; the pills say its kind and its 6 laps', h.includes('<span class="hs-why">Lane 2 needs a team and a car.</span>') && !h.includes('<ul class="issues">') && h.includes('Every lane is a team with its starting driver.') && chipsOf(h).includes('<b>Endurance Race</b>') && chipsOf(h).includes('<span class="hs-chip">6 laps</span>'));
+  // ---------- a rotation, teams, no setup ----------
   const rec = { id: 'r1', name: 'Club night', participants: 4, lanes: 2, note: '', names: ['Alex', 'Sam'], groups: [], heats: [{ label: 'A', locked: false, places: [{ p: 0, lane: 0 }, { p: 1, lane: 1 }] }, { label: 'B', locked: false, places: [{ p: 2, lane: 0 }, { p: 3, lane: 1 }] }] };
   const four = [1, 2, 3, 4].map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
   h = await home({ sessionType: 'heats', heatBy: 'laps', laps: 4, heatPlan: 'manual', heats: 2, resultBy: 'laps', rotation: 'r1' }, four, rec);
@@ -136,8 +134,6 @@ const count = (h: string, s: string) => h.split(s).length - 1;
   h = await home();
   say('2.4.0: a championship is in the race setup list, in a group of its own after the race setups; no row of its own, and nothing of it shows until it is picked', h.includes('<optgroup label="Championships"><option value="champ:ch1">Club Cup</option></optgroup>') && h.indexOf('<optgroup label="Race setups">') < h.indexOf('<optgroup label="Championships">') && !h.includes('id="champsel"') && !h.includes('hs-champ"') && !h.includes('id="champband"'));
   store.championships = [];
-  h = await home({ sessionType: 'tokens', track: 't1' }, [{ driverId: '', carId: '' }, { driverId: '', carId: '' }]);
-  say('a Time Token Session: lanes need nothing, the line under the title says so, and the button opens the session instead of starting a race', h.includes('A lane can have no driver (a Guest) and no car.') && h.includes('<span>Open the session</span>') && !h.includes('<span>Start race</span>') && count(h, 'hs-tick ok') === 2 && !h.includes('hs-why'));
   h = await home(null);
   const fb = E('view').innerHTML.slice(E('view').innerHTML.indexOf('id="hmc-start"'));
   say('with no race setup at all the card keeps its plain title, the words that say where to make one, and (2.3.0) a button that starts the setup guide', fb.includes('<h3>Start a race</h3><p class="muted">Create a race setup in the Race Setup tab to get started, or let the setup guide walk you through it.</p>') && fb.includes('id="guideagain"') && !fb.includes('hs-head') && !fb.includes('id="setup"'));
@@ -151,21 +147,7 @@ const count = (h: string, s: string) => h.split(s).length - 1;
   say('...Start follows the content without stretching an empty gap, and is dim when it is off', rule('.hm-start>.hm-go').includes('margin-top:0') && /\.hm-start #start\[disabled\]\{opacity:\.4;cursor:not-allowed/.test(css));
   say('...a narrow card: the choices of a row with more in it go on, the Start button takes the whole width, and the number, the choices and the tick stay on one line', /@container \(max-width:560px\)\{[^@]*\.hm-go #start\{width:100%;justify-content:center\}/.test(css) && /@container \(max-width:560px\)\{[^@]*grid-template-areas:"n f t" "\. m m" "\. w w"/.test(css));
 
-  store.drivers.push({id:'v',name:'Club replay',driverType:'virtual',virtualRivalSystem:'vp'});
-  store.virtualrivalsystems=[{id:'vp',name:'Club laps',trackId:'t1',recording:[{lap:1,time:8000}]}];
-  h=await home({},[two[0],{driverId:'v',carId:''}]);
-  say('a human and a virtual driver fill exactly two normal lane rows',rowsOf(h).length===2&&count(h,'data-k="driverId"')===2&&count(h,'data-k="carId"')===1&&count(h,'data-k="rivalProfileId"')===1&&!h.includes('data-vr-entry'));
-  say('the virtual lane loads its linked setup and the race is ready without a second human',h.includes('Driver default')&&h.includes('Club laps')&&h.includes('All 2 lanes are ready.')&&!/id="start" disabled/.test(h));
-  h=await home({},[{driverId:'v'},two[1]]);
-  say('the rival can occupy lane one and the human lane two',rowsOf(h)[0].includes('Rival Setup for row 1')&&!/id="start" disabled/.test(h));
-  h=await home({},[two[0],{driverId:'v',rivalProfileId:'deleted'}]);
-  say('a deleted override does not silently select a different replay',/id="start" disabled/.test(h)&&h.includes('needs a saved Rival Setup'));
-  store.virtualrivalsystems[0].trackId='t4';h=await home({},[two[0],{driverId:'v'}]);
-  say('a wrong-track replay blocks the Start button',/id="start" disabled/.test(h)&&h.includes('different track'));
-  store.virtualrivalsystems[0].trackId='t1';
-  h=await home({},[{driverId:'v'},{driverId:'v'}]);
-  say('duplicate rivals and a grid without a human are blocked',/id="start" disabled/.test(h)&&h.includes('at least one human'));
-  h=await home();say('two human lanes still use two car selectors',count(h,'data-k="carId"')===2&&!h.includes('data-k="rivalProfileId"')&&!/id="start" disabled/.test(h));
+  h=await home();say('two lanes use two car selectors, and there is no Rival Setup choice (SlotForge Stage)',count(h,'data-k="carId"')===2&&!h.includes('data-k="rivalProfileId"')&&!/id="start" disabled/.test(h));
   store.raceclasses=[{id:'gt',name:'GT3'},{id:'proto',name:'Prototype'}];
   store.multiclasssystems=[{id:'mc',name:'Club classes',assignment:'roster',classes:store.raceclasses,driverClasses:[{driverId:'d1',classId:'gt'},{driverId:'d2',classId:'proto'}]}];
   store.slotcars[0].raceClass='gt';store.slotcars[1].raceClass='proto';
@@ -173,8 +155,6 @@ const count = (h: string, s: string) => h.split(s).length - 1;
   say('valid roster classes appear inline and both lanes remain ready',count(h,'class="hs-class"')===2&&h.includes('All 2 lanes are ready.')&&!/id="start" disabled/.test(h));
   (store.multiclasssystems[0].driverClasses as { driverId: string; classId: string }[]).pop();h=await home({multiClass:'mc'});
   say('missing driver class is explained beside its lane and does not show a green ready tick',h.includes('Lane 2 needs a class: choose it here')&&h.includes('1 of 2 lanes is ready.')&&/id="start" disabled/.test(h)&&h.includes('class="lane need" data-row="1"'));
-  h=await home({multiClass:'mc'},[{driverId:'v'},two[1]]);
-  say('a virtual rival before an invalid human assignment does not renumber the class error',h.includes('Lane 2 needs a class: choose it here')&&!h.includes('Lane 1 needs a class'));
   (store.multiclasssystems[0].driverClasses as { driverId: string; classId: string }[]).push({driverId:'d2',classId:'proto'});store.slotcars[1].raceClass='gt';h=await home({multiClass:'mc'});
   say('a wrong-class car blocks its lane as well as the Start button',h.includes('Lane 2 needs a slotcar labelled Prototype.')&&h.includes('1 of 2 lanes is ready.')&&/id="start" disabled/.test(h));
   reachedEnd = true;

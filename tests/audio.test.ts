@@ -1,4 +1,4 @@
-const { createRace, penaltyConfig, fuelConfig } = require('../renderer/engine.js');
+const { createRace, penaltyConfig } = require('../renderer/engine.js');
 const A = require('../renderer/announcer.js');
 const Sound = require('../renderer/sound.js');
 let fails = 0;
@@ -54,11 +54,10 @@ ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
   eng.cross(0, 6000); ok('a too slow lap is not a record', !/record|personalbest|fastest/.test(names(an.observe(eng, { phase: 'running' }))));
 }
 
-// penalties, pits, fuel, halfway, podium
+// penalties, halfway, podium
 {
   const P = penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 3, types: [{ name: 'Drivethrough', kind: 'drivethrough', cost: 1 }] });
-  const F = fuelConfig({ pitHold: 0 }, { tank: 10, perLap: 3, rate: 5, empty: 'retire' });
-  const eng = createRace({ type: 'race', laps: 6, minLap: 1000, penalty: P, fuel: F, entries: [...ent, { lane: 2, driverId: 'c', driverName: 'Kim' }] }), an = A.create({ lapLimit: 6 });
+  const eng = createRace({ type: 'race', laps: 6, minLap: 1000, penalty: P, entries: [...ent, { lane: 2, driverId: 'c', driverName: 'Kim' }] }), an = A.create({ lapLimit: 6 });
   eng.start(0); an.observe(eng, { phase: 'running', now: 0 });
   eng.addPoints(1, 1, 100); let ev = an.observe(eng, { phase: 'running', now: 100 });
   ok('penalty points are announced with the amount', names(ev) === 'penalty' && ev[0].vars.points === 1 && ev[0].vars.driver === 'Sam');
@@ -66,17 +65,6 @@ ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
   ok('a special penalty is announced with its name', names(ev) === 'specialpenalty' && ev[0].vars.penalty === 'drivethrough');
   eng.addPoints(1, 3, 300); ev = an.observe(eng, { phase: 'running', now: 300 });
   ok('reaching the disqualification limit', names(ev) === 'penalty,disqualified');
-  eng.cross(2, 4000); eng.cross(2, 8000); ev = an.observe(eng, { phase: 'running', now: 8000 }); // Kim: 10 - 3 - 3 = 4 left, still enough
-  ok('plenty of fuel left: silent', !names(ev).includes('fuellow'));
-  eng.cross(2, 12000); ev = an.observe(eng, { phase: 'running', now: 12000 }); // 1 left
-  ok('low fuel is announced once', names(ev).includes('fuellow') && ev.find((e: SF.ObservedCall) => e.call === 'fuellow').vars.fuel === 1);
-  ev = an.observe(eng, { phase: 'running', now: 12100 });
-  ok('...and only once', !names(ev).includes('fuellow'));
-  eng.cross(2, 16000); ev = an.observe(eng, { phase: 'running', now: 16000 }); // needs 3, has 1: out of fuel
-  ok('out of fuel', names(ev).includes('outoffuel'));
-  const e2 = createRace({ type: 'race', laps: 6, minLap: 1000, fuel: F, entries: ent }), a2 = A.create({ lapLimit: 6 }); e2.start(0); a2.observe(e2, { phase: 'running', now: 0 });
-  e2.block(0, 1000); ev = a2.observe(e2, { phase: 'running', now: 1000 }); e2.tick(1100); e2.tick(3000); e2.unblock(0, 4000); ev = ev.concat(a2.observe(e2, { phase: 'running', now: 4000 }));
-  ok('pit stop: in, then out', names(ev).includes('pitin') && names(ev).includes('pitout') || names(ev) === 'pitin');
   // halfway and podium
   const e3 = createRace({ type: 'race', laps: 4, minLap: 1000, entries: [...ent, { lane: 2, driverId: 'c', driverName: 'Kim' }] }), a3 = A.create({ lapLimit: 4 }); e3.start(0); a3.observe(e3, { phase: 'running', now: 0 });
   e3.cross(0, 3000); e3.cross(0, 6000); ev = a3.observe(e3, { phase: 'running', now: 6000 });
@@ -362,25 +350,12 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   // time spans and gaps as they are spoken
   ok('a time added as it is spoken: seconds, minutes, both', A.speakSpan(30000) === '30 seconds' && A.speakSpan(60000) === '1 minute' && A.speakSpan(300000) === '5 minutes' && A.speakSpan(90000) === '1 minute 30 seconds' && A.speakSpan(1000) === '1 second' && A.speakSpan(0) === '' && A.speakSpan(-5) === '' && A.speakSpan(NaN) === '');
   ok('a whole gap is spoken without decimals', A.speakGap(3000) === '3 seconds' && A.speakGap(2960) === '3 seconds' && A.speakGap(3040) === '3 seconds' && A.speakGap(3200) === '3.2 seconds' && A.speakGap(1000) === '1 second');
-  // pits and fuel
+  // penalties served in the pits
   { const P = penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 9, types: [{ name: 'Drivethrough', kind: 'drivethrough', cost: 1 }] });
-    const F = fuelConfig({ pitHold: 0 }, { tank: 10, perLap: 3, rate: 5, empty: 'retire' });
-    const mkf = (o: Record<string, unknown> = {}) => { const e = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, fuel: F, entries: two, ...o }), a = A.create({ lapLimit: 9 }); e.start(0); run(e, a, 0); return [e, a]; };
-    let [e, a] = mkf(); e.cross(0, 4000); let ev = run(e, a, 4000);
-    ok('half tank: not yet with 7 of 10 litres left', of(ev, 'fuelhalf').length === 0);
-    e.cross(0, 8000); ev = run(e, a, 8000);
-    ok('...said once when 5 litres or less are left, with the litres', of(ev, 'fuelhalf').length === 1 && of(ev, 'fuelhalf')[0].vars.fuel === 4 && of(ev, 'fuelhalf')[0].vars.driver === 'Alex');
-    ev = run(e, a, 8100); e.cross(0, 12000); ev = ev.concat(run(e, a, 12000)); ok('...and not again (the low fuel call comes later)', of(ev, 'fuelhalf').length === 0 && of(ev, 'fuellow').length === 1);
-    [e, a] = mkf(); e.cross(0, 4000); run(e, a, 4000); e.cross(0, 8000); run(e, a, 8000); e.block(0, 8500); e.tick(8600); e.tick(12000); e.unblock(0, 13000); ev = run(e, a, 13000);
-    ok('a refuel: the call says the litres and how long the stop took, and comes before "leaves the pits"', namesAll(ev) === 'pitin,refuelled,pitout' && of(ev, 'refuelled')[0].vars.refuelled === 6 && of(ev, 'refuelled')[0].vars.pit === '4.5 seconds' && of(ev, 'pitout')[0].vars.pit === '4.5 seconds' && of(ev, 'pitout')[0].vars.fuel === 10 && of(ev, 'refuelled')[0].vars.fuel === 10);
-    e.cross(0, 17000); run(e, a, 17000); e.cross(0, 21000); ev = run(e, a, 21000); e.cross(0, 25000); ev = ev.concat(run(e, a, 25000));
-    ok('...and after the tank is filled again the half tank call is possible again', of(ev, 'fuelhalf').length === 1);
-    { const e5 = mk2({ laps: 9 }, two), a5 = A.create({ lapLimit: 9 }); e5.start(0); run(e5, a5, 0); e5.block(0, 1000); e5.tick(1100); e5.tick(3000); e5.unblock(0, 4000); ev = run(e5, a5, 4000);
-      ok('a stop with nothing put in (a race without fuel) has no refuel call, and the stop time is still said', of(ev, 'refuelled').length === 0 && of(ev, 'pitout').length === 1 && of(ev, 'pitout')[0].vars.pit === '3 seconds' && of(ev, 'pitout')[0].vars.fuel === ''); }
-    const e0 = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, fuel: F, entries: two }); e0.start(0); e0.cross(0, 4000); e0.cross(0, 8000);
-    const a0 = A.create({ lapLimit: 9 }); ok('a car that is at half a tank when the call starts is not told', of(run(e0, a0, 8000), 'fuelhalf').length === 0 && of(run(e0, a0, 8100), 'fuelhalf').length === 0);
+    const mkf = (o: Record<string, unknown> = {}) => { const e = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, pitHold: 0, entries: two, ...o }), a = A.create({ lapLimit: 9 }); e.start(0); run(e, a, 0); return [e, a]; };
+    let [e, a] = mkf(), ev: SF.ObservedCall[];
     // penalties
-    [e, a] = mkf(); e.addPoints(1, 1, 100); e.assign(1, 0, 200); ev = run(e, a, 200); e.block(1, 300); e.tick(400); e.tick(900); e.unblock(1, 1000); ev = run(e, a, 1000);
+    e.addPoints(1, 1, 100); e.assign(1, 0, 200); ev = run(e, a, 200); e.block(1, 300); e.tick(400); e.tick(900); e.unblock(1, 1000); ev = run(e, a, 1000);
     ok('a served special penalty is announced with its name and the driver', of(ev, 'penaltyserved').length === 1 && of(ev, 'penaltyserved')[0].vars.penalty === 'drivethrough' && of(ev, 'penaltyserved')[0].vars.driver === 'Sam');
     e.addPoints(0, 1, 1100); e.assign(0, 0, 1200); run(e, a, 1200); ev = [e.forgive(0, 0), run(e, a, 1300)][1];
     ok('a forgiven penalty is announced during the race', of(ev, 'penaltyforgiven').length === 1 && of(ev, 'penaltyforgiven')[0].vars.penalty === 'drivethrough' && of(ev, 'penaltyforgiven')[0].vars.driver === 'Alex');
@@ -409,10 +384,9 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     ev = run(e, a, 70000); ok('...a new stretch is announced again', of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0);
     e.cross(1, 71000); run(e, a, 71000); ev = run(e, a, 91000); ok('...after a lap, the next quiet stretch is', of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 1);
     [e, a] = mks(); e.block(1, 1000); ev = run(e, a, 25000); ok('...a car in the pits is not asked about', of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0);
-    [['finished', (c: SF.Car) => { c.done = true; }], ['retired', (c: SF.Car) => { c.retired = true; }], ['disqualified', (c: SF.Car) => { c.dq = true; }], ['out of fuel', (c: SF.Car) => { c.outOfFuel = true; }]].forEach(([why, f]) => {
+    [['finished', (c: SF.Car) => { c.done = true; }], ['retired', (c: SF.Car) => { c.retired = true; }], ['disqualified', (c: SF.Car) => { c.dq = true; }]].forEach(([why, f]) => {
       [e, a] = mks(); (f as (c: SF.Car) => void)(e.cars[1]); ev = run(e, a, 25000); ok(`...nor a car that is ${why}`, of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Alex').length === 1);
     });
-    [e, a] = mks(); ev = run(e, a, 25000, { idle: (c: SF.Car) => c.driverName === 'Sam' }); ok('...nor a lane without paid time (a Time Token Session)', of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Alex').length === 1);
     [e, a] = mks(); ev = a.observe(e, { phase: 'paused', now: 25000 }); ok('...nothing while the race is paused', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 0 }); ev = run(e, a, 99000); ok('...0 seconds means never', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 9999 }); ev = run(e, a, 590000); ok('...at most 600 seconds', of(ev, 'nolap').length === 0 && of(run(e, a, 600000), 'nolap').length === 2);
@@ -430,24 +404,24 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     [e, a] = mks(); ev = a.observe(e, { phase: 'paused', now: 100, trackmate: false }); ok('...it is said while the race is paused too', namesAll(ev) === 'trackmatelost');
   }
   // the words every call about a driver has
-  { const P = penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 9, types: [] }), F = fuelConfig({ pitHold: 0 }, { tank: 10, perLap: 3, rate: 5, empty: 'retire' });
-    const e = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, fuel: F, entries: two }), a = A.create({ lapLimit: 9, trackName: 'Attic', base: { track: 4010, personal: new Map() } }); e.start(0); run(e, a, 0);
-    e.cross(0, 5000); run(e, a, 5000); e.cross(1, 5400); run(e, a, 5400); e.addPoints(1, 2, 5500); run(e, a, 5500); e.block(1, 5600); e.tick(5700); const ev = run(e, a, 5700), pin = of(ev, 'pitin')[0];
-    ok('every call about a driver has his lane, penalty points, fuel and the gap to the car in front', pin && pin.vars.lane === 2 && pin.vars.points === 2 && pin.vars.fuel === 7 && pin.vars.gapahead === '0.4 seconds' && pin.vars.car === 'Porsche 956', JSON.stringify(pin));
-    ok('...the leader has no gap to the car in front', of(run(e, a, 5800), 'pitin').length === 0 && (() => { e.block(0, 5900); e.tick(6000); const l = of(run(e, a, 6000), 'pitin')[0]; return l && l.vars.gapahead === '' && l.vars.lane === 1 && l.vars.points === 0; })());
+  { const P = penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 9, types: [] });
+    const e = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, entries: two }), a = A.create({ lapLimit: 9, trackName: 'Attic', base: { track: 4010, personal: new Map() } }); e.start(0); run(e, a, 0);
+    e.cross(0, 5000); const ev0 = run(e, a, 5000); e.addPoints(1, 2, 5300); run(e, a, 5300); e.cross(1, 5400); const ev = run(e, a, 5400), pin = of(ev, 'firstlap')[0];
+    ok('every call about a driver has his lane, penalty points and the gap to the car in front', pin && pin.vars.lane === 2 && pin.vars.points === 2 && pin.vars.gapahead === '0.4 seconds' && pin.vars.car === 'Porsche 956', JSON.stringify(pin));
+    ok('...the leader has no gap to the car in front', (() => { const l = of(ev0, 'firstlap')[0]; return l && l.vars.gapahead === '' && l.vars.lane === 1 && l.vars.points === 0; })());
     ok('...every call has the track and the track record', ev.length > 0 && ev.every((x: SF.ObservedCall) => x.vars.track === 'Attic' && x.vars.record === '4.01'));
     const p2 = (() => { const e2 = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, entries: two }), a2 = A.create({ lapLimit: 9 }); e2.start(0); a2.observe(e2, { phase: 'running', now: 0 }); e2.addPoints(1, 2, 100); return a2.observe(e2, { phase: 'running', now: 100 })[0]; })();
-    ok('in the penalty call {points} is what was just given, not the total (and a race without fuel has no {fuel})', p2.call === 'penalty' && p2.vars.points === 2 && p2.vars.fuel === '' && p2.vars.record === '');
+    ok('in the penalty call {points} is what was just given, not the total', p2.call === 'penalty' && p2.vars.points === 2 && p2.vars.record === '');
     const e3 = createRace({ type: 'race', laps: 9, minLap: 1000, penalty: P, entries: two }); e3.start(0); e3.addPoints(1, 2, 100); const a3 = A.create({ lapLimit: 9 }); a3.observe(e3, { phase: 'running', now: 0 });
     e3.addPoints(1, 1, 200); const pp = a3.observe(e3, { phase: 'running', now: 200 })[0]; ok('...and the second time it is again what was just given (1), not the 3 in total', pp.vars.points === 1);
     const e4 = mk2({ laps: 9 }, [...two, { lane: 2, driverId: 'c', driverName: 'Kim' }]); e4.start(0); const a4 = A.create({}); a4.observe(e4, { phase: 'running', now: 0 });
-    ok('a race before its first lap does not break the gap words (nobody has a gap yet)', (() => { e4.block(2, 100); e4.tick(150); return a4.observe(e4, { phase: 'running', now: 200 }).every((x: SF.ObservedCall) => x.vars.gapahead === ''); })());
+    ok('a race before its first lap does not break the gap words (nobody has a gap yet)', (() => { e4.addPoints(2, 1, 100); return a4.observe(e4, { phase: 'running', now: 200 }).every((x: SF.ObservedCall) => x.vars.gapahead === ''); })());
   }
   // the lists of the calls
   { const n = A.CALLS.filter((c: SF.AnnouncerTestCall)=>!c.added).length, groups = [...new Set(A.CALLS.filter((c: SF.AnnouncerTestCall)=>!c.added).map((c: SF.AnnouncerTestCall) => c.group))];
-    ok('92 calls in 17 folders (1.59.0: the call Yellow flag soon in the Flags folder; 1.44.0: the Car Failures folder after Damage; 1.42.0: the Tyre wear folder after Weather; 1.10.0: the Damage folder after Endurance; 1.3.0: Balance of Power after Pit and fuel; 1.4.0: Weather after Balance of Power; 1.5.0: the conditions call; 1.7.0: the line-up; 1.9.0: the Endurance folder after Balance of Power), the Safety folder after the flags', n === 92 && groups.join() === 'Start,Positions,Race progress,Gaps and battles,Laps and records,Pit and fuel,Balance of Power,Endurance,Damage,Car Failures,Weather,Tyre wear,Penalties,Flags,Safety,Finish,Time tokens');
-    const set = Sound.defaultSet('x'), fresh = ['firstlap', 'nearrecord', 'fuelhalf', 'refuelled', 'penaltyserved', 'penaltyforgiven', 'penaltytime', 'lanecall', 'nolap', 'trackmatelost', 'trackmateback', 'tokenadded', 'tokenfree'];
-    ok('the 13 new calls exist, have sentences, and are off in a new audio set', fresh.every(id => A.CALLS.some((c: SF.AnnouncerTestCall) => c.id === id) && set.calls[id].on === false && set.calls[id].lines.length > 0));
+    ok('45 calls in 9 folders (the folders of the removed race systems are gone), the Safety folder after the flags', n === 45 && groups.join() === 'Start,Positions,Race progress,Gaps and battles,Laps and records,Penalties,Flags,Safety,Finish');
+    const set = Sound.defaultSet('x'), fresh = ['firstlap', 'nearrecord', 'penaltyserved', 'penaltyforgiven', 'penaltytime', 'lanecall', 'nolap', 'trackmatelost', 'trackmateback'];
+    ok('the 9 new calls exist, have sentences, and are off in a new audio set', fresh.every(id => A.CALLS.some((c: SF.AnnouncerTestCall) => c.id === id) && set.calls[id].on === false && set.calls[id].lines.length > 0));
     const old = { calls: { winner: { on: true, lines: [{ text: 'x', file: '' }] } } };
     ok('...a set from before stays quiet for them', fresh.every(id => Sound.choose(old, id, {}, () => 0) === null));
     ok('...a set that has one on says it, with the words filled in', Sound.say && Sound.choose({ calls: { nolap: { on: true, lines: [{ text: 'No lap from {driver} for {seconds} seconds', file: '' }] } } }, 'nolap', { driver: 'Sam', seconds: 20 }, () => 0).text === 'No lap from Sam for 20 seconds');
@@ -488,13 +462,10 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     e.addPoints; const fl2 = a.observe(e, { phase: 'ready' }); ok('a call that is not about a driver (or before the start) has empty facts', fl2.length === 0);
     const yl = mk2({ laps: 5 }, two); yl.start(0); const ay = A.create({}); ay.observe(yl, { phase: 'running', now: 0 }); yl.setFlag('yellow', 100); const fy = ay.observe(yl, { phase: 'running', now: 100 })[0];
     ok('...a flag call has no driver, no position, no time and no gap', fy.call === 'yellowflag' && fy.facts.driverId === '' && fy.facts.place === null && fy.facts.time === null && fy.facts.gap === null);
-    // a pit stop of the driver behind: his position and gap
-    yl.cross(0, 5000); yl.cross(1, 5400); ay.observe(yl, { phase: 'running', now: 5400 }); yl.block(1, 5500); yl.tick(8000); const pit = ay.observe(yl, { phase: 'running', now: 8000 }).find((x: SF.ObservedCall) => x.call === 'pitin');
-    ok('a pit call has his position and the gap to the car in front', pit && pit.facts.driverId === 'b' && pit.facts.place === 2 && typeof pit.facts.gap === 'number');
   }
   ok('which conditions a call can have: the driver and position in calls about a driver, the lap time where a time is said, the gap in calls about a driver, nothing for the flags', (() => {
     const c = (id: string) => A.conditionsOf(A.CALLS.find((x: SF.AnnouncerTestCall) => x.id === id));
-    return JSON.stringify(c('fastestlap')) === '{"driver":true,"top":true,"time":true,"gap":true}' && JSON.stringify(c('newleader')) === '{"driver":true,"top":true,"time":false,"gap":true}' && JSON.stringify(c('yellowflag')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(c('tokenwarning')) === '{"driver":true,"top":false,"time":false,"gap":false}' && JSON.stringify(c('finished')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(A.conditionsOf(undefined)) === '{"driver":false,"top":false,"time":false,"gap":false}';
+    return JSON.stringify(c('fastestlap')) === '{"driver":true,"top":true,"time":true,"gap":true}' && JSON.stringify(c('newleader')) === '{"driver":true,"top":true,"time":false,"gap":true}' && JSON.stringify(c('yellowflag')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(c('finished')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(A.conditionsOf(undefined)) === '{"driver":false,"top":false,"time":false,"gap":false}';
   })());
   // from the race to the sentence
   { const set = { calls: { fastestlap: { on: true, lines: [L('{driver} sets the fastest lap'), L('Quick lap, {driver}!', { time: 5.5 })] }, newleader: { on: true, lines: [L('{driver} leads'), L('The champion leads again', { driver: 'a', top: 1 })] } } };
@@ -521,8 +492,8 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     say(set, 'overtake', { driverId: 'a' }); ok('counted for each driver: another driver is said at once', !!say(set, 'overtake', { driverId: 'b' }, { driver: 'Sam' }) && played.length === 2);
     ok('...the same driver again is held back', say(set, 'overtake', { driverId: 'a' }) === null && say(set, 'overtake', { driverId: 'b' }, { driver: 'Sam' }) === null && played.length === 2);
     ok('...a call without a driver id uses the name', (() => { Sound.resetCool(); played.length = 0; say(set, 'overtake', undefined, { driver: 'Kim' }); return say(set, 'overtake', undefined, { driver: 'Kim' }) === null && !!say(set, 'overtake', undefined, { driver: 'Lee' }); })());
-    set = sets({ overtake: { cooldown: 10 }, newleader: { cooldown: 10 }, pitin: {} }); Sound.resetCool(); played.length = 0;
-    say(set, 'overtake', {}); ok('each call has its own wait', !!say(set, 'newleader', {}) && !!say(set, 'pitin', {}) && !!say(set, 'pitin', {}) && played.length === 4);
+    set = sets({ overtake: { cooldown: 10 }, newleader: { cooldown: 10 }, firstlap: {} }); Sound.resetCool(); played.length = 0;
+    say(set, 'overtake', {}); ok('each call has its own wait', !!say(set, 'newleader', {}) && !!say(set, 'firstlap', {}) && !!say(set, 'firstlap', {}) && played.length === 4);
     ok('...and so has each audio set', (() => { Sound.resetCool(); played.length = 0; say(sets({ overtake: { cooldown: 10 } }, 'S1'), 'overtake', {}); return !!say(sets({ overtake: { cooldown: 10 } }, 'S2'), 'overtake', {}) && say(sets({ overtake: { cooldown: 10 } }, 'S1'), 'overtake', {}) === null; })());
     ok('a new race starts without waits', (() => { Sound.resetCool(); played.length = 0; const st = sets({ overtake: { cooldown: 10 } }); say(st, 'overtake', {}); Sound.resetCool(); return !!say(st, 'overtake', {}); })());
     ok('no wait, 0, nothing or nonsense: no limit', ['', 0, undefined, 'x', -5, null].every(v => { const st = sets({ overtake: { cooldown: v } }); Sound.resetCool(); return !!say(st, 'overtake', {}) && !!say(st, 'overtake', {}); }));
@@ -530,7 +501,7 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     ok('a call that has nothing to say does not start a wait', (() => { const st = { id: 'S3', calls: { overtake: { on: true, cooldown: 10, lines: [L('x', { top: 1 })] } } }; Sound.resetCool(); const no = say(st, 'overtake', { place: 5 }); return no === null && !!say(st, 'overtake', { place: 1 }); })());
     ok('a call that is off does not start a wait either', (() => { const st = sets({ overtake: { cooldown: 10, on: false } }); Sound.resetCool(); return say(st, 'overtake', {}) === null && !Sound.state.cool.size; })());
     ok('the callback does not come for a call that is held back (the caller must not wait)', (() => { const st = sets({ overtake: { cooldown: 10 } }); Sound.resetCool(); say(st, 'overtake', {}); let n = 0; const r = Sound.say(st, 'overtake', {}, () => 0, () => { n++; }, {}); return r === null && n === 0; })());
-    ok('a held-back urgent call does not clear what is waiting to be said', (() => { const st = sets({ yellowflag: { cooldown: 30 }, pitin: {} }); Sound.resetCool(); Sound.stop(); played.length = 0; say(st, 'yellowflag', {}); Sound.say(st, 'pitin', {}, () => 0); Sound.say(st, 'pitin', {}, () => 0); const queued = Sound.state.queue.length; const r = Sound.say(st, 'yellowflag', {}, () => 0); const after = Sound.state.queue.length; while (waiting.length) waiting.shift()!(); return r === null && queued === after && queued >= 1; })());
+    ok('a held-back urgent call does not clear what is waiting to be said', (() => { const st = sets({ yellowflag: { cooldown: 30 }, firstlap: {} }); Sound.resetCool(); Sound.stop(); played.length = 0; say(st, 'yellowflag', {}); Sound.say(st, 'firstlap', {}, () => 0); Sound.say(st, 'firstlap', {}, () => 0); const queued = Sound.state.queue.length; const r = Sound.say(st, 'yellowflag', {}, () => 0); const after = Sound.state.queue.length; while (waiting.length) waiting.shift()!(); return r === null && queued === after && queued >= 1; })());
     Sound.stop(); Sound.resetCool(); Sound.state.backend = null; Sound.state.now = () => Date.now();
   }
   ok('the real clock is the default', Math.abs(Sound.state.now() - Date.now()) < 1000);
@@ -568,107 +539,7 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   ok('what happened in the review after the race is not called out later (only while racing)', of(ev, 'yellowfast').length === 0);
   // a set from before has neither call: the ready-made sentences are used (the race has a target, so the calls are meant)
   ok('a set from before this version says the new calls with the ready-made sentences', Sound.choose({ calls: { winner: { on: true, lines: [{ text: 'x', file: '' }] } } }, 'yellowtarget', { target: '15 seconds' }, () => 0).text === 'Target lap time is 15 seconds' && /too fast under yellow/.test(Sound.choose({ calls: {} }, 'yellowfast', { driver: 'Sam' }, () => 0).text));
-  // 1.59.0: the warning before a random yellow flag
-  { const Sc = require('../renderer/safetycar.js'), mkr = () => { const e = mk2({ laps: 50, safetycar: Sc.clean({ rndOn: 'on', rndMode: 'exact', rndMin: 1, rndWarn: 10 }), rnd: () => 0 }, two), a = A.create({ lapLimit: 50 }); e.start(0); run(e, a, 0); return [e, a]; };
-    ok('the call Yellow flag soon is in the Flags folder, on in a new set, with two sentences and no words in them', call('yellowsoon') && call('yellowsoon').group === 'Flags' && Sound.defaultSet('x').calls.yellowsoon.on === true && call('yellowsoon').lines.length >= 2 && call('yellowsoon').vars.length === 0 && /Safety car system/.test(call('yellowsoon').label));
-    let [e, a] = mkr(), ev = run(e, a, 500);
-    ok('nothing is said while no random flag is about to come', ev.length === 0 && e.rndSoon === false);
-    e.rndSoon = true; ev = run(e, a, 1000);
-    ok('when the warning comes on, the call is said once', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowsoon');
-    ev = run(e, a, 1500); const again = run(e, a, 2000);
-    ok('...not again while it lasts', ev.length === 0 && again.length === 0);
-    e.rndSoon = false; run(e, a, 2500); e.rndSoon = true; ev = run(e, a, 3000);
-    ok('...but again for the next flag (when the warning has gone out and comes on again)', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowsoon');
-    e.rndSoon = false; e.setFlag('yellow', 3500); ev = run(e, a, 3500);
-    ok('...and when the flag comes up, only the yellow flag is called (the warning is over)', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowflag,yellowtarget');
-    [e, a] = mkr(); e.rndSoon = true; ev = a.observe(e, { phase: 'paused', now: 1000 }); const back = run(e, a, 1500);
-    ok('a warning that comes on while the race is paused is not said when it goes on (the flag is as near as it was; no sound in a pause)', ev.length === 0 && back.length === 0);
-    [e, a] = mkr(); e.rndSoon = true; ev = a.observe(e, { phase: 'ready', now: 0 });
-    ok('...nor before the start', ev.length === 0);
-    ok('a set from before this version says it with the ready-made sentences', /yellow flag/i.test(Sound.choose({ calls: {} }, 'yellowsoon', {}, () => 0).text)); }
   ok('the target call is not an urgent one: it waits for the yellow flag call to finish, and does not cut it off', (() => { const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/sound.js'), 'utf8'); return !/URGENT = \[[^\]]*yellowtarget/.test(src) && !/URGENT = \[[^\]]*yellowfast/.test(src) && /URGENT = \[[^\]]*'yellowflag'/.test(src); })());
-}
-
-// 1.9.0: the calls of an Endurance Race
-{
-  const En = require('../renderer/endurance.js'), MIN = 60000, roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'ALX' }, { id: 'b', name: 'Bea', nickname: 'B', callsign: 'BEE' }];
-  const mkE = (over: Record<string, unknown> = {}) => createRace({ type: 'timed', duration: 120, minLap: 800, penalty: penaltyConfig({ everyPoints: 5, everySeconds: 5 }), endurance: En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapEvery: 30, swapWarn: 2, swapGrace: 30, swapConfirm: 'button', ...over }),
-    entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', teamId: 'T1', teamName: 'Red Bulls', roster }] });
-  const obs = (eng: SF.Race, an: SF.AnnouncerTestHandle, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
-  const eng = mkE(), an = A.create({ driverBy: 'name' }); eng.start(0); obs(eng, an, 0);
-  ok('nothing is said about the swaps before the warning', names(obs(eng, an, 27 * MIN)) === '');
-  let out = obs(eng, an, 28 * MIN + 100);
-  ok('the warning comes at the time of the race setup: "swap soon" with the team, the driver who is next and how long is left', names(out) === 'swapsoon' && out[0].vars.team === 'Red Bulls' && out[0].vars.nextdriver === 'Bea' && out[0].vars.swapin === '2 minutes' && out[0].vars.driver === 'Alex');
-  out = obs(eng, an, 30 * MIN + 100);
-  ok('when the swap is due: "swap due", with the team and the driver who is next ("{team} needs to swap positions! Box Box!")', names(out) === 'swapdue' && out[0].vars.team === 'Red Bulls' && out[0].vars.nextdriver === 'Bea' && A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdue').lines[0] === '{team} needs to swap positions! Box Box!');
-  eng.swap(0, 30 * MIN + 20000);
-  out = obs(eng, an, 30 * MIN + 20100);
-  ok('when the swap is made: "swap done" says who came in and who took over (the driver of the call is the one who left)', names(out) === 'swapdone' && out[0].vars.driver === 'Alex' && out[0].vars.nextdriver === 'Bea' && out[0].vars.team === 'Red Bulls');
-  ok('...the sentences of the calls name the driver who left and the one who stepped in', A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdone').lines.some((l: string) => l.includes('{driver}') && l.includes('{nextdriver}')) && A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdone').vars.join() === 'driver,nextdriver');
-  // a late swap, without and with a penalty
-  const e2 = mkE(), a2 = A.create({}); e2.start(0); obs(e2, a2, 0); obs(e2, a2, 30 * MIN + 100);
-  out = obs(e2, a2, 30 * MIN + 31000);
-  ok('a swap that is not made in the grace time: "swap late" (no penalty in the race setup)', names(out) === 'swaplate' && out[0].vars.team === 'Red Bulls');
-  const e3 = mkE({ swapPenalty: 2 }), a3 = A.create({}); e3.start(0); obs(e3, a3, 0); obs(e3, a3, 30 * MIN + 100);
-  out = obs(e3, a3, 30 * MIN + 31000);
-  ok('...with penalty points the call is "swap penalty" instead, with the points', names(out) === 'swappenalty' && out[0].vars.points === 2 && out[0].vars.team === 'Red Bulls');
-  ok('...and the points are not said a second time by the call of any other penalty', namesAll(out).split(',').filter((x: string) => x === 'penalty').length === 0 && e3.cars[0].points === 2);
-  // the calls are in their own folder, and only the warning is off in a new audio set
-  const swapCalls = A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Endurance');
-  const set = Sound.defaultSet('x');
-  ok('the five calls are in the folder Endurance; in a new audio set only the warning is off', swapCalls.map((c: SF.AnnouncerTestCall) => c.id).join() === 'swapsoon,swapdue,swapdone,swaplate,swappenalty' && swapCalls.every((c: SF.AnnouncerTestCall) => set.calls[c.id] && set.calls[c.id].lines.length > 0) && set.calls.swapsoon.on === false && ['swapdue', 'swapdone', 'swaplate', 'swappenalty'].every(id => set.calls[id].on === true));
-  // a race without swaps never says them, and a team race that does not swap neither
-  const plain = mk({ laps: 50 }), ap = A.create({}); plain.start(0); ap.observe(plain, { phase: 'running' });
-  ok('a race without Endurance rules says nothing about swaps', !namesAll(ap.observe(plain, { phase: 'running', now: 99 * MIN })).includes('swap'));
-}
-
-// 1.10.0: the calls of the Damage System
-{
-  const Dm = require('../renderer/damage.js'), SEC = 1000;
-  const mkD = (over: Record<string, unknown> = {}) => { const r = createRace({ type: 'timed', duration: 600, minLap: 800, penalty: penaltyConfig({ everyPoints: 5, everySeconds: 5 }), damage: Dm.clean({ ...Dm.defaults(), ...over }, 0),
-    entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', carId: 'c1' }] }); r.start(0); r.cars[0].started = true; return r; };
-  const obs = (eng: SF.Race, an: SF.AnnouncerTestHandle, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
-  const dnames = (ev: SF.ObservedCall[]) => ev.filter((e: SF.ObservedCall) => /^(damage|repair)/.test(e.call)).map((e: SF.ObservedCall) => e.call).join(); // (the calls of the Damage System; the pit and the lap calls are not what is tested here)
-  const eng = mkD(), an = A.create({ driverBy: 'name' }); obs(eng, an, 0);
-  ok('damage points below the first level: only the (optional) hit call', (eng.addDamage(0, 2, 1 * SEC, 'hit'), names(obs(eng, an, 1 * SEC))) === 'damagehit');
-  let out = (eng.addDamage(0, 1, 2 * SEC), obs(eng, an, 2 * SEC));
-  const lvl = out.find((x: SF.ObservedCall) => x.call === 'damagelevel');
-  ok('a level that asks for a repair: "damage level" with the level, the points, how soon and for how long', !!lvl && lvl.vars.level === 'Light damage' && lvl.vars.damage === 3 && lvl.vars.when === 'whenever you can' && lvl.vars.repair === '10 seconds' && lvl.vars.driver === 'Alex');
-  out = (eng.addDamage(0, 6, 3 * SEC), obs(eng, an, 3 * SEC));
-  const hv = out.find((x: SF.ObservedCall) => x.call === 'damagelevel');
-  ok('...a heavy level says "as fast as you can" (and the points the car has now)', !!hv && hv.vars.level === 'Heavy damage' && hv.vars.when === 'as fast as you can' && hv.vars.repair === '20 seconds' && hv.vars.damage === 9);
-  out = (eng.addDamage(0, 1, 4 * SEC), obs(eng, an, 4 * SEC));
-  const cr = out.find((x: SF.ObservedCall) => x.call === 'damagecritical');
-  ok('a level that ends the car: "damage critical", not the repair call', !!cr && cr.vars.level === 'Critical damage' && !out.some((x: SF.ObservedCall) => x.call === 'damagelevel'));
-  eng.block(0, 10 * SEC); out = obs(eng, an, 13 * SEC);
-  ok('...and when the car stops in the pits it is retired: "damage out" with the level', dnames(out) === 'damageout' && out.find((x: SF.ObservedCall) => x.call === 'damageout')!.vars.level === 'Critical damage' && out.find((x: SF.ObservedCall) => x.call === 'damageout')!.vars.damage === 10);
-
-  // a repair: done in the pits, and a car that leaves too early
-  const e2 = mkD(), a2 = A.create({}); obs(e2, a2, 0); e2.addDamage(0, 3, 1 * SEC); obs(e2, a2, 1 * SEC);
-  e2.block(0, 5 * SEC); obs(e2, a2, 8 * SEC); out = obs(e2, a2, 16 * SEC);
-  ok('the repair is done: "repaired" with the level and how long it took', names(out).includes('repaired') && out.find((x: SF.ObservedCall) => x.call === 'repaired')!.vars.repair === '10 seconds' && out.find((x: SF.ObservedCall) => x.call === 'repaired')!.vars.level === 'Light damage');
-  const e3 = mkD(), a3 = A.create({}); obs(e3, a3, 0); e3.addDamage(0, 3, 1 * SEC); obs(e3, a3, 1 * SEC);
-  e3.block(0, 5 * SEC); obs(e3, a3, 8 * SEC); e3.unblock(0, 9 * SEC); out = obs(e3, a3, 9 * SEC);
-  ok('a car that leaves before the repair is done: "repair early" (with the penalty points said by that call, not a second time)', dnames(out) === 'repairearly' && out.find((x: SF.ObservedCall) => x.call === 'repairearly')!.vars.points === 1 && e3.cars[0].points === 1 && !namesAll(out).includes('penalty'));
-
-  // late for the pits: the call, and the penalty point is not said as an ordinary penalty
-  const e4 = mkD(), a4 = A.create({}); obs(e4, a4, 0); e4.addDamage(0, 9, 1 * SEC); obs(e4, a4, 1 * SEC);
-  for (let n = 1; n <= 4; n++) { e4.cross(0, 1 * SEC + n * 30 * SEC); }
-  out = obs(e4, a4, 1 * SEC + 4 * 30 * SEC);
-  ok('late for the pits (Heavy damage within 3 laps): "damage late", and the penalty point is part of that call', dnames(out) === 'damagelate' && out.find((x: SF.ObservedCall) => x.call === 'damagelate')!.vars.points === 1 && e4.cars[0].points === 1 && out.find((x: SF.ObservedCall) => x.call === 'damagelate')!.vars.level === 'Heavy damage' && !namesAll(out).includes('penalty'));
-
-  // a car that damage disqualifies
-  const e5 = mkD({ levels: [{ name: 'Wreck', from: 4, seconds: 0, urgency: 'asap', within: 0, action: 'dq' }] }), a5 = A.create({}); obs(e5, a5, 0);
-  e5.addDamage(0, 4, 1 * SEC); out = obs(e5, a5, 1 * SEC); e5.block(0, 5 * SEC); out = obs(e5, a5, 8 * SEC);
-  ok('a car that damage disqualifies: "damage disqualified" instead of the retired call (and no second "disqualified")', dnames(out) === 'damagedq' && !namesAll(out).includes('disqualified') && out.find((x: SF.ObservedCall) => x.call === 'damagedq')!.vars.level === 'Wreck');
-
-  // the folder and the default set
-  const dmgCalls = A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Damage'), set = Sound.defaultSet('x');
-  ok('eight calls in the folder Damage; in a new audio set only the hit call is off', dmgCalls.map((c: SF.AnnouncerTestCall) => c.id).join() === 'damagehit,damagelevel,damagecritical,damagelate,repairearly,repaired,damageout,damagedq' && dmgCalls.every((c: SF.AnnouncerTestCall) => set.calls[c.id] && set.calls[c.id].lines.length > 0) && set.calls.damagehit.on === false && dmgCalls.filter((c: SF.AnnouncerTestCall) => c.id !== 'damagehit').every((c: SF.AnnouncerTestCall) => set.calls[c.id].on === true));
-  ok('the new words {damage}, {level}, {repair} and {when} are explained and have a sample; every word of a sentence is a word of its call', ['damage', 'level', 'repair', 'when'].every(k => A.VARS[k] && A.SAMPLE[k] !== undefined) && dmgCalls.every((c: SF.AnnouncerTestCall) => c.lines.every((l: string) => [...l.matchAll(/\{(\w+)\}/g)].every(m => c.vars.includes(m[1]) || ['driver', 'team'].includes(m[1])))));
-  // a race without a Damage System never says them
-  const plain = mk({ laps: 50 }), ap = A.create({}); plain.start(0); ap.observe(plain, { phase: 'running' });
-  ok('a race without a Damage System says nothing about damage', !/damage|repair/.test(namesAll(ap.observe(plain, { phase: 'running', now: 99 * SEC }))));
 }
 
 console.log(fails ? `${fails} FAILED` : 'audio: all PASSED'); process.exit(fails ? 1 : 0);

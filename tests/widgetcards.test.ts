@@ -2,7 +2,6 @@
 const assert = require('node:assert/strict'),
   test = require('node:test');
 const RE = require('../renderer/engine'),
-  Dm = require('../renderer/damage'),
   Tm = require('../renderer/timing'),
   W = require('../renderer/widgets'),
   C = require('../renderer/widgetcards');
@@ -51,23 +50,9 @@ const draw = (S: unknown, type: string, opt: Record<string, unknown> = {}, more:
   Tm.content({ ...W.newWidget(type, 0, 0, 0), opt, ...more }, S);
 
 test('only a placed widget is a card: a cell of a row design and a part of a widget keep the plain text', () => {
-  const S = state(race({ damage: Dm.clean({ ...Dm.defaults() }, 0) }));
-  assert.match(draw(S, 'damage').html, /^<div class="aio-box[^>]*data-cut=/);
-  assert.equal(draw(S, 'damage', {}, { rowCell: true }).html, 'No damage');
-  assert.equal(Tm.content({ type: 'damage', lane: 0, opt: {} }, S).html, 'No damage');
-});
-
-test('a state fills its own cell, in the colour the user chose, and not the whole widget', () => {
-  const e = race({ damage: Dm.clean({ ...Dm.defaults() }, 0) }),
-    S = state(e);
-  e.addDamage(0, 3, 51000);
-  const d = draw(S, 'damage', { amberColor: '#00aa00' });
-  assert.equal(d.bg, undefined);
-  assert.match(d.html, /--st:#00aa00/);
-  assert.match(d.html, />Light<.*>Points<\/small><b>3</);
-  assert.doesNotMatch(draw(S, 'damage', { show: 'points' }).html, /Light/);
-  assert.match(draw(S, 'repairtimer').html, /Pit for repair/);
-  assert.equal(draw(S, 'repairtimer', { show: 'clock' }, { lane: 1 }).html, '', 'nothing to repair: the clock shows nothing, as before');
+  const S = state(race());
+  assert.match(draw(S, 'trackrecord').html, /^<div class="aio-box[^>]*data-cut=/);
+  assert.match(draw(S, 'trackrecord', {}, { rowCell: true }).html, /^<span class="record-line">/);
 });
 
 test("the user's own title is the label of the first cell; without one the labels say what there is", () => {
@@ -78,17 +63,13 @@ test("the user's own title is the label of the first cell; without one the label
   const off = draw(S, 'trackrecord', {}, { title: 'Hidden', showTitle: false }).html;
   assert.doesNotMatch(off, /Hidden|Track record/, 'title off: no label that only names the widget');
   assert.match(off, /<small>Set by<\/small>/);
-  const late = C.titled('Box', false, () => C.repair({ points: 4, level: 1, lapsLeft: -2, standLeft: null, action: 'repair', seconds: 10 }, {}, { contrast: () => '#000' }));
-  assert.match(late, /<small>Box · Pit for repair · 2 laps late<\/small>/, 'a label that says something stays');
   assert.match(draw(S, 'racelaps').html, /Race laps/, 'a title does not stay for the next widget');
 });
 
-test('race info, the endurance clock and the race control banner', () => {
+test('race info and the race control banner', () => {
   const e = race();
   assert.match(draw(state(e, { heat }), 'info').html, />Heat<\/small><b>2<i>\/ 3<\/i>.*>Laps to go<\/small><b>15</);
   assert.match(draw(state(e, { heat: { ...heat, breakLeft: 95 }, phase: 'between' }), 'info').html, />Next heat in<\/small><b>1:35</);
-  assert.match(draw(state(e), 'enduroclock').html, />Lap<\/small><b>6<i>\/ 20<.*aio-dn/);
-  assert.doesNotMatch(draw(state(e), 'enduroclock', { daynight: false }).html, /aio-dn/);
   assert.match(draw(state(e), 'rcbanner').html, /GREEN FLAG.*Lap 6 \/ 20/);
   assert.equal(draw(state(e), 'rcbanner', { quiet: true }).html, '');
   assert.match(C.banner('chequer', 'CHEQUERED FLAG', 'Bo wins'), /aio-chq/);

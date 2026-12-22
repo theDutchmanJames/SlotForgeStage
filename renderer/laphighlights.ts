@@ -23,14 +23,7 @@ const LapHighlightsLib = (function (root: any) {
     return a;
   }
   function eligible(c: SF.Car, index: number) {
-    return (
-      Number.isFinite(c.laps[index]) &&
-      !c.bad?.[index] &&
-      !c.invalid?.includes(index) &&
-      !c.removed?.includes(index) &&
-      !c.swapLaps?.includes(index) &&
-      !c.dq
-    );
+    return Number.isFinite(c.laps[index]) && !c.bad?.[index] && !c.invalid?.includes(index) && !c.removed?.includes(index) && !c.dq;
   }
   // Called after an accepted physical crossing, including a combined pit sensor.
   function record(
@@ -63,9 +56,6 @@ const LapHighlightsLib = (function (root: any) {
       index = c.laps.length - 1;
     if (f && Number.isFinite(f.at) && f.time === c.laps[index] && (f.index == null || f.index === index))
       return { ...f, kind: eligible(c, index) ? f.kind : '', key: [c.driverId, c.laps.length, f.at, f.time].join(':') };
-    // Virtual replays have no physical sensor and cannot set database records.
-    if (c.virtualRival && index >= 0)
-      return { at: S.now, time: c.laps[index], kind: '', key: ['virtual', c.driverId, c.laps.length, c.total].join(':') };
     return null;
   }
   // (2.10.2, speed) the layers of a widget stay once made and are used again for the next lap: a layer that is put in the page makes the browser
@@ -174,7 +164,7 @@ const LapHighlightsLib = (function (root: any) {
         n.lapTargets.delete(el);
       }
     const hidden = root.document?.hidden || n.el.isConnected === false;
-    const cars = rows ? [...(S.eng?.cars || []), ...(S.eng?.rivals || [])] : [S.carByLane?.(n.w.lane)].filter(Boolean);
+    const cars = rows ? S.eng?.cars || [] : [S.carByLane?.(n.w.lane)].filter(Boolean);
     for (const c of cars) {
       const f = eventFor(c, S),
         previous = n.lapSeen.get(c.lane),
@@ -184,8 +174,7 @@ const LapHighlightsLib = (function (root: any) {
         n.lapActive.delete(c.lane);
         continue;
       }
-      if (!first && previous !== undefined && key && key !== previous)
-        n.lapActive.set(c.lane, { ...f, at: c.virtualRival ? S.now : f!.at });
+      if (!first && previous !== undefined && key && key !== previous) n.lapActive.set(c.lane, { ...f, at: f!.at });
       const active = n.lapActive.get(c.lane);
       if (!active) continue;
       const a = settings(n.w, n.layout);

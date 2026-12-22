@@ -48,7 +48,7 @@ interface ChampPtsLegend { cls: string; text: string }
 let fails = 0; const ok = (n: string, c: string | boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const setups = [{ id: 'sp', name: 'Practice', sessionType: 'practice' }, { id: 'sq', name: 'Qualifying', sessionType: 'qualifying' }, { id: 'sr', name: 'Race', sessionType: 'race' }, { id: 'se', name: 'Day race', sessionType: 'endurance' }];
+const setups = [{ id: 'sp', name: 'Practice', sessionType: 'practice' }, { id: 'sq', name: 'Qualifying', sessionType: 'qualifying' }, { id: 'sr', name: 'Race', sessionType: 'race' }, { id: 'se', name: 'Team heats', sessionType: 'heats' }];
 const ctx = { setups, tracks: [{ id: 't1', name: 'Brands Hatch' }] };
 
 // ---------- the rules in the record ----------
@@ -103,10 +103,10 @@ const withRule = (c: unknown, key: string, v: string | number | boolean) => C.se
   ok('...a guest is not a car that was beaten (the guest rule on)', all(P.sessionResult(beaten, race(beaten, 0, ['a', R(2, 'z'), 'b', 'c', 'd']), null)) === '3,2,1,0');
 
   // cars that are out
-  const out = (flag: Record<string, unknown>) => P.sessionResult(c, race(c, 0, [R(1, 'a'), R(2, 'b', 9000, flag), R(3, 'c'), R(4, 'd', 9000, { failureOut: 'Out' })]), null);
-  ok('a car that retired, was disqualified, or is out by damage or a failure gets no points for its place; the cars behind move up', all(out({ retired: true })) === '25,0,18,0'
-    && all(out({ dq: true })) === '25,0,18,0' && all(out({ damageOut: 'Out' })) === '25,0,18,0' && all(out({ failureOut: 'Out' })) === '25,0,18,0');
-  ok('...it has no place, and says why', out({ retired: true }).rows[1].place === 0 && out({ retired: true }).rows[1].out && out({ retired: true }).rows[1].outText === 'Out' && out({ dq: true }).rows[1].outText === 'DQ' && out({ damageOut: 1 }).rows[1].outText === 'Out (damage)' && out({ failureOut: 1 }).rows[1].outText === 'Out (failure)' && out({ retired: true }).rows[2].place === 2 && out({ retired: true }).rows[0].outText === '');
+  const out = (flag: Record<string, unknown>) => P.sessionResult(c, race(c, 0, [R(1, 'a'), R(2, 'b', 9000, flag), R(3, 'c'), R(4, 'd', 9000, { retired: true })]), null);
+  ok('a car that retired or was disqualified gets no points for its place; the cars behind move up', all(out({ retired: true })) === '25,0,18,0'
+    && all(out({ dq: true })) === '25,0,18,0');
+  ok('...it has no place, and says why', out({ retired: true }).rows[1].place === 0 && out({ retired: true }).rows[1].out && out({ retired: true }).rows[1].outText === 'Out' && out({ dq: true }).rows[1].outText === 'DQ' && out({ retired: true }).rows[2].place === 2 && out({ retired: true }).rows[0].outText === '');
   const st1 = withRule(c, 'bonusStart', 2);
   ok('the bonus for starting goes to every driver, also one who retired, but not to one who was disqualified', all(P.sessionResult(st1, race(st1, 0, [R(1, 'a'), R(2, 'b', 9000, { retired: true }), R(3, 'c', 9000, { dq: true }), R(4, 'd')]), null)) === '27,2,0,20'
     && P.sessionResult(st1, race(st1, 0, ['a', 'b', 'c', 'd']), null).rows.every((x: ChampPtsResultRow) => x.start === 2));
@@ -179,7 +179,7 @@ const withRule = (c: unknown, key: string, v: string | number | boolean) => C.se
   const pr = P.sessionResult(c, S(c, 0, 0, [R(1, 'a')]), null), qq = P.sessionResult(c, S(c, 0, 1, [R(1, 'a')]), null);
   ok('only a race gives points: a practice and a qualifying say what they are', !pr.ok && pr.reason === 'practice' && !qq.ok && qq.reason === 'qualifying');
   const tm = C.clean({ ...c, rounds: [{ name: 'x', sessions: [{ setup: 'se' }] }] }, true), teamsRace = S(tm, 0, 0, [{ pos: 1, driverId: '', driverName: 'Team A', asTeam: true, drivers: [{ driverId: 'a' }] }]);
-  ok('a race that was driven by teams (an Endurance Race) is scored too since 1.57.0 (teamraces.test.js has the details): it is a race result and a race panel', P.sessionResult(tm, teamsRace, null).ok === true && P.awardView(tm, teamsRace, [teamsRace], ctx).state === 'race');
+  ok('a race that was driven by teams (team heats) is scored too since 1.57.0 (teamraces.test.js has the details): it is a race result and a race panel', P.sessionResult(tm, teamsRace, null).ok === true && P.awardView(tm, teamsRace, [teamsRace], ctx).state === 'race');
   ok('a session of a round that is not in the championship any more, or of another championship, gives nothing', P.sessionResult(c, { ...race(c, 0, raw), champ: { ...race(c, 0, raw).champ, roundId: 'gone' } }, null).reason === 'notfound' && P.sessionResult(c, { id: 'x', standings: [] }, null).reason === 'notfound'
     && P.sessionResult(c, { ...race(c, 0, raw), champ: { ...race(c, 0, raw).champ, id: 'other' } }, null).reason === 'notfound');
   ok('rows without a driver (a team row) are left out, the rest is scored', all(P.sessionResult(c, S(c, 0, 2, [R(1, 'a'), { pos: 2, driverId: '', driverName: 'Team', asTeam: false }, R(3, 'b')]), null)) === '25,18'); }

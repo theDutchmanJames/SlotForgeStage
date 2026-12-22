@@ -182,7 +182,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
         )
         .join('') +
       (s.setup && !ok.some((x: SF.RaceSetup) => x.id === s.setup)
-        ? `<option value="${esc(s.setup)}" selected>${cur ? esc((cur.name || '(unnamed)') + ' (a Time Token Session: not allowed)') : '(this race setup was deleted)'}</option>`
+        ? `<option value="${esc(s.setup)}" selected>${cur ? esc((cur.name || '(unnamed)') + ' (a Solo session: not allowed)') : '(this race setup was deleted)'}</option>`
         : '')
     );
   };
@@ -307,7 +307,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
     return `<div class="chfill"><span>Fill the dates: from</span><input type="date" id="ch-fillfrom" value="${esc(first)}" aria-label="The date of the first round"><span>every</span><select id="ch-fillevery" aria-label="How often"><option value="week">week</option><option value="2weeks" selected>2 weeks</option><option value="month">month</option></select><button type="button" class="btn sm" id="ch-fill"${missing ? '' : ' disabled'}>Fill ${missing ? missing + ' ' + (missing === 1 ? 'round' : 'rounds') : 'the rounds'} without a date</button><span class="chgrow"></span><button type="button" class="btn sm" id="ch-ics"${d.rounds.some((r: SF.ChampRound) => Champ.dateOf(r.date)) ? '' : ' disabled'}>Save the calendar (.ics)…</button></div>`;
   };
   const roundsBody =
-    () => `<div class="fgrid"><div class="field full">${note('info', 'Every session uses one of your race setups, so a championship can mix a short sprint with a long final. <b>The kind comes from the race setup</b>: Race, Qualifying or Practice. A round with no track of its own uses the track of the race setup. A round that is driven keeps its results: changing its sessions afterwards does not change races that were saved. A Time Token Session can not be part of a championship.')}
+    () => `<div class="fgrid"><div class="field full">${note('info', 'Every session uses one of your race setups, so a championship can mix a short sprint with a long final. <b>The kind comes from the race setup</b>: Race, Qualifying or Practice. A round with no track of its own uses the track of the race setup. A round that is driven keeps its results: changing its sessions afterwards does not change races that were saved. A Solo session can not be part of a championship.')}
       <div class="row"><button type="button" class="btn" id="ch-addround"${d.rounds.length >= Champ.LIMITS.rounds ? ' disabled' : ''} title="A new round starts with the sessions of the round before it">${I('plus')} Add a round</button>
         <button type="button" class="btn" id="ch-copyfirst"${d.rounds.length < 2 ? ' disabled' : ''} title="Gives every other round the sessions of round 1">${I('layers')} Copy the sessions of round 1 to all rounds</button><span class="muted hint">A new round starts with the sessions of the round before it.</span></div>
       <div id="ch-remarks" class="chremarks">${remarksHtml()}</div>
@@ -355,7 +355,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   )}</div>
       <div class="field chbottom"><label for="ch-p-teamBest">How many drivers of a team count</label><input type="number" step="1" min="1" max="${Champ.LIMITS.teamBest}" id="ch-p-teamBest" data-pf="rule:teamBest" value="${d.teamBest}"${d.teamMode === 'best' ? '' : ' disabled'}></div>
       <div class="field chbottom"><label for="ch-p-teamMin">A driver needs at least this share of the laps of his team (percent, 0 = no minimum)</label><input type="number" step="1" min="0" max="${Champ.LIMITS.teamMin}" id="ch-p-teamMin" data-pf="rule:teamMin" value="${d.teamMin}"${d.teamRace === 'team' ? ' disabled' : ''}></div>
-      <div class="field full">${question('ch-q-teamRace', 'A race of teams gives the drivers who drove for a team', 'An Endurance Race, or a heat race for teams')}${cards(
+      <div class="field full">${question('ch-q-teamRace', 'A race of teams gives the drivers who drove for a team', 'A heat race for teams')}${cards(
         'teamRace',
         [
           ['every', 'The points of the team', 'Every driver who drove gets them.'],

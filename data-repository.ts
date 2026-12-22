@@ -7,13 +7,8 @@ import type { Database } from './db.ts';
 class DataRepository {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare db: Database;
-  declare getResourceStore: () => { saveSession(session: unknown, laps: unknown): unknown } | null;
-  constructor(
-    db: Database,
-    { getResourceStore = () => null }: { getResourceStore?: () => { saveSession(session: unknown, laps: unknown): unknown } | null } = {}
-  ) {
+  constructor(db: Database) {
     this.db = db;
-    this.getResourceStore = getResourceStore;
   }
   list(entity: string) {
     return this.db.list(entity);
@@ -120,12 +115,7 @@ class DataRepository {
   async mergeDrivers(fromId: string, intoId: string) {
     return this.undone(() => this.db.mergeDrivers(fromId, intoId));
   }
-  async saveSession(session: { resourceRunId?: unknown }, laps: SF.NewLap[]) {
-    if (session.resourceRunId) {
-      const resources = this.getResourceStore();
-      if (!resources) throw new Error('Resource storage is not ready.');
-      return resources.saveSession(session, laps);
-    }
+  async saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
     return this.db.saveSessionAsync(session, laps);
   }
   async removeSession(id: string) {

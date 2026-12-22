@@ -67,7 +67,7 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
 
 // ---- the live viewer ----
 {
-  (global as Record<string, unknown>).Tokens = (global as Record<string, unknown>).Tokens || require('../renderer/tokens.js'); global.RaceEngine = Eng;
+  global.RaceEngine = Eng;
   const LS = require('../renderer/liveshare.js');
   const mkEng = () => Eng.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverName: 'A', driverId: 'a' }, { lane: 1, driverName: 'B', driverId: 'b' }] });
   const base = { personal: new Map(), track: Infinity, trackName: '' }, layout = { widgets: [], laneColors: [] };
@@ -97,15 +97,13 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
   ok('nothing, null and rubbish give a short or empty list', L('') === '' && L(null) === '' && L(undefined) === '' && L(' , ;') === '');
   ok('tidy makes a clean list of it, and leaves text that is no list alone', LN.tidy('15,4, 15,8') === '15.4, 15.8' && LN.tidy('10,8,6') === '10,8,6' && LN.tidy('11.55, 12.08,12.5') === '11.55, 12.08,12.5' && LN.tidy('10, abc') === '10, abc' && LN.tidy('') === '');
   ok('the penalty pads take a decimal comma (0,5 s is half a second, not 5)', AP.clean('time', '0,5, 1, 2,5').join() === '0.5,1,2.5' && AP.ownOf({ padSeconds: '0,5' }, 'time').join() === '0.5');
-  const Tk = require('../renderer/tokens.js');
-  ok('the minutes of the time token buttons take a decimal comma too', Tk.parseIncrements('0,5, 5, 10').join() === '0.5,5,10' && Tk.parseIncrements('5, 10, 15').join() === '5,10,15');
   // the undo of a pad takes back what really moved
-  const h = AP.history(30, 2500); let dmg = 0;
-  h.push({ lane: 0, group: 'damage', amount: 1, text: '+1', before: 0, at: 0 }); dmg = 2; // (a driver with a damage factor of 2: +1 asked, 2 happened)
-  h.settle(() => dmg, 100);
+  const h = AP.history(30, 2500); let pts = 0;
+  h.push({ lane: 0, group: 'points', amount: 1, text: '+1', before: 0, at: 0 }); pts = 2; // (+1 asked, 2 happened)
+  h.settle(() => pts, 100);
   const u = h.undo();
-  ok('Undo takes back what the car really got (2 points when 1 was asked and the factor doubled it)', u && u.amount === -2);
-  const h2 = AP.history(30, 2500); h2.push({ lane: 0, group: 'damage', amount: 5, text: '+5', before: 0, at: 0 }); h2.settle(() => 3, 100);
+  ok('Undo takes back what the car really got (2 points when 1 was asked and 2 happened)', u && u.amount === -2);
+  const h2 = AP.history(30, 2500); h2.push({ lane: 0, group: 'points', amount: 5, text: '+5', before: 0, at: 0 }); h2.settle(() => 3, 100);
   ok('...and when the pad hit a limit it takes back what moved (3 of 5)', h2.undo().amount === -3);
 }
 
@@ -211,8 +209,6 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
   const c = { laps: [5000, 5000, 5000, 16000, 5000, 5000, 9000], bad: [], invalid: [], pitLaps: [3], removed: [6] };
   ok('the lap with a pit stop and the lap taken out of the records are left out of the live average (5 laps of 5.000)', Eng.averageLaps(c).length === 5 && Eng.averageLaps(c).every((x: number) => x === 5000) && Eng.goodLaps(c).length === 7);
   ok('...a car without those fields (an older save) averages all its good laps', Eng.averageLaps({ laps: [4000, 6000] }).length === 2);
-  const En = require('../renderer/endurance.js'), cfgE = { on: true, mode: 'choice', unit: 'distance', stintMin: 30, stintMax: 100, where: 'line' };
-  ok('the stints of a swap by distance are said in one unit (metres, or feet when the display is feet)', /stints of 30 to 100 m\)/.test(En.rulesText(cfgE)) && /stints of 98\.4 to 328 ft\)/.test(En.rulesText({ ...cfgE, disp: 'ft' })) && /stints of 10 to 40 minutes\)/.test(En.rulesText({ ...cfgE, unit: 'time', stintMin: 10, stintMax: 40 })));
 }
 
 console.log(fails ? fails + ' AUDIT TESTS FAILED' : 'ALL AUDIT TESTS PASSED');

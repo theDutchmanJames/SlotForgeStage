@@ -7,7 +7,6 @@ const os = require('node:os');
 const vm = require('node:vm');
 const Database = require('../db');
 const Repository = require('../data-repository');
-const ResourceStore = require('../resource-store');
 
 function fixture(t: import('node:test').TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-'));
@@ -18,8 +17,7 @@ function fixture(t: import('node:test').TestContext) {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   db.bg = true;
-  const resources = new ResourceStore(db);
-  return { db, records: new Repository(db, { getResourceStore: () => resources }) };
+  return { db, records: new Repository(db) };
 }
 function handlers(records: unknown, paddock: unknown = null) {
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
@@ -95,13 +93,12 @@ test('targeted reads reject inherited table names and do not read unrelated reco
   }
 });
 
-test('resource finalization uses the existing deduplication queue, including IPC', async (t: import('node:test').TestContext) => {
+test('a race saved twice with the same save key is one session, also through IPC', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t), call = handlers(records);
-  const session = { name: 'Resource race', resourceRunId: 'run-1', date: '2026-11-03', standings: [] };
+  const session = { name: 'Friday race', saveKey: 'run-1', date: '2026-11-03', standings: [] };
   const ids = await Promise.all([call('session:save', session, []), call('session:save', session, [])]);
   assert.equal(ids[0], ids[1]);
   assert.equal(new Database(db.file).list('sessions').length, 1);
-  await assert.rejects(new Repository(db).saveSession(session, []), /not ready/);
 });
 
 test('failed finalization leaves no session or laps and restores car counters', async (t: import('node:test').TestContext) => {
@@ -120,12 +117,12 @@ test('failed finalization leaves no session or laps and restores car counters', 
 
 test('cascade deletion and opaque widget/layout definitions remain intact', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);
-  const system = await records.add('fuelrules', { name: 'Fuel' });
-  const setup = await records.add('racesetups', { name: 'Race', fuelRules: system.id, sessionType: 'race' });
+  const system = await records.add('penaltysystems', { name: 'Penalties' });
+  const setup = await records.add('racesetups', { name: 'Race', penaltySystem: system.id, sessionType: 'race' });
   const content = { widgets: [{ id: 'w', custom: { future: true }, style: { gradient: [1, 2, 3] } }] };
   const layout = await records.add('layouts', { name: 'Saved layout', ...content });
-  await records.remove('fuelrules', system.id);
-  assert.equal(records.get('racesetups', setup.id).fuelRules, '');
+  await records.remove('penaltysystems', system.id);
+  assert.equal(records.get('racesetups', setup.id).penaltySystem, '');
   const reopened = new Database(db.file);
   assert.deepEqual(reopened.getRecord('layouts', layout.id).widgets, content.widgets);
 });

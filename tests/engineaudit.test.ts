@@ -1,7 +1,7 @@
 // Audit fixes (2.2.5) in the race engine: the finish, the order and the gaps when laps are lost to penalties, red flags over a pause,
-// penalty stops that a finished car can no longer serve, the tyre temperature after a crash restore, and the saved result time.
+// penalty stops that a finished car can no longer serve, and the saved result time.
 const assert = require('assert/strict');
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), Temp = require('../renderer/tyretemperature.js');
+const E = require('../renderer/engine.js');
 let groups = 0; const test = (n: string, f: () => void) => { f(); groups++; console.log('ok   ' + n); };
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
 
@@ -125,17 +125,6 @@ test('results show time added without a penalty system as added time, not as a p
     assert.ok(require('./source.cjs').has(src, "x.penaltyPoints != null ?") && src.includes('added time)'), f); // (compared without spaces, see source.cjs)
   }
 });
-test('after a crash restore in a new app session the tyre temperature cools in the pits again', () => {
-  const base = { tempOn: 'on', paceWear: 'off', effect: 'off', setsMode: 'none', changeSeconds: 600, tyres: { M: { wear: 2 } }, temperature: { tyres: { M: { ...Temp.DEFAULT } } } };
-  const cfg = () => ({ type: 'race', laps: 1000, entries: [{ lane: 0, tyre: 'M', driverId: 'd', carId: 'c', driverName: 'A' }], fuel: { on: true, tank: 10000, perLap: 0.1, rate: 10, pitHold: 1000 }, tyrewear: T.clean(base) });
-  const a = E.createRace(cfg()); a.start(0); a.cars[0].twTemp = 90; a.tick(500000); a.block(0, 501000, true); a.tick(531000); // (the same race without the crash: 1 s on track, then 30 s in the pits)
-  const b = E.createRace(cfg()); b.start(0); b.cars[0].twTemp = 90; b.tick(500000);
-  const n = E.createRace(cfg()); assert.equal(n.restore(b.snapshot(500000)), true); n.resume(2000);
-  assert.equal(n.cars[0].twTemp, 90); // (the offline time is not simulated)
-  n.block(0, 3000, true); n.tick(33000);
-  assert.ok(n.cars[0].twTemp < 90); assert.equal(n.cars[0].twTemp.toFixed(2), a.cars[0].twTemp.toFixed(2));
-});
-
 test('a single race saves the time the race added (red-flag result time) also without a penalty system', () => {
   const race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
   assert.ok(/penCfg\.on\|\|rulePlan\)?\?\{penaltyPoints[^}]*\}:eng\.penMs\(x\.car\)\?\{penalty:eng\.penMs\(x\.car\)\}:\{\}/.test(race));

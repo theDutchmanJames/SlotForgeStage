@@ -1,10 +1,9 @@
 // The cards of the Home tab (1.17.0, a grid of them since 1.25.0): the words and the markup of every card except Start a race (that one is part of landing.js, because it
 // is the form of the page). Pure: a card is made from figures that landing.js worked out with homestats.js, so it can be tested without a screen.
 // (2.4.0: also laneOf { driverId: { lane, color } }, laneColor(i), now, glanceWeeks, lanes, form, h2h, champ, heats, milestones for the new cards)
-// d = { fmtDate(iso), fmtShort(iso), trackName, rec, last, glance, recent, fastest, records, top, bests, rules, setupName, hasTrack, hasSetup, images }
+// d = { fmtDate(iso), fmtShort(iso), trackName, rec, last, glance, recent, fastest, records, top, bests, rules, setupName, hasTrack, hasSetup }
 // (1.28.0: mileage = [{ name, picture, laps, distance }] for Car Mileage; Notes needs nothing.)
 // (1.34.0: service = [{ carId, name, picture, interval, since, left, over, due }], serviceTotal and serviceSet for Service Due; it needs no races, only cars.)
-// (1.26.0: images = the pictures of the picture sets that the Weather and Tyres Available cards use: { weather, conditions, tyres }, each the images of a set or nothing.)
 // (TypeScript, phase 2) d (what Home gives a card) and the board are typed when landing.js is converted: until then the cards take them untyped
 const HomeCardsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
@@ -14,10 +13,6 @@ const HomeCardsLib = (function (root: any) {
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
-  // The pictures of the weather widgets (weatherwidgets.js) are used for the weather and the tyres: the drawn ones, or those of a picture set. Looked up when a card is made,
-  // so a page that never shows these cards does not need that file.
-  const wxw = () => (typeof module !== 'undefined' ? require!('./weatherwidgets.js') : root.WxW),
-    wx = () => (typeof module !== 'undefined' ? require!('./weather.js') : root.Wx);
   const SAFE = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([0-9 ,.%/]+\))$/i; // (a colour goes into a style: only plain colour text does)
   const tag = (t: string) => (t ? `<span class="hm-tag">${esc(t)}</span>` : '');
   const card = (cls: string, title: string, tagText: string, inner: string) =>
@@ -59,12 +54,8 @@ const HomeCardsLib = (function (root: any) {
   const ICON = {
     flag: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
     time: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
-    fuel: '<path d="M4 20V5a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 14 5v15M3 20h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
     pen: '<path d="M12 3 2.5 20h19zM12 9v5M12 17h.01"/>',
-    dmg: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     wx: '<path d="M7 16a4.5 4.5 0 1 1 1-8.9A6 6 0 0 1 19 9a3.5 3.5 0 0 1-1 6.9z"/>',
-    bop: '<path d="M12 4v16M5 20h14M6 8h12M6 8l-3 6h6zM18 8l-3 6h6z"/>',
-    tyre: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
     sc: '<path d="M3 15l2-5h14l2 5v3H3zM7 18v2M17 18v2M9 6h6"/>',
     ps: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-6"/>',
     heats: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -273,19 +264,12 @@ const HomeCardsLib = (function (root: any) {
                 })()
         );
 
-  // Rules of this race: a race brief. A tile per rule in its own colour, with the one value that matters; a system that is off fades.
+  // Rules of this race: a race brief. A tile per rule in its own colour, with the one value that matters; a rule that is off fades.
   const BRIEF = {
     Race: ['flag', '#e5484d'],
     Length: ['time', '#e8e6e1'],
     Finals: ['flag', '#f5c211'],
-    Penalties: ['pen', '#f5c211'],
-    Damage: ['dmg', '#ff7a3d'],
-    Fuel: ['fuel', '#3ecf8e'],
-    Weather: ['wx', '#3b82f6'],
-    'Balance of Power': ['bop', '#22c5d6'],
-    'Tyre wear': ['tyre', '#a46bff'],
-    'Safety car': ['sc', '#ff7a3d'],
-    'Push and save': ['ps', '#a3e635']
+    Penalties: ['pen', '#f5c211']
   };
   const rules = (d: SF.HomeCardWith<'rules'>) =>
     card(
@@ -331,16 +315,38 @@ const HomeCardsLib = (function (root: any) {
     );
   };
 
-  // 1.26.0 Weather (2.4.0: the sky itself): the card takes the colour of the weather, the air temperature big, the conditions as tiles. Nothing is read from a race.
-  const weather = (d: SF.HomeCardData, board: unknown) => {
-    const W = wxw(),
-      X = wx(),
-      o = (k: string) => G.optionOf(board, k),
-      img = d.images || {},
-      state = o('state');
-    const c = { units: o('units'), state, track: o('track'), air: o('air'), wind: o('wind'), dir: o('dir') },
-      tx = X.condText(c),
+  // 1.26.0 Weather (2.4.0: the sky itself): the card takes the colour of the weather, the air temperature big, the conditions as tiles. Nothing is read from a
+  // race: the values are typed under Customize (SlotForge Stage: the conditions data of the strip feeds it later).
+  const STATE_NAME: Record<string, string> = { dry: 'Dry', cloudy: 'Cloudy', wet: 'Wet', clearing: 'Clearing' };
+  const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  const SKY: Record<string, string> = {
+    dry: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+    cloudy: ICON.wx,
+    wet: '<path d="M7 14a4.5 4.5 0 1 1 1-8.9A6 6 0 0 1 19 7a3.5 3.5 0 0 1-1 6.9M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
+    clearing: '<path d="M9 3.5v1.5M3.5 9H5M5.1 5.1l1 1M14 8a5 5 0 0 0-9.4 2.4M8 19a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 19 13a3 3 0 0 1-1 5.9z"/>'
+  };
+  const COND: Record<string, string> = {
+    tracktemp: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM4 21h16"/>',
+    airtemp: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/>',
+    windspeed: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>',
+    winddir: '<circle cx="12" cy="12" r="9"/><path d="M12 6l3 8-3-2-3 2z"/>'
+  };
+  const svg = (inner: string, turn = 0) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${turn ? ` style="transform:rotate(${turn}deg)"` : ''}>${inner}</svg>`;
+  const weather = (_d: SF.HomeCardData, board: unknown) => {
+    const o = (k: string) => G.optionOf(board, k),
+      state = o('state'),
+      imp = o('units') === 'imperial',
+      deg = imp ? '°F' : '°C',
+      dir = ((Number(o('dir')) % 360) + 360) % 360,
       line = o('line');
+    const tx = {
+      track: `${o('track')} ${deg}`,
+      air: `${o('air')} ${deg}`,
+      wind: `${o('wind')} ${imp ? 'mph' : 'km/h'}`,
+      dir: COMPASS[Math.round(dir / 22.5) % 16],
+      degrees: `${Math.round(dir)}°`
+    };
     const tiles = [
       [o('showTrack'), 'tracktemp', tx.track, 'Track'],
       [o('showAir'), 'airtemp', tx.air, 'Air'],
@@ -350,18 +356,30 @@ const HomeCardsLib = (function (root: any) {
       .filter(t => t[0])
       .map(
         ([, kind, text, label]) =>
-          `<div class="hm-ctile">${W.icon('cond', kind, img.conditions, c.dir, false)}<div><b>${esc(text)}</b><small>${label}</small></div></div>`
+          `<div class="hm-ctile">${svg(COND[kind as string], kind === 'winddir' ? (dir + 180) % 360 : 0)}<div><b>${esc(text)}</b><small>${label}</small></div></div>`
       )
       .join('');
-    return `<section class="card hm-weather hm-wx-${esc(String(state).replace(/[^a-z]/gi, ''))}"><h3>Weather</h3><div class="hm-sky">${W.icon('state', state, img.weather, 0, false)}<div>${o('showAir') ? `<span class="hm-skyt">${esc(tx.air)}</span>` : ''}<strong>${esc(X.stateName(state))}</strong>${line ? `<small>${esc(line)}</small>` : ''}</div></div>${tiles ? `<div class="hm-ctiles cd-${esc(o('layout'))}">${tiles}</div>` : ''}</section>`;
+    return `<section class="card hm-weather hm-wx-${esc(String(state).replace(/[^a-z]/gi, ''))}"><h3>Weather</h3><div class="hm-sky">${svg(SKY[state] || SKY.dry)}<div>${o('showAir') ? `<span class="hm-skyt">${esc(tx.air)}</span>` : ''}<strong>${esc(STATE_NAME[state] || 'Dry')}</strong>${line ? `<small>${esc(line)}</small>` : ''}</div></div>${tiles ? `<div class="hm-ctiles cd-${esc(o('layout'))}">${tiles}</div>` : ''}</section>`;
   };
 
-  // 1.26.0 Tyres Available (2.4.0: sidewalls): every tyre on a dark ring, its name, and the sets as small blocks (a number past eight sets)
-  const tyres = (d: SF.HomeCardData, board: unknown) => {
-    const W = wxw(),
-      list = G.tyresOf(board),
-      count = G.optionOf(board, 'showCount'),
-      img = d.images || {};
+  // 1.26.0 Tyres Available (2.4.0: sidewalls): every tyre on a dark ring, its name, and the sets as small blocks (a number past eight sets). Typed under Customize
+  // (SlotForge Stage: the tyre sets of the club feed it later).
+  const TYRE_COLOUR: Record<string, string> = {
+    H: '#f4f4f4',
+    M: '#ffd12e',
+    S: '#e8002d',
+    SS: '#e8002d',
+    US: '#9b4dff',
+    HS: '#f3a4d6',
+    SH: '#ff8700',
+    INT: '#43b02a',
+    W: '#0067ff'
+  };
+  const tyreIcon = (code: string) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#15161a"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="${TYRE_COLOUR[code] || '#98a0ab'}" stroke-width="2.2"/><text x="12" y="15.2" text-anchor="middle" font-size="${code.length > 2 ? 5.5 : 8}" font-weight="700" fill="#fff">${esc(code)}</text></svg>`;
+  const tyres = (_d: SF.HomeCardData, board: unknown) => {
+    const list = G.tyresOf(board),
+      count = G.optionOf(board, 'showCount');
     const pips = (n: number) =>
       n > 8 || n < 1
         ? `<strong class="c">× ${n}</strong>`
@@ -371,7 +389,7 @@ const HomeCardsLib = (function (root: any) {
       'Tyres Available',
       '',
       list.length
-        ? `<ul class="hm-tyres hm-ty-${esc(G.optionOf(board, 'layout'))}">${list.map((t: { code: string; name: string; count: number }) => `<li><span class="hm-wall2">${W.icon('tyre', t.code, img.tyres, 0, false)}</span><span class="n">${esc(t.name)}</span>${count ? pips(t.count) : ''}</li>`).join('')}</ul>`
+        ? `<ul class="hm-tyres hm-ty-${esc(G.optionOf(board, 'layout'))}">${list.map((t: { code: string; name: string; count: number }) => `<li><span class="hm-wall2">${tyreIcon(t.code)}</span><span class="n">${esc(t.name)}</span>${count ? pips(t.count) : ''}</li>`).join('')}</ul>`
         : '<p class="muted">No tyre is ticked. Open Customize and tick the tyres you want here.</p>'
     );
   };

@@ -119,8 +119,6 @@ function setSettings(s: WorkingStore, { patch, expectedRevision }: any) {
   // any: command payload (checked here)
   expectMeta(s, 'settings', expectedRevision);
   if (!object(patch)) throw Error('Invalid settings patch.');
-  if (Object.hasOwn(patch, 'tokenSessions'))
-    patch = { ...patch, tokenSessions: require('./sqlite-finalization').tokenSettings(s, patch.tokenSessions) };
   ensureMeta(s, 'settings');
   for (const [key, value] of Object.entries(patch)) setPath(s, '@meta', 'settings', [key], value);
   return { revision: s.revision('@meta', 'settings') };

@@ -27,7 +27,7 @@ const SectorTimesLib = (function (root: any) {
   function lap(car: SF.Car | null | undefined, before: number, lapStart: number) {
     const c = car as SCar | null | undefined;
     if (!c) return;
-    // (a crossing that did not count (out of fuel, worn tyres, a pit hold): the hits so far are dropped, so the next pass starts clean)
+    // (a crossing that did not count (a lap too short, a pause): the hits so far are dropped, so the next pass starts clean)
     if (c.laps.length <= before) {
       if (c.sectorRun) c.sectorRun = null;
       return;

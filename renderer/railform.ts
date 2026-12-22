@@ -31,7 +31,7 @@ const RailFormLib = (function (root: any) {
   // (1.76.0: a part without a title has no heading, and cols: 3 puts three settings on a row)
   const sub = (id: string, title: string, note: string, fields: string, cols?: number) =>
     `<section class="rssub" data-fg="${esc(id)}">${title ? `<h4 class="rssubt">${esc(title)}</h4>` : ''}${note ? `<p class="muted hint rssubn">${esc(note)}</p>` : ''}<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div></section>`;
-  const grid = (fields: string, cols?: number) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, the weather system does that for its three switches, 1.74.0)
+  const grid = (fields: string, cols?: number) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, 1.74.0)
   // a row of the rail
   const item = (sec: any, o: any) =>
     // any: a section (SF.RailSection: its icon may be missing); any: the form's options
@@ -132,33 +132,7 @@ const RailFormLib = (function (root: any) {
         : '';
     });
   }
-  // The bar of the levels of a damage system (systemwords.js, strip): a part for every level, as wide as its stretch of damage points, with the numbers under it. d: the strip, or null (nothing to show).
-  // The parts are coloured from the colour of the form, a little stronger for every level.
-  // The bar of a weather system (1.74.0) has d.tone 'weather': a part is Dry, Cloudy, Wet or Clearing (its kind), coloured by the style sheet; the numbers sit on the start of a part (d.center), and d.unit says
-  // what they count ("laps of the leader"). d.message (a strip without parts) is a line of words instead of the bar.
-  function strip(d: SF.RailStrip | null | undefined) {
-    if (!d) return '';
-    if (!Array.isArray(d.parts) || !d.parts.length) return d.message ? `<p class="muted hint rsstripmsg">${esc(d.message)}</p>` : '';
-    const wx = d.tone === 'weather';
-    const bg = (p: { kind?: string; step: number; of: number }) =>
-      p.kind === 'none'
-        ? 'var(--line)'
-        : `color-mix(in srgb,var(--c,var(--accent)) ${Math.round(14 + (46 * (p.step - 1)) / Math.max(1, p.of - 2))}%,var(--panel))`;
-    const tick = (t: any) =>
-      // any: a tick of the strip (its label may be a number)
-      `<span style="${t.end ? 'right:0' : d.center ? (t.at > 0 ? `left:${t.at}%;transform:translateX(-50%)` : 'left:0') : t.at > 60 && String(t.label).length > 4 ? 'right:0' : `left:${t.at}%`}">${esc(t.label)}</span>`;
-    return (
-      `<div class="rsstrip${wx ? ' wxstrip' : ''}" role="img" aria-label="${esc(d.text)}"><div class="rsbar">${d.parts.map((p: { kind?: string; step: number; of: number; left: number; width: number; name: string }) => `<span class="rsseg${wx ? ' wx-' + esc(p.kind) : ''}" style="left:${p.left}%;width:${p.width}%;${wx ? '' : `background:${bg(p)}`}" title="${esc(p.name)}">${esc(p.name)}</span>`).join('')}</div>` +
-      `<div class="rsticks" aria-hidden="true">${d.ticks
-        .filter((t: { show?: boolean }) => t.show)
-        .map(tick)
-        .join(
-          ''
-        )}${d.unit ? `<span class="rsunit">${esc(d.unit)}</span>` : ''}</div>${d.note ? `<p class="muted hint rsstripmsg">${esc(d.note)}</p>` : ''}</div>`
-    );
-  }
-
-  const api = { section, sub, grid, item, used, shell, sync, live, strip, stateOf, STATES };
+  const api = { section, sub, grid, item, used, shell, sync, live, stateOf, STATES };
   root.RailForm = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

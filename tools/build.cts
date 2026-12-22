@@ -19,7 +19,6 @@ const SOURCES: [string, boolean | string][] = [
   ['.', 'top'], // the main process: *.js and *.ts in the project root
   ['renderer', true],
   ['vendor', true],
-  ['native/parallel', true],
   ['node_modules/flag-icons', true]
 ];
 const SKIP = (rel: string) =>
