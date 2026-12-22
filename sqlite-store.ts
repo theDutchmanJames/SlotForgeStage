@@ -107,7 +107,7 @@ class SqliteStore {
           this.statement('PRAGMA application_id').get().application_id !== APP_ID ||
           this.statement('PRAGMA user_version').get().user_version !== FORMAT
         )
-          throw Error('Unsupported Timing SQLite storage format.');
+          throw Error('Unsupported SlotForge Stage SQLite storage format.');
         require('./sqlite-structure').check(this.db);
         if (this.statement("SELECT value FROM info WHERE key='verified'").get()?.value !== 'true')
           throw Error('SQLite migration is incomplete.');
@@ -152,10 +152,8 @@ class SqliteStore {
     if (!object(data)) throw Error('Expected a JSON database object.');
     if (data.version !== undefined && data.version !== 1) throw Error('Unsupported legacy database version.');
     if (
-      data.app === 'slotforge-timing-backup' ||
-      data.app === 'slot-lap-timer-backup' ||
-      data.format === 'slotforge-timing-export' ||
-      data.format === 'slot-lap-timer-export'
+      ['slotforge-stage-backup', 'slotforge-timing-backup', 'slot-lap-timer-backup'].includes(data.app) ||
+      ['slotforge-stage-export', 'slotforge-timing-export', 'slot-lap-timer-export'].includes(data.format)
     )
       throw Error('Use a raw database JSON copy. Backup/export package import is a separate conversion step.');
     if (data.settings !== undefined && !object(data.settings)) throw Error('Invalid database settings.');

@@ -1,20 +1,20 @@
 {
-  "name": "slotforge-timing",
-  "desktopName": "slotforge-timing.desktop",
-  "version": "2.12.2",
-  "description": "Slot car lap timer and lap counter for Windows, macOS and Linux",
+  "name": "slotforge-stage",
+  "desktopName": "slotforge-stage.desktop",
+  "version": "0.1.0",
+  "description": "Slot car drag racing: tree, timing and race management for Windows, macOS and Linux",
   "author": {
     "name": "theDutchmanJames",
     "url": "https://github.com/theDutchmanJames"
   },
   "license": "SEE LICENSE IN LICENSE",
-  "homepage": "https://github.com/theDutchmanJames/SlotForgeTiming",
+  "homepage": "https://github.com/theDutchmanJames/SlotForgeStage",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/theDutchmanJames/SlotForgeTiming.git"
+    "url": "git+https://github.com/theDutchmanJames/SlotForgeStage.git"
   },
   "bugs": {
-    "url": "https://github.com/theDutchmanJames/SlotForgeTiming/issues"
+    "url": "https://github.com/theDutchmanJames/SlotForgeStage/issues"
   },
   "main": "main.js",
   "engines": {
@@ -86,8 +86,8 @@
     "test:plugins:rules:electron": "node tools/node-ts.cts --electron tools/qa/plugin-rules-electron.cts"
   },
   "build": {
-    "appId": "io.github.thedutchmanjames.slotforgetiming",
-    "productName": "SlotForge Timing",
+    "appId": "io.github.thedutchmanjames.slotforgestage",
+    "productName": "SlotForge Stage",
     "copyright": "Copyright © 2026 theDutchmanJames",
     "files": [
       "package.json",
@@ -116,11 +116,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "SlotForgeTiming-${version}-Setup-${arch}.${ext}"
+      "artifactName": "SlotForgeStage-${version}-Setup-${arch}.${ext}"
     },
     "portable": {
       "splashImage": "build/startup-splash.bmp",
-      "artifactName": "SlotForgeTiming-${version}-Portable-${arch}.${ext}"
+      "artifactName": "SlotForgeStage-${version}-Portable-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -130,9 +130,9 @@
       "category": "Utility",
       "icon": "build/icons",
       "syncDesktopName": true,
-      "synopsis": "Slot car lap timer and lap counter",
+      "synopsis": "Slot car drag racing: tree, timing and race management",
       "maintainer": "James <thedutchmanjames@gmail.com>",
-      "artifactName": "SlotForgeTiming-${version}-linux-${arch}.${ext}"
+      "artifactName": "SlotForgeStage-${version}-linux-${arch}.${ext}"
     },
     "mac": {
       "target": [
@@ -151,7 +151,7 @@
       ],
       "category": "public.app-category.utilities",
       "icon": "build/icon.png",
-      "artifactName": "SlotForgeTiming-${version}-mac-${arch}.${ext}"
+      "artifactName": "SlotForgeStage-${version}-mac-${arch}.${ext}"
     },
     "asarUnpack": [
       "native/parallel/*.exe"

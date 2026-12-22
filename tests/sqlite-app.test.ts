@@ -33,7 +33,7 @@ test('runtime shutdown drains accepted editor writes and refuses new ones',async
 test('test profile selection refuses normal data, unmarked, packaged and invalid databases',async (t: import('node:test').TestContext)=>{
  const {runtime:r,dir,profile}=await fixture(t);assert.equal(Runtime.validateProfile(profile,path.join(dir,'normal')),fs.realpathSync(profile));
  assert.throws(()=>Runtime.validateProfile(profile,profile),/existing application/);assert.throws(()=>Runtime.validateProfile(profile,path.join(dir,'normal'),true),/packaged/);
- fs.writeFileSync(path.join(profile,'slotforge-timing.json'),'{}');assert.throws(()=>Runtime.validateProfile(profile,path.join(dir,'normal')),/existing application/);fs.unlinkSync(path.join(profile,'slotforge-timing.json'));
+ fs.writeFileSync(path.join(profile,'slotforge-stage.json'),'{}');assert.throws(()=>Runtime.validateProfile(profile,path.join(dir,'normal')),/existing application/);fs.unlinkSync(path.join(profile,'slotforge-stage.json'));
  assert.throws(()=>Runtime.validateProfile(dir,path.join(dir,'normal')),/ENOENT/);
  await r.lifecycle.shutdown();fs.writeFileSync(path.join(profile,'working','working.sqlite'),'bad database');await assert.rejects(Runtime.open(profile));assert.equal(fs.readFileSync(path.join(profile,'working','working.sqlite'),'utf8'),'bad database');
 });

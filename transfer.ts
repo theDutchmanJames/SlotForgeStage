@@ -4,9 +4,10 @@ const crypto = require('crypto');
 const schema = require('./schema');
 const RaceLimit = require('./renderer/racelimit.js'); // what limits a race (1.62.0)
 
-const FORMAT = 'slotforge-timing-export',
-  OLD_FORMATS = ['slot-lap-timer-export'],
-  FILE_VERSION = 1; // exports made before the rename are still accepted
+const FORMAT = 'slotforge-stage-export',
+  // SlotForge Stage keeps its own data: an export of SlotForge Timing (or of Slot Lap Timer, its old name) is not imported
+  TIMING_FORMATS = ['slotforge-timing-export', 'slot-lap-timer-export'],
+  FILE_VERSION = 1;
 // the order rows are added in on import (what is used comes before what uses it)
 const ORDER = [
   'resourcesystems',
@@ -326,7 +327,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
   return {
     format: FORMAT,
     fileVersion: FILE_VERSION,
-    app: info.app || 'SlotForge Timing',
+    app: info.app || 'SlotForge Stage',
     appVersion: info.version || '',
     exported: info.date || new Date().toISOString(),
     items,
@@ -365,7 +366,12 @@ const titleOf = (entity: string, row: any) => {
 // is this a file of ours? -> { ok, error, summary: { entity: { count, names } } }
 function check(bundle: any) {
   // any: imported file, checked below
-  if (!bundle || typeof bundle !== 'object' || (bundle.format !== FORMAT && !OLD_FORMATS.includes(bundle.format)))
+  if (bundle && typeof bundle === 'object' && TIMING_FORMATS.includes(bundle.format))
+    return {
+      ok: false,
+      error: 'This is an export of SlotForge Timing. SlotForge Stage keeps its own data and cannot import Timing files: nothing was added.'
+    };
+  if (!bundle || typeof bundle !== 'object' || bundle.format !== FORMAT)
     return { ok: false, error: 'This is not an export file from this app.' };
   if (!(bundle.fileVersion <= FILE_VERSION))
     return { ok: false, error: 'This file comes from a newer version of the app. Update the app first.' };

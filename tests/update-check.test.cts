@@ -455,10 +455,10 @@ test('another SlotForge app uses the same code with its own names', async (t: im
   const u = new U.UpdateCheck({
     profile,
     current: '2.3.0',
-    homepage: 'https://github.com/someone/SlotForgeTiming',
-    appName: 'Timing',
-    artifactPrefix: 'SlotForgeTiming',
-    userAgent: 'SlotForge-Timing',
+    homepage: 'https://github.com/someone/SlotForgeStage',
+    appName: 'SlotForge Stage',
+    artifactPrefix: 'SlotForgeStage',
+    userAgent: 'SlotForge-Stage',
     edition: { platform: 'win32', arch: 'x64', portable: true },
     fetch: async (url: string, init: UpdateInit) => {
       calls.push({ url, init });
@@ -468,16 +468,16 @@ test('another SlotForge app uses the same code with its own names', async (t: im
         prerelease: false,
         assets: [
           { name: 'SlotForgeCircuit-2.4.0-Portable-x64.exe', size: 9 },
-          { name: 'SlotForgeTiming-2.4.0-Portable-x64.exe', size: 9 },
+          { name: 'SlotForgeStage-2.4.0-Portable-x64.exe', size: 9 },
         ],
       });
     },
   });
   const s = await u.check();
-  assert.equal(calls[0].url, 'https://api.github.com/repos/someone/SlotForgeTiming/releases/latest');
-  assert.equal(calls[0].init.headers['User-Agent'], 'SlotForge-Timing/2.3.0');
-  assert.equal(s.latest.file.name, 'SlotForgeTiming-2.4.0-Portable-x64.exe', 'only its own files');
+  assert.equal(calls[0].url, 'https://api.github.com/repos/someone/SlotForgeStage/releases/latest');
+  assert.equal(calls[0].init.headers['User-Agent'], 'SlotForge-Stage/2.3.0');
+  assert.equal(s.latest.file.name, 'SlotForgeStage-2.4.0-Portable-x64.exe', 'only its own files');
   assert.equal(s.kindLabel, 'Windows · portable app');
   u.stop();
-  await assert.rejects(u.check(), /Timing is closing/);
+  await assert.rejects(u.check(), /SlotForge Stage is closing/);
 });

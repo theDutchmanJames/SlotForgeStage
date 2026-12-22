@@ -49,7 +49,7 @@ group('PDF export window: no JavaScript, guarded, may load only its own file', (
   assert.match(block, /pdfFiles\.delete/);
   const src = main.slice(main.indexOf('const pdfFiles'), main.indexOf('// Before the main window closes'));
   const { pdfFiles, pdfRequest } = new Function('path', 'require', src + ';return {pdfFiles,pdfRequest};')(path, require);
-  const tmp = path.join(require('node:os').tmpdir(), 'slotforge-timing-1.html'); pdfFiles.add(path.resolve(tmp).toLowerCase());
+  const tmp = path.join(require('node:os').tmpdir(), 'slotforge-stage-1.html'); pdfFiles.add(path.resolve(tmp).toLowerCase());
   const allowed = (url: string) => { let c; pdfRequest({ url }, (r: { cancel: boolean }) => { c = r.cancel; }); return !c; };
   assert.ok(allowed(require('node:url').pathToFileURL(tmp).href), 'its own file loads');
   assert.ok(allowed('data:image/png;base64,AAAA'), 'inline data loads');

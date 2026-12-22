@@ -3434,7 +3434,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('settingsbox').innerHTML.includes('>App Name (shown at the top of the window)<') &&
       E('settingsbox').innerHTML.includes('>Welcome Message (shown at the top of the Home tab)<') &&
       E('settingsbox').innerHTML.includes('id="welcome"') &&
-      E('settingsbox').innerHTML.includes('placeholder="Welcome to the SlotForge Slotcar Timing App!"')
+      E('settingsbox').innerHTML.includes('placeholder="Welcome to SlotForge Stage!"')
   );
   await E('welcome').onchange({ target: { value: "  Race night at <Dutch's> track  " } });
   say(
@@ -3453,7 +3453,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await E('welcome').onchange({ target: { value: '   ' } });
   say(
     'an empty welcome message brings back the standard one',
-    calls.slice(-1)[0][1].welcome === '' && run('welcomeOf()') === 'Welcome to the SlotForge Slotcar Timing App!'
+    calls.slice(-1)[0][1].welcome === '' && run('welcomeOf()') === 'Welcome to SlotForge Stage!'
   );
   run("state.settings.homeHeader='data:image/png;base64,HDR'; state.tab='settings'");
   await run('render()');
@@ -3469,7 +3469,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   say(
     'Home greets with the new title',
-    E('view').innerHTML.includes('<h2>Welcome to the SlotForge Slotcar Timing App!</h2>') && !E('view').innerHTML.includes('<h2>Home</h2>')
+    E('view').innerHTML.includes('<h2>Welcome to SlotForge Stage!</h2>') && !E('view').innerHTML.includes('<h2>Home</h2>')
   );
   say('the header follows the shape of the picture while the height is automatic', !E('view').innerHTML.includes('aspect-ratio'));
   run('state.settings.homeHeaderHeight=25');
@@ -4172,7 +4172,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const t = E('au-vtext').value as string;
     say(
       'the report says what the app is offered (a count, none here) and what Windows lists: the two registry lists and the Windows Runtime voices, with the voice names',
-      t.startsWith('SlotForge Timing: voice report') &&
+      t.startsWith('SlotForge Stage: voice report') &&
         t.includes('Voices the app is offered (0):') &&
         t.includes('Windows registry, Speech_OneCore voices:\n  MSTTS_V110_enUS_DavidM') &&
         t.includes('Windows Runtime voices (name | language | id):\n  Microsoft David | en-US') &&
@@ -12585,7 +12585,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let hh = await home();
     say(
       '1.17.0: the Home tab has a welcome band with the welcome message, the date and the track',
-      hh.includes('class="hm-band"') && /<h2>Welcome to the SlotForge/.test(hh) && /class="hm-sub">[^<]* · Living room</.test(hh)
+      hh.includes('class="hm-band"') && /<h2>Welcome to SlotForge Stage!/.test(hh) && /class="hm-sub">[^<]* · Living room</.test(hh)
     );
     say(
       '...the chips (in the drop-down of the status lights): Trackmate, the network, the audio set of the setup and the counts of the database',
@@ -15719,7 +15719,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     };
     document.body.appendChild = () => {};
     ctx.navigator = {
-      userAgent: 'Mozilla/5.0 SlotForge-Timing/9.8.7 Electron/33.0.0 Safari/537.36',
+      userAgent: 'Mozilla/5.0 SlotForge-Stage/9.8.7 Electron/33.0.0 Safari/537.36',
       serial: undefined,
       clipboard: {
         writeText: async (x: string) => {
@@ -15732,7 +15732,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the DS Electronics page says it is a listening version that sends nothing, with all six capture models to choose from',
       html().includes('DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing') &&
-        html().includes('Timing sends no DS power commands') &&
+        html().includes('SlotForge Stage sends no DS power commands') &&
         ['ds030:DS-030', 'ds200:DS-200', 'ds200b:DS-200b', 'ds300:DS-300', 'ds300rc:DS-300 RC', 'ds0045:DS-0045'].every(x =>
           html().includes(`name="dstype" value="${x.split(':')[0]}"> ${x.split(':')[1]}</label>`)
         ) &&
@@ -15958,7 +15958,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         'Save log makes a text file named after the model, with the top lines and then every line of the log',
         a.download === 'ds-electronics-ds300-log.txt' &&
-          text.startsWith('SlotForge Timing 9.8.7 - DS Electronics capture\r\n') &&
+          text.startsWith('SlotForge Stage 9.8.7 - DS Electronics capture\r\n') &&
           text.includes('\r\nUnit: DS-300\r\n') &&
           text.includes('\r\nPort: COM port (USB 0403:6001)\r\n') &&
           lines.every(l => text.includes(l)) &&

@@ -6,7 +6,7 @@
 // The browser edition has no update check, so this does nothing there.
 (function (root: any) { // any: globalThis, read for window.api
   'use strict';
-  const desktop = root.api; // (Timing: its preload exposes window.api, see docs/update-check-handoff.md)
+  const desktop = root.api; // (SlotForge Stage: its preload exposes window.api, see docs/update-check-handoff.md)
   let state: SF.UpdateState | null = null;
   let card: any = null; // any: the Updates card, made by el (or null)
   let say: (text: string, bad?: boolean) => void = () => {};

@@ -10,7 +10,7 @@ const PROMPT = {
   title: 'Upgrade database storage',
   message: 'Switch your existing database to SQLite?',
   detail:
-    'SQLite saves individual records instead of rewriting the whole collection. Timing will convert and verify a separate copy before opening it. Your original JSON database and settings stay untouched during conversion. Allow space for the original files, recovery copy and SQLite database; a large collection may take several minutes.\n\nAfter switching, new changes are saved only to SQLite. Export a current backup before returning to an older version. You can also convert later under App Settings → General → Database storage.',
+    'SQLite saves individual records instead of rewriting the whole collection. SlotForge Stage will convert and verify a separate copy before opening it. Your original JSON database and settings stay untouched during conversion. Allow space for the original files, recovery copy and SQLite database; a large collection may take several minutes.\n\nAfter switching, new changes are saved only to SQLite. Export a current backup before returning to an older version. You can also convert later under App Settings → General → Database storage.',
   buttons: ['Convert and continue', 'Remind me in a week', 'Keep using JSON'],
   defaultId: 1,
   cancelId: 1,
@@ -21,12 +21,12 @@ function assertFresh(profile: string) {
     .readdirSync(profile)
     .filter(
       (name: string) =>
-        /^slotforge-timing(?:\.|$)/i.test(name) ||
+        /^slotforge-stage(?:\.|$)/i.test(name) ||
         /^(?:sqlite(?:$|-)|storage-(?:backend|conversion-prompt)\.|race-resume(?:\.|$))/i.test(name)
     );
   if (traces.length)
     throw Error(
-      'Existing database or recovery files were found, but the main database is missing. Restore your database before continuing; Timing has not created an empty replacement.'
+      'Existing database or recovery files were found, but the main database is missing. Restore your database before continuing; SlotForge Stage has not created an empty replacement.'
     );
 }
 function due(profile: string, now: number) {
@@ -48,7 +48,7 @@ async function startup(profile: string, { ask, now = Date.now(), checkpoint }: a
   // Pending work always resumes, including an interrupted first installation.
   if (fs.existsSync(path.join(profile, 'storage-backend.json')) || fs.existsSync(path.join(profile, 'sqlite-activation-request.json')))
     return Activation.startup(profile, { checkpoint });
-  const source = path.join(profile, 'slotforge-timing.json');
+  const source = path.join(profile, 'slotforge-stage.json');
   if (!fs.existsSync(source)) {
     assertFresh(profile);
     Activation.requestNew(profile);

@@ -1,6 +1,6 @@
-# Run or build SlotForge Timing from source
+# Run or build SlotForge Stage from source
 
-For a ready-to-use app, choose a desktop download from the [latest release](https://github.com/theDutchmanJames/SlotForgeTiming/releases/latest). You do not need Node.js or terminal commands for those downloads.
+For a ready-to-use app, choose a desktop download from the [latest release](https://github.com/theDutchmanJames/SlotForgeStage/releases/latest). You do not need Node.js or terminal commands for those downloads.
 
 This guide is for building or running the source yourself. **Quick Build is the easiest source-build route for new users:** it installs missing build dependencies and creates the app while skipping the automated test suite. Use the normal build scripts when validating changes.
 
@@ -9,12 +9,12 @@ This guide is for building or running the source yourself. **Quick Build is the 
 For new or inexperienced users, **Quick Build is the recommended way to make a program you can try**. It skips the automated test/check phase and goes straight to building after obtaining any missing dependencies. It creates the same Portable and Setup program formats as the normal build.
 
 1. **Install Node.js.** Visit [nodejs.org](https://nodejs.org/), download the Windows installer and run it. Keep the npm and PATH options enabled. This source release was developed and checked with Node.js **24.x**; it needs at least Node.js **22.18**. Close and reopen any terminals after installing it.
-2. **Download the source.** On [the repository page](https://github.com/theDutchmanJames/SlotForgeTiming), click the green **Code** button and choose **Download ZIP**. You can also use a separately provided SlotForge source ZIP.
+2. **Download the source.** On [the repository page](https://github.com/theDutchmanJames/SlotForgeStage), click the green **Code** button and choose **Download ZIP**. You can also use a separately provided SlotForge source ZIP.
 3. **Extract the ZIP.** Right-click the downloaded file, choose **Extract All**, and extract it to a normal writable folder, such as Documents. Do not run the build from inside the ZIP.
-4. **Find the app folder.** Open the extracted folders until you can see **package.json**, **build-windows.bat** and **build-windows-quick.bat** together. GitHub downloads usually name this folder **SlotForgeTiming-main**; a separate source ZIP may contain **SlotForgeTiming**.
+4. **Find the app folder.** Open the extracted folders until you can see **package.json**, **build-windows.bat** and **build-windows-quick.bat** together. GitHub downloads usually name this folder **SlotForgeStage-main**; a separate source ZIP may contain **SlotForgeStage**.
 5. **Double-click build-windows-quick.bat.** Keep the build window open. The first run needs an internet connection to download dependencies; it can take several minutes. Quick Build skips the automated checks. If a filename's extension is hidden, Windows may show it as **build-windows-quick** with type **Windows Batch File**.
 6. **Open the dist folder.** A successful build opens it automatically. You can also open **dist** yourself inside the app folder.
-7. **Try Portable first.** In **dist**, double-click **SlotForgeTiming-x.y.z-Portable-x64.exe**. If you are happy and want to use the app long term, run **SlotForgeTiming-x.y.z-Setup-x64.exe**.
+7. **Try Portable first.** In **dist**, double-click **SlotForgeStage-x.y.z-Portable-x64.exe**. If you are happy and want to use the app long term, run **SlotForgeStage-x.y.z-Setup-x64.exe**.
 
 **What does Quick Build skip?** It skips `npm test`, the automated test suite. It still installs missing build dependencies and compiles/packages the app. The normal **build-windows.bat** runs the checks before building; developers and anyone validating changes can use that file instead.
 
@@ -28,8 +28,8 @@ The instructions below start from scratch. You do not need to have opened a term
 
 1. Install [Node.js](https://nodejs.org/) with npm and the PATH option enabled; this release was checked with Node.js **24.x** and needs at least **22.18** (the build files stop with an explanation on an older one). Close and reopen terminals after installation.
 2. Download the **source ZIP** and use **Extract All**. A ZIP open in File Explorer is not an extracted folder.
-3. Open the extracted folders until **package.json**, **package-lock.json** and **build-windows-quick.bat** are visible together. GitHub downloads usually call this folder **SlotForgeTiming-main**; the separate release ZIP contains **SlotForgeTiming**. There may be an outer folder with another folder inside it: choose the inner app folder containing those files.
-4. In that folder, click File Explorer's **address bar** to reveal the full path, then copy it. Copy the folder path, not the path of `package.json` itself. For example, a real path might look like `D:\Slotcar Projects\SlotForgeTiming-main`. Yours will usually be different.
+3. Open the extracted folders until **package.json**, **package-lock.json** and **build-windows-quick.bat** are visible together. GitHub downloads usually call this folder **SlotForgeStage-main**; the separate release ZIP contains **SlotForgeStage**. There may be an outer folder with another folder inside it: choose the inner app folder containing those files.
+4. In that folder, click File Explorer's **address bar** to reveal the full path, then copy it. Copy the folder path, not the path of `package.json` itself. For example, a real path might look like `D:\Slotcar Projects\SlotForgeStage-main`. Yours will usually be different.
 
 ### 2. Open PowerShell, wherever it starts
 
@@ -54,7 +54,7 @@ When it asks **Paste the full extracted SlotForge folder path**, paste the path 
     Set-Location -LiteralPath $slotForgeFolder -ErrorAction Stop
     if (-not (Test-Path -LiteralPath ".\package.json" -PathType Leaf)) { throw "Wrong folder: package.json is missing. Open the extracted app folder, not its parent or the ZIP." }
     $slotForgeProject = Get-Content -LiteralPath ".\package.json" -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-    if ($slotForgeProject.name -ne "slotforge-timing") { throw "This is another project, not SlotForge Timing. Run this block again with the correct folder." }
+    if ($slotForgeProject.name -ne "slotforge-stage") { throw "This is another project, not SlotForge Stage. Run this block again with the correct folder." }
     npm.cmd ci
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Read the error above." }
     npm.cmd start
@@ -64,7 +64,7 @@ When it asks **Paste the full extracted SlotForge folder path**, paste the path 
 What happens next:
 
 1. **Select the folder:** `Set-Location` moves this PowerShell session to the folder you supplied, even if it is on another drive. It does not move the source files.
-2. **Check the project:** the block requires `package.json` and checks that its project name is `slotforge-timing`. If the folder is wrong, it stops before running npm.
+2. **Check the project:** the block requires `package.json` and checks that its project name is `slotforge-stage`. If the folder is wrong, it stops before running npm.
 3. **Install dependencies:** `npm.cmd ci` downloads the dependencies specified by that folder's lockfile. Wait for it to finish. If it fails, the block does not start the app.
 4. **Open SlotForge:** `npm.cmd start` reads SlotForge's start command from the same `package.json` and opens the development app. Leave this terminal open while using it.
 
@@ -85,7 +85,7 @@ Install Node.js, extract the source, and copy the full folder path containing **
     Set-Location -LiteralPath $slotForgeFolder -ErrorAction Stop
     if (-not (Test-Path -LiteralPath ".\package.json" -PathType Leaf)) { throw "Wrong folder: package.json is missing. Open the extracted app folder, not its parent or the ZIP." }
     $slotForgeProject = Get-Content -LiteralPath ".\package.json" -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-    if ($slotForgeProject.name -ne "slotforge-timing") { throw "This is another project, not SlotForge Timing. Run this block again with the correct folder." }
+    if ($slotForgeProject.name -ne "slotforge-stage") { throw "This is another project, not SlotForge Stage. Run this block again with the correct folder." }
     & .\build-windows-quick.bat
 }
 ```
@@ -103,7 +103,7 @@ This is an alternative to Quick Build for people who want to install the exact d
     Set-Location -LiteralPath $slotForgeFolder -ErrorAction Stop
     if (-not (Test-Path -LiteralPath ".\package.json" -PathType Leaf)) { throw "Wrong folder: package.json is missing. Open the extracted app folder, not its parent or the ZIP." }
     $slotForgeProject = Get-Content -LiteralPath ".\package.json" -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-    if ($slotForgeProject.name -ne "slotforge-timing") { throw "This is another project, not SlotForge Timing. Run this block again with the correct folder." }
+    if ($slotForgeProject.name -ne "slotforge-stage") { throw "This is another project, not SlotForge Stage. Run this block again with the correct folder." }
     npm.cmd ci
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Read the error above." }
     npm.cmd run dist
@@ -123,7 +123,7 @@ Use this route to validate source changes. Install Node.js, extract the source, 
     Set-Location -LiteralPath $slotForgeFolder -ErrorAction Stop
     if (-not (Test-Path -LiteralPath ".\package.json" -PathType Leaf)) { throw "Wrong folder: package.json is missing. Open the extracted app folder, not its parent or the ZIP." }
     $slotForgeProject = Get-Content -LiteralPath ".\package.json" -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-    if ($slotForgeProject.name -ne "slotforge-timing") { throw "This is another project, not SlotForge Timing. Run this block again with the correct folder." }
+    if ($slotForgeProject.name -ne "slotforge-stage") { throw "This is another project, not SlotForge Stage. Run this block again with the correct folder." }
     npm.cmd ci
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Read the error above." }
     npm.cmd test
@@ -146,10 +146,10 @@ cd /d "%USERPROFILE%"
 3. Download the repository and enter it only if the download succeeds, then run Quick Build:
 
 ```bat
-git clone https://github.com/theDutchmanJames/SlotForgeTiming.git SlotForgeTiming-source && cd /d "%USERPROFILE%\SlotForgeTiming-source" && build-windows-quick.bat
+git clone https://github.com/theDutchmanJames/SlotForgeStage.git SlotForgeStage-source && cd /d "%USERPROFILE%\SlotForgeStage-source" && build-windows-quick.bat
 ```
 
-`%USERPROFILE%` is your Windows user folder, such as `C:\Users\James`. `cd /d` changes both the drive and folder. `&&` runs the next command only when the preceding command succeeds. If **SlotForgeTiming-source already exists**, cloning stops: use the existing app folder and one of the path-prompt blocks above, or choose a different new folder name. Do not enter bare npm commands in the original terminal folder.
+`%USERPROFILE%` is your Windows user folder, such as `C:\Users\James`. `cd /d` changes both the drive and folder. `&&` runs the next command only when the preceding command succeeds. If **SlotForgeStage-source already exists**, cloning stops: use the existing app folder and one of the path-prompt blocks above, or choose a different new folder name. Do not enter bare npm commands in the original terminal folder.
 
 ## Linux and macOS: select the source folder before commands
 
@@ -171,7 +171,7 @@ The `cd` command selects that folder. The Node check confirms this is SlotForge'
     printf 'Paste the full extracted SlotForge folder path: '
     IFS= read -r slotforge_source
     cd -- "$slotforge_source" &&
-    node -e "if (require('./package.json').name !== 'slotforge-timing') { console.error('Wrong project folder'); process.exit(1); }" &&
+    node -e "if (require('./package.json').name !== 'slotforge-stage') { console.error('Wrong project folder'); process.exit(1); }" &&
     chmod +x build-linux.sh build-linux-quick.sh &&
     bash build-linux-quick.sh --no-install
 }
@@ -184,7 +184,7 @@ The `cd` command selects that folder. The Node check confirms this is SlotForge'
     printf 'Paste the full extracted SlotForge folder path: '
     IFS= read -r slotforge_source
     cd -- "$slotforge_source" &&
-    node -e "if (require('./package.json').name !== 'slotforge-timing') { console.error('Wrong project folder'); process.exit(1); }" &&
+    node -e "if (require('./package.json').name !== 'slotforge-stage') { console.error('Wrong project folder'); process.exit(1); }" &&
     chmod +x build-mac.command build-mac-quick.command &&
     bash build-mac-quick.command --no-install
 }
@@ -199,7 +199,7 @@ The `cd` command selects that folder. The Node check confirms this is SlotForge'
     printf 'Paste the full extracted SlotForge folder path: '
     IFS= read -r slotforge_source
     cd -- "$slotforge_source" &&
-    node -e "if (require('./package.json').name !== 'slotforge-timing') { console.error('Wrong project folder'); process.exit(1); }" &&
+    node -e "if (require('./package.json').name !== 'slotforge-stage') { console.error('Wrong project folder'); process.exit(1); }" &&
     npm ci &&
     npm start
 }

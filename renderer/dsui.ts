@@ -258,7 +258,7 @@ function dscRetryStart() {
   dscRetryStop();
   dscRetry = { timer: null, dev: dsc.dev, info: { ...dsc.info }, tries: 0 };
   dscRetry.timer = setInterval(() => void dscRetryNow(), 2000);
-  dscMsg('The connection to the DS box was lost. Timing reconnects by itself as soon as the box is back.');
+  dscMsg('The connection to the DS box was lost. SlotForge Stage reconnects by itself as soon as the box is back.');
 }
 // one try -> reconnected?
 async function dscRetryNow() {
@@ -291,8 +291,9 @@ async function dscRetryNow() {
   if (ok && dscRetry === r) {
     dscRetryStop();
     dscNote('-- reconnected by itself --');
-    dscMsg('Reconnected to the DS box. A race that was paused stays paused: check the track, then resume it in Timing.');
-  } else if (dscRetry === r) dscMsg('The connection to the DS box was lost. Timing reconnects by itself as soon as the box is back.');
+    dscMsg('Reconnected to the DS box. A race that was paused stays paused: check the track, then resume it in SlotForge Stage.');
+  } else if (dscRetry === r)
+    dscMsg('The connection to the DS box was lost. SlotForge Stage reconnects by itself as soon as the box is back.');
   return ok;
 }
 if (typeof navigator !== 'undefined' && navigator.serial && navigator.serial.addEventListener)
@@ -411,7 +412,7 @@ function renderDsSettings(box: HTMLElement) {
       <li>Before each thing you do, type a note below and press <em>Add note</em>, then do it. For example: <em>lane 1: car over the sensor</em>, then lane 2 and so on for every lane. Let a car pass a few times so there are several laps. Press the buttons of the unit one at a time (start, stop and so on) with a note for each.</li>
       <li>If the unit shows times on its own display, add a note with what it shows (for example <em>display lane 1: 7.35</em>). That is the best way to find out how times are sent.</li>
       <li>If nothing appears, check your cable, model and the speed guidance in <em>Serial settings</em>. Framing errors can indicate a wrong speed. Dots in the text column are normal for binary data; use the hex bytes to compare captures. For a DS-200 / DS-300, press a box button or pass a car over a sensor after connecting.</li>
-      <li>To compare with PC Lap Counter, close Timing’s connection first, then open the matching DS interface and its <em>Debug</em> window. Capture the same sensor passes, displayed lap times and start / pause / resume / stop actions. Save both logs separately; their formats differ. A green COM connection in Timing does not mean protocol synchronization or valid laps.</li>
+      <li>To compare with PC Lap Counter, close SlotForge Stage’s connection first, then open the matching DS interface and its <em>Debug</em> window. Capture the same sensor passes, displayed lap times and start / pause / resume / stop actions. Save both logs separately; their formats differ. A green COM connection in SlotForge Stage does not mean protocol synchronization or valid laps.</li>
       <li>Press <em>Save log</em> and send the file.</li></ol>`;
   const monitorBody = `<div class="row"><label>Note for the log <input type="text" id="ds-note" maxlength="200" ${dsc.open ? '' : 'disabled'}></label><button class="btn" id="ds-addnote" ${dsc.open ? '' : 'disabled'}>Add note</button>
       <button class="btn" id="ds-copy">Copy log</button><button class="btn primary" id="ds-save">Save log</button><button class="btn" id="ds-clear">Clear</button></div>
@@ -439,9 +440,9 @@ function renderDsSettings(box: HTMLElement) {
         : 'Not connected',
     railTitle: 'Connect and test',
     description:
-      '<strong>DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then select DS Electronics as the timing hardware in use. The DS-0045 remains capture-only. If the connection is lost, Timing reconnects by itself when the box is back. Protocol replay tests passed; physical hardware verification is still outstanding.',
-    helpTitle: 'Timing controls the race',
-    help: 'Start and resume in Timing. DS stop, pause, abort or a connection fault pauses the race for review. Timing does not control DS track power. Use manual pit controls: DS packets do not report a held pit sensor.',
+      '<strong>DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then select DS Electronics as the timing hardware in use. The DS-0045 remains capture-only. If the connection is lost, SlotForge Stage reconnects by itself when the box is back. Protocol replay tests passed; physical hardware verification is still outstanding.',
+    helpTitle: 'SlotForge Stage controls the race',
+    help: 'Start and resume in SlotForge Stage. DS stop, pause, abort or a connection fault pauses the race for review. SlotForge Stage does not control DS track power. Use manual pit controls: DS packets do not report a held pit sensor.',
     sections: [
       {
         id: 'connection',
@@ -466,8 +467,8 @@ function renderDsSettings(box: HTMLElement) {
         note: 'DS-030: 4 lanes · DS-200 / 200b: 2 · DS-300 / 300 RC: up to 8',
         open: true,
         body:
-          `<div class="field" style="max-width:560px"><label for="ds-pause">When the race is paused</label><select id="ds-pause"><option value="stop"${state.settings.dsPause === 'count' ? '' : ' selected'}>Do not count laps driven during the pause</option><option value="count"${state.settings.dsPause === 'count' ? ' selected' : ''}>Keep those laps and add them when the race resumes</option></select><span class="muted hint">A DS cannot switch the track off, so cars may keep driving while Timing is paused. Keep: the laps count, with the lap times the box measured; the race clock, the time limit and the race systems still stand still during the pause.</span></div>` +
-          '<ol class="muted"><li>Choose your DS model, set the serial speed to match the box and connect. Press <em>Connect &amp; use</em> at the top of this page.</li><li>Before racing, check every lane using the live capture. Lane 1 on the DS is lane 1 in Timing, and so on. A connected port alone does not confirm valid packets.</li><li>Prepare the DS box to report crossings, then start the race in Timing. DS start/resume buttons never start Timing automatically.</li><li>First-crossing markers start lap measurement and never set a lap record. Consecutive laps use the DS measured duration. The first lap after a pause uses Timing’s pause-adjusted clock; race elapsed time stays on Timing’s clock.</li><li>A lost connection, counter reset or missing packet pauses Timing for review. No missing laps are invented. Check the results before resuming manually. Stop physical cars separately: Timing sends no DS power commands.</li></ol>'
+          `<div class="field" style="max-width:560px"><label for="ds-pause">When the race is paused</label><select id="ds-pause"><option value="stop"${state.settings.dsPause === 'count' ? '' : ' selected'}>Do not count laps driven during the pause</option><option value="count"${state.settings.dsPause === 'count' ? ' selected' : ''}>Keep those laps and add them when the race resumes</option></select><span class="muted hint">A DS cannot switch the track off, so cars may keep driving while SlotForge Stage is paused. Keep: the laps count, with the lap times the box measured; the race clock, the time limit and the race systems still stand still during the pause.</span></div>` +
+          '<ol class="muted"><li>Choose your DS model, set the serial speed to match the box and connect. Press <em>Connect &amp; use</em> at the top of this page.</li><li>Before racing, check every lane using the live capture. Lane 1 on the DS is lane 1 in SlotForge Stage, and so on. A connected port alone does not confirm valid packets.</li><li>Prepare the DS box to report crossings, then start the race in SlotForge Stage. DS start/resume buttons never start Timing automatically.</li><li>First-crossing markers start lap measurement and never set a lap record. Consecutive laps use the DS measured duration. The first lap after a pause uses SlotForge Stage’s pause-adjusted clock; race elapsed time stays on Timing’s clock.</li><li>A lost connection, counter reset or missing packet pauses Timing for review. No missing laps are invented. Check the results before resuming manually. Stop physical cars separately: SlotForge Stage sends no DS power commands.</li></ol>'
       },
       { id: 'guide', title: 'How to make a capture', icon: '☷', note: 'A guided check · about 5 minutes', body: guideBody },
       {

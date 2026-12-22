@@ -347,7 +347,7 @@ const Help = (() => {
           body: `
         <ul>
           <li>Choose <b>Solo</b> as the kind of session in a race setup. On Home pick the driver, the car and the lane it <b>starts on</b>, then <b>Start solo</b>. Every lane counts laps, and it runs until you stop it, like a Free practice.</li>
-          <li>Move the car to another lane and press <b>Switch lane</b>: the Track Call button, <b>Tab</b>, or the button on the race page. With <b>Which lane the car is on</b> set to <b>By itself</b>, Timing follows the lane whose sensor sees the car. A lap never runs across a switch: the first crossing on the new lane starts a new lap.</li>
+          <li>Move the car to another lane and press <b>Switch lane</b>: the Track Call button, <b>Tab</b>, or the button on the race page. With <b>Which lane the car is on</b> set to <b>By itself</b>, SlotForge Stage follows the lane whose sensor sees the car. A lap never runs across a switch: the first crossing on the new lane starts a new lap.</li>
           <li>In the Layout Editor, set a widget's lane to <b>Followed</b>: in a Solo session it shows the lane the car is on (its best lap is the best on that lane); in other races it keeps its own lane.</li>
           <li>The results show your laps <b>by lane and car</b>, with the best and the average. To change car, stop (the session is saved) and start Solo again with the other car.</li>
         </ul>`
@@ -922,7 +922,7 @@ const Help = (() => {
           <li>Select a Race Clock in the Layout Editor and open <b>Appearance → Clock style</b>. <b>Original</b> uses your normal text settings. <b>Digital</b> draws seven-segment alarm-clock digits with fixed spacing; no extra font is needed. <b>Pit Wall</b> separates the tenths and labels the race state. Small Pit Wall widgets show only the time. <b>LED board</b> shows glowing dots on its own black board.</li>
           <li>The <b>Start Lights</b> widget has a <b>Light style</b> under Appearance too: Original, Gantry, LED cluster, Light bar, Neon rings, Classic bulbs or Tower (stacked, for a tall widget), each in the colour of the race state.</li>
           <li><b>Follow flags</b>, under Content, defaults to green text while racing, yellow under a yellow flag and red under a red flag. Ready, paused and finished states use theme text. This takes priority over custom text colour and is independent of surface highlights. Turn it off to use your chosen text colour (LED board: red). Your background and accent remain unchanged; choosing Text + Border under Race-state colours also colours the border.</li>
-          <li>Timed sessions count down by default. Disable the countdown to show elapsed time. Red flags still pause the engine's clock; changing a style never changes timing. Manual value sizing controls digit size, with fitting to the available space in the styles that draw their own digits. Older Timing display layouts open as Pit Wall; Classic and Minimal open as Original.</li>
+          <li>Timed sessions count down by default. Disable the countdown to show elapsed time. Red flags still pause the engine's clock; changing a style never changes timing. Manual value sizing controls digit size, with fitting to the available space in the styles that draw their own digits. Older display layouts open as Pit Wall; Classic and Minimal open as Original.</li>
         </ul>`
         },
         {
@@ -1250,8 +1250,8 @@ const Help = (() => {
           <li><b>Test the sensors</b> (also on Home) asks for the lanes one at a time: when lane 3 lights lane 4, <b>Swap 3 and 4</b> fixes the order. It also checks the pit lane, the Track call button and the track power, and has <b>Connect</b> when the hardware is not connected.</li>
           <li>Every interface is a card. <b>Connect &amp; use</b> makes it the one that counts the laps and connects it (a remembered or plugged-in device connects by itself; else its Connection opens). Only one counts the laps at a time.</li>
           <li>An interface page has the same big card on top and its parts as tabs (Connection, Lane sensors, …). <b>Diagnostics</b> at the bottom shows the developer tools: raw data, the HID finder, sending bytes, DS captures.</li>
-          <li><b>Find the lane order</b> (the Trackmate, when connected): drive one car over the sensor of lane 1, then lane 2, and so on. Timing says which lanes were swapped and fixes the order when you press Use this order.</li>
-          <li><b>Forgotten devices</b> lists the USB devices you said are not timing hardware. <b>Ask again</b> lets Timing offer them again when they are plugged in.</li>
+          <li><b>Find the lane order</b> (the Trackmate, when connected): drive one car over the sensor of lane 1, then lane 2, and so on. SlotForge Stage says which lanes were swapped and fixes the order when you press Use this order.</li>
+          <li><b>Forgotten devices</b> lists the USB devices you said are not timing hardware. <b>Ask again</b> lets SlotForge Stage offer them again when they are plugged in.</li>
           <li>The DS Electronics model and serial settings are remembered when the app restarts.</li>
         </ul>`
         },
@@ -1287,9 +1287,9 @@ const Help = (() => {
           body: `
         <ul>
           <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with the SlotForge sketch (the same as SlotForge Nano and Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
-          <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: Timing asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
-          <li>A call cuts the track at once; then, as on a Trackmate, a lane call is a yellow flag and the central call follows <b>Track Call</b>, with the power as <b>Track power during Yellow / Red</b> says. The yellow button shows yellow until released. Flags raised in Timing switch the same relays and lights.</li>
-          <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without Timing, the Mega stops the track.</li>
+          <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: SlotForge Stage asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
+          <li>A call cuts the track at once; then, as on a Trackmate, a lane call is a yellow flag and the central call follows <b>Track Call</b>, with the power as <b>Track power during Yellow / Red</b> says. The yellow button shows yellow until released. Flags raised in SlotForge Stage switch the same relays and lights.</li>
+          <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without SlotForge Stage, the Mega stops the track.</li>
           <li><b>Pit stops on the sensor</b> (sketch 1.2.0 and later), as on a Trackmate: a car that stands on its finish-line beam for the pit hold time is in the pits. The stop ends when the beam is clear, or as the <b>Service Stop</b> says. Stop with the car's body in the beam. An older sketch: use the Pit buttons.</li>
         </ul>`
         },
@@ -1300,7 +1300,7 @@ const Help = (() => {
           body: `<ul>
           <li>The side rail opens the matching folder. Open folders stay open while connection or pin information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
           <li>DS Electronics supports the <b>DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes)</b>. The DS-0045 is capture-only. A lost connection comes back by itself. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
-          <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in Timing; DS stop/pause/abort signals pause the race for review. Timing sends no DS power commands. Physical hardware verification is outstanding.</li>
+          <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in SlotForge Stage; DS stop/pause/abort signals pause the race for review. SlotForge Stage sends no DS power commands. Physical hardware verification is outstanding.</li>
         </ul>`
         },
         {
@@ -1309,7 +1309,7 @@ const Help = (() => {
           note: 'Model-specific speeds and offline diagnostics',
           body: `<ul>
           <li>Model selection does not overwrite serial settings. Reference starting points are DS-030 / DS-200: <b>4800 baud</b>, DS-300: <b>56000 baud</b>, DS-200b / DS-300 RC: <b>57600</b>. Some DS-200 / DS-300 units use the other speed; match your working configuration. <b>56000 and 57600 differ.</b> The DS-0045 has no verified preset.</li>
-          <li>Consecutive DS crossings use the measured lap duration from the box. First-crossing markers start measurement without adding a lap. The first crossing after a pause uses Timing’s pause-adjusted clock. Missing counters (the DS-030 sends none) or a disconnect pause the race; review before resuming. Lane numbers map directly, and pit services use manual controls because DS packets do not report held sensors.</li>
+          <li>Consecutive DS crossings use the measured lap duration from the box. First-crossing markers start measurement without adding a lap. The first crossing after a pause uses SlotForge Stage’s pause-adjusted clock. Missing counters (the DS-030 sends none) or a disconnect pause the race; review before resuming. Lane numbers map directly, and pit services use manual controls because DS packets do not report held sensors.</li>
           <li>PC Lap Counter’s DS <b>Debug</b> window provides a separate reference capture. Only one app can open the same port at once. Record matching sensor passes, displayed times and button actions in both apps.</li>
           <li><b>Check saved capture</b> checks a SlotForge log’s hex data and byte counts offline. It does not validate the protocol or replay race events. PC Lap Counter files use a different format.</li>
           <li>Dots in the text column are normal for binary bytes. A connected port is not proof of DS synchronization. Logs identify the connected model and settings and report omitted lines. If closing the port fails, use <b>Retry disconnect</b> before connecting again.</li>
@@ -1339,7 +1339,7 @@ const Help = (() => {
           <li>App Settings, Timing Hardware, <b>Serial Port Sensors</b>. <b>Find the serial port</b>, then <b>Connect &amp; use</b>. Close PC Lap Counter and other timing programs first: only one program can use a COM port.</li>
           <li><b>Lane sensors</b>: the light of a pin turns green while a car is on its sensor. Pass a car on each lane to see which pin it is, and give that pin its lane. <b>A lap counts when a pin</b> changes either way (as PC Lap Counter: the first change of a pass counts, the other is ignored), switches on or switches off.</li>
           <li>DTR and RTS are off, as in PC Lap Counter. Switch them on only if your detector takes its power from them.</li>
-          <li>Timing reads the pins over and over, many times a second (a serial port sends no signal when a pin changes). The detector cannot switch the track off; a lost connection stops the race, and Timing reconnects by itself when the port is back.</li>
+          <li>SlotForge Stage reads the pins over and over, many times a second (a serial port sends no signal when a pin changes). The detector cannot switch the track off; a lost connection stops the race, and SlotForge Stage reconnects by itself when the port is back.</li>
           <li><b>Use the virtual sensors</b> to try it without a detector. Physical hardware validation is still pending.</li>
         </ul>`
         },

@@ -11,7 +11,7 @@ const arduino = { key: '2341:0043', info: { usbVendorId: 0x2341, usbProductId: 0
 
 test('a new device: why it asks, the three answers (the likely one first), the DS model on the card', () => {
   const r = HD.reason({ ...ch340, action: 'ask' });
-  assert.equal(r.kicker, 'Plugged in · new to Timing');
+  assert.equal(r.kicker, 'Plugged in · new to SlotForge Stage');
   assert.deepEqual(r.chips, ['CH340 USB serial', '1A86:7523', 'Many Arduino Nano and Uno boards use this chip']);
   const html = HD.homeHtml([{ ...arduino, action: 'ask', hw: 'mega' }]);
   assert.match(html, /What is this device\?/);
@@ -43,7 +43,7 @@ test('a failed connect stays on the card, in plain words, with Try again and It 
 
 test('set aside: Undo and Forgotten devices on the card', () => {
   const html = HD.homeHtml([{ ...ch340, action: 'aside' }]);
-  assert.match(html, /is set aside: Timing will not ask about it again/);
+  assert.match(html, /is set aside: SlotForge Stage will not ask about it again/);
   assert(html.includes('data-detect-undo') && html.includes('data-detect-forgotten'));
 });
 

@@ -20,7 +20,7 @@ test('diagnostics leave out passwords, names, pictures and long texts, and hide 
     notes: 'x'.repeat(500),
     nested: { apiKey: 'k', ok: 1 }
   };
-  const text = D.report({ settings, app: { profile: 'C:\\Users\\Jan\\AppData\\Roaming\\slotforge-timing' }, errors: ['ERROR at C:/Users/Jan/x.js'] }, 'C:\\Users\\Jan');
+  const text = D.report({ settings, app: { profile: 'C:\\Users\\Jan\\AppData\\Roaming\\slotforge-stage' }, errors: ['ERROR at C:/Users/Jan/x.js'] }, 'C:\\Users\\Jan');
   for (const secret of ['1234', '9999', 'abc', 'Club Sint Anna', 'Welcome James', 'base64', 'Jan']) assert(!text.includes(secret), 'leaves out ' + secret);
   assert.match(text, /"theme": "dark"/);
   assert.match(text, /"timingHw": "ds"/);
@@ -41,7 +41,7 @@ test('the app wires the update check: one channel for its own page, the preload,
   const main = code('main.js'),
     pre = code('preload.js');
   assert(has(main, "ipcMain.handle('update:action'") && has(main, "ipcMain.handle('diagnostics:save'"), 'the channels');
-  assert(has(main, "appName: 'Timing'") && has(main, "artifactPrefix: 'SlotForgeTiming'") && has(main, "userAgent: 'SlotForge-Timing'"), 'the names of this app');
+  assert(has(main, "appName: 'SlotForge Stage'") && has(main, "artifactPrefix: 'SlotForgeStage'") && has(main, "userAgent: 'SlotForge-Stage'"), 'the names of this app');
   assert(has(main, 'e.sender !== mainWin.webContents'), 'only the own page may ask');
   assert(has(main, 'updateCheck?.stop()'), 'a check or a download is abandoned when the app quits');
   assert(
@@ -58,9 +58,9 @@ test('the app wires the update check: one channel for its own page, the preload,
   assert(has(app, 'id="updatehost"') && has(app, 'UpdateUI.start(UPDATE_UI)') && has(app, "keeps: 'your races, drivers and cars stay where they are'"));
   assert(!code('renderer/landing.js').includes('hm-update'), 'the notice on Home is gone');
   const pkg = require('../package.json');
-  assert.equal(pkg.build.nsis.artifactName, 'SlotForgeTiming-${version}-Setup-${arch}.${ext}');
-  assert.equal(pkg.build.portable.artifactName, 'SlotForgeTiming-${version}-Portable-${arch}.${ext}');
-  assert.equal(pkg.build.linux.artifactName, 'SlotForgeTiming-${version}-linux-${arch}.${ext}');
-  assert.equal(pkg.build.mac.artifactName, 'SlotForgeTiming-${version}-mac-${arch}.${ext}');
+  assert.equal(pkg.build.nsis.artifactName, 'SlotForgeStage-${version}-Setup-${arch}.${ext}');
+  assert.equal(pkg.build.portable.artifactName, 'SlotForgeStage-${version}-Portable-${arch}.${ext}');
+  assert.equal(pkg.build.linux.artifactName, 'SlotForgeStage-${version}-linux-${arch}.${ext}');
+  assert.equal(pkg.build.mac.artifactName, 'SlotForgeStage-${version}-mac-${arch}.${ext}');
   assert(pkg.build.files.includes('update-check.cjs'), 'the update check is in the build');
 });

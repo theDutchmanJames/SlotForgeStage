@@ -40,7 +40,7 @@ for (const level of ['error', 'warn'] as const) {
 }
 
 // One place for the data, whether the app is started from the folder, installed or run as the portable .exe
-const normalProfile = path.join(app.getPath('appData'), 'slotforge-timing');
+const normalProfile = path.join(app.getPath('appData'), 'slotforge-stage');
 const testProfileArgs = process.argv.filter(a => a.startsWith('--sqlite-test-profile='));
 let sqliteTestProfile: string | null = null,
   profileError = null;
@@ -355,7 +355,7 @@ async function openingFailed(error: any) {
   startupFeedback?.dispose();
   startupFeedback = null;
   if (mainWin && !mainWin.isDestroyed()) mainWin.hide();
-  if (!closing) dialog.showErrorBox('SlotForge Timing could not finish opening', String(error?.message || error));
+  if (!closing) dialog.showErrorBox('SlotForge Stage could not finish opening', String(error?.message || error));
   // The same shutdown coordinator drains accepted work after bootstrap settles.
 }
 
@@ -563,7 +563,7 @@ function registerPluginHandlers() {
     lifecycle,
     records,
     bulk: bulkStorage,
-    packFile: path.join(app.getPath('userData'), 'slotforge-timing.packs.json'),
+    packFile: path.join(app.getPath('userData'), 'slotforge-stage.packs.json'),
     waitStorage: () => lifecycle.idle(),
     getMain: () => mainWin,
     isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
@@ -612,7 +612,7 @@ function registerDatabaseHandlers() {
     const answer = await dialog.showMessageBox(mainWin, {
       type: 'question',
       title: 'Switch to SQLite',
-      message: 'Convert a verified copy and restart Timing?',
+      message: 'Convert a verified copy and restart SlotForge Stage?',
       detail:
         'Your JSON database and recovery files will be kept. After conversion, new changes go to SQLite only. Older builds will not see them; export a current backup before downgrading. Conversion may take time and needs space for both copies.',
       buttons: ['Cancel', 'Convert and restart'],
@@ -738,7 +738,7 @@ function registerExportHandlers() {
   });
   // Turns a report (HTML) into a PDF: print it in a hidden window, then ask where to save it.
   ipcMain.handle('pdf:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
-    const tmp = path.join(app.getPath('temp'), `slotforge-timing-${require('node:crypto').randomUUID()}.html`); // (2.4.0 review: two exports at once each have their own)
+    const tmp = path.join(app.getPath('temp'), `slotforge-stage-${require('node:crypto').randomUUID()}.html`); // (2.4.0 review: two exports at once each have their own)
     fs.writeFileSync(tmp, pdfAssets(String(html)));
     // The report is static HTML: no script, no node, its own memory-only session that may load nothing but this file and inline data, and no navigation or new windows
     const printWin = new BrowserWindow({
@@ -879,8 +879,8 @@ function registerBackupHandlers() {
               .replace(/[\\/:*?"<>|]/g, ' ')
               .trim()
               .replace(/(\.json)?$/i, '.json')
-          : 'slotforge-timing-export.json', // (2.4.0: a name made from what is in it)
-      filters: [{ name: 'SlotForge Timing export', extensions: ['json'] }]
+          : 'slotforge-stage-export.json', // (2.4.0: a name made from what is in it)
+      filters: [{ name: 'SlotForge Stage export', extensions: ['json'] }]
     });
     if (canceled || !filePath) return { saved: false };
     bulkStorage.assertExportTarget(filePath);
@@ -895,7 +895,7 @@ function registerBackupHandlers() {
     pendingImport = null;
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       properties: ['openFile'],
-      filters: [{ name: 'SlotForge Timing export', extensions: ['json'] }]
+      filters: [{ name: 'SlotForge Stage export', extensions: ['json'] }]
     });
     bulkAccess.idle();
     if (canceled || !filePaths.length) return { canceled: true };
@@ -956,8 +956,8 @@ function registerBackupHandlers() {
   // Complete backup: the whole database in one file, and restoring it
   bulkAccess.handle('backup:save', async (e: Electron.IpcMainInvokeEvent) => {
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: `slotforge-timing-backup-${localDate()}.json`,
-      filters: [{ name: 'SlotForge Timing backup', extensions: ['json'] }]
+      defaultPath: `slotforge-stage-backup-${localDate()}.json`,
+      filters: [{ name: 'SlotForge Stage backup', extensions: ['json'] }]
     });
     if (canceled || !filePath) return { saved: false };
     await resourceStore.idle();
@@ -989,7 +989,7 @@ function registerBackupHandlers() {
     pendingRestoreSource = null;
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       properties: ['openFile'],
-      filters: [{ name: 'SlotForge Timing backup', extensions: ['json'] }]
+      filters: [{ name: 'SlotForge Stage backup', extensions: ['json'] }]
     });
     bulkAccess.idle();
     if (canceled || !filePaths.length) return { canceled: true };
@@ -1066,7 +1066,7 @@ function registerBackupHandlers() {
   // ---- automatic backups (2.3.0, auto-backup.js): the same backup as Back up, by itself, every day or week the app is used ----
   const autoBackup = require('./auto-backup').createAutoBackup({
     settings: () => lifecycle.settings(),
-    defaultFolder: path.join(app.getPath('documents'), 'SlotForge Timing backups'),
+    defaultFolder: path.join(app.getPath('documents'), 'SlotForge Stage backups'),
     stateFile: path.join(app.getPath('userData'), 'auto-backup.json'),
     busy: () =>
       live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)
@@ -1191,7 +1191,7 @@ function registerBackupHandlers() {
     if (!sqliteRuntime) throw Error('Native backups require SQLite storage.');
     const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
       title: 'Create a new native SQLite backup folder',
-      defaultPath: 'SlotForge-Timing-' + localDate() + '.sqlite-backup'
+      defaultPath: 'SlotForge-Stage-' + localDate() + '.sqlite-backup'
     });
     if (choice.canceled || !choice.filePath) return { canceled: true };
     bulkAccess.idle();
@@ -1219,7 +1219,7 @@ function registerBackupHandlers() {
       title: 'Restore native SQLite backup',
       message: 'Replace the database with this backup on restart?',
       detail:
-        'Timing will copy and verify the backup before switching. The current database and a before-restore snapshot are kept. Allow disk space for all copies. This backup is for SQLite-capable builds.',
+        'SlotForge Stage will copy and verify the backup before switching. The current database and a before-restore snapshot are kept. Allow disk space for all copies. This backup is for SQLite-capable builds.',
       buttons: ['Cancel', 'Restore and restart'],
       defaultId: 0,
       cancelId: 0
@@ -1363,7 +1363,7 @@ function registerResumeAndLiveHandlers() {
     return lifecycle.saveResume(snap);
   });
   // (2.5.2) the results could not be saved: they go to a file instead, an export file that Import reads back (the race with its laps, and what it
-  // uses when the database can still tell). In Documents\SlotForge Timing rescued results; the folder is shown. -> { saved, path, error }
+  // uses when the database can still tell). In Documents\SlotForge Stage rescued results; the folder is shown. -> { saved, path, error }
   ipcMain.handle('results:rescue', async (e: Electron.IpcMainInvokeEvent, session: any, laps: unknown, name: unknown) => {
     // any: untrusted IPC payload
     resourceOwner(e);
@@ -1398,7 +1398,7 @@ function registerResumeAndLiveHandlers() {
       bundle = {
         format: transfer.FORMAT,
         fileVersion: 1,
-        app: 'SlotForge Timing',
+        app: 'SlotForge Stage',
         appVersion: app.getVersion(),
         exported: new Date().toISOString(),
         items: {},
@@ -1410,7 +1410,7 @@ function registerResumeAndLiveHandlers() {
     bundle.items.laps = list.filter((l: unknown) => l && typeof l === 'object');
     const c = transfer.check(bundle);
     if (!c.ok) return { saved: false, error: c.error };
-    const folder = path.join(app.getPath('documents'), 'SlotForge Timing rescued results'),
+    const folder = path.join(app.getPath('documents'), 'SlotForge Stage rescued results'),
       base =
         String(name || s.setupName || 'Race')
           .replace(/[\\/:*?"<>|]/g, ' ')
@@ -1565,9 +1565,9 @@ function startUpdateCheck() {
       profile,
       current: require('./package.json').version, // (not app.getVersion(): a copy started through another script reports Electron's own)
       homepage: require('./package.json').homepage,
-      appName: 'Timing',
-      artifactPrefix: 'SlotForgeTiming',
-      userAgent: 'SlotForge-Timing',
+      appName: 'SlotForge Stage',
+      artifactPrefix: 'SlotForgeStage',
+      userAgent: 'SlotForge-Stage',
       fetch: (url: unknown, init: unknown) => require('electron').net.fetch(url, init),
       // a development copy, an automated run and SF_NO_UPDATE_CHECK only check when asked
       automatic: app.isPackaged && !automated && !process.env.SF_NO_UPDATE_CHECK && !process.env.SLOTFORGE_NO_UPDATE_CHECK,
@@ -1629,7 +1629,7 @@ function startUpdateCheck() {
     ipcMain.handle('diagnostics:save', async (e: Electron.IpcMainInvokeEvent) => {
       const when = new Date(),
         p2 = (n: number) => String(n).padStart(2, '0');
-      const name = `SlotForge-Timing-diagnostics-${when.getFullYear()}${p2(when.getMonth() + 1)}${p2(when.getDate())}-${p2(when.getHours())}${p2(when.getMinutes())}.txt`;
+      const name = `SlotForge-Stage-diagnostics-${when.getFullYear()}${p2(when.getMonth() + 1)}${p2(when.getDate())}-${p2(when.getHours())}${p2(when.getMinutes())}.txt`;
       const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender) || mainWin, {
         defaultPath: path.join(app.getPath('documents'), name),
         filters: [{ name: 'Text', extensions: ['txt'] }]
@@ -1703,12 +1703,6 @@ const startupTask = app.whenReady().then(async () => {
     try {
       if (profileError) throw profileError;
       const profile = app.getPath('userData');
-      if (
-        !sqliteTestProfile &&
-        !fs.existsSync(path.join(profile, 'storage-backend.json')) &&
-        !fs.existsSync(path.join(profile, 'sqlite-activation-request.json'))
-      )
-        require('./migrate').migrate(app.getPath('appData'), { strict: true });
       const selection = sqliteTestProfile
         ? null
         : await require('./storage-rollout').startup(profile, {
@@ -1719,7 +1713,7 @@ const startupTask = app.whenReady().then(async () => {
           profileRoot: profile
         })) as SqliteRuntime;
         ({ records, bulk: bulkStorage, lifecycle, resources: resourceStore } = sqliteRuntime);
-      } else db = new Database(path.join(profile, 'slotforge-timing.json'));
+      } else db = new Database(path.join(profile, 'slotforge-stage.json'));
     } catch (x: unknown) {
       // (a database that cannot be read or kept is not started with an empty one: the next save would destroy it)
       const activation = require('./storage-activation');
@@ -1741,7 +1735,7 @@ const startupTask = app.whenReady().then(async () => {
         app.exit(1);
         return;
       }
-      dialog.showErrorBox('SlotForge Timing cannot open its data', String((x && (x as Error).message) || x));
+      dialog.showErrorBox('SlotForge Stage cannot open its data', String((x && (x as Error).message) || x));
       app.exit(1);
       return;
     }
@@ -1828,7 +1822,7 @@ app.on('before-quit', (e: Electron.Event) => {
     (error: Error | null | undefined) => {
       quitWaiting = false;
       dialog.showErrorBox(
-        'SlotForge Timing could not finish closing',
+        'SlotForge Stage could not finish closing',
         String(error?.message || error) + '\nPending work was not forcibly stopped. Close the window again to retry.'
       );
       if (mainWin && !mainWin.isDestroyed()) mainWin.show();

@@ -272,7 +272,7 @@ const SetupWordsLib = (function (root: any) {
       add('solo session', true);
       onPlace();
       add(
-        '. Just you and one car, on any lane: Switch lane tells Timing which lane the car is on' +
+        '. Just you and one car, on any lane: Switch lane tells SlotForge Stage which lane the car is on' +
           (s.soloSwitch === 'auto' ? ', or it follows the car by itself' : '') +
           '. It runs until you stop it.'
       );

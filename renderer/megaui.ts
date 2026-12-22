@@ -322,7 +322,7 @@ function mgDrawState() {
   const el = document.getElementById('mg-state'),
     q = SlotMega.link.q;
   if (!el) return;
-  const cause: Record<string, string> = { c: 'the central call is pushed in', l: 'a lane call stopped the track', y: 'the yellow button is pushed in', s: 'safe state: no word from Timing', t: '', '-': '' };
+  const cause: Record<string, string> = { c: 'the central call is pushed in', l: 'a lane call stopped the track', y: 'the yellow button is pushed in', s: 'safe state: no word from SlotForge Stage', t: '', '-': '' };
   el.innerHTML = q
     ? `<span class="mg-chip-s ${q.power ? 'on' : 'off'}">Track power ${q.power ? 'on' : 'off'}</span><span class="mg-chip-s ${q.full ? 'on' : 'warn'}">${q.full ? 'Full voltage' : 'Reduced voltage'}</span><span class="mg-chip-s">Lights: ${esc(({ '0': 'off', G: 'green', Y: 'yellow', S: 'red', A: 'all' } as Record<string, string>)[q.lights] || q.lights + ' reds')}</span>${cause[q.cause] ? `<span class="mg-chip-s warn">${esc(cause[q.cause])}</span>` : ''}`
     : `<span class="muted">No state from the ${mgW()} yet.</span>`;
@@ -397,7 +397,7 @@ function renderMegaSettings(box: HTMLElement) {
     `<label class="mg-part" title="${esc(hint)}"><input type="checkbox" data-mg-part="${k}"${(parts as Record<string, boolean>)[k] && !off(k) ? ' checked' : ''}${off(k) ? ' disabled' : ''}> ${label}</label>`;
   box.innerHTML = `<div class="interface-setup mg-setup" id="mg-page">
   <div class="card mg-conn"><div class="row"><i class="hd-dot ${mg.open ? 'use' : 'off'}" aria-hidden="true"></i><b>SlotForge ${W}</b>
-    <span class="muted">${mg.dev ? (mg.dev.virtual ? 'Virtual ' + (v && v.board ? SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)] : W) : esc(Hardware.describe('serial', mg.info))) + (mg.open ? ' · connected' : '') : 'No board chosen'}${v ? ` · sketch ${esc(v.version)}${v.version !== SlotMega.VERSION ? ` (Timing ships ${SlotMega.VERSION}: download it and flash the ${W}${SlotMega.newerOrSame(v.version, '1.2.0') ? '' : '. Pit stops on the finish-line sensor need 1.2.0'})` : ''}` : ''}${v && v.board && v.board !== board ? ` · this is ${mg.dev && mg.dev.virtual ? 'a virtual' : 'an Arduino'} ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}: choose SlotForge ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}` : ''}${L.safe ? ' · SAFE STATE (no word from Timing)' : ''}</span>
+    <span class="muted">${mg.dev ? (mg.dev.virtual ? 'Virtual ' + (v && v.board ? SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)] : W) : esc(Hardware.describe('serial', mg.info))) + (mg.open ? ' · connected' : '') : 'No board chosen'}${v ? ` · sketch ${esc(v.version)}${v.version !== SlotMega.VERSION ? ` (SlotForge Stage ships ${SlotMega.VERSION}: download it and flash the ${W}${SlotMega.newerOrSame(v.version, '1.2.0') ? '' : '. Pit stops on the finish-line sensor need 1.2.0'})` : ''}` : ''}${v && v.board && v.board !== board ? ` · this is ${mg.dev && mg.dev.virtual ? 'a virtual' : 'an Arduino'} ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}: choose SlotForge ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}` : ''}${L.safe ? ' · SAFE STATE (no word from SlotForge Stage)' : ''}</span>
     <span class="grow"></span>
     <button class="btn" id="mg-find" ${can ? '' : 'disabled'} data-mg-config>Find the ${W}</button>
     <button class="btn primary" id="mg-conn" ${mg.dev ? '' : 'disabled'}>${mg.open ? 'Disconnect' : 'Connect'}</button>
@@ -590,7 +590,7 @@ function renderMegaSettings(box: HTMLElement) {
 }
 // the zip of the sketch, handed out by the browser's download
 function mgDownloadSketch() {
-  if (typeof MegaSketch === 'undefined' || !MegaSketch.files) return mgMsg('The sketch is not in this build of Timing.');
+  if (typeof MegaSketch === 'undefined' || !MegaSketch.files) return mgMsg('The sketch is not in this build of SlotForge Stage.');
   // (1.1.0) one sketch for the three boards, handed out under the board's name: the Arduino IDE wants the folder and the .ino named alike
   const board = mgBoard(),
     W = mgW(),
@@ -600,7 +600,7 @@ function mgDownloadSketch() {
   const files = Object.keys(MegaSketch.files).map(name => ({ name: rename(name), text: MegaSketch.files[name] }));
   files.push({
     name: base + '/README.txt',
-    text: `SlotForge ${W} sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open ${base}/${base}.ino in the IDE.\r\n3. Tools > Board: ${ideBoard}. Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Timing: App Settings > Timing Hardware > SlotForge ${W} > Find the ${W}. Start from the guide, test every pin, then Save to the ${W}.\r\n`
+    text: `SlotForge ${W} sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open ${base}/${base}.ino in the IDE.\r\n3. Tools > Board: ${ideBoard}. Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Stage: App Settings > Timing Hardware > SlotForge ${W} > Find the ${W}. Start from the guide, test every pin, then Save to the ${W}.\r\n`
   });
   const bytes = ZipFile.make(files),
     a = document.createElement('a'),

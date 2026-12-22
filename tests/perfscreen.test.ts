@@ -479,7 +479,7 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     say(
       'the report is written in the box within a second, with the figures of the core of the app',
       typeof t === 'string' &&
-        t.startsWith('SlotForge Timing 1.60.0: performance report') &&
+        t.startsWith('SlotForge Stage 1.60.0: performance report') &&
         t.includes('Raspberry Pi 5 Model B') &&
         t.includes('window drawn by SOFTWARE') &&
         t.includes('CPU of the app (% of one core): total 24')
@@ -490,7 +490,7 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     say(
       'Copy report puts the report on the clipboard and says so',
       copied.length === 1 &&
-        copied[0].startsWith('SlotForge Timing 1.60.0') &&
+        copied[0].startsWith('SlotForge Stage 1.60.0') &&
         E('perfmsg').textContent === 'Copied. Paste it in a message.'
     );
     ctx.navigator.clipboard.writeText = async () => {
@@ -833,7 +833,7 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
   api.perfStats = async () => ({
     at: 1,
     metrics: [{ type: 'Tab', pid: 11, cpu: 14, memMB: 300 }],
-    windows: [{ title: 'SlotForge Timing', pid: 11, visible: true }],
+    windows: [{ title: 'SlotForge Stage', pid: 11, visible: true }],
     stalls: [{ at: 1760970000000, ms: 1468 }],
     marks: [{ at: 1760970000500, text: 'Live Race window opened (1460 ms in the core)' }],
     lag: { max10: 3 },

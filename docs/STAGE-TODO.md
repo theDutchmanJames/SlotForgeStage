@@ -2,19 +2,25 @@
 
 Found while building Stage; each needs a decision or a later step. Newest at the bottom of its section.
 
-## Before anyone runs Stage on a real computer
+## Identity (done in the rename step)
 
-- **Profile folder is still Timing's.** `main.ts` keeps the data in `%APPDATA%\slotforge-timing` (and the automatic backups in
-  `Documents\SlotForge Timing backups`, the single-instance lock, `package.json` name/appId/productName). Started as it is, Stage opens and
-  writes the user's real SlotForge Timing database, and Timing and Stage cannot run at the same time. Rename the profile, the backup folder,
-  the file names (`slotforge-timing.json`, `slotforge-timing.packs.json`, export/backup names) and the app id in the rename step.
+- **Own profile and identity.** Data in `%APPDATA%\slotforge-stage` (`slotforge-stage.json`, `.settings.json`, `.packs.json`), backups in
+  `Documents\SlotForge Stage backups` (`SlotForge-Stage-auto-…`), app id `io.github.thedutchmanjames.slotforgestage`, release files
+  `SlotForgeStage-…`, repo `theDutchmanJames/SlotForgeStage`. `migrate.ts` (the Slot Lap Timer → Timing copy at start) is gone. Timing and Stage
+  can run side by side. **A Timing backup (JSON or native SQLite) or export is refused** with a clear message (`backup.ts`, `transfer.ts`,
+  `sqlite-bulk.ts`, `sqlite-store.ts`).
+- **Words the rename left alone on purpose:** `docs/update-check-handoff.md` (the family's shared doc) and the shared `update-check.cts` /
+  `renderer/update-ui.ts` code, which keep Circuit's defaults by the handoff's "copy as they are" rule (Stage passes its own names: `main.ts`
+  `startUpdateCheck`, `renderer/app.ts` `UPDATE_UI`); `docs/screenshots/README.md` (the pictures are still Timing's; new ones at release);
+  `SlotForgeRestyle.md` (history); `CHANGELOG.md` / code comments that say where something came from; the Timing hardware / Timing Desk /
+  Timing Colours / Timing Bar names and the `Timing` renderer global (not the app's name).
 
 ## Left after removing the integrations (clean-up step 1)
 
 - **Old Timing data is read tolerantly, not migrated.** Sessions may still carry `paddockDelivery` / `paddockJournal`, cars `paddock`, tracks
   `trackDesign` when a Timing backup or export is brought in. Exports and imports strip those fields (`transfer.ts`); history reads leave the
   session fields out. A SQLite working copy made by Timing keeps its unused `delivery_outbox` table, and its `catalogue_index.local` column is now
-  always 1. Decide whether Stage should import Timing data at all; if not, these tolerances can go.
+  always 1. Decided in the rename step: Stage does not import Timing data (backups and exports are refused), so these tolerances can go with the next clean-up.
 - **Car "archived" state.** Only the shared library archived cars. The Garage still has an "Archived" filter/badge for `archived` cars
   (`renderer/garage.ts`, `garageContext`; tested in `tests/garage.test.ts`); nothing sets it now. Remove it or give it a local meaning.
 - **`readOnly` sessions/laps** ("Recorded by another source", `renderer/database/results.ts`, `recordbook.ts`, `recordbookview.ts`) came from the
@@ -22,12 +28,11 @@ Found while building Stage; each needs a decision or a later step. Newest at the
 - **Live Track chart is oval-only now** (Circuit designs removed). It will be replaced by the drag strip view; the `direction` option of the chart
   ("Clockwise") makes no sense for a strip.
 - **Layout Editor "Preview track" select** for the Race Chart widget now only changes the number of sample lanes.
-- **`update-check.cts` / `renderer/update-ui.ts`** still have SlotForge Circuit's defaults in comments and fallbacks (shared update module) and
-  point at the Timing GitHub releases. Rework with the rename / release step.
+- **Update check**: now points at `theDutchmanJames/SlotForgeStage` releases and `SlotForgeStage-…` files (no releases exist yet, so a
+  check finds nothing until the first one).
 - **QA tools that write outside the repo** (`tools/qa/*`, default output `../outputs/...`, some folders still named `paddock-followup`). Many
   `tools/qa` Electron checks are Timing-specific and were not run; review which ones Stage keeps.
-- **README** only had the integration sections removed; the full rewrite is still to do (the App Collection list still names Paddock, Circuit and
-  Telemetry as sibling apps).
+- **README** is a short placeholder now; the full README (pictures, features, install) comes with the first release.
 - **SlotForgeRestyle.md** still describes the removed Paddock screens (Pit Lane, Parc Fermé, Build Sheet, Review Sheet, Dealership Sheet). Some CSS
   of the Build Sheet (`.bs-*`) is still used by the database sheets.
 

@@ -1,5 +1,6 @@
-/* The window while the app opens (2.4.0, SlotForgeRestyle.md "Start Lights"): the checkered strip on top, the brand, the title in Barlow Condensed, five
-   start lights that come on one after the other while the database is prepared (held when motion is reduced), a quiet note */
+/* The window while the app opens (SlotForgeRestyle.md "Start Lights", the SlotForge Stage identity design): the checkered strip on top, the brand, the
+   title in Barlow Condensed, a small drag tree on its side that runs a Full tree while the database is prepared (prestage, stage, three ambers 0.5 s
+   apart, green; no red: opening the app is not a foul; with reduced motion it holds prestage, stage and the ambers), a quiet note */
 @font-face{font-family:'SF Barlow';src:url('fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
 :root{color-scheme:light dark;font:14px "Segoe UI",system-ui,sans-serif;color:#e8e6e1;background:#171c23;--a:#e5484d;--off:#262d38;--ring:#343c49}
 *{box-sizing:border-box}
@@ -13,10 +14,20 @@ main{padding:18px 24px 20px;text-align:center}
 h1{margin:0 0 6px;font:italic 700 24px/1 'SF Barlow','Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.3px}
 p{margin:0}
 .status{font-size:12.5px;color:#c9cfd8}
-.lights{display:flex;justify-content:center;gap:9px;margin:14px auto 0}
-.lights i{width:20px;height:20px;border-radius:50%;background:var(--off);box-shadow:inset 0 0 0 2px var(--ring);animation:lamp 2.6s ease-in-out infinite}
-.lights i:nth-child(2){animation-delay:.3s}.lights i:nth-child(3){animation-delay:.6s}.lights i:nth-child(4){animation-delay:.9s}.lights i:nth-child(5){animation-delay:1.2s}
-@keyframes lamp{0%,8%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}18%,62%{background:var(--a);box-shadow:inset 0 0 0 2px #ff7a7e,0 0 10px color-mix(in srgb,var(--a) 55%,transparent)}75%,100%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}}
+.tree{display:flex;align-items:center;justify-content:center;gap:9px;margin:13px auto 0}
+.tree .pair{display:grid;grid-template-columns:repeat(2,9px);gap:3px}
+.tree .sep{width:1px;height:16px;background:var(--ring);margin:0 2px}
+.tree i{display:block;width:20px;height:20px;border-radius:50%;background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}
+.tree .pair i{width:9px;height:9px;box-shadow:inset 0 0 0 1.5px var(--ring)}
+.tree .w{--on:#ffe7a6;--rim:#fff5d6}.tree .a{--on:#f2b705;--rim:#ffd75e}.tree .g{--on:#3ecf8e;--rim:#9ff2c8}
+.tree .pre{animation:pre 3.4s infinite step-end}.tree .stg{animation:stg 3.4s infinite step-end}.tree .a1{animation:a1 3.4s infinite step-end}
+.tree .a2{animation:a2 3.4s infinite step-end}.tree .a3{animation:a3 3.4s infinite step-end}.tree .gr{animation:gr 3.4s infinite step-end}
+@keyframes pre{0%{background:var(--off)}6%{background:var(--on);box-shadow:inset 0 0 0 1.5px var(--rim),0 0 7px var(--on)}88%{background:var(--off);box-shadow:inset 0 0 0 1.5px var(--ring)}}
+@keyframes stg{0%{background:var(--off)}20%{background:var(--on);box-shadow:inset 0 0 0 1.5px var(--rim),0 0 7px var(--on)}88%{background:var(--off);box-shadow:inset 0 0 0 1.5px var(--ring)}}
+@keyframes a1{0%{background:var(--off)}36%{background:var(--on);box-shadow:inset 0 0 0 2px var(--rim),0 0 10px var(--on)}50.7%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}}
+@keyframes a2{0%{background:var(--off)}50.7%{background:var(--on);box-shadow:inset 0 0 0 2px var(--rim),0 0 10px var(--on)}65.4%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}}
+@keyframes a3{0%{background:var(--off)}65.4%{background:var(--on);box-shadow:inset 0 0 0 2px var(--rim),0 0 10px var(--on)}80.1%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}}
+@keyframes gr{0%{background:var(--off)}80.1%{background:var(--on);box-shadow:inset 0 0 0 2px var(--rim),0 0 12px var(--on)}96%{background:var(--off);box-shadow:inset 0 0 0 2px var(--ring)}}
 .note{color:#aeb9c9;font-size:11px;line-height:1.5;margin:14px 0 0}
-@media(prefers-reduced-motion:reduce){.lights i{animation:none}.lights i:nth-child(-n+3){background:var(--a);box-shadow:inset 0 0 0 2px #ff7a7e}}
+@media(prefers-reduced-motion:reduce){.tree :is(.pre,.stg,.a1,.a2,.a3,.gr){animation:none}.tree :is(.w,.a){background:var(--on);box-shadow:inset 0 0 0 1.5px var(--rim)}}
 @media(prefers-color-scheme:light){:root{background:#f5f6f8;color:#242b35;--off:#e3e7ec;--ring:#c8cfd8}.check{background-image:repeating-conic-gradient(#242b35 0 25%,transparent 0 50%)}.status{color:#3d4652}.note,.slogan{color:#536174}}

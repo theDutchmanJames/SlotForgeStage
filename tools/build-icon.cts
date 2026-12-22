@@ -1,12 +1,15 @@
 'use strict';
 // Make build/icon.png (1024 px, see-through corners), build/icon.ico (16 to 256 px) and build/icons/ (Linux: a picture per size, 16 to 512 px; its
-// icon theme has no larger one, so a single 1024 px picture is never found) from build/icon.svg.
+// icon theme has no larger one, so a single 1024 px picture is never found) from build/icon.svg, and the 16 and 24 px pictures from
+// build/icon-small.svg (the simplified drawing: at those sizes the staging bulbs and the amber rings of the full drawing run together).
 // Run with: npx electron tools/build-icon.cts. A build-maintenance tool only; it never loads main.js or opens an app database.
 const { app, BrowserWindow } = require('electron'),
   fs = require('node:fs'),
   path = require('node:path');
 const root = path.resolve(__dirname, '..'),
-  svg = fs.readFileSync(path.join(root, 'build/icon.svg'), 'utf8');
+  svg = fs.readFileSync(path.join(root, 'build/icon.svg'), 'utf8'),
+  small = fs.readFileSync(path.join(root, 'build/icon-small.svg'), 'utf8'),
+  SMALL = [16, 24]; // (the sizes drawn from the small drawing)
 app.disableHardwareAcceleration();
 app.setPath('userData', fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-icon-')));
 const timer = setTimeout(() => app.exit(2), 20000);
@@ -22,7 +25,7 @@ app.whenReady().then(async () => {
   await win.loadURL('data:text/html,<body style="margin:0;background:transparent"></body>');
   const draw = (n: number) =>
     win.webContents.executeJavaScript(`(async () => {
-      const img = new Image(); img.src = 'data:image/svg+xml;base64,' + ${JSON.stringify(Buffer.from(svg).toString('base64'))};
+      const img = new Image(); img.src = 'data:image/svg+xml;base64,' + ${JSON.stringify(Buffer.from(SMALL.includes(n) ? small : svg).toString('base64'))};
       await img.decode(); const c = document.createElement('canvas'); c.width = c.height = ${n};
       const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, ${n}, ${n});
       return c.toDataURL('image/png').split(',')[1];

@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
     const snapshot=path.join(dir,'native-backup'),restore=path.join(dir,'native-restore');await reopened.backupSnapshot(snapshot);await reopened.restoreSnapshot(snapshot,restore);
     const restoredClient=new Client();try{await restoredClient.openWorking(restore);assert.equal((await restoredClient.get('drivers','d')).value.name,'Updated runtime');const restoredLife=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(restoredClient)).initialize();assert.equal(restoredLife.settings().packagedLifecycle,true);assert.equal((await restoredLife.resume()).race.name,'Packaged ordinary race');await restoredLife.shutdown();}finally{await restoredClient.close();}
     await lifecycle.shutdown();
-    const activeProfile=path.join(dir,'activation-profile');fs.mkdirSync(activeProfile);fs.copyFileSync(source,path.join(activeProfile,'slotforge-timing.json'));
+    const activeProfile=path.join(dir,'activation-profile');fs.mkdirSync(activeProfile);fs.copyFileSync(source,path.join(activeProfile,'slotforge-stage.json'));
     const Activation=require(path.join(root,'storage-activation'));Activation.request(activeProfile);const selection=await Activation.startup(activeProfile);
     const activated=await require(path.join(root,'sqlite-runtime')).open(selection.directory,{profileRoot:activeProfile});
     try{

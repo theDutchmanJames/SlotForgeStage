@@ -3,9 +3,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)||path.join(__dirname,'../../../outputs/layout-editor-performance'));
 fs.mkdirSync(out,{recursive:true});
-const userRoot=path.join(app.getPath('appData'),'slotforge-timing');
-const db=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-timing.json'),'utf8'));
-const settings=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-timing.settings.json'),'utf8'));
+const userRoot=path.join(app.getPath('appData'),'slotforge-stage');
+const db=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-stage.json'),'utf8'));
+const settings=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-stage.settings.json'),'utf8'));
 const layout=db.layouts.find((x: {name: string})=>x.name==='JamesUI v2');
 if(!layout)throw Error('Expected test layout was not found');
 const input={layout,settings,rowDesigns:db.rowdesigns,chartDesigns:db.chartdesigns,imageSets:db.imagesets,customWidgets:db.customwidgets};

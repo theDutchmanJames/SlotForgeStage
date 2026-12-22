@@ -20,7 +20,6 @@
     "history-read.ts",
     "main.ts",
     "media-set-read.ts",
-    "migrate.ts",
     "packipc.ts",
     "parallelport.ts",
     "perfstats.ts",

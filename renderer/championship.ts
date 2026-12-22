@@ -310,7 +310,7 @@ const ChampLib = (function (root: any) {
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//SlotForge//Timing//EN',
+      'PRODID:-//SlotForge//Stage//EN',
       'CALSCALE:GREGORIAN',
       `X-WR-CALNAME:${esc(c.name || 'Championship')}`
     ];
@@ -326,7 +326,7 @@ const ChampLib = (function (root: any) {
         .join(', ');
       lines.push(
         'BEGIN:VEVENT',
-        `UID:${r.id}@slotforge-timing`,
+        `UID:${r.id}@slotforge-stage`,
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${day(iso)}`,
         `DTEND;VALUE=DATE:${next(iso)}`,

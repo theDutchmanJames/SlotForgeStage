@@ -9,7 +9,7 @@ function validateProfile(directory: string, normalProfile: string, packaged = fa
     normal = path.resolve(normalProfile);
   const key = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const normalReal = fs.existsSync(normal) ? fs.realpathSync(normal) : normal;
-  if (key(real) === key(normalReal) || fs.existsSync(path.join(real, 'slotforge-timing.json')))
+  if (key(real) === key(normalReal) || fs.existsSync(path.join(real, 'slotforge-stage.json')))
     throw Error('Use a separate SQLite test profile, never the existing application database.');
   const marker = JSON.parse(fs.readFileSync(path.join(real, 'sqlite-test-profile.json'), 'utf8'));
   if (marker.format !== FORMAT || marker.version !== 1) throw Error('Not a marked SQLite test profile.');

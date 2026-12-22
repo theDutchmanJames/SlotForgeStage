@@ -6,7 +6,7 @@ const large=process.argv.includes('--large'),laps=large?1000000:20000,assetPairs
 const root=path.resolve(__dirname,'../../../outputs/sqlite-conversion');fs.mkdirSync(root,{recursive:true});
 const free=fs.statfsSync(root);assert(free.bavail*free.bsize>(large?16:1)*1024**3,'Insufficient free space for isolated qualification');
 const dir=fs.mkdtempSync(path.join(root,'volume-')),profile=path.join(dir,'profile');fs.mkdirSync(profile);
-const source=path.join(profile,'slotforge-timing.json');
+const source=path.join(profile,'slotforge-stage.json');
 const crcTable=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
 function chunk(name: string,b: Buffer){const type=Buffer.from(name),data=Buffer.concat([type,b]);let crc=0xffffffff;for(const v of data)crc=crcTable[(crc^v)&255]^(crc>>>8);const out=Buffer.alloc(b.length+12);out.writeUInt32BE(b.length);data.copy(out,4);out.writeUInt32BE((crc^0xffffffff)>>>0,out.length-4);return out;}
 function png(seed: number){const w=1024,h=large?2048:128,pixels=Buffer.alloc((w*4+1)*h,seed);for(let y=0;y<h;y++)pixels[y*(w*4+1)]=0;const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=6;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(pixels,{level:0})),chunk('IEND',Buffer.alloc(0))]);}

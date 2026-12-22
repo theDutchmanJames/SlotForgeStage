@@ -4,10 +4,10 @@
 const {app,dialog,nativeImage}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const backend=process.env.SF_MEDIA_QA_BACKEND||'json',out=path.resolve(__dirname,'../../../outputs/media-read-review',backend);fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-ui-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
-const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);
+const profile=path.join(isolated,'slotforge-stage');fs.mkdirSync(profile);
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};
-const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));
+const db=new(require('../../db'))(path.join(profile,'slotforge-stage.json'));
 const picture=nativeImage.createFromPath(path.resolve(__dirname,'../../build/icon.png')).resize({width:32}).toDataURL(),sound='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 db.data.imagesets=['fuel','flags','lights','avatars','tyres','weather','conditions'].map((kind,i)=>({id:'im-'+i,name:'Club '+kind,kind,steps:4,images:kind==='fuel'?[picture,'',picture,'']:{green:picture,red:'',dry:picture,'1':picture,countdown_all:picture}}));
 db.data.audiosets=[{id:'au-0',name:'Club commentary',voice:'',calls:{prerace:{on:true,lines:[{text:'Welcome to the club',file:sound,mode:'both'}]},finished:{on:false,lines:[{text:'Finished'}]}}},{id:'au-1',name:'Quiet practice',voice:'Test voice',calls:{prerace:{on:false,lines:[{text:'Practice'}]}}}];

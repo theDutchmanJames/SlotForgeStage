@@ -143,7 +143,7 @@ const HardwareLib = (function (root: any) {
     if (type === 'ds0045')
       return {
         baud: null,
-        text: 'DS-0045 uses a separate interface in PC Lap Counter. Its serial component contains a 57600 baud setting, but that alone does not verify your unit. Match a known working configuration. Passive listening may produce no data if the unit needs initialization commands; Timing does not send those commands.'
+        text: 'DS-0045 uses a separate interface in PC Lap Counter. Its serial component contains a 57600 baud setting, but that alone does not verify your unit. Match a known working configuration. Passive listening may produce no data if the unit needs initialization commands; SlotForge Stage does not send those commands.'
       };
     return {
       baud: null,
@@ -155,7 +155,7 @@ const HardwareLib = (function (root: any) {
   function dsInspectCapture(text: string) {
     if (typeof text !== 'string' || text.length > 8 * 1024 * 1024) throw Error('Choose a SlotForge capture smaller than 8 MB.');
     const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-    if (!/^SlotForge Timing(?: [\d.]+)? - DS Electronics capture$/.test(rows[0]))
+    if (!/^SlotForge Stage(?: [\d.]+)? - DS Electronics capture$/.test(rows[0]))
       throw Error('This is not a SlotForge DS capture. PC Lap Counter logs use a different format.');
     let bytes = 0,
       chunks = 0,
@@ -201,7 +201,7 @@ const HardwareLib = (function (root: any) {
   const dsHeader = (o: SF.DsCaptureInfo | null | undefined) => {
     o = o || {};
     return [
-      `SlotForge Timing${o.version ? ' ' + o.version : ''} - DS Electronics capture`,
+      `SlotForge Stage${o.version ? ' ' + o.version : ''} - DS Electronics capture`,
       `Saved: ${o.when instanceof Date && !isNaN(o.when as unknown as number) ? stamp(o.when) : '?'} (the time on this computer)`,
       `Unit: ${dsTypeName(o.type) || 'not chosen'}`,
       `Port: ${o.info ? describe('serial', o.info) : 'no port chosen'}`,
@@ -211,7 +211,7 @@ const HardwareLib = (function (root: any) {
   };
   // the version of this app, from the user agent of the window (Electron puts the name and version of the app in it); '' when it is not there
   const appVersion = (ua?: string | null) => {
-    const m = /slotforge[-\s]?timing\/(\d+\.\d+\.\d+)/i.exec(String(ua || ''));
+    const m = /slotforge[-\s]?stage\/(\d+\.\d+\.\d+)/i.exec(String(ua || ''));
     return m ? m[1] : '';
   };
   const dsCapture = (o: SF.DsCaptureInfo | null | undefined, lines: string[] | null | undefined) => {

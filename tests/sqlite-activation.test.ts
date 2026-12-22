@@ -4,7 +4,7 @@ const Activation=require('../storage-activation'),D=require('../db'),Runtime=req
 /** the JSON database of the app (db.js) as a fixture's setup fills it: its data, and its settings */
 type ActivationDb = SF.JsonDatabaseHandle & { setSettings(patch: object): void; setResume(snapshot: object): void };
 function fixture(t: import('node:test').TestContext,setup: (db: ActivationDb) => void=()=>{}){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-activation-')),db: any=new D(path.join(dir,'slotforge-timing.json'));db.data.drivers=[{id:'driver',name:'Kept'}];db.data.slotcars=[{id:'car',model:'Kept'}];db.saveNow(); // any: a Database of db.js (required untyped)
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-activation-')),db: any=new D(path.join(dir,'slotforge-stage.json'));db.data.drivers=[{id:'driver',name:'Kept'}];db.data.slotcars=[{id:'car',model:'Kept'}];db.saveNow(); // any: a Database of db.js (required untyped)
  setup(db);db.saveNow();const original=fs.readFileSync(db.file);t.after(async()=>{await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,db};
 }
 test('activation is explicit, verified, durable and never falls back to legacy JSON',async (t: import('node:test').TestContext)=>{

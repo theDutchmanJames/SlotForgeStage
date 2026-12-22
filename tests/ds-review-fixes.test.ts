@@ -85,6 +85,6 @@ test('requests after closing has begun are refused quietly, with the same error 
   // (audit 2026-11: the write counter that call keeps is lifted with it)
   const pre=src('preload.js'),from=pre.indexOf('const WRITES'),line=pre.slice(from,pre.indexOf('\n};',pre.indexOf('const call = '))+3); // the whole declaration, however many lines
   const invoke: { value: unknown }={value:null};const call=new Function('ipcRenderer',line+'\nreturn call;')({invoke:async()=>invoke.value});
-  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),(e: NodeJS.ErrnoException)=>e.code==='APP_CLOSING'&&/Timing is closing/.test(e.message));
+  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),(e: NodeJS.ErrnoException)=>e.code==='APP_CLOSING'&&/SlotForge Stage is closing/.test(e.message));
   invoke.value=[1,2];assert.deepEqual(await call('db:list'),[1,2]);
 });

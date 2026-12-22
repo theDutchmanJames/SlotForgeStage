@@ -141,7 +141,7 @@ async function garageRetire(items: SF.Driver[], retired: boolean) {
 // merge a driver into another: the other keeps the name and gets every race, lap and record of this one; this one is gone
 async function garageMerge(from: SF.Driver, all: SF.Driver[]) {
   if (typeof api.mergeDrivers !== 'function') {
-    await Dialog.alert('This version of Timing cannot merge drivers.');
+    await Dialog.alert('This version of SlotForge Stage cannot merge drivers.');
     return false;
   }
   const others = all.filter((d: SF.Driver) => d.id !== from.id),

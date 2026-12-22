@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),Bulk=require('../sqlite-bulk'),Activation=require('../storage-activation');
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-')),source=path.join(dir,'slotforge-timing.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-')),source=path.join(dir,'slotforge-stage.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
  fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Kept'}],slotcars:[{id:'c',model:'Kept',lapsDriven:0}],sessions:[],laps:[]}));
  const original=fs.readFileSync(source);migrateCopy({source,destination:copy});forkCopy(copy,work);const s=new WorkingStore(work);
  t.after(()=>{s.close();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,source,copy,work,s};
@@ -46,7 +46,7 @@ test('full snapshot manifest and restore copy cannot be mistaken for completed b
  Bulk.restore(good,path.join(dir,'restored'));
 });
 test('Unicode and spaced paths survive production activation, backup, and reopen',async (t: import('node:test').TestContext)=>{
- const {dir,source}=fixture(t),profile=path.join(dir,'Timing café 日本'),backup=path.join(dir,'Backup café 日本');fs.mkdirSync(profile);fs.copyFileSync(source,path.join(profile,'slotforge-timing.json'));
+ const {dir,source}=fixture(t),profile=path.join(dir,'Timing café 日本'),backup=path.join(dir,'Backup café 日本');fs.mkdirSync(profile);fs.copyFileSync(source,path.join(profile,'slotforge-stage.json'));
  Activation.request(profile);const chosen=await Activation.startup(profile),Runtime=require('../sqlite-runtime');let r=await Runtime.open(chosen.directory,{profileRoot:profile});
  try{await r.records.update('drivers','d',{name:'Zoë 日本'});await r.client.backupSnapshot(backup);}finally{await r.lifecycle.shutdown();}
  r=await Runtime.open((await Activation.startup(profile)).directory,{profileRoot:profile});try{assert.equal((await r.records.get('drivers','d')).name,'Zoë 日本');}finally{await r.lifecycle.shutdown();}

@@ -240,7 +240,7 @@ function slcRetryStart() {
   slcRetryStop();
   slcRetry = { timer: null, dev: slc.dev, info: { ...slc.info } };
   slcRetry.timer = setInterval(() => void slcRetryNow(), 2000);
-  slcMsg('The connection to the serial port was lost. Timing reconnects by itself as soon as it is back.');
+  slcMsg('The connection to the serial port was lost. SlotForge Stage reconnects by itself as soon as it is back.');
 }
 async function slcRetryNow() {
   const r = slcRetry;
@@ -269,7 +269,7 @@ async function slcRetryNow() {
   if (ok && slcRetry === r) {
     slcRetryStop();
     slcNote('-- reconnected by itself --');
-    slcMsg('Reconnected. A race that was stopped stays stopped: check the track, then restart it in Timing.');
+    slcMsg('Reconnected. A race that was stopped stays stopped: check the track, then restart it in SlotForge Stage.');
   }
   return ok;
 }
@@ -377,11 +377,11 @@ function renderSerLinesSettings(box: HTMLElement) {
     <div class="row"><strong>Power for the detector</strong><label class="inline"><input type="checkbox" id="sl-dtr"${c.dtr ? ' checked' : ''}> DTR on</label><label class="inline"><input type="checkbox" id="sl-rts"${c.rts ? ' checked' : ''}> RTS on</label></div>
     <p class="muted">PC Lap Counter's Scalextric RMS interface leaves DTR and RTS alone, so they are off here too. Switch them on only if your detector takes its power from them (its lights never change otherwise).</p>
     <p class="muted">The light beside a pin turns green while a car is on that sensor, so you can find which pin is which lane without starting a race: pass a car on lane 1, see which light flashes, and give that pin lane 1.</p>`;
-  const racing = `<ol class="muted"><li>Start, pause and stop the race in Timing. The detector cannot switch the track off: stop the cars yourself when the race is paused.</li>
+  const racing = `<ol class="muted"><li>Start, pause and stop the race in SlotForge Stage. The detector cannot switch the track off: stop the cars yourself when the race is paused.</li>
     <li>Crossings while the race is paused are not counted.</li>
-    <li>If the connection is lost the race stops. Timing reconnects by itself when the port is back; check the track, then restart the race.</li>
+    <li>If the connection is lost the race stops. SlotForge Stage reconnects by itself when the port is back; check the track, then restart the race.</li>
     <li>A car gives two changes on its pin (arriving and leaving): the first one counts and the other is ignored. The race's minimum lap time also catches a car that bounces on the sensor.</li>
-    <li>Timing reads the pins over and over (there is no signal from the port when a pin changes), many times a second.</li></ol>`;
+    <li>SlotForge Stage reads the pins over and over (there is no signal from the port when a pin changes), many times a second.</li></ol>`;
   const monitor = `<div class="row"><button class="btn" id="sl-copy">Copy log</button><button class="btn primary" id="sl-save">Save log</button><button class="btn" id="sl-clear">Clear</button></div>
     <p class="muted" id="sl-stats" role="status">${slcStatsText()}</p>
     <pre id="sl-log" class="hwlog tm-log" tabindex="0" aria-label="Pin changes"></pre>
@@ -403,8 +403,8 @@ function renderSerLinesSettings(box: HTMLElement) {
     railTitle: 'Connect and test',
     description:
       '<strong>Lap detectors on the serial port’s pins.</strong> Each lane’s sensor switches one of the four input pins (CTS, DSR, DCD, RI). Connect the serial port directly or through a USB-to-serial adapter, give each pin its lane, then choose Serial Port Sensors as the timing hardware in use.',
-    helpTitle: 'Timing controls the race',
-    help: 'Start and resume in Timing. A lost connection stops the race for review. Timing cannot switch the track power through these pins.',
+    helpTitle: 'SlotForge Stage controls the race',
+    help: 'Start and resume in SlotForge Stage. A lost connection stops the race for review. SlotForge Stage cannot switch the track power through these pins.',
     sections: [
       { id: 'connection', title: 'Connection', icon: '⌁', note: 'Choose the COM port', ready: slc.open, open: true, body: connection },
       {
@@ -416,7 +416,7 @@ function renderSerLinesSettings(box: HTMLElement) {
         open: true,
         body: lanes
       },
-      { id: 'racing', title: 'Race timing', icon: '⚑', note: 'What Timing does during a race', open: true, body: racing },
+      { id: 'racing', title: 'Race timing', icon: '⚑', note: 'What SlotForge Stage does during a race', open: true, body: racing },
       {
         id: 'monitor',
         title: 'Live monitor',
@@ -504,7 +504,7 @@ function renderSerLinesSettings(box: HTMLElement) {
     await slcSetSignals();
   };
   const text = () =>
-    `SlotForge Timing — Serial Port Sensors log\r\nSaved: ${new Date().toISOString()}\r\nPort: ${slc.info.virtual ? 'virtual sensors' : Hardware.describe('serial', slc.info)}\r\nPins: ${SerialLines.PINS.map(([, , s], i) => `${s}=${c.lanes[i] < 0 ? 'not used' : 'lane ' + (c.lanes[i] + 1)}`).join(', ')}; ${SerialLines.edgeText(c.edge)}; DTR ${c.dtr ? 'on' : 'off'}, RTS ${c.rts ? 'on' : 'off'}\r\n\r\n` +
+    `SlotForge Stage — Serial Port Sensors log\r\nSaved: ${new Date().toISOString()}\r\nPort: ${slc.info.virtual ? 'virtual sensors' : Hardware.describe('serial', slc.info)}\r\nPins: ${SerialLines.PINS.map(([, , s], i) => `${s}=${c.lanes[i] < 0 ? 'not used' : 'lane ' + (c.lanes[i] + 1)}`).join(', ')}; ${SerialLines.edgeText(c.edge)}; DTR ${c.dtr ? 'on' : 'off'}, RTS ${c.rts ? 'on' : 'off'}\r\n\r\n` +
     slc.lines.join('\r\n');
   if ($('sl-clear'))
     $('sl-clear').onclick = () => {

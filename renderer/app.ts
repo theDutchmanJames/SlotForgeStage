@@ -81,8 +81,8 @@ async function readReferenceGroups(entities: string[]): Promise<SF.HomeReference
   throw Error('The catalogue changed while loading choices. Please refresh the page.');
 }
 
-const DEFAULT_NAME = 'SlotForge Timing';
-const DEFAULT_WELCOME = 'Welcome to the SlotForge Slotcar Timing App!';
+const DEFAULT_NAME = 'SlotForge Stage';
+const DEFAULT_WELCOME = 'Welcome to SlotForge Stage!';
 // the welcome message at the top of the Home tab (changeable in App Settings); empty means the default
 const welcomeOf = () => (state.settings.welcome || '').trim() || DEFAULT_WELCOME;
 // the name shown in the app's header and window title (changeable in App Settings)
@@ -90,12 +90,12 @@ function applyName() {
   const n = (state.settings.appName || '').trim() || DEFAULT_NAME,
     h = document.querySelector('.app-identity h1');
   if (h) {
-    // As in Telemetry, the slogan sets the wordmark width beside the 42px icon.
+    // The wordmark has a fixed height beside the 42px icon; the slogan under it may run wider (as the identity design has it).
     // A user-defined app name remains readable text, rather than being replaced.
     const branded = n.toLowerCase() === DEFAULT_NAME.toLowerCase();
     h.parentElement.classList.toggle('is-brand', branded);
     h.innerHTML = branded
-      ? `<span class="header-wordmark" role="img" aria-label="SlotForge Timing"><img class="header-light-ink" src="assets/brand/timing-wordmark-dark.svg" alt="" width="456.49" height="90.34" draggable="false"><img class="header-dark-ink" src="assets/brand/timing-wordmark-light.svg" alt="" width="456.49" height="90.34" draggable="false"></span>`
+      ? `<span class="header-wordmark" role="img" aria-label="SlotForge Stage"><img class="header-light-ink" src="assets/brand/stage-wordmark-dark.svg" alt="" width="365.53" height="90.34" draggable="false"><img class="header-dark-ink" src="assets/brand/stage-wordmark-light.svg" alt="" width="365.53" height="90.34" draggable="false"></span>`
       : esc(n);
   }
   document.title = n;
@@ -551,7 +551,7 @@ function mountHwDetect() {
       Dialog.confirm(
         `Set ${HwDetect.describe(offer.info).name} aside?
 
-Timing will not ask about it again. You can bring it back under App Settings, Timing Hardware, Forgotten devices.`,
+SlotForge Stage will not ask about it again. You can bring it back under App Settings, Timing Hardware, Forgotten devices.`,
         {
           title: 'Not timing hardware',
           ok: 'Set it aside',
@@ -637,7 +637,7 @@ const applyUiScale = () => {
 // (2.4.0) the update check (update-ui.js): the name of the app in its words, what an update keeps, and where its messages go: the line under
 // Updates in App Settings; elsewhere only an error, as a message window
 const UPDATE_UI = {
-  appName: 'Timing',
+  appName: 'SlotForge Stage',
   keeps: 'your races, drivers and cars stay where they are',
   say: (message: string, isError?: boolean) => {
     const line = document.getElementById('updatesay');
@@ -664,7 +664,7 @@ async function settingsStorageHtml() {
     : '';
   return {
     backend: storage.backend,
-    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Any pre-conversion JSON files are retained, but no longer receive updates. Make a backup before moving to an older build.</p>' : '<p>SQLite saves individual records without rewriting the whole collection. Timing will restart, convert and verify a separate copy, then switch storage. Your original files are kept. Allow enough disk space for the original files, recovery copy and SQLite database.</p><button class="btn" id="sqliteactivate">Convert to SQLite and restart…</button>'}${storageUsage}<p id="storagemsg" role="status"></p>`
+    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Any pre-conversion JSON files are retained, but no longer receive updates. Make a backup before moving to an older build.</p>' : '<p>SQLite saves individual records without rewriting the whole collection. SlotForge Stage will restart, convert and verify a separate copy, then switch storage. Your original files are kept. Allow enough disk space for the original files, recovery copy and SQLite database.</p><button class="btn" id="sqliteactivate">Convert to SQLite and restart…</button>'}${storageUsage}<p id="storagemsg" role="status"></p>`
   };
 }
 function settingsStorageBind() {

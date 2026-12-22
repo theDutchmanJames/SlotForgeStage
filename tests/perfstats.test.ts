@@ -165,9 +165,9 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
   { const { d } = deps(), C = createCollector(d), a = await C.collect();
     ok('the processes come with their number (so a window can be given its own figures)', a.metrics.every((m: { pid?: number }) => typeof m.pid === 'number' || m.pid === undefined) && a.metrics.length === 3); }
   { const calls = [];
-    const { d } = deps({ windows: () => { calls.push(1); return [{ title: 'SlotForge Timing', pid: 11, visible: true, minimized: false, focused: true, live: false }, { title: 'Live Race', pid: 12, visible: true, minimized: false, focused: false, live: true }]; } });
+    const { d } = deps({ windows: () => { calls.push(1); return [{ title: 'SlotForge Stage', pid: 11, visible: true, minimized: false, focused: true, live: false }, { title: 'Live Race', pid: 12, visible: true, minimized: false, focused: false, live: true }]; } });
     const a = await createCollector(d).collect();
-    ok('the windows are asked of the app each time the core is asked', a.windows.length === 2 && a.windows[1].live === true && a.windows[0].title === 'SlotForge Timing' && calls.length === 1);
+    ok('the windows are asked of the app each time the core is asked', a.windows.length === 2 && a.windows[1].live === true && a.windows[0].title === 'SlotForge Stage' && calls.length === 1);
     const { d: d2 } = deps({ windows: () => { throw new Error('gone'); } });
     ok('...a window list that throws is an empty list (the rest of the answer is still given)', (await createCollector(d2).collect()).windows.length === 0 && (await createCollector(d2).collect()).os.cpus === 4);
     const { d: d3 } = deps({ windows: () => null });
@@ -178,7 +178,7 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('...at most 8 windows are given', (await createCollector(d5).collect()).windows.length === 8); }
   { // the whole way: a stall, a mark and two windows, made safe and put in a report
     const { d, clock } = deps({ app: { getAppMetrics: () => [{ type: 'Tab', pid: 11, cpu: { percentCPUUsage: 15 }, memory: { workingSetSize: 307200 } }, { type: 'Tab', pid: 12, cpu: { percentCPUUsage: 25 }, memory: { workingSetSize: 614400 } }], getGPUFeatureStatus: () => ({ gpu_compositing: 'enabled_on', rasterization: 'enabled_on' }), getGPUInfo: async () => ({}) },
-      windows: () => [{ title: 'SlotForge Timing', pid: 11, visible: true }, { title: 'Live Race', pid: 12, live: true, visible: true }] });
+      windows: () => [{ title: 'SlotForge Stage', pid: 11, visible: true }, { title: 'Live Race', pid: 12, live: true, visible: true }] });
     const C = createCollector(d); await C.collect(); C.mark('Live Race window opened (1460 ms in the core)'); clock.t += 1568; C.sample();
     const m = Perf.cleanMain(await C.collect()), rep = Perf.report(null, m, {});
     ok('a stall, a mark and two windows come through the core, made safe, into the report', m.windows[1].cpu === 25 && m.windows[1].memMB === 600 && m.windows[0].memMB === 300 && /was stuck for 1468 ms at \d\d:\d\d:\d\d/.test(rep) && rep.includes('Live Race window opened (1460 ms in the core)') && rep.includes('Windows (2 open):') && rep.includes('The Live Race window is open')); }

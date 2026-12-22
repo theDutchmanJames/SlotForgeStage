@@ -87,7 +87,7 @@ const DsSimLib = (function (root: typeof globalThis) {
       listeners.add(f);
       return () => listeners.delete(f);
     };
-    S.write = () => {}; // (a DS takes no commands from Timing)
+    S.write = () => {}; // (a DS takes no commands from SlotForge Stage)
     const lapMs = (c: SF.DsSimCar) => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
     S.start = (t = clock()) => {
       S.running = true;

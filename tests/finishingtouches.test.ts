@@ -8,17 +8,22 @@ const test = require('node:test'),
 const R = path.join(__dirname, '..', 'renderer');
 const read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
 
-test('the startup window: the checkered strip, five start lights instead of the bar, the font of the app allowed, the lights held when motion is reduced', () => {
+test('the startup window: the checkered strip, the little drag tree (prestage and stage pairs, three ambers, green; no red) instead of the bar, the font of the app allowed, the tree held when motion is reduced', () => {
   const html = read('startup.html'),
     css = read('startup.css');
   assert.match(html, /font-src 'self'/);
-  assert.equal((html.match(/<div class="lights" aria-hidden="true">((?:<i><\/i>){5})<\/div>/) || [])[1]?.length, 35, 'five lights');
+  assert.ok(
+    html.includes(
+      '<div class="tree" aria-hidden="true"><span class="pair"><i class="w pre"></i><i class="w pre"></i><i class="w stg"></i><i class="w stg"></i></span><span class="sep"></span><i class="a a1"></i><i class="a a2"></i><i class="a a3"></i><span class="sep"></span><i class="g gr"></i></div>'
+    ),
+    'the little tree'
+  );
+  assert.ok(html.includes('<h1>Starting SlotForge Stage…</h1>') && html.includes('assets/brand/stage-wordmark-dark.svg'));
   assert.ok(html.includes('<div class="check" aria-hidden="true"></div>'));
-  assert.ok(!html.includes('class="progress"'));
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.lights i\{animation:none\}/);
+  assert.ok(!html.includes('class="progress"') && !html.includes('class="lights"'));
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.tree :is\(\.pre,\.stg,\.a1,\.a2,\.a3,\.gr\)\{animation:none\}/);
   assert.match(css, /BarlowCondensed-BoldItalic\.ttf/);
 });
-
 
 test('Results and Records: a note in the record tables wraps; an empty page is a card; the race folders with the Lane Desk off', () => {
   const css = read('styles.css'),

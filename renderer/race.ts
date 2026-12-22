@@ -364,7 +364,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       live.linkFault = 'serlines';
       timingFault(
         'Serial Port Sensors',
-        'Disconnected. Timing reconnects by itself when the port is back; check the track, then restart manually.'
+        'Disconnected. SlotForge Stage reconnects by itself when the port is back; check the track, then restart manually.'
       );
     }
     tmWas = tm;
@@ -406,7 +406,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       if (hwUse === 'mega')
         timingFault(
           Hardware.megaName(state.settings),
-          `No data for a few seconds: the ${Hardware.megaName(state.settings).replace('SlotForge ', '')} stopped sending (it switches the track off by itself when it no longer hears Timing). Check the cable and the board, then restart manually.`
+          `No data for a few seconds: the ${Hardware.megaName(state.settings).replace('SlotForge ', '')} stopped sending (it switches the track off by itself when it no longer hears SlotForge Stage). Check the cable and the board, then restart manually.`
         );
       else timingFault('Trackmate', 'No data for a few seconds: the interface stopped sending. Check the cable, then restart manually.');
     }
@@ -3369,7 +3369,7 @@ async function renderRace() {
   async function recoveryInfo() {
     if (live.cpFailed) {
       const ok = await Dialog.confirm(
-        `The race could not be saved for recovery${live.cpError ? ' (' + live.cpError + ')' : ''}. If Timing stopped now, this race could not be brought back.
+        `The race could not be saved for recovery${live.cpError ? ' (' + live.cpError + ')' : ''}. If SlotForge Stage stopped now, this race could not be brought back.
 
 Racing goes on, and saving is tried again with every change. To be safe, save the results so far to a file.`,
         { title: 'Recovery save failed', ok: 'Save results to a file…', cancel: 'Close' }
@@ -3378,7 +3378,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       return;
     }
     await Dialog.alert(
-      `Timing saves the race every few seconds while it runs${live.cpOkAt ? ', last at ' + new Date(live.cpOkAt).toLocaleTimeString() : ''}. After a crash or a power cut, Home offers to go on where it stopped.`,
+      `SlotForge Stage saves the race every few seconds while it runs${live.cpOkAt ? ', last at ' + new Date(live.cpOkAt).toLocaleTimeString() : ''}. After a crash or a power cut, Home offers to go on where it stopped.`,
       { title: 'Saved for recovery' }
     );
   }
@@ -4801,7 +4801,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     return counts
       ? 'Paused. DS Electronics cannot switch off the track: laps driven now are kept and added when you resume (not when the race is stopped while paused).' +
           (n ? ` Kept so far: ${n} (${per}).` : '')
-      : 'Paused. DS Electronics cannot switch off the track: crossings while Timing is paused are not counted.' +
+      : 'Paused. DS Electronics cannot switch off the track: crossings while SlotForge Stage is paused are not counted.' +
           (n ? ` Not counted so far: ${n} (${per}).` : '');
   };
   function dsHeld(lane: number) {
@@ -5332,7 +5332,7 @@ Undo puts it back while the race runs.`,
         live.linkFault = 'mega';
         timingFault(
           Hardware.megaName(state.settings),
-          `The ${Hardware.megaName(state.settings).replace('SlotForge ', '')} lost contact with Timing and stopped the track (its safety switch-off). Reconnect if needed, then restart manually.`
+          `The ${Hardware.megaName(state.settings).replace('SlotForge ', '')} lost contact with SlotForge Stage and stopped the track (its safety switch-off). Reconnect if needed, then restart manually.`
         );
       }
     }));

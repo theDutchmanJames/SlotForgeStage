@@ -9,8 +9,9 @@ const timer=setTimeout(()=>app.exit(2),15000);
 app.whenReady().then(async()=>{
  nativeTheme.themeSource='dark';const win=new BrowserWindow({width:460,height:270,useContentSize:true,show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
  await win.loadFile(path.join(root,'renderer/startup.html'));
- await win.webContents.executeJavaScript(`document.querySelector('.status').textContent='Unpacking the portable application…';document.querySelector('.note').textContent='Timing will open automatically when it is ready.';const bar=document.querySelector('.progress');if(bar)bar.style.background='#ee414c';`);
- await win.webContents.insertCSS('.progress:before{animation:none;transform:none;width:100%}');
+ await win.webContents.executeJavaScript(`document.querySelector('.status').textContent='Unpacking the portable application…';document.querySelector('.note').textContent='SlotForge Stage will open automatically when it is ready.';`);
+ // (a still picture: the little tree held staged, the prestage and stage bulbs lit)
+ await win.webContents.insertCSS('.tree i{animation:none!important}.tree .w{background:var(--on);box-shadow:inset 0 0 0 1.5px var(--rim)}');
  await new Promise(resolve=>setTimeout(resolve,150));
  const image=await win.webContents.capturePage(),png=image.toPNG(),{width,height}=image.getSize(),data=image.toBitmap();
  // NSIS BgImage expects an uncompressed Windows bitmap; use 24-bit BGR rows.

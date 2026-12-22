@@ -90,7 +90,7 @@ for (const [name, data] of [
   ['future version', { version: 99 }], ['bad collection', { version: 1, drivers: {} }],
   ['duplicate identity', { drivers: [{ id: 'x' }, { id: 'x' }] }], ['missing identity', { drivers: [{}] }],
   ['duplicate custom definition', { customFields: { drivers: [{ id: 'x' }, { id: 'x' }] } }],
-  ['wrapped backup', { app: 'slotforge-timing-backup', data: sample() }]
+  ['wrapped backup', { app: 'slotforge-stage-backup', data: sample() }]
 ]) test(`refuses ${name} without publishing or altering source`, (t: import('node:test').TestContext) => {
   const f = setup(t, data), before = hash(fs.readFileSync(f.source));
   assert.throws(() => migrate(f)); assert.equal(fs.existsSync(path.join(f.destination, 'manifest.json')), false);

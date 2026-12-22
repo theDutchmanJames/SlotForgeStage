@@ -69,7 +69,7 @@ const DsTimingLib = (function (root: any) {
     const { link } = o,
       model = o.model || link.model,
       seen = new Map(),
-      held: { lane: number; measuredMs: number }[] = []; // (laps driven while Timing was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
+      held: { lane: number; measuredMs: number }[] = []; // (laps driven while SlotForge Stage was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
     let engine: SF.Race | null = null,
       phase: string | null = null,
       previousStart: number | null = null,
@@ -108,7 +108,7 @@ const DsTimingLib = (function (root: any) {
     const offStatus = link.onStatus(() => {
       if (!link.connected || link.model !== model)
         fault(
-          'The connection to the DS box was lost or its model changed. Timing reconnects by itself when the same box is back; check the track, then resume manually.'
+          'The connection to the DS box was lost or its model changed. SlotForge Stage reconnects by itself when the same box is back; check the track, then resume manually.'
         );
     });
     const offEvent = link.on((e: SF.DsEvent) => {
@@ -116,7 +116,7 @@ const DsTimingLib = (function (root: any) {
       sync();
       if (e.kind === 'control') {
         if ((['end', 'pause', 'abort'] as (string | undefined)[]).includes(e.action))
-          fault('DS box reported ' + e.action + '. Check the track and resume manually in Timing.');
+          fault('DS box reported ' + e.action + '. Check the track and resume manually in SlotForge Stage.');
         if (e.action === 'start-phase-1') fault('DS timer restarted during the race. Check the results before resuming manually.');
         return; // A DS start or resume never starts Timing.
       }
@@ -155,7 +155,7 @@ const DsTimingLib = (function (root: any) {
           } else if (o.onIgnored) o.onIgnored(e.lane);
         }
         return;
-      } // DS has no power control: cars that keep driving while Timing is paused are counted by the box, not by the race
+      } // DS has no power control: cars that keep driving while SlotForge Stage is paused are counted by the box, not by the race
       if (old && (marker || (counted && (e.counter! - old.counter! + 10000) % 10000 !== 1))) {
         fault('DS counter reset or missed crossing on lane ' + e.lane + '. No missing laps were added; review before resuming.');
         return;

@@ -51,7 +51,7 @@ const section = (title: string, body: unknown) => `== ${title} ==\n${typeof body
 // info: { app, versions, system, storage, settings, timing, network, plugins, update, errors: [lines] }; home: the user's folder
 function report(info: SF.DiagnosticsInfo, home: string) {
   const parts = [
-    'SlotForge Timing diagnostics',
+    'SlotForge Stage diagnostics',
     `Saved: ${new Date(info.when || Date.now()).toISOString()}`,
     'Passwords, names, pictures and long texts are left out. Read this file before you send it to anyone.',
     '',

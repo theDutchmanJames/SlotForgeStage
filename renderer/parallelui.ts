@@ -416,7 +416,7 @@ function renderParallelSettings(box: HTMLElement) {
     }
     if (button.matches('[data-save-log]')) {
       const content =
-        'SlotForge Timing — Parallel Port log\r\nSaved: ' +
+        'SlotForge Stage — Parallel Port log\r\nSaved: ' +
         new Date().toISOString() +
         '\r\nConfiguration: ' +
         JSON.stringify(L.connected ? L.config : saved) +

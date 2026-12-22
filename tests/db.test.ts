@@ -468,7 +468,7 @@ const read = (f: string) => fs.readFileSync(f, 'utf8'),
   ok(
     '...the file is named after the database (name.settings.json), and no temporary file is left',
     path.basename(t.sf) === 'db.settings.json' &&
-      Database.settingsFileOf('/x/slotforge-timing.json') === '/x/slotforge-timing.settings.json' &&
+      Database.settingsFileOf('/x/slotforge-stage.json') === '/x/slotforge-stage.settings.json' &&
       leftovers(t.dir).length === 0
   );
   ok(

@@ -46,7 +46,7 @@ class JsonBulkStorage {
   }
   async safetyCopy() {
     await this.db.writesIdle();
-    const file = path.join(path.dirname(this.db.file), 'slotforge-timing.before-restore-' + crypto.randomUUID() + '.json');
+    const file = path.join(path.dirname(this.db.file), 'slotforge-stage.before-restore-' + crypto.randomUUID() + '.json');
     // Include current settings, not a potentially older main-file copy. Never swallow failure.
     const fd = fs.openSync(file, 'wx');
     try {

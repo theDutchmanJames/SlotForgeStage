@@ -56,7 +56,7 @@ function selected(profile: string) {
 }
 function request(profile: string) {
   if (selected(profile)) throw Error('SQLite is already active.');
-  if (!fs.statSync(path.join(profile, 'slotforge-timing.json')).isFile()) throw Error('No legacy database to convert.');
+  if (!fs.statSync(path.join(profile, 'slotforge-stage.json')).isFile()) throw Error('No legacy database to convert.');
   const existing = read(requestFile(profile));
   if (existing) {
     validateRequest(existing);
@@ -77,7 +77,7 @@ function requestNew(profile: string) {
   return value;
 }
 function assertNoLegacy(profile: string) {
-  if (fs.readdirSync(profile).some((name: string) => /^slotforge-timing(?:\.|$)|^race-resume(?:\.|$)/i.test(name)))
+  if (fs.readdirSync(profile).some((name: string) => /^slotforge-stage(?:\.|$)|^race-resume(?:\.|$)/i.test(name)))
     throw Error('Legacy files appeared during new database creation. No empty database was selected.');
 }
 async function digest(file: string) {
@@ -216,12 +216,12 @@ async function startup(profile: string, { checkpoint = () => {} }: { checkpoint?
         fs.renameSync(restored.destination, path.join(directory, 'working'));
       }
     } else {
-      let source = path.join(root, 'slotforge-timing.json');
+      let source = path.join(root, 'slotforge-stage.json');
       if (fresh) {
         // Default records are seeded only inside this unpublished generation, never in the user's JSON location.
         const seed = path.join(directory, 'seed');
         fs.mkdirSync(seed);
-        source = path.join(seed, 'slotforge-timing.json');
+        source = path.join(seed, 'slotforge-stage.json');
         const db = new (require('./db'))(source);
         db.saveNow();
       }
@@ -238,8 +238,8 @@ async function startup(profile: string, { checkpoint = () => {} }: { checkpoint?
     if (fresh) assertNoLegacy(root);
     if (!restoring && !fresh) {
       for (const [name, file] of [
-        ['source.json', 'slotforge-timing.json'],
-        ['source.settings.json', 'slotforge-timing.settings.json'],
+        ['source.json', 'slotforge-stage.json'],
+        ['source.settings.json', 'slotforge-stage.settings.json'],
         ['race-resume.json', 'race-resume.json']
       ]) {
         const expected = sources.find((s: { name?: string; sha256?: string }) => s.name === name)?.sha256 || null;

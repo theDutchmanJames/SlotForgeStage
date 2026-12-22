@@ -17,7 +17,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
 
 (async () => {
   { // ---- JSON: written in the program's own time ----
-    const dir = tmp('sync'), file = path.join(dir, 'slotforge-timing.json'), db = new Database(file);
+    const dir = tmp('sync'), file = path.join(dir, 'slotforge-stage.json'), db = new Database(file);
     fs.mkdirSync(file + '.tmp'); // the disk will not take it
     assert.throws(() => quiet(() => db.add('drivers', { name: 'Alice' })));
     assert.throws(() => quiet(() => db.add('drivers', { name: 'Alice' })));
@@ -43,7 +43,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     done('JSON: an extra field whose write fails is not kept');
   }
   { // ---- JSON: written in the background (through DataRepository) ----
-    const dir = tmp('bg'), file = path.join(dir, 'slotforge-timing.json'), db = new Database(file);
+    const dir = tmp('bg'), file = path.join(dir, 'slotforge-stage.json'), db = new Database(file);
     const repo = new Repo(db); const row = await repo.add('drivers', { name: 'Alice' }); db.bg = true;
     await db.fileIdle();
     fs.mkdirSync(file + '.bg.tmp');
@@ -97,7 +97,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     done('JSON: removing a record that races never use does not copy the cars and sessions first');
   }
   { // ---- JSON restore that can not write the settings ----
-    const dir = tmp('restore'), file = path.join(dir, 'slotforge-timing.json'), db = new Database(file);
+    const dir = tmp('restore'), file = path.join(dir, 'slotforge-stage.json'), db = new Database(file);
     db.add('drivers', { name: 'Current' });
     fs.mkdirSync(db.settingsPath + '.tmp');
     assert.throws(() => quiet(() => db.replaceAll({ drivers: [{ id: 'x', name: 'FromBackup' }], settings: { theme: 'light' } })));
@@ -107,7 +107,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     done('JSON restore: when the settings can not be written, the earlier database file is put back too');
   }
   { // ---- SQLite: closing after the worker failed ----
-    const dir = tmp('fail'), file = path.join(dir, 'slotforge-timing.json');
+    const dir = tmp('fail'), file = path.join(dir, 'slotforge-stage.json');
     new Database(file); migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
     const client = new Client(); await client.openWorking(path.join(dir, 'work'));
     const life = await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(client)).initialize(); client.timeoutMs = 30;
@@ -119,7 +119,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     done('...and the database opens again afterwards');
   }
   { // ---- SQLite: a list of several pages while a race saves its recovery point ----
-    const dir = tmp('list'), file = path.join(dir, 'slotforge-timing.json'), db = new Database(file);
+    const dir = tmp('list'), file = path.join(dir, 'slotforge-stage.json'), db = new Database(file);
     db.data.tracks = Array.from({ length: 100 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} })); db.saveNow();
     migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
     const store = new WorkingStore(path.join(dir, 'work'));
@@ -158,7 +158,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     store.close();
   }
   { // ---- conversion to SQLite and race recovery ----
-    const convert = (main: unknown, sidecar?: string | null) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-timing.json'); fs.writeFileSync(file, JSON.stringify(main));
+    const convert = (main: unknown, sidecar?: string | null) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-stage.json'); fs.writeFileSync(file, JSON.stringify(main));
       if (sidecar !== undefined) fs.writeFileSync(path.join(dir, 'race-resume.json'), sidecar);
       migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
       const store = new WorkingStore(path.join(dir, 'work')); try { return store.snapshot('@meta', 'raceResume', true).record?.value ?? null; } finally { store.close(); } };
