@@ -109,21 +109,6 @@ class SqliteRepository {
   clearResources(runId: string, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
     return this.execute(commandId, 'resourceClear', { runId, expectedRevision });
   }
-  paddockConnection(connection: unknown, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'setPaddockConnection', { connection, expectedRevision });
-  }
-  linkPaddock(
-    profile: unknown,
-    { commandId, localId, expectedRevision }: { commandId: unknown; localId?: unknown; expectedRevision?: unknown }
-  ) {
-    return this.execute(commandId, 'linkPaddockCar', { profile, ...(localId ? { localId, expectedRevision } : {}) });
-  }
-  applyPaddockCatalogue(databaseId: string, cache: unknown, updates: unknown, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'applyPaddockCatalogue', { databaseId, cache, updates, expectedRevision });
-  }
-  cacheConfigurations(updates: unknown, { commandId }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'cachePaddockConfigurations', { updates });
-  }
 }
 module.exports = SqliteRepository;
 export type { SqliteRepository }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

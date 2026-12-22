@@ -565,7 +565,6 @@ const DbSheet = (() => {
     const acts =
       e === 'tracks'
         ? [
-            ['design', 'Track design…'],
             ['duplicate', 'Duplicate track'],
             ['delete', 'Delete track…']
           ]

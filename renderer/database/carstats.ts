@@ -65,20 +65,7 @@ const loadCarStats = (item: NonNullable<Parameters<typeof CarStats.details>[0]>)
         CarStats.details(item, laps, sessions, tracks)
       );
 // a mark for the list and the cards of the slotcars that need servicing
-const rowMark = (e: string, i: Parameters<typeof CarStats.status>[0] & { paddock?: { archived?: boolean } }) =>
-  (e === 'slotcars' && i.paddock
-    ? `<span class="badge paddock-source" title="Details managed in SlotForge Paddock">Paddock${i.paddock.archived ? ' · unavailable' : ''}</span>`
-    : '') +
-  (e === 'slotcars' && CarStats.status(i).due
+const rowMark = (e: string, i: Parameters<typeof CarStats.status>[0]) =>
+  e === 'slotcars' && CarStats.status(i).due
     ? '<span class="svc-due" title="The laps since the last service have reached the service interval">Service due</span>'
-    : '');
-function libraryEditorApi() {
-  return {
-    ...api,
-    paddockSharedCar: api.libraryCar,
-    paddockSharedSave: api.librarySave,
-    paddockSharedSaves: api.librarySaves,
-    paddockSharedRetry: api.libraryRetry,
-    paddockSharedResolve: api.libraryResolve
-  };
-}
+    : '';

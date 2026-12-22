@@ -79,13 +79,6 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
   assert.equal(SS.drivenText(session, 1), 'All 2 cars');
   assert.equal(SS.drivenText(session, 2), '1 of 2 cars (lane 2)');
   assert.equal(SS.drivenText({ heatResults: H.results }, 1), '', 'no lane cars, no words');
-  assert.deepEqual(
-    [...SS.carTimes(H.results)],
-    [
-      ['c1', 18000],
-      ['c2', 18000]
-    ]
-  );
   const t = SS.carsTable(
     session,
     (s: string) => String(s).replace(/</g, '&lt;'),
@@ -105,10 +98,6 @@ test('Home, the race and the results are wired', () => {
   assert(has(race, 'eng = mk(seated(heat.entries()));'));
   assert(has(race, 'if (laneCars) session.laneCars = SwapSeats.keep(laneCars);'));
   assert(has(race, '...(laneCars ? { laneCars: r.laneCars } : {}),'), 'an interrupted race keeps them');
-  assert(
-    has(race, 'api.paddockPrepare([...new Set(carRows.filter(x => !isRival(x)).map(x => x.carId))])'),
-    'Paddock cars of the lanes are prepared'
-  );
   assert(has(code('renderer/report.js'), 'SS.drivenText(session, x.participant)'));
   assert(has(code('renderer/database/results.js'), 'SwapSeats.drivenText(s, x.participant)'));
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');

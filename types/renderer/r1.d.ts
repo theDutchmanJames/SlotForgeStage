@@ -49,7 +49,7 @@ declare namespace SF {
    * (they are not in the sets whose review this fixed; use VirtualRivalEntry there when they are next typed, and delete this) */
   type RivalEntry = VirtualRivalEntry;
 
-  /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, Virtual Rivals, Resources and Paddock add) */
+  /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, Virtual Rivals and Resources add) */
   interface RaceScreenEngine extends Race {
     /** Virtual Rivals: the rivals' cars (virtualrival.ts attach) */
     rivals?: Car[];
@@ -57,8 +57,6 @@ declare namespace SF {
     classStandings?(): RaceClassStanding[];
     /** the standings as the screens show them (multiclass.ts, virtualrival.ts) */
     displayStandings(): RaceStanding[];
-    /** Paddock: the review of the captured cars (paddockrace.ts attach) */
-    paddockReview?(driverAtLap: (c: Car, n: number) => string | undefined): void;
     /** Resources: why the race could not start (resources.ts) */
     resourceError?: string;
     // (what these engine.ts methods give, as the race page reads it)

@@ -12,13 +12,10 @@ const {
 }: { SqliteStore: typeof SqliteStoreClass; object: typeof objectOf; hash: typeof hashOf } = require('./sqlite-store');
 const { openCopy } = require('./sqlite-migration');
 const CarStats = require('./renderer/carstats');
-const PaddockRecords = require('./paddockrecords');
 const { applyCheckpoint } = require('./resource-checkpoint');
 const Records = require('./sqlite-records');
-const Outbox = require('./sqlite-outbox');
 const Catalogue = require('./sqlite-catalogue');
 const History = require('./sqlite-history');
-const PaddockWrites = require('./sqlite-paddock');
 const schema = require('./schema');
 
 const WORKING_SCHEMA = `
@@ -142,6 +139,15 @@ function canonical(value: any, depth = 0): string {
   throw Error('Commands must contain only finite JSON values.');
 }
 
+// (SlotForge Stage) working format 2 of SlotForge Timing added the delivery outbox of Paddock. Stage sends nothing anywhere: a copy of format 1 only
+// moves on to format 2 (a copy that already has the outbox table keeps it, unused)
+function upgradeFormat1(s: WorkingStore) {
+  s.transaction(() => {
+    if (s.statement("SELECT value FROM info WHERE key='workingFormat'").get()?.value === '1')
+      s.statement("UPDATE info SET value='2' WHERE key='workingFormat'").run();
+  });
+}
+
 class WorkingStore extends SqliteStore {
   // (TypeScript: the fields the constructor and the commands set, type-only)
   declare checkpoint: (stage: string) => void;
@@ -157,7 +163,7 @@ class WorkingStore extends SqliteStore {
     this.checkpoint = checkpoint;
     this.clock = clock;
     try {
-      Outbox.upgrade(this);
+      upgradeFormat1(this);
       Catalogue.upgrade(this);
       require('./sqlite-editor-generation').initialize(this);
       History.upgrade(this);
@@ -235,20 +241,8 @@ class WorkingStore extends SqliteStore {
   cataloguePicture(entity: string, id: string, revision: string) {
     return Catalogue.picture(this, entity, id, revision);
   }
-  outbox(databaseId: string, options: unknown) {
-    return Outbox.page(this, databaseId, options);
-  }
-  deliveryPayload(key: string, token: string) {
-    return Outbox.payload(this, key, token);
-  }
-  deliverySnapshot(key: string, options: unknown) {
-    return Outbox.snapshot(this, key, options);
-  }
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.transaction(() => ({ record: this.get(entity, id, includeMedia), revision: this.revision(entity, id) }));
-  }
-  paddockRead(kind: string, options: unknown) {
-    return require('./sqlite-paddock-read').read(this, kind, options);
   }
   bulkCollect(picks: unknown, deps: unknown, info: unknown) {
     return require('./sqlite-bulk').collect(this, picks, deps, info);
@@ -430,40 +424,11 @@ class WorkingStore extends SqliteStore {
       this.changed = new Map<string, { entity: string; id: string }>();
       let result;
       switch (input.type) {
-        case 'importSharedPrepared': {
-          const T = require('./transfer'),
-            data: Record<string, any> = { customFields: this.get('@meta', 'customFields', true)?.value || {} }; // any: rows of any kind by kind, and the custom fields (shared-library-import.ts applyPrivate)
-          for (const e of T.ORDER)
-            data[e] = (input.items[e] || []).map((r: { id: string }) => this.get(e, r.id, true)?.value).filter(Boolean);
-          // (2.4.0 review) the titles of the other local items too, so a clash of names is marked "(imported)" as in JSON storage
-          for (const e of T.ORDER) {
-            if (!input.items[e]?.length || ['sessions', 'laps', 'slotcars'].includes(e) || !schema[e]?.title) continue;
-            const have = new Set<string>(data[e].map((r: { id: string }) => r.id));
-            for (const { id } of this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(e))
-              if (!have.has(id))
-                data[e].push({ id, ...Object.fromEntries(schema[e].title.map((k: string) => [k, this.field(e, id, [k]).value])) });
-          }
-          require('./shared-library-import').applyPrivate(data, input.items);
-          for (const e of T.ORDER) if (e !== 'slotcars') for (const row of data[e]) if (!this.get(e, row.id)) this.insert(e, row);
-          this.replace('@meta', 'customFields', data.customFields);
-          result = { imported: true };
-          break;
-        }
-        case 'attachSharedHistory': {
-          const session = this.get('sessions', input.sessionId, true)?.value;
-          const next = require('./shared-library-adopted-history').attach(session, this.lapsFor(input.sessionId), input);
-          this.replace('sessions', input.sessionId, next);
-          result = { attached: true };
-          break;
-        }
         case 'editorSave':
           result = require('./sqlite-editor-save').apply(this, input);
           break;
         case 'setLapEligibility':
           result = this.lapEligibility(input);
-          break;
-        case 'libraryResult':
-          result = this.libraryResult(input);
           break;
         case 'setRaceResume':
           result = require('./sqlite-lifecycle').setResume(this, input);
@@ -491,11 +456,8 @@ class WorkingStore extends SqliteStore {
           break;
         default:
           if (Object.hasOwn(Records.commands, input.type)) result = Records.commands[input.type](this, input);
-          else if (Object.hasOwn(Outbox.commands, input.type)) result = Outbox.commands[input.type](this, input);
-          else if (Object.hasOwn(PaddockWrites.commands, input.type)) result = PaddockWrites.commands[input.type](this, input);
           else throw Error('Unsupported storage command.');
       }
-      Outbox.syncChanges(this);
       Catalogue.sync(this);
       History.sync(this);
       require('./sqlite-history-detail').sync(this);
@@ -520,9 +482,6 @@ class WorkingStore extends SqliteStore {
       this.checkpoint('before-commit');
       return result;
     });
-  }
-  affectedSharedSessions(entity: unknown, id: unknown) {
-    return require('./shared-library-cascade').sql(this, entity, id);
   }
   custom({ entity, recordId, fieldId, expectedVersion, value }: any) {
     // any: untrusted command, checked field by field below
@@ -582,36 +541,6 @@ class WorkingStore extends SqliteStore {
       }
     this.checkpoint('counters-written');
   }
-  paddockState() {
-    const source = this.field('@meta', 'paddock', ['sourceId']);
-    // Catalogue caches, connection settings and photos are not part of result writes.
-    return {
-      paddock: source.present
-        ? {
-            sourceId: source.value,
-            connection: {
-              mode: require('./sqlite-catalogue').read(this, '@meta', 'paddock', ['connection', 'mode']),
-              historyGuard: require('./sqlite-catalogue').read(this, '@meta', 'paddock', ['connection', 'historyGuard'])
-            },
-            withdrawals: this.field('@meta', 'paddock', ['withdrawals']).value || [],
-            ...(g => (g ? { sharedLibraryGuard: g } : {}))(
-              require('./sqlite-catalogue').read(this, '@meta', 'paddock', ['sharedLibraryGuard'])
-            )
-          }
-        : undefined
-    };
-  }
-  savePaddock(state: Partial<SF.DatabaseFile>, before?: string) {
-    if (JSON.stringify(state.paddock) === before) return;
-    if (!this.statement("SELECT 1 FROM records WHERE entity='@meta' AND id='paddock'").get())
-      this.replace('@meta', 'paddock', state.paddock);
-    else {
-      const old = before ? JSON.parse(before) : {};
-      if (old.sourceId !== state.paddock.sourceId) this.scalar('@meta', 'paddock', ['sourceId'], state.paddock.sourceId);
-      if (JSON.stringify(old.withdrawals) !== JSON.stringify(state.paddock.withdrawals))
-        this.scalar('@meta', 'paddock', ['withdrawals'], state.paddock.withdrawals);
-    }
-  }
   ledger() {
     return this.get('@meta', 'resourceLedger', true)?.value || { v: 1, accounts: {}, runs: {}, history: [], checkpoint: null };
   }
@@ -650,7 +579,6 @@ class WorkingStore extends SqliteStore {
     // any: untrusted command, checked field by field below
     if (!object(session) || !Array.isArray(laps) || laps.length > 100000 || laps.some(l => !object(l)))
       throw Error('Invalid session/laps or experimental 100,000 lap command bound exceeded.');
-    if (session.paddockDelivery !== undefined) throw Error('Delivery state is generated by Timing.');
     if (session.saveKey !== undefined) {
       if (typeof session.saveKey !== 'string' || !session.saveKey || session.saveKey.length > 200)
         throw Error('Invalid finalization identity.');
@@ -686,15 +614,11 @@ class WorkingStore extends SqliteStore {
     // Caller objects are never mutated. IDs are generated once and preserved by the receipt.
     const s = { ...JSON.parse(JSON.stringify(session)), id: crypto.randomUUID() };
     const rows = laps.map(l => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
-    const state = this.paddockState();
-    const before = JSON.stringify(state.paddock);
-    PaddockRecords.prepare(state, s, rows);
     this.insert('sessions', s);
     this.checkpoint('session-written');
     for (const row of rows) this.insert('laps', row);
     this.checkpoint('laps-written');
     this.counters(rows, s, 1);
-    this.savePaddock(state, before);
     if (session.resourceRunId) this.statement('INSERT INTO resource_sessions VALUES(?,?,?)').run(session.resourceRunId, s.id, fingerprint);
     if (session.saveKey) require('./sqlite-finalization').complete(this, session.saveKey, s.id);
     return { sessionId: s.id };
@@ -748,30 +672,8 @@ class WorkingStore extends SqliteStore {
       this.replace('laps', row.id, row);
     }
     const s = this.get('sessions', sessionId, true)!.value;
-    const state = { ...this.paddockState(), laps: rows };
-    const before = JSON.stringify(state.paddock);
-    PaddockRecords.revise(state, s);
-    this.replace('sessions', s.id, s);
-    this.savePaddock(state, before);
+    this.replace('sessions', s.id, s); // (the session's revision moves on: its laps changed)
     return { sessionId, revision: this.revision('sessions', sessionId) };
-  }
-  // (2.4.0) App Settings > Shared Library: prepare a race whose conversion failed again, or take one that never reached the library off the list
-  libraryResult({ sessionId, action }: any) {
-    // any: untrusted command, checked field by field below
-    identity(sessionId);
-    if (!['reconvert', 'remove'].includes(action)) throw Error('Unsupported shared-library result action.');
-    const H = require('./shared-library-history'),
-      s = this.get('sessions', sessionId, true)?.value;
-    if (!s) throw Error('Not found');
-    if (action === 'remove') H.dismiss(s);
-    else {
-      const state = { ...this.paddockState(), laps: this.lapsFor(sessionId) },
-        before = JSON.stringify(state.paddock);
-      if (!H.reconvert(state, s)) return { changed: false };
-      this.savePaddock(state, before);
-    }
-    this.replace('sessions', s.id, s);
-    return { changed: true };
   }
   deleteSession({ sessionId, expectedRevision }: any) {
     // any: untrusted command, checked field by field below
@@ -779,13 +681,9 @@ class WorkingStore extends SqliteStore {
     this.expect('sessions', sessionId, expectedRevision);
     const session = this.get('sessions', sessionId, true)!.value,
       rows = this.lapsFor(sessionId);
-    const state = this.paddockState();
-    const before = JSON.stringify(state.paddock);
-    PaddockRecords.withdraw(state, session, 'Session deleted in Timing.');
     this.counters(rows, session, -1);
     for (const row of rows) this.erase('laps', row.id);
     this.erase('sessions', sessionId);
-    this.savePaddock(state, before);
     return { sessionId, deleted: true };
   }
 }

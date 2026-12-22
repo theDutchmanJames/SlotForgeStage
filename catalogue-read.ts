@@ -59,7 +59,7 @@ function summary(entity: string, id: string, read: (parts: string[]) => unknown,
     const v = read(['custom', f.id]);
     if (v !== undefined) Object.defineProperty(row.custom, f.id, { value: v, enumerable: true });
   }
-  // Frames are tiny; geometry, galleries, photo data and Paddock captures are excluded.
+  // Frames are tiny; geometry, galleries and photo data are excluded.
   const frame = read([schema[entity].image + 'Frame']);
   if (frame !== undefined) row[schema[entity].image + 'Frame'] = frame;
   return structuredClone(row);
@@ -74,10 +74,7 @@ function jsonPage(db: Database, entity: string, value: unknown) {
   const o = options(entity, value),
     revision = jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw stale();
-  const rows = db
-    .list(entity)
-    .filter((r: SF.RecordBase) => entity !== 'slotcars' || !r.paddock)
-    .map((r: SF.RecordBase) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
+  const rows = db.list(entity).map((r: SF.RecordBase) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
   const selected = rows
     .filter((r: { label: string }) => fold(r.label).includes(o.query))
     .map((r: { row: SF.RecordBase; label: string }) => ({ ...r, key: key(r.label) }))

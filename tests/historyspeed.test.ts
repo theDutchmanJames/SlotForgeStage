@@ -1,12 +1,9 @@
 'use strict';
-// 2.4.0: Results and Records (and the Setup pages that read the race list) took 167 s with 2,500 races: the race list skipped this
-// computer's races in the car library one by one to find the library's other races, and the records of this computer ranked every one
-// of its 450,000 laps. Now the library leaves this computer's races out of its list (except the ones this computer does not hold), and
-// a record is the first lap of its group in the lap index.
+// 2.4.0: Results and Records (and the Setup pages that read the race list) took 167 s with 2,500 races: the records of this computer ranked
+// every one of its 450,000 laps. Now a record is the first lap of its group in the lap index.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
-const fixture = require('./support/shared-library-merge-fixture');
 const { RECORDS } = require('../sqlite-history');
 
 // (audit 2026-11: a Guest has no personal best in either list)
@@ -58,91 +55,3 @@ test('the records of this computer are the same laps in the same order as when e
         if (limit > 1000) assert.ok(a.length > 5);
       }
 });
-
-/** the history reads of a store (data-repository, sqlite-app-repository) that the stand-ins below change, and its other members */
-interface SpeedStore {
-  historyKnown(list: string[]): Promise<string[]>;
-  historySession(pool: string, id: string, opts: unknown): Promise<unknown>;
-  historyPage(pool: string, opts: unknown): Promise<{ sessions: { items: { id: string }[] } }>;
-  [member: string | symbol]: unknown;
-}
-function seed(d: SF.TestDbData) {
-  d.tracks = [{ id: 't', name: 'Track', length: 20, lanes: 2 }];
-  d.drivers = [{ id: 'd', name: 'Driver' }];
-  d.sessions = Array.from({ length: 30 }, (_, i) => ({
-    id: 's' + i,
-    setupName: 'Race ' + i,
-    date: new Date(Date.UTC(2026, 8, 1 + i)).toISOString(),
-    sessionType: i % 10 === 9 ? 'tokens' : 'race',
-    trackId: 't',
-    trackName: 'Track',
-    standings: [{ pos: 1, driverId: 'd', driverName: 'Driver', carId: 'old-car', carName: 'Historic', laps: 2 }]
-  }));
-  d.laps = d.sessions.flatMap((s, i: number) =>
-    [0, 1].map(k => ({
-      id: 'l' + i + '-' + k,
-      sessionId: s.id,
-      trackId: 't',
-      carId: 'old-car',
-      driverId: 'd',
-      time: 5000 + i * 3 + k,
-      lapNumber: k + 1,
-      lane: 1,
-      date: s.date,
-      ...(s.sessionType === 'tokens' ? { token: true } : {})
-    }))
-  );
-}
-// a store as an older Timing had it: without historyKnown, so each race of this computer is asked about
-const asBefore = (b: SpeedStore) =>
-  new Proxy(b, { get: (o, k) => (k === 'historyKnown' ? undefined : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
-// a store that lost one race the library still holds (an older backup restored here)
-const without = (b: SpeedStore, gone: string) =>
-  new Proxy(b, {
-    get(o, k) {
-      if (k === 'historyKnown') return async (list: string[]) => (await o.historyKnown(list)).filter((id: string) => id !== gone);
-      if (k === 'historySession') return async (pool: string, id: string, opts: unknown) => (id === gone ? null : o.historySession(pool, id, opts));
-      if (k === 'historyPage')
-        return async (pool: string, opts: unknown) => {
-          const p = await o.historyPage(pool, opts);
-          return { ...p, sessions: { ...p.sessions, items: p.sessions.items.filter(s => s.id !== gone) } };
-        };
-      return typeof o[k] === 'function' ? o[k].bind(o) : o[k];
-    }
-  });
-
-for (const backend of ['json', 'sqlite'])
-  test(backend + ': the race list shows the same races, and a race of this computer that only the library holds still shows', async (t: import('node:test').TestContext) => {
-    const { client, worker, db } = await fixture(t, backend, seed);
-    const base = worker ? new (require('../sqlite-app-repository'))(worker) : new (require('../data-repository'))(db);
-    const own = client.installationId;
-    const ids = (await client.handle.timingRead({ kind: 'sessionIds', sourceId: own })).ids;
-    assert.ok(ids.length >= 27, 'the races were copied into the library');
-    assert.deepEqual((await base.historyKnown(ids)).sort(), [...ids].sort(), 'this computer holds them all');
-    assert.deepEqual(await base.historyKnown(['nope']), []);
-    const left = await client.handle.timingRead({ kind: 'resultSessions', excludeSourceId: own, limit: 50 });
-    assert.equal(left.rows.length, 0, "this computer's races are left out");
-    const kept = await client.handle.timingRead({ kind: 'resultSessions', excludeSourceId: own, keepSessionIds: [ids[2]], limit: 50 });
-    assert.deepEqual(
-      kept.rows.map((r: { sessionId: string }) => r.sessionId),
-      [ids[2]]
-    );
-    await assert.rejects(client.handle.timingRead({ kind: 'resultSessions', keepSessionIds: [] }), /keepSessionIds/);
-    const strip = (v: unknown) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'revision' ? undefined : x)));
-    const Reads = require('../shared-library-reads');
-    const walk = async (b: SpeedStore, pool: string) => {
-      const out = [];
-      let p = await Reads.historyPage(b, client, pool, {});
-      out.push(strip(p.sessions.items));
-      for (let n = 0; p.sessions.next && n < 5; n++)
-        out.push(strip((p = await Reads.historyPage(b, client, pool, { sessions: p.sessions.next })).sessions.items));
-      return out;
-    };
-    for (const pool of ['racing', 'tokens']) assert.deepEqual(await walk(base, pool), await walk(asBefore(base), pool), pool);
-    const now = await walk(without(base, 's4'), 'racing');
-    assert.deepEqual(now, await walk(asBefore(without(base, 's4')), 'racing'));
-    assert.ok(
-      now.flat().some(s => s.readOnly && s.setupName === 'Race 4'),
-      'the library copy is listed'
-    );
-  });

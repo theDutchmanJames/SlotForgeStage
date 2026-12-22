@@ -3,23 +3,8 @@
 // timing plugins, the dialogs and the smaller renderer files of the set. Fields the global records lack (Slotcar, MultiClassSystem) are added by
 // interface merging.
 declare namespace SF {
-  /** a slot car as Home and the car lists use it: a car of the shared library carries its link (landing.ts, paddock.ts link) */
-  interface Slotcar {
-    paddock?: SlotcarPaddockLink;
-    /** a car of the shared library that is offered but not linked yet: its id there (landing.ts renderHome) */
-    _sharedCar?: string;
-    /** the shared library is on this computer (landing.ts renderHome) */
-    _sameComputerLibrary?: boolean;
-  }
-  /** a record Home offers in a list of choices (landing.ts optionsOf): a car, with its link to the shared library, or a team */
-  type HomeOptionRecord = RecordBase & Pick<Slotcar, 'paddock' | '_sameComputerLibrary'>;
-  /** where a car of the shared library comes from (paddock.ts link, landing.ts renderHome) */
-  interface SlotcarPaddockLink {
-    name?: string;
-    databaseId?: string;
-    carId?: string;
-    archived?: boolean;
-  }
+  /** a record Home offers in a list of choices (landing.ts optionsOf): a car or a team */
+  type HomeOptionRecord = RecordBase;
 
   /** a lane (or a participant) of the race on Home: who drives, in what (landing.ts renderHome rows, kept in the setting assignments) */
   interface HomeLaneRow {
@@ -568,35 +553,6 @@ declare namespace SF {
     in?: boolean;
   }
 
-  /** the profile of routed-wood track sections (trackbuilder/routed.ts settings): the lanes, the slots and the conductors (millimetres) */
-  interface RoutedSettings {
-    /** 'table': the track is routed into a tabletop */
-    constructionMode?: string;
-    laneCount: number;
-    laneSpacingMm: number;
-    innerClearanceMm: number;
-    outerClearanceMm: number;
-    slotWidthMm: number;
-    slotDepthMm: number;
-    /** 'braid' or 'tape' */
-    conductor: string;
-    conductorWidthMm: number;
-    conductorGapMm: number;
-    conductorThicknessMm: number;
-    adhesiveThicknessMm: number;
-    recessDepthMm: number;
-    boardThicknessMm: number;
-    minRadiusMm: number;
-    allowancePct: number;
-  }
-  /** the tabletop of a routed track (trackbuilder/routed.ts tableBounds, drawTable; table-shape.js) */
-  interface RoutedTable {
-    kind?: string;
-    x: number;
-    y: number;
-    lengthMm: number;
-    widthMm: number;
-  }
 
   /** what the championship words know besides the championship (championshipwords.ts context): the setups, tracks and saved sessions, and whether it is saved */
   interface ChampWordsContext {
@@ -689,7 +645,7 @@ declare namespace SF {
     netAddress?: string;
     chips?: RaceCheckChip[];
   }
-  /** a status chip (homestats.ts chips): the timing hardware, the network, the shared library, the backup, what is in the database */
+  /** a status chip (homestats.ts chips): the timing hardware, the network, the backup, what is in the database */
   interface RaceCheckChip {
     key: string;
     state: string;
@@ -711,31 +667,6 @@ declare namespace SF {
     note?: string;
   }
 
-  /** what the Paddock window knows now (paddockui.ts, given to paddocklocalui.ts mount): the connection, the local cars and the shared catalogue */
-  interface PaddockLocalState {
-    status: { connection?: PaddockConnection | null };
-    locals: Slotcar[];
-    catalog: PaddockCatalogCar[];
-  }
-  /** a car of the shared library's catalogue (api.paddockCatalogue) */
-  interface PaddockCatalogCar {
-    id: string;
-    name: string;
-    maker?: string;
-    raceClass?: string;
-    archived?: boolean;
-    revision?: number;
-  }
-  /** a transfer of a local car to Paddock (api.paddockTransfers): its state, and the database it belongs to */
-  interface PaddockTransfer {
-    id: string;
-    localId: string;
-    name: string;
-    state: string;
-    action: string;
-    databaseId?: string;
-    error?: string;
-  }
 
   /** a column (or a row) of a table the View settings can show or hide (viewset.ts; stats.ts SESSION_COLUMNS ...): on is its default */
   interface ViewColumn {
@@ -805,21 +736,4 @@ declare namespace SF {
     [option: string]: unknown;
   }
 
-  /** the status of the shared car library (api.libraryStatus): whether it can be reached, and where it is now */
-  interface SharedLibraryStatus {
-    available?: boolean;
-    revision?: unknown;
-    databaseId?: string;
-    recoveryId?: string;
-    changeCursor?: string;
-  }
-  /** how a page watches the shared library (sharedlibrary.ts watch): read its status, whether the page may be drawn again now, and how */
-  interface SharedLibraryWatchOptions {
-    read(): Promise<SharedLibraryStatus>;
-    canRefresh(): boolean;
-    refresh(): unknown;
-    schedule?(fn: () => void): unknown;
-    cancel?(timer: unknown): void;
-    initial?: SharedLibraryStatus | null;
-  }
 }

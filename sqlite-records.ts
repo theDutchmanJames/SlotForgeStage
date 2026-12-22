@@ -3,10 +3,8 @@ import type { WorkingStore } from './sqlite-working.ts';
 const crypto = require('node:crypto');
 const schema = require('./schema');
 const { encode, object } = require('./sqlite-store');
-const TrackDesign = require('./renderer/trackdesign');
 const CarStats = require('./renderer/carstats');
 const Cascades = require('./record-cascades');
-const { COPY_FIELDS } = require('./paddock');
 
 function entity(name: string, history = false) {
   if (!Object.hasOwn(schema, name) || (!history && ['laps', 'sessions'].includes(name)))
@@ -88,17 +86,11 @@ function setPath(s: WorkingStore, table: string, id: string, parts: string[], va
 function patchRecord(s: WorkingStore, table: string, id: string, patch: Record<string, unknown>) {
   for (const [key, value] of Object.entries(patch)) if (key !== 'id') setPath(s, table, id, [key], value);
 }
-function trackPatch(table: string, patch: Record<string, unknown>) {
-  return table === 'tracks' && Object.hasOwn(patch, 'trackDesign')
-    ? { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) }
-    : patch;
-}
 function addRecord(s: WorkingStore, { entity: table, item }: any) {
   // any: command payload (checked here)
   entity(table);
   if (!object(item)) throw Error('Invalid record.');
-  item = trackPatch(table, { ...item });
-  if (table === 'slotcars') delete item.paddock;
+  item = { ...item };
   const row = { custom: {}, ...item, id: crypto.randomUUID() };
   s.insert(table, row);
   return { recordId: row.id, revision: s.revision(table, row.id) };
@@ -108,12 +100,8 @@ function updateRecord(s: WorkingStore, { entity: table, recordId, patch, expecte
   entity(table);
   s.expect(table, recordId, expectedRevision);
   if (!object(patch)) throw Error('Invalid record patch.');
-  patch = trackPatch(table, { ...patch });
+  patch = { ...patch };
   delete patch.id;
-  if (table === 'slotcars') {
-    delete patch.paddock;
-    if (s.get(table, recordId)!.value.paddock) for (const key of COPY_FIELDS) delete patch[key];
-  }
   patchRecord(s, table, recordId, patch);
   return { recordId, revision: s.revision(table, recordId) };
 }
@@ -217,11 +205,6 @@ function setChampionshipAwards(s: WorkingStore, { edits }: any) {
     s.expect('sessions', edit.sessionId, edit.expectedRevision);
     if (!object(edit.champ)) throw Error('Invalid championship award.');
     setPath(s, 'sessions', edit.sessionId, ['champ'], edit.champ);
-    const session = s.get('sessions', edit.sessionId, true)!.value;
-    if (session.paddockDelivery?.transport === 'engine') {
-      require('./paddockrecords').revise({ ...s.paddockState(), laps: s.lapsFor(session.id) }, session);
-      s.replace('sessions', session.id, session);
-    }
   }
   return { updated: edits.map(e => ({ sessionId: e.sessionId, revision: s.revision('sessions', e.sessionId) })) };
 }
@@ -243,8 +226,6 @@ function correctResult(s: WorkingStore, { sessionId, standings, correction, expe
   if (!Array.isArray(correction) || correction.length > 100 || correction.some(c => !object(c))) throw Error('Invalid correction.');
   session.standings = standings;
   session.correction = correction;
-  if (session.paddockDelivery?.transport === 'engine')
-    require('./paddockrecords').revise({ ...s.paddockState(), laps: s.lapsFor(session.id) }, session);
   s.replace('sessions', session.id, session);
   return { sessionId, revision: s.revision('sessions', sessionId) };
 }
@@ -257,7 +238,7 @@ function removeRecord(
   if (table === 'sessions') return s.deleteSession({ sessionId: recordId, expectedRevision });
   s.expect(table, recordId, expectedRevision);
   const deps = new Set<string>(Cascades.dependencies(table));
-  const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table and the Paddock state, as record-cascades reads them
+  const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table, as record-cascades reads them
     before = new Map<string, SF.RecordBase[]>();
   // Only dependency tables are read; images/audio remain separate and untouched.
   for (const dep of deps) {
@@ -280,9 +261,6 @@ function removeRecord(
       .all(...args)
       .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
   }
-  const state = s.paddockState();
-  data.paddock = state.paddock;
-  const paddockBefore = JSON.stringify(data.paddock);
   Cascades.remove(data, table, recordId, (predicate: (lap: SF.Lap) => boolean) => {
     const removed = data.laps.filter(predicate);
     // Preserve original order and each lap's session-date fallback.
@@ -305,7 +283,6 @@ function removeRecord(
       }
     }
   }
-  s.savePaddock({ paddock: data.paddock }, paddockBefore);
   s.checkpoint('cascade-written');
   return { recordId, deleted: true };
 }
@@ -319,7 +296,7 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
   if (!s.get('drivers', intoId)) throw Error('The driver to keep was not found.');
   s.expect('drivers', fromId, expectedFromRevision);
   s.expect('drivers', intoId, expectedIntoRevision);
-  const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table and the Paddock state, as record-cascades reads them
+  const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table, as record-cascades reads them
     before = new Map<string, SF.RecordBase[]>();
   for (const dep of Cascades.dependencies('drivers')) {
     if (dep === 'laps') continue;
@@ -333,9 +310,6 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
     .statement("SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.driverId=? ORDER BY r.ordinal")
     .all(fromId)
     .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
-  const state = s.paddockState();
-  data.paddock = state.paddock;
-  const paddockBefore = JSON.stringify(data.paddock);
   let laps = 0;
   Cascades.merge(data, fromId, intoId, (predicate: (lap: SF.Lap) => boolean, patch: { driverId: string; driverName?: string }) => {
     data.laps = data.laps.map((lap: SF.Lap) => {
@@ -361,7 +335,6 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
       }
     }
   }
-  s.savePaddock({ paddock: data.paddock }, paddockBefore);
   s.checkpoint('cascade-written');
   return { merged: true, fromId, intoId, laps };
 }

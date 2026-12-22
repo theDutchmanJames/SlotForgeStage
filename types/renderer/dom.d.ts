@@ -19,7 +19,7 @@ interface Window {
   editorSave?: () => Promise<unknown>;
   editorUndo?: () => boolean;
   editorRedo?: () => boolean;
-  /** (set by trackbuilder/geometry.ts and plugindisplayclient.ts; read back only through the wrappers' root, by name) */
+  /** (set by plugindisplayclient.ts; read back only through the wrappers' root, by name) */
   Geometry?: unknown;
   PluginDisplayClient?: unknown;
 }

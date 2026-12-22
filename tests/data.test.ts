@@ -1,6 +1,5 @@
 'use strict';
-// Phase 3 (data, 2.3.0): automatic backups, records of races that did not reach the shared library, sharing results (CSV, web page, text),
-// and driver progress.
+// Phase 3 (data, 2.3.0): automatic backups, sharing results (CSV, web page, text), and driver progress.
 process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
@@ -10,8 +9,7 @@ const { test } = require('node:test'),
 const AB = require('../auto-backup.js'),
   DP = require('../driver-progress.js'),
   DPV = require('../renderer/driverprogress.js'),
-  R = require('../renderer/report.js'),
-  SR = require('../shared-library-reads.js');
+  R = require('../renderer/report.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
 
@@ -46,16 +44,14 @@ test('only the automatic backups are ever removed, the oldest first', () => {
   const dir = tmp();
   const names = ['2026-11-01-200000', '2026-11-02-200000', '2026-11-03-200000'].map(d => 'SlotForge-Timing-auto-' + d + '.json');
   names.forEach(n => fs.writeFileSync(path.join(dir, n), '{}'));
-  fs.mkdirSync(path.join(dir, 'SlotForge-Timing-auto-2026-11-04-200000.slotforge-backup'));
-  fs.writeFileSync(path.join(dir, 'SlotForge-Timing-auto-2026-11-04-200000.slotforge-backup', 'manifest.json'), '{}');
   ['my-own-backup.json', 'SlotForge-Timing-auto-notes.txt', 'SlotForge-Timing-auto-2026-11-01.json'].forEach(n =>
     fs.writeFileSync(path.join(dir, n), 'x')
   );
-  assert.deepEqual(AB.prune(dir, 2), [names[1], names[0]]);
+  assert.deepEqual(AB.prune(dir, 2), [names[0]]);
   assert.deepEqual(fs.readdirSync(dir).sort(), [
     'SlotForge-Timing-auto-2026-11-01.json',
+    'SlotForge-Timing-auto-2026-11-02-200000.json',
     'SlotForge-Timing-auto-2026-11-03-200000.json',
-    'SlotForge-Timing-auto-2026-11-04-200000.slotforge-backup',
     'SlotForge-Timing-auto-notes.txt',
     'my-own-backup.json'
   ]);
@@ -106,69 +102,7 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// ---- records of races the shared library does not have ----
-test('a faster record of a race that did not reach the library replaces the library one; it never counts twice', () => {
-  const lib = [
-    { id: 'L1', trackId: 't1', driverId: 'a', time: 5000 },
-    { id: 'L2', trackId: 't2', driverId: 'a', time: 6000 }
-  ];
-  const local = [
-    { id: 'P1', trackId: 't1', driverId: 'a', time: 4900, pendingLibrary: true },
-    { id: 'P2', trackId: 't2', driverId: 'a', time: 6100, pendingLibrary: true },
-    { id: 'P3', trackId: 't3', driverId: 'a', time: 7000, pendingLibrary: true }
-  ];
-  assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, false).map((r: { id: string }) => r.id),
-    ['P1', 'L2'],
-    'not the last page: a track that is not on it may be on the next one'
-  );
-  assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, true).map((r: { id: string }) => r.id),
-    ['P1', 'L2', 'P3']
-  );
-  assert.deepEqual(
-    SR.mergeRecords('personal', lib, [{ id: 'P4', trackId: 't1', driverId: 'b', time: 4000 }], true).map((r: { id: string }) => r.id),
-    ['L1', 'L2', 'P4'],
-    'personal bests are per driver'
-  );
-});
 
-test('only the sessions of this computer that the library does not have (or has an older copy of) count', async () => {
-  const lap = (id: string, sessionId: string, time: number, trackId = 't1', driverId = 'a') => ({ id, sessionId, time, trackId, driverId });
-  const base = {
-    historyPage: async () => ({
-      revision: 'r1',
-      tracks: {
-        items: [lap('1', 'sent', 4000), lap('2', 'held', 4500, 't2'), lap('3', 'new', 4600, 't3'), lap('4', 'gone', 3000, 't4')],
-        next: null
-      },
-      personal: { items: [lap('5', 'held', 4500, 't2')], next: null },
-      refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
-    }),
-    historySession: async (_pool: string, id: string) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as Record<string, string | null>)[id] || null })
-  };
-  const rows = { sent: { state: 'active' }, held: { state: 'active' }, gone: { state: 'withdrawn' } };
-  const client = {
-    installationId: 'me',
-    status: async () => ({ databaseId: 'db', recoveryId: 'rc' }),
-    handle: { timingRead: async (o: { sessionId: string }) => ({ databaseId: 'db', recoveryId: 'rc', row: (rows as Record<string, { state: string }>)[o.sessionId] || null }) }
-  };
-  const r = await SR.undeliveredRecords(base, client, 'racing', 'tok');
-  assert.deepEqual(
-    r.tracks.map((x: { id: string }) => x.id),
-    ['2', '3']
-  );
-  assert(r.tracks.every((x: { pendingLibrary?: boolean }) => x.pendingLibrary));
-  assert.deepEqual(
-    r.personal.map((x: { id: string }) => x.id),
-    ['5']
-  );
-  const one = await SR.undeliveredRecords(base, client, 'racing', 'tok', { trackId: 't3' });
-  assert.deepEqual(
-    one.tracks.map((x: { id: string }) => x.id),
-    ['3']
-  );
-});
 
 // ---- sharing results ----
 const st = [

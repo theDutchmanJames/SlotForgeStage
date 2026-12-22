@@ -1,6 +1,6 @@
 // Types of set r8 (docs/typescript-plan.md, phase 8), written from the code that makes each value: the Calculations page (calculationsui.ts),
 // the championship screens, Tyre Wear and the weather and pace widgets, the widget timing figures, the General page, the chart widgets and the
-// live grids, the Performance figures, the Paddock screens, the announcer and the smaller screens beside them, and the audio studio, Layout Try
+// live grids, the Performance figures, the announcer and the smaller screens beside them, and the audio studio, Layout Try
 // and the Resource Systems' screens. Each part below starts with a note naming the files it serves.
 
 // Types of set r8 (part a): App Settings > Calculations, the Engineer's Bench (calculationsui.ts). docs/typescript-plan.md, phase 8: written
@@ -443,7 +443,7 @@ declare namespace SF {
   }
   /** what a chart widget is drawn for (chartwidgets.ts: Timing's frame, or the editor's sample race): the race, the records, the lane colours and the saved chart designs */
   interface ChartWidgetState extends ChartExtraState {
-    track?: { targetLap?: unknown; trackDesign?: TrackDesignSaved | null; lanes?: unknown; name?: string } | null;
+    track?: { targetLap?: unknown; lanes?: unknown; name?: string } | null;
     personalBest?(driverId: string | undefined): number;
     trackRecord?(): TimingRecordLap | null;
     layout?: Partial<WidgetLayout> | null;
@@ -480,7 +480,7 @@ declare namespace SF {
   }
 }
 
-// The types of part d of set r8 of docs/typescript-plan.md, phase 8 (the Performance figures, the Paddock screens, the announcer, the packs,
+// The types of part d of set r8 of docs/typescript-plan.md, phase 8 (the Performance figures, the announcer, the packs,
 // the rule plugins, the widget settings, the database views, the seat swap, the DS simulator and protocol, the Trackmate monitor, BoP and the
 // smaller screens beside them): what those files make and pass around that the shared types do not already name.
 declare namespace SF {
@@ -716,58 +716,6 @@ declare namespace SF {
     now?: () => number;
     wall?: () => number;
   }
-
-  // ---- paddockui.ts: the Dealership connection form ----
-  /** what the Dealership form is told (paddockui.ts mount): a dialog of its own, the short form, what to do when it changed something */
-  interface PaddockUIOptions {
-    modal?: boolean;
-    compact?: boolean;
-    onChanged?: (status: PaddockStatusView) => unknown;
-  }
-  /** a host that limits connection attempts for a while (paddock:status cooldowns; paddockui.ts remaining) */
-  interface PaddockCooldown {
-    code?: string;
-    host: string;
-    address?: string;
-    until: number;
-  }
-  /** a linked car as the Paddock status lists it (paddockui.ts paint) */
-  interface PaddockLinkedCar {
-    name: string;
-    archived?: boolean;
-    capturedAt?: string;
-  }
-  /** a warning Paddock gave on a delivered result (paddock:status deliveries; paddockui.ts paint) */
-  interface PaddockDeliveryWarning {
-    code: string;
-    carName?: string;
-    carId?: string;
-  }
-  interface PaddockDelivery {
-    warnings?: PaddockDeliveryWarning[];
-    receiptCheckError?: string;
-    databaseId?: string;
-  }
-  /** the Paddock status as the Dealership form reads it (paddock:status; paddockui.ts mount) */
-  interface PaddockStatusView {
-    connection?: (PaddockConnection & { automatic?: boolean }) | null;
-    connected?: boolean;
-    hasCode?: boolean;
-    error?: string;
-    linked: PaddockLinkedCar[];
-    deliveries: PaddockDelivery[];
-    cooldowns?: PaddockCooldown[];
-  }
-  /** the older local connections and the transfers, added to the Dealership form (paddocklocalui.ts) */
-  interface PaddockLocalUIModule {
-    mount(
-      api: unknown,
-      dialog: HTMLElement,
-      run: (f: () => unknown) => unknown,
-      state: () => PaddockLocalState,
-      loadCatalogue: (force?: boolean) => unknown
-    ): { paint(): void; refresh(): Promise<void> };
-  }
 }
 
 // The announcer (announcer.ts)
@@ -914,47 +862,6 @@ declare namespace SF {
   interface Car {
     /** the time a rule plugin added, as a read-only viewer of the race gets it instead of the plugin laps (liveshare.ts; ruleplugin.ts timeOf) */
     pluginTimeMs?: number;
-  }
-}
-// Moving the Timing collection to Paddock (paddockcollection.ts)
-declare namespace SF {
-  /** the saved plan of the collection migration as the renderer gets it (paddock-collection-store.ts summary): its state, the counts of the
-   * cars and the sessions by state, and the items (SF.CollectionMigrationItem, types/shared/m1.d.ts) kept local or that need attention */
-  interface CollectionMigrationSummary {
-    id: string;
-    databaseId: string;
-    state: string;
-    error: string;
-    counts: { cars: Record<string, number>; sessions: Record<string, number> };
-    total: number;
-    items: CollectionMigrationItem[];
-    createdAt: string;
-  }
-  /** what the collection migration tells when asked for its status (paddock:collection-migration action 'status') */
-  interface CollectionMigrationStatus {
-    available?: boolean;
-    plan?: CollectionMigrationSummary | null;
-    counts?: { cars?: number; sessions?: number };
-  }
-  /** a Timing car in the migration preview, with the Paddock cars it may be (paddockcollection.ts open) */
-  interface CollectionMigrationCar {
-    id: string;
-    name: string;
-    paddock?: unknown;
-    matches: { id: string; name: string }[];
-  }
-  /** what would be moved (paddock:collection-migration action 'preview') */
-  interface CollectionMigrationPreview {
-    cars: CollectionMigrationCar[];
-    sessions: unknown[];
-    laps: number;
-    revision: unknown;
-  }
-  /** a request to the collection migration (paddockcollection.ts open): status, preview, start (with the choices per car), pause or resume */
-  interface CollectionMigrationRequest {
-    action: string;
-    revision?: unknown;
-    choices?: Record<string, { action: string; carId?: string }>;
   }
 }
 // The list views of the database pages (database/views.ts)

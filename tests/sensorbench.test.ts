@@ -85,6 +85,6 @@ test('the Trackmate page draws them and keeps them out of the sheet', () => {
   assert(has(ui, '<div class="tmx" id="tmx-pw">'));
   assert(has(ui, "if (b.dataset.tmxPower !== undefined) return tmPower(b.dataset.tmxPower === '1');"));
   assert(has(ui, 'How long a sensor must stay changed before the Trackmate reports it.'));
-  assert(has(code('renderer/generalpage.js'), ":scope > .pl, :scope > .bv, :scope > .tmx'"));
+  assert(has(code('renderer/generalpage.js'), ":scope > .bv, :scope > .tmx'"));
   assert(has(code('renderer/index.html'), '<script src="tmmonitor.js"></script>'));
 });

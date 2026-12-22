@@ -2,7 +2,7 @@
 // 2.4.0: App Settings grouped by task (renderer/app.js, settingsoverview.js, generalpage.js, padui.js, transferui.js, settingsindex.js, help.js,
 // SlotForgeRestyle.md "Settings Hub"): an Overview first that says how every part stands, the side list by task (Look and feel, Race night, Your data,
 // This computer), General split into the pages of its topics, Database storage on Backups and storage, the Race Director password on the Race Director
-// page (Phones and tablets), Paddock and Content Packs pages of their own, and the old pages still found (links, the settings search, Find, Help).
+// page (Phones and tablets), Content Packs page of its own, and the old pages still found (links, the settings search, Find, Help).
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const SO = require('../renderer/settingsoverview.js');
@@ -67,7 +67,7 @@ test('the side list by task, and the old pages open where they are now', () => {
   assert(
     has(
       app,
-      "['paddock', 'dealership', 'library'].includes(ct || (typeof connectionsTab !== 'undefined' ? connectionsTab : '')) ? 'paddock' : 'sharing'"
+      "if (sub === 'network' || sub === 'connections') return 'sharing';"
     )
   );
   assert(has(app, 'state.settingsSub = settingsRoute(state.settingsSub);'), 'every way in goes through the route');
@@ -78,13 +78,13 @@ test('the side list by task, and the old pages open where they are now', () => {
   assert(
     has(
       code('renderer/mainbar.js'),
-      "{ hardware: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' }[go] || 'overview'"
+      "{ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' }[go] || 'overview'"
     )
   );
   assert(has(code('renderer/generalpage.js'), 'function build(box, only) {'));
 });
 
-test('what moved: Database storage, the Race Director password, Paddock and Content Packs', () => {
+test('what moved: Database storage, the Race Director password and Content Packs', () => {
   const app = code('renderer/app.js');
   assert(!app.includes("'data',\n      'Database storage'"), 'General has no Database storage any more');
   assert(has(code('renderer/transferui.js'), "tf('storage', 'Database storage',"));
@@ -92,7 +92,7 @@ test('what moved: Database storage, the Race Director password, Paddock and Cont
   assert(has(code('renderer/padui.js'), "typeof netAccessHtml === 'function' ? netAccessHtml() : ''"));
   assert(has(code('renderer/settingspage.js'), "['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel']"));
   assert(has(app, "${part === 'sharing' ? '' : `<section data-settings-group=\"access\">"), 'Share the race has no password');
-  assert(has(app, "if (state.settingsSub === 'paddock')") && has(app, "if (state.settingsSub === 'packs')"));
+  assert(!app.includes("state.settingsSub === 'paddock'") && has(app, "if (state.settingsSub === 'packs')"));
 });
 
 test('the settings search, Find and Help know the new places', () => {
@@ -100,7 +100,7 @@ test('the settings search, Find and Help know the new places', () => {
   assert.equal(SI.search('password race director')[0].where, 'Race Director');
   assert(SI.search('database storage').some((e: SettingsHubTestFound) => e.where === 'Backups and storage'));
   assert(SI.search('club logo').some((e: SettingsHubTestFound) => e.where === 'Home and club'));
-  assert(SI.search('paddock').some((e: SettingsHubTestFound) => e.k === 'page' && e.s === 'paddock'));
+  assert(!SI.ENTRIES.some((e: SF.SettingsIndexEntry) => e.s === 'paddock'));
   const help = code('renderer/help.js');
   ['App Settings → Connections', 'App Settings, General', 'App Settings → General', 'App Settings → Import and Export'].forEach(t =>
     assert(!help.includes(t), t)

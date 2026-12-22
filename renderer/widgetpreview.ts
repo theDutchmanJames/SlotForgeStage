@@ -205,8 +205,7 @@ const WidgetPreviewLib = (function (root: any) {
         return { bg: lc.bg || '', color: lc.text || '' };
       }
     };
-    // A layout preview needs an explicit track and matching sample lanes; eight
-    // synthetic lanes would otherwise force a two-lane imported circuit back to the oval.
+    // A layout preview of a chosen track shows its own number of lanes
     if (
       w.type === 'racechart' &&
       assets.chartPreviewTrack &&

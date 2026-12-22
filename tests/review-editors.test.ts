@@ -68,15 +68,6 @@ test('F2: Duplicate leaves out the adjustments and the skipped sessions of the o
   assert(has(ui, 'delete s.id; delete s.skipped;'));
 });
 
-test('F3: Fix it goes on after a reconnect that worked', () => {
-  const pl = code('renderer/pitlaneview.js');
-  assert(
-    has(
-      pl,
-      "r.how === 'found' ? 'Found the Dealership on a new address and connected.' : 'Connected to the Dealership again.' ); return r;"
-    )
-  );
-});
 
 test('F4: a sound file or a recorded name goes to the sentence and the set it was chosen for', () => {
   const ae = code('renderer/audioedit.js');
@@ -111,9 +102,6 @@ test('F7: another recording with the same driver chosen already copies its laps'
   assert(has(code('renderer/virtualrivalui.js'), "if (q('#vr-person').value) loadSource();"));
 });
 
-test('F8: the Dealership card counts the cars of the catalogue', () => {
-  assert(has(code('renderer/pitlaneview.js'), 'dealerCars = ((await api.paddockCatalogue(false).catch(() => null))?.cars || []).length;'));
-});
 
 test('F9: an import row that is not shown and already here is skipped unless chosen, and the hidden rows are counted', () => {
   const tr = code('renderer/transferui.js');

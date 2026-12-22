@@ -846,11 +846,6 @@ async function renderRace() {
     weatherSystems,
     carMakers
   }); // (a race that is carried on after an interruption has the weather it had)
-  const carRows = laneCars
-    ? (r.rows as Pick<SF.RaceEntry, 'driverId' | 'carId'>[]).concat(
-        r.laneCars!.filter(Boolean).map((carId: string) => ({ driverId: '', carId }))
-      )
-    : r.rows; // (the rows with a car: in Swap Seats the lanes have the cars; !: laneCars is made only when it is an array)
   const seated = (list: SF.RaceEntry[]) =>
     laneCars ? list.map((e: SF.RaceEntry) => ({ ...e, ...(laneCars[e.lane] || {}), seat: true })) : list; // (Swap Seats: the driver of a heat gets the car of the lane)
   // wxLast: the seed of the race that was made last (kept in the snapshot of an interrupted race); wxForce: the seed of the race that was interrupted, so the weather goes on as it was planned (1.24.0)
@@ -885,53 +880,7 @@ async function renderRace() {
     heat && heat.isFinal() ? { ...setup, ...finalLen() } : shootout ? { ...setup, duration: lenNow().duration } : setup;
   // 1.35.1: swaps counted in distance need the length of every lane (metres) and the unit to say it in (App Settings: metres or feet)
   const laneLens = Array.from({ length: lanes }, (_, l) => Number(Speed.laneLength(r.track || {}, l)) || 0);
-  // Freeze Paddock configurations before starting; reconnecting never replaces a raced capture.
-  let paddockJournal =
-    r.resume?.race?.paddockJournal || (tokenSession ? state.settings.tokenSessions?.[setup.id]?.paddockJournal : null) || null;
-  if (
-    !r.resume &&
-    !paddockJournal &&
-    api.paddockPrepare &&
-    cars.some(
-      (c: SF.Slotcar) => (c.sharedLibrary || (!tokenSession && c.paddock)) && carRows.some((x: Partial<SF.RaceEntry>) => x.carId === c.id)
-    )
-  ) {
-    try {
-      paddockJournal = await api.paddockPrepare([
-        ...new Set(carRows.filter((x: Partial<SF.RaceEntry>) => !isRival(x)).map((x: Partial<SF.RaceEntry>) => x.carId))
-      ]); // (Solo: the same car on every lane, once)
-      if (paddockJournal.timingSettings)
-        for (const [id, binding] of Object.entries<any>(paddockJournal.timingSettings)) {
-          // any: wire data (Paddock's timing settings)
-          const car = cars.find((c: SF.Slotcar) => c.id === id),
-            loaded: any = car?.sharedLibrary?.settingsBinding; // any: wire data (the shared library's settings binding)
-          if (
-            !loaded ||
-            loaded.bindingToken !== binding.bindingToken ||
-            loaded.mergeRevision !== binding.mergeRevision ||
-            car.sharedLibrary.revision !== paddockJournal.captures[id]?.configuration.carRevision
-          )
-            throw Error('Car settings changed. Reload the race selection before starting.');
-        }
-      if (r.multiclass?.assignment === 'roster') {
-        const issues = MultiClass.entryIssues(
-          r.multiclass,
-          r.rows.filter((x: Partial<SF.RaceEntry>) => !isRival(x)),
-          { cars, drivers, teams }
-        );
-        if (issues.length) throw Error(issues.join(' '));
-      }
-    } catch (e: unknown) {
-      // any: a thrown error (its message is read)
-      await Dialog.alert('Cannot prepare Paddock cars: ' + (e as Error).message);
-      state.race = null;
-      state.tab = 'home';
-      return render();
-    }
-  }
   if (!current()) return;
-  if (paddockJournal) paddockJournal.lanes = laneLens;
-  const paddockEpoch = Date.now() - performance.now();
   // Tyre Wear (1.40.0): the system of the setup, with the lane lengths (for a system that counts the wear per distance) and the distance unit of the app; never in a Time Token Session. The engine decides by the kind of session if it is used (practice and qualifying: when the system says so)
   const savedCalculations = r.resume?.eng?.rulesSnapshot?.version === 1 ? r.resume.eng.rulesSnapshot.config : null;
   const calculationRules = savedCalculations
@@ -1010,9 +959,8 @@ async function renderRace() {
       return render();
     }
   }
-  const mkRaw = (entries: SF.RaceEntry[]) =>
+  const mk = (entries: SF.RaceEntry[]) =>
     RaceEngine.createRace({
-      ...(paddockJournal ? { paddockClock: (t: number) => paddockEpoch + t } : {}),
       ...(rulePlan ? { rulePlugin: rulePlan } : {}),
       calculations: calculationRules,
       resources: resourceState,
@@ -1048,16 +996,6 @@ async function renderRace() {
       rnd: state.rand || Math.random,
       entries: psEntries(entries)
     });
-  const mk = (entries: SF.RaceEntry[]) =>
-    paddockJournal && !tokenSession
-      ? PaddockRace.attach(
-          mkRaw(entries),
-          paddockJournal,
-          String((heat?.idx || 0) + 1),
-          () => paddockEpoch + performance.now(),
-          (t: number) => paddockEpoch + t
-        )
-      : mkRaw(entries);
   const pointList = String(setup.points || '')
     .split(',')
     .filter(t => t.trim() !== '')
@@ -1322,16 +1260,6 @@ async function renderRace() {
     host.querySelector('#raceactive').prepend(p);
   }
   const now = () => performance.now();
-  if (paddockJournal) {
-    const banner = document.createElement('p');
-    banner.className = 'muted';
-    banner.textContent =
-      (paddockJournal.sharedLibrary
-        ? 'Shared library: configurations captured. Finalised results are saved to the common database.'
-        : 'Paddock cars: configurations captured. Results will be queued when finalized.') +
-      (paddockJournal.warnings.length ? ' ' + paddockJournal.warnings.join(' · ') : '');
-    host.prepend(banner);
-  }
 
   const ui = (id: string) => {
     // (the race screen has a place of its own: its ids can not be mixed up with those of the screen that is shown)
@@ -3158,7 +3086,6 @@ async function renderRace() {
           last: t.last
         });
       });
-      eng.paddockReview?.((c: SF.Car, n: number) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
       eng.cars.forEach((c: SF.Car) => live.laps.push(...lapRows(c, date, { heat: raceNo, ...(fin ? { final: fin } : {}) })));
       eng.cars.forEach((c: SF.Car) => {
         if (c.en)
@@ -4356,7 +4283,6 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         ...(eng.twStintsOf && eng.twStintsOf(eng.cars.indexOf(x.car)) ? { tyres: eng.twStintsOf(eng.cars.indexOf(x.car)) } : {}),
         ...(x.car.en ? { ...teamRow(x.car), ...(x.car.swapLost ? { swapLost: x.car.swapLost } : {}), swaps: x.car.en.swaps } : {})
       }));
-      eng.paddockReview?.((c: SF.Car, n: number) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
       laps = [];
       eng.cars.forEach((c: SF.Car) => laps.push(...lapRows(c, date, {})));
     }
@@ -4377,7 +4303,6 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     const session: any = {
       // any: the session as it is saved, built field by field below
       saveKey: storageRunId,
-      ...(paddockJournal ? { paddockJournal } : {}),
       ...(rulePlan ? { rulePlugin: rulePlan } : {}),
       ...(resourceState ? { resourceRunId: resourceState.runId, resources: structuredClone(resourceState) } : {}),
       audioSetId: setup.audioSet || '',
@@ -4424,14 +4349,6 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
             : null;
         })
         .filter(Boolean);
-    }
-    if (paddockJournal) {
-      const totals = heats
-        ? laneCars
-          ? SwapSeats.carTimes(heat.results) // (Swap Seats: the time of every lane car, over all its drivers)
-          : new Map(heat.spentBy().map((x: [number, number]) => [people[x[0]]?.carId, x[1]]))
-        : new Map(eng.cars.map((c: SF.Car) => [c.carId, eng.spentOf(c, eng.endAt, true)]));
-      paddockJournal.classifiedTimes = Object.fromEntries(totals);
     }
     if (timingPlugin) session.timingPlugin = timingPlugin;
     if (!heats) {
@@ -5672,7 +5589,6 @@ Undo puts it back while the race runs.`,
         if (!rows.length) continue;
         const session = {
           saveKey: storageRunId + ':' + st.id,
-          ...(paddockJournal?.sharedLibrary ? { paddockJournal } : {}),
           audioSetId: setup.audioSet || '',
           setupName: setup.name,
           sessionType: 'tokens' as const,
@@ -5739,7 +5655,6 @@ Undo puts it back while the race runs.`,
         setupId: setup.id,
         trackId: r.track.id,
         savedAt: new Date().toISOString(),
-        ...(paddockJournal?.sharedLibrary ? { paddockJournal } : {}),
         ...(timingPlugin ? { timingPlugin } : {}),
         data: tokens.serialise(T),
         review: live.phase === 'review'
@@ -6251,7 +6166,6 @@ Undo puts it back while the race runs.`,
           ...(heats ? { where, heat: heatState(), ...(finalizedHeats ? { stopNow: true } : {}) } : {}),
           race: {
             storageRunId,
-            ...(paddockJournal ? { paddockJournal } : {}),
             ...(rulePlan ? { rulePlugin: rulePlan } : {}),
             ...(timingPlugin ? { timingPlugin } : {}),
             resources: resourceState,

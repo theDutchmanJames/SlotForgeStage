@@ -7,7 +7,6 @@ const { migrateCopy, openCopy } = require('../sqlite-migration');
 const { WorkingStore, forkCopy } = require('../sqlite-working');
 const Client = require('../sqlite-client');
 const Database = require('../db');
-const PaddockRecords = require('../paddockrecords');
 const image = 'data:image/png;base64,YWJjZA==';
 /** the JSON database the tests migrate (data() below); some tests add a field of their own */
 interface WorkingSource {
@@ -18,15 +17,7 @@ interface WorkingSource {
   sessions: SF.Session[];
   laps: SF.Lap[];
   customFields: Record<string, { id: string; type: string; options?: string[] }[]>;
-  paddock: WorkingPaddock;
   resourceLedger?: Record<string, unknown>;
-  [extra: string]: unknown;
-}
-/** the Paddock part of that database (PaddockRecords keeps its withdrawals there) */
-interface WorkingPaddock {
-  sourceId: string;
-  connection: { databaseId: string };
-  withdrawals: { payload: { revision: number } }[];
   [extra: string]: unknown;
 }
 function data(): WorkingSource {
@@ -34,8 +25,7 @@ function data(): WorkingSource {
     tracks: [{ id: 't', name: 'Track' }],
     slotcars: [{ id: 'c', model: 'Car', picture: image, gallery: [{ src: image }], lapsDriven: 5, lapsSinceService: 2, serviceDate: '2026-10-30' }],
     sessions: [], laps: [],
-    customFields: { drivers: [{ id: 'club', type: 'text' }, { id: 'team', type: 'text' }], slotcars: [{ id: 'club', type: 'text' }] },
-    paddock: { sourceId: 'stable-source', connection: { databaseId: 'paddock-demo' }, withdrawals: [] } };
+    customFields: { drivers: [{ id: 'club', type: 'text' }, { id: 'team', type: 'text' }], slotcars: [{ id: 'club', type: 'text' }] } };
 }
 function fixture(t: import('node:test').TestContext, sourceData = data()) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-working-'));
@@ -61,7 +51,6 @@ interface WorkingFinalize {
     sessionType: string;
     standings: unknown[];
     resourceRunId?: string;
-    paddockDelivery?: { status: string; payload: { revision: number } };
     [field: string]: unknown;
   };
   laps: (Partial<SF.Lap> | null)[]; // (null: a test of a malformed command)
@@ -74,14 +63,9 @@ function finalize(id = 'save', extra: Partial<WorkingFinalize> = {}): WorkingFin
       { carId: 'c', time: 11000, pit: true, date: '2026-10-29' }, { carId: 'guest', time: 12000, invalid: true }], ...extra };
 }
 function custom(id: string, fieldId: string, value: unknown, expectedVersion = 0) { return { id, type: 'setCustomValue', entity: 'drivers', recordId: 'd', fieldId, value, expectedVersion }; }
-function paddockSession() {
-  const profile = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/paddock/fixtures/profile-car-a.json')));
-  return { date: '2026-11-03', setupName: 'Linked race', sessionType: 'race', trackId: 't', trackName: 'Club',
-    standings: [{ carId: 'c', pos: 1, laps: 1, total: 10000 }],
-    paddockJournal: { captures: { c: { name: profile.car.name, configuration: profile.configuration } }, lanes: [20],
-      heats: [{ id: '1', name: 'Heat 1', startedAt: 100000, endedAt: 120000,
-        entries: [{ carId: 'c', driverId: 'd', driverName: 'Driver', lane: 1,
-          laps: [{ number: 1, time: 10000, at: 110000, driverId: 'd', valid: true, pit: false }] }] }] } };
+function raceSession() {
+  return { date: '2026-11-03', setupName: 'Club race', sessionType: 'race', trackId: 't', trackName: 'Club',
+    standings: [{ carId: 'c', pos: 1, laps: 1, total: 10000 }] };
 }
 
 test('working writes leave source and verified recovery bundle unchanged', (t: import('node:test').TestContext) => {
@@ -122,13 +106,13 @@ test('receipt survives close/reopen and lost acknowledgement; changed retry is r
 });
 
 for (const stage of ['session-written', 'laps-written', 'counters-written', 'domain-written', 'before-commit']) {
-  test(`failure at ${stage} rolls back session, laps, counters, delivery, receipt and journal`, (t: import('node:test').TestContext) => {
+  test(`failure at ${stage} rolls back session, laps, counters, receipt and journal`, (t: import('node:test').TestContext) => {
     const f = fixture(t), s = f.store({ checkpoint: (at: string) => { if (at === stage) throw Error('injected disk failure'); } });
-    assert.throws(() => s.command(finalize('failure', { session: paddockSession() })), /injected/);
+    assert.throws(() => s.command(finalize('failure', { session: raceSession() })), /injected/);
     assert.equal(s.page('sessions').length, 0); assert.equal(s.page('laps').length, 0);
     assert.equal(s.field('slotcars', 'c', ['lapsDriven']).value, 5);
     assert.equal(s.revision('slotcars', 'c'), 0); assert.equal(s.receipt('failure'), null); assert.equal(s.changes().length, 0);
-    s.checkpoint = () => {}; assert.ok(s.command(finalize('failure', { session: paddockSession() })).sessionId);
+    s.checkpoint = () => {}; assert.ok(s.command(finalize('failure', { session: raceSession() })).sessionId);
   });
 }
 
@@ -146,37 +130,15 @@ test('independent custom fields succeed, stale and changed-away-and-back writes 
   assert.equal(s.db.prepare('SELECT total_changes() AS n').get().n, before);
 });
 
-test('custom edits retain local ownership on linked cars and reject missing definitions and object paths', (t: import('node:test').TestContext) => {
-  const source = data(); source.slotcars[0].paddock = { carId: 'remote' };
-  const s = fixture(t, source).store();
+test('custom edits reject missing definitions and object paths', (t: import('node:test').TestContext) => {
+  const s = fixture(t).store();
   s.command({ ...custom('a', 'club', 'B'), entity: 'slotcars', recordId: 'c' });
   assert.equal(s.field('slotcars','c',['custom','club']).value,'B');
-  assert.equal(s.field('slotcars','c',['paddock','carId']).value,'remote');
   assert.throws(() => s.command(custom('b', 'unknown', 'B')), /Unknown custom/);
   assert.throws(() => s.command(custom('c', 'club', {})), /scalar/);
   assert.throws(() => s.command({ ...custom('d', 'club', 'B'), entity: 'laps' }), /Unsupported/);
 });
 
-test('Paddock correction and withdrawal match existing builder, preserving frozen signatures', (t: import('node:test').TestContext) => {
-  const f = fixture(t), s = f.store(), cmd = finalize('linked', { session: paddockSession(), laps: [finalize().laps[0]] });
-  const { sessionId } = s.command(cmd), saved = s.get('sessions', sessionId, true).value;
-  const expected = { ...cmd.session, id: sessionId }, state: { paddock: WorkingPaddock; laps?: unknown[] } = { paddock: structuredClone(f.sourceData.paddock) };
-  PaddockRecords.prepare(state, expected, cmd.laps);
-  assert.deepEqual(saved, expected); assert.equal(saved.paddockDelivery.status, 'pending');
-  const lapId = s.sessionLaps(sessionId)[0].id;
-  const correction = { id: 'exclude', type: 'setRecordEligibility', sessionId, expectedRevision: 1, edits: [{ lapId, flags: { noTrackRecord: true } }] };
-  s.command(correction);
-  state.laps = [{ ...cmd.laps[0], id: lapId, sessionId, noTrackRecord: true }]; PaddockRecords.revise(state, expected);
-  assert.deepEqual(s.get('sessions', sessionId, true).value, expected);
-  assert.equal(expected.paddockDelivery!.payload.revision, 2);
-  assert.equal(s.get('laps', lapId).value.time, 10000);
-  assert.throws(() => s.command({ ...correction, id: 'stale' }), /version conflict/);
-  assert.throws(() => s.command({ ...correction, id: 'duration', expectedRevision: 2, edits: [{ lapId, flags: { time: 1 } }] }), /eligibility flags/);
-  s.command({ id: 'withdraw', type: 'deleteSession', sessionId, expectedRevision: 2 });
-  PaddockRecords.withdraw(state, expected, 'Session deleted in Timing.');
-  assert.deepEqual(s.get('@meta', 'paddock', true).value, state.paddock);
-  assert.equal(state.paddock.withdrawals[0].payload.revision, 3);
-});
 
 test('resource runs deduplicate across different command IDs and retain deletion tombstone', (t: import('node:test').TestContext) => {
   const s = fixture(t).store(), command = finalize(); command.session.resourceRunId = 'run';
@@ -283,20 +245,6 @@ test('database full rolls back data, receipts and change journal', (t: import('n
   assert.equal(s.field('drivers', 'd', ['custom', 'club']).value, 'A'); assert.equal(s.changes().length, 0);
 });
 
-test('Paddock result writes do not load or rewrite catalogue cache and photo data', (t: import('node:test').TestContext) => {
-  const source = data(); source.paddock.catalogue = { cars: [{ id: 'remote', picture: image }] };
-  const s = fixture(t, source).store();
-  const get = s.get.bind(s); s.get = (entity: string, id: string, media?: boolean) => {
-    assert.ok(!(entity === '@meta' && id === 'paddock'), 'No full Paddock state reads');
-    assert.ok(!(entity === 'slotcars'), 'No full car reads for counters');
-    return get(entity, id, media);
-  };
-  s.db.exec(`CREATE TEMP TRIGGER protect_catalogue BEFORE UPDATE ON fields WHEN OLD.entity='@meta' AND OLD.id='paddock' AND OLD.path='["catalogue","cars"]' BEGIN SELECT RAISE(ABORT,'catalogue rewritten'); END;
-    CREATE TEMP TRIGGER protect_assets BEFORE DELETE ON asset_refs BEGIN SELECT RAISE(ABORT,'asset deleted'); END;`);
-  const { sessionId } = s.command(finalize('paddock', { session: paddockSession() }));
-  s.command({ id: 'delete', type: 'deleteSession', sessionId, expectedRevision: 1 });
-  assert.deepEqual(get('@meta', 'paddock', true).value.catalogue, source.paddock.catalogue);
-});
 
 test('working forks refuse duplicate imported resource-run identities', (t: import('node:test').TestContext) => {
   const f = fixture(t), altered = path.join(f.dir, 'duplicates.json'), copy = path.join(f.dir, 'duplicates');
@@ -309,13 +257,12 @@ test('working forks refuse duplicate imported resource-run identities', (t: impo
 
 test('unknown metadata, original media and signatures survive correction and failure', (t: import('node:test').TestContext) => {
   const source = data(); source.unknown = { nested: { __data: ['unchanged'] } };
-  const s = fixture(t, source).store(), command = finalize('paddock', { session: paddockSession() });
+  const s = fixture(t, source).store(), command = finalize('race', { session: raceSession() });
   const { sessionId } = s.command(command), before = s.get('sessions', sessionId, true).value;
   s.checkpoint = (stage: string) => { if (stage === 'before-commit') throw Error('fail'); };
   assert.throws(() => s.command({ id: 'delete', type: 'deleteSession', sessionId, expectedRevision: 1 }), /fail/);
   assert.deepEqual(s.get('sessions', sessionId, true).value, before);
   assert.deepEqual(s.get('@meta', 'unknown').value, source.unknown);
-  assert.equal(s.get('@meta', 'paddock').value.withdrawals.length, 0);
 });
 
 test('legacy service-counter fallback follows saved lap order when removing history', async (t: import('node:test').TestContext) => {
@@ -335,7 +282,7 @@ test('legacy service-counter fallback follows saved lap order when removing hist
 
 test('terminating a writer inside a transaction recovers all-or-nothing on reopen', async (t: import('node:test').TestContext) => {
   const { Worker } = require('node:worker_threads'), { once } = require('node:events');
-  const f = fixture(t), command = finalize('interrupted', { session: paddockSession() });
+  const f = fixture(t), command = finalize('interrupted', { session: raceSession() });
   const worker = new Worker(`
     const { parentPort, workerData } = require('node:worker_threads');
     const { WorkingStore } = require(workerData.module);

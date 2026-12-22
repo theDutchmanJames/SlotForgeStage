@@ -94,12 +94,11 @@ const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.re
     const setup = (
       pending: () => boolean,
       idle: () => Promise<unknown>,
-      pluginHost: { shutdown(): Promise<unknown> } | null = null,
-      paddock: { busy: boolean; idle(): Promise<unknown> } | null = null
+      pluginHost: { shutdown(): Promise<unknown> } | null = null
     ) => {
       const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: { f: () => void; ms: number }[] = [];
       const {Shutdown,WorkGate}=require('../work-gate');
-      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: ResumeQuitHandler) => { (handlers as Record<string, ResumeQuitHandler>)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: () => void, ms: number) => { timers.push({ f, ms }); return timers.length; } });
+      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: ResumeQuitHandler) => { (handlers as Record<string, ResumeQuitHandler>)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: () => void, ms: number) => { timers.push({ f, ms }); return timers.length; } });
       return { calls, timers, fire() { (handlers as Record<string, ResumeQuitHandler>)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
     };
     const a = setup(() => false, () => Promise.resolve()); a.fire(); await wait(5);
@@ -117,13 +116,7 @@ const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.re
     let pluginsStopped; const e = setup(() => false, () => Promise.resolve(), {shutdown:()=>new Promise(r=>{pluginsStopped=r;})}); e.fire(); await wait(5);
     ok('plugin shutdown is awaited even with no pending database writes', e.calls.prevented === 1 && e.calls.quit === 0);
     e.fire(); await wait(5); ok('a second close request cannot bypass plugin shutdown', e.calls.prevented === 2 && e.calls.quit === 0);
-    pluginsStopped!(); await wait(5); ok('clean plugin shutdown permits closing', e.calls.quit === 1);
-    let delivered, diskWaited = false;
-    const f = setup(() => false, () => { diskWaited = true; return Promise.resolve(); }, null, {busy:true,idle:()=>new Promise(r=>{delivered=r;})});
-    f.fire(); await wait(5);
-    ok('an in-flight Paddock delivery delays closing before its acknowledgement is written', f.calls.prevented === 1 && f.calls.quit === 0 && !diskWaited);
-    delivered!(); await wait(5);
-    ok('closing waits for the delivery and then the database writer', diskWaited && f.calls.quit === 1); }
+    pluginsStopped!(); await wait(5); ok('clean plugin shutdown permits closing', e.calls.quit === 1); }
 
 
   console.log(fails ? fails + ' RESUME-ASYNC TESTS FAILED' : 'ALL RESUME-ASYNC TESTS PASSED'); process.exit(fails ? 1 : 0);

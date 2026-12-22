@@ -3,7 +3,6 @@ const {app,nativeTheme,dialog,ipcMain}=require('electron'),fs=require('node:fs')
 const appRoot=process.env.SF_STARTUP_QA_APP_ROOT||path.resolve(__dirname,'../..'),fromApp=(name: string)=>require(path.join(appRoot,name));
 const mode=process.env.SF_STARTUP_QA_MODE||'normal',out=process.env.SF_STARTUP_QA_OUTPUT||path.resolve(__dirname,'../../../outputs/startup-feedback',mode);fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);process.env.LOCALAPPDATA=path.join(profile,'local');app.disableHardwareAcceleration();
-const engine=fromApp("vendor/slotforge-library/index.cjs"),engineOpen=engine.open;engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>engineOpen({...options,sharedRoot:path.join(profile,'shared-library')});
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlite-runtime"),open=runtime.open;
 let release: (value?: unknown) => void,started=false,finished=false,directory: unknown,feedback: Electron.BrowserWindow,mainCount=0,verified=false,opened: any,writeFinished=false,renderDelayed=false;const errors: { title?: string; message?: string; writeError?: string }[]=[]; // any: untyped require (what the app's sqlite-runtime opens)

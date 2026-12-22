@@ -186,30 +186,7 @@ const SetupWizardLib = (function (root: any) {
           return d ? { ...d, _k: k } : null;
         })
         .filter(Boolean) as (SF.Driver & { _k: number })[]; // (filter(Boolean) drops the nulls)
-      const library = api.libraryStatus ? await api.libraryStatus().catch(() => null) : null;
-      if (library && library.available) {
-        // (2.4.0) the cars of the shared library, chosen here for every driver
-        const all = (await api.list('slotcars').catch(() => [])).filter((c: any) => !c.retired && !(c.paddock && c.paddock.archived)); // any: a slotcar of the list (its Paddock link is read with a check)
-        const nameOf = (c: any) => [c.make || c.brand, c.model || c.name].filter(Boolean).join(' ') || c.name || 'Car'; // any: a slotcar: its make or brand, model or name, read with fallbacks
-        const opts = (cur: string) =>
-          `<option value="">No car yet</option>${all
-            .slice()
-            .sort((x, y) => nameOf(x).localeCompare(nameOf(y)))
-            .map(
-              c =>
-                `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(nameOf(c))}${c.number ? ' · #' + esc(c.number) : ''}</option>`
-            )
-            .join('')}`;
-        body = `<h2>Cars</h2><p class="muted">Choose a car for every driver from your shared library (SlotForge Paddock). You can change it on Home before every race.</p>
-        <div class="wz-src"><i aria-hidden="true"></i>Shared library on this computer · <b>${all.length} ${all.length === 1 ? 'car' : 'cars'}</b><span>New cars are added in Paddock or Database › Slotcars</span></div>
-        ${
-          drivers.length
-            ? `<div class="wz-carlist">${drivers.map((d, i) => `<label class="wz-carpick">${laneTile(i)}<b>${esc(d.name)}</b><select data-wzcarpick="${d._k}" aria-label="Car for ${esc(d.name)}">${opts(p.carIds[d._k] || '')}</select></label>`).join('')}</div>`
-            : '<p class="muted">Add drivers first (step 2), then choose their cars here.</p>'
-        }
-        <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav('Next')}`;
-      } else
-        body = `<h2>Cars</h2><p class="muted">Optional: give each driver a car, so the results and the statistics know which car drove. A name is enough, such as “Scalextric Porsche 911”. Pictures, motors and tyres can follow in Database, Slotcars.</p>
+      body = `<h2>Cars</h2><p class="muted">Optional: give each driver a car, so the results and the statistics know which car drove. A name is enough, such as “Scalextric Porsche 911”. Pictures, motors and tyres can follow in Database, Slotcars.</p>
         ${drivers.length ? `<div class="wz-names">${drivers.map((d, i) => `<label class="wz-carrow">${laneTile(i)}<span>${esc(d.name)}</span><input type="text" maxlength="60" data-wzcar="${d._k}" placeholder="No car" value="${esc(((o.cars || []).find((c: SF.Slotcar) => c.id === p.carIds[d._k]) || {}).model || '')}"${p.carIds[d._k] ? ' disabled' : ''} aria-label="Car for ${esc(d.name)}"></label>`).join('')}</div>` : '<p class="muted">Add drivers first (step 2), then give them cars here.</p>'}
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav('Next')}`;
     } else if (step === 'hardware') {
@@ -486,7 +463,6 @@ const SetupWizardLib = (function (root: any) {
         }
         if (step === 'cars') {
           const carIds = p.carIds.slice();
-          for (const sel of view.querySelectorAll('[data-wzcarpick]')) carIds[Number(sel.dataset.wzcarpick)] = sel.value; // (2.4.0: from the shared library)
           for (const input of view.querySelectorAll('[data-wzcar]')) {
             const i = Number(input.dataset.wzcar),
               name = input.value.trim();

@@ -3,8 +3,6 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const D=require('../db'),Runtime=require('../sqlite-runtime'),{migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
 /** The JSON database a test starts from (db.js), the parts a seed changes and the fixture uses. */
 interface SqliteAppDb { data: Record<string, unknown[]>; saveNow(): void; writesIdle(): Promise<void> }
-/** A result the Paddock client sends to the host (paddock.js hostRequest's body), the parts the stand-in host answers with. */
-interface SqliteAppDelivery { databaseId: string; source: { id: string }; sessionId: string; revision: number; state: string }
 async function fixture(t: import('node:test').TestContext,seed: (db: SqliteAppDb) => void=()=>{}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-app-')),source=path.join(dir,'source.json'),db: SqliteAppDb=new D(source);db.data.drivers=[{id:'old',name:'Original'}];db.saveNow();
  (seed)(db);db.saveNow();const original=fs.readFileSync(source),profile=path.join(dir,'profile');fs.mkdirSync(profile);fs.writeFileSync(path.join(profile,'sqlite-test-profile.json'),JSON.stringify({format:Runtime.FORMAT,version:1}));
@@ -39,14 +37,6 @@ test('test profile selection refuses normal data, unmarked, packaged and invalid
  assert.throws(()=>Runtime.validateProfile(dir,path.join(dir,'normal')),/ENOENT/);
  await r.lifecycle.shutdown();fs.writeFileSync(path.join(profile,'working','working.sqlite'),'bad database');await assert.rejects(Runtime.open(profile));assert.equal(fs.readFileSync(path.join(profile,'working','working.sqlite'),'utf8'),'bad database');
 });
-test('runtime wires Paddock and export without JSON and protects its live files',async (t: import('node:test').TestContext)=>{
- const {runtime:r,dir,profile}=await fixture(t),paddock=r.createPaddock();try{assert.equal((await paddock.status()).connected,false);}finally{paddock.stop();}
- await r.records.add('slotcars',{brand:'Brand',model:'Car',picture:'data:image/png;base64,YWJj'});const locals=await r.records.localCars();assert.equal(locals[0].model,'Car');assert(!JSON.stringify(locals).includes('base64'));
- assert.throws(()=>r.bulk.assertExportTarget(r.file),/protect/);assert.throws(()=>r.bulk.assertExportTarget(path.join(profile,'sqlite-test-profile.json')),/protect/);
- const alias=path.join(dir,'profile-alias');fs.symlinkSync(profile,alias,process.platform==='win32'?'junction':'dir');
- assert.throws(()=>r.bulk.assertExportTarget(path.join(alias,'working','working.sqlite')),/protect/);assert.throws(()=>r.bulk.assertExportTarget(path.join(alias,'new.json')),/protect/);fs.unlinkSync(alias);
- const exportFile=path.join(dir,'backup.json');await r.bulk.backup(exportFile,{});assert.equal(JSON.parse(fs.readFileSync(exportFile)).data.slotcars[0].model,'Car');assert.throws(()=>r.bulk.restore({}),/separate working copy/);
-});
 
 test('application resource finalization stays idempotent and recovery survives runtime reopen',async (t: import('node:test').TestContext)=>{
  const {runtime:r,profile}=await fixture(t),Resources=require('../renderer/resources'),Engine=require('../renderer/engine');
@@ -68,19 +58,3 @@ test('orphan lap exclusions are durable and rejected writes do not poison the ap
  const reopened=await Runtime.open(profile);try{assert.equal((await reopened.records.get('laps','orphan')).noPersonalBest,true);assert.equal((await reopened.records.list('tracks'))[0].name,'After failure');}finally{await reopened.lifecycle.shutdown();}
 });
 
-test('application session save queues Paddock delivery and reopen retains acknowledgement',async (t: import('node:test').TestContext)=>{
- const {runtime:r,profile}=await fixture(t),p=r.createPaddock(),remote=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json'))),sent=[];
- p.hostRequest=async(_base: string,route: string,_code: string,_id: string | undefined,body: SqliteAppDelivery | undefined)=>{
-  if(route==='/v1/status')return {id:remote.databaseId,name:'Fixture',permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}};
-  if(route.startsWith('/v1/timing/cars/'))return remote;
-  if(body){sent.push(body);return {ok:true,databaseId:body.databaseId,sourceId:body.source.id,sessionId:body.sessionId,revision:body.revision,state:body.state,contentHash:require('../paddock').hash(body)};}
-  return {};
- };
- try{
-  await p.connect({address:'127.0.0.1:5000',code:'password'});const car=await r.records.add('slotcars',{model:'Local'});await p.link(remote.car.id,car.id);
-  const journal={captures:{[car.id]:{name:'Car',configuration:remote.configuration}},lanes:[20],heats:[{id:'1',name:'Heat',startedAt:100000,endedAt:120000,entries:[{carId:car.id,driverId:'old',driverName:'Original',lane:1,laps:[{number:1,time:10000,at:110000,driverId:'old',valid:true}]}]}]};
-  const id=await r.records.saveSession({setupName:'Delivery race',paddockJournal:journal,standings:[{carId:car.id,laps:1,pos:1,total:10000}]},[{carId:car.id,driverId:'old',time:10000,valid:true}]);assert.equal(typeof id,'string');
-  await p.flush();assert.equal((await p.status()).deliveries[0].status,'sent');assert.equal(sent.length,1);
- }finally{p.stop();await p.idle();}
- await r.lifecycle.shutdown();const reopened=await Runtime.open(profile),again=reopened.createPaddock();try{assert.equal((await again.status()).deliveries[0].status,'sent');assert.equal((await reopened.records.list('slotcars'))[0].lapsDriven,1);}finally{again.stop();await again.idle();await reopened.lifecycle.shutdown();}
-});

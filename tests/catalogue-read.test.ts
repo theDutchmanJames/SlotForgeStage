@@ -21,7 +21,7 @@ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAA
 function fixture(t: import('node:test').TestContext,mutate: (db: CatalogueDb)=>void=()=>{}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-')),db: CatalogueDb=new Database(path.join(dir,'source.json'));
   db.data.drivers=Array.from({length:125},(_,i)=>({id:'d'+i,name:'Driver '+i,avatar:png,avatarFrame:{zoom:2,x:0,y:0},custom:{club:'Club '+i},unknown:{history:'large'}}));
-  db.data.slotcars=[{id:'local',model:'Local',picture:png,extraPictures:[png,png],custom:{}},{id:'remote',model:'Remote',paddock:{databaseId:'host',carId:'x',configuration:{photo:png}},picture:png}];
+  db.data.slotcars=[{id:'local',model:'Local',picture:png,extraPictures:[png,png],custom:{}},{id:'remote',model:'Remote',picture:png}];
   db.data.tracks=[{id:'t',name:'Track',picture:png,trackDesign:{artwork:png,points:[1,2,3]},notes:'a'.repeat(100)}];
   db.data.teams=[{id:'team',name:'Team',drivers:['d1','d2'],picture:png}];
   db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];(mutate)(db);db.saveNow();
@@ -38,7 +38,7 @@ test('JSON and SQLite catalogues have identical media-free summaries and natural
     assert.ok(!JSON.stringify(a).includes('base64'));assert.ok(!JSON.stringify(a).includes('trackDesign'));
   }
   assert.deepEqual(store.catalogue('drivers',{limit:4}).items.map((r: CatalogueItem)=>r.record.name),['Driver 0','Driver 1','Driver 2','Driver 3']);
-  assert.deepEqual(store.catalogue('slotcars').items.map((r: CatalogueItem)=>r.record.id),['local']);
+  assert.deepEqual(store.catalogue('slotcars').items.map((r: CatalogueItem)=>r.record.id),['local','remote']);
   assert.equal(store.catalogue('slotcars').items[0].galleryCount,2);
 });
 test('paging has no duplicates and rejects changed or cross-query cursors',(t: import('node:test').TestContext)=>{
@@ -86,11 +86,6 @@ test('cursors cannot be used against a different database even at the same revis
   assert.throws(()=>b.repo.catalogue('drivers',{cursor:a.repo.catalogue('drivers',{limit:1}).next}),{code:'CATALOGUE_CHANGED'});
 });
 
-test('legacy empty linked metadata remains excluded and frame summaries cannot mutate JSON records',(t: import('node:test').TestContext)=>{
-  const {db,repo,store}=fixture(t,(db)=>db.data.slotcars.push({id:'empty',model:'Empty link',paddock:{}}));
-  assert.equal(repo.catalogue('slotcars').items.length,1);assert.equal(store.catalogue('slotcars').items.length,1);
-  const page=repo.catalogue('drivers');page.items[0].record.avatarFrame.zoom=99;assert.equal(db.data.drivers[0].avatarFrame.zoom,2);
-});
 
 test('version 2 forks gain the catalogue index without changing the recovery copy',(t: import('node:test').TestContext)=>{
   const {store,dir,work}=fixture(t),copy=path.join(dir,'copy','timing.sqlite'),before=fs.readFileSync(copy);
@@ -123,11 +118,3 @@ test('QA diagnostics tolerate closed console pipes and retain unexpected failure
   const text=fs.readFileSync(log,'utf8');assert.match(text,/Recorded diagnostic/);assert.match(text,/other error/);
 });
 
-test('linking a local car to Paddock removes it from the local catalogue atomically',(t: import('node:test').TestContext)=>{
-  const {store}=fixture(t),profile=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
-  store.command({id:'connect',type:'setPaddockConnection',expectedRevision:0,connection:{databaseId:profile.databaseId,address:'127.0.0.1:51234',name:'Fixture',timing:true,results:true}});
-  assert.equal(store.catalogue('slotcars').items.length,1);
-  store.command({id:'link',type:'linkPaddockCar',localId:'local',expectedRevision:0,profile});
-  assert.equal(store.catalogue('slotcars').items.length,0);
-  assert.equal(store.get('slotcars','local',true).value.paddock.carId,profile.car.id);
-});

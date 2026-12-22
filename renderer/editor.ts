@@ -1880,7 +1880,7 @@ function sideHtml() {
     if (o.type === 'team')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing!.teams || []).map((t: SF.Team) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
     if (o.type === 'chartdesign')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: SF.ChartDesign) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}${t.hasTrackDesign || t.trackDesign ? '' : ' · no imported design'}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: SF.ChartDesign) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
     if (o.type === 'rowdesign')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
     if (o.type === 'checkbox')
@@ -1945,13 +1945,6 @@ function sideHtml() {
               // any: an option spec of the kind, or of a plugin's view (PluginDisplayClient.options)
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
               !(d0.type === 'lights' && o.key === 'lightStyle' && typeof WidgetSettings !== 'undefined') &&
-              !(
-                o.liveTrackOnly &&
-                !sel.every(
-                  (w: SF.Widget) =>
-                    (state.editing!.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign)?.style === 'track'
-                )
-              ) &&
               !(o.classic && (w0.opt || {}).design) &&
               !(o.rowsOnly && !(w0.opt || {}).design) &&
               !(o.own && setIn((w0.opt || {}).imageSet, d0)) &&

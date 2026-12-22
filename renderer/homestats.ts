@@ -494,8 +494,8 @@ const HomeStatsLib = (function (root: any) {
   }
   function chips(ctx: SF.HomeChipsContext) {
     const out: { key: string; text: string; state: string; go?: string; title?: string }[] = [timing(ctx)];
-    // what would otherwise go wrong without a word: timing hardware that is connected but does not count laps, and finished races that
-    // could not reach the shared library (go: where a click on the chip takes you to put it right)
+    // what would otherwise go wrong without a word: timing hardware that is connected but does not count laps (go: where a click on the chip
+    // takes you to put it right)
     if (ctx.unused && ctx.unused.length)
       out.push({
         key: 'unused',
@@ -511,14 +511,6 @@ const HomeStatsLib = (function (root: any) {
         state: 'warn',
         go: 'backup',
         title: 'Open Import and Export to see why, and to make a backup now.'
-      });
-    if ((ctx.libraryWaiting as number) > 0)
-      out.push({
-        key: 'library',
-        text: plural(ctx.libraryWaiting!, 'result', 'results') + ' waiting in Paddock',
-        state: 'warn',
-        go: 'connections',
-        title: 'These finished races have not reached Paddock yet. Open Connections › Paddock to see why, and Fix it.'
       });
     out.push(
       ctx.netError

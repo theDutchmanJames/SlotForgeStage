@@ -105,13 +105,10 @@ test('post-commit read failure and worker unavailability retain the save identit
   await assert.rejects(bridge(f.invoke,local)!.add('drivers',{name:'Unavailable'}),/worker unavailable/);assert.equal(local.length,1);
   f.runtime.client.command=command;f.runtime.client.receipt=receipt;await bridge(f.invoke,local)!.add('drivers',{name:'Unavailable'});assert.equal(local.length,0);
 });
-test('editor retries retain lap corrections, championship awards and Paddock ownership',async (t: import('node:test').TestContext)=>{
+test('editor retries retain lap corrections and championship awards',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t),r=f.runtime,api=bridge(f.invoke),car=await r.records.add('slotcars',{model:'Local'});
-  const remote=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
-  await r.records.commands.paddockConnection({databaseId:remote.databaseId,name:'Test',address:'127.0.0.1:51235',timing:true,results:true},{commandId:crypto.randomUUID(),expectedRevision:await r.client.revision('@meta','paddock')});
-  await r.records.commands.linkPaddock(remote,{commandId:crypto.randomUUID(),localId:car.id,expectedRevision:await r.client.revision('slotcars',car.id)});
-  const linked=await r.records.get('slotcars',car.id);await api!.update('slotcars',car.id,{model:'Overwrite attempt',paddock:null,lapsSinceService:4});
-  const edited=await r.records.get('slotcars',car.id);assert.equal(edited.model,linked.model);assert.deepEqual(edited.paddock,linked.paddock);assert.equal(edited.lapsSinceService,4);
+  await api!.update('slotcars',car.id,{model:'Edited',lapsSinceService:4});
+  const edited=await r.records.get('slotcars',car.id);assert.equal(edited.model,'Edited');assert.equal(edited.lapsSinceService,4);
   const session=await r.records.saveSession({standings:[]},[{carId:car.id,driverId:'original',time:1200}]);
   const lap=(await r.records.list('laps'))[0],scope=await r.records.editorScope();
   const command={scope,id:crypto.randomUUID(),operation:'update',args:['laps',lap.id,{noPersonalBest:true}]};

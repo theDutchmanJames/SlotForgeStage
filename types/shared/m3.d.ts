@@ -1,5 +1,5 @@
 // The types of set m3 of docs/typescript-plan.md, phase 8 (the main process's storage: the JSON database, the SQLite store and its client, the
-// shared car library's reads and writes, Paddock, the history, the backups, the parallel port and the smaller main-process files beside them):
+// history, the backups, the parallel port and the smaller main-process files beside them):
 // the shapes those files make and pass around that the shared types and the other sets' files (m1, m2) do not already name.
 declare namespace SF {
   // ---- db.ts: the JSON database ----
@@ -101,180 +101,10 @@ declare namespace SF {
     copy?: unknown;
   }
 
-  // ---- paddock.ts: the client of a Paddock Dealership or local library ----
-  /** an error of a Paddock request (paddock.ts request, hostRequest): its code, the HTTP status and when to try again */
-  interface PaddockClientError extends Error {
-    code?: string;
-    httpStatus?: number;
-    retryAfterMs?: number;
-    retryAt?: number;
-    details?: unknown;
-    /** copied from Paddock's reply when it gives them */
-    databaseId?: unknown;
-    recoveryId?: unknown;
-    current?: unknown;
-  }
-  /** the saved connection to Paddock (the Paddock storage's connection(): a Dealership on the network, or the local library) */
-  interface PaddockClientConnection {
-    mode?: string;
-    address: string;
-    databaseId: string;
-    name?: string;
-    results?: boolean;
-    timing?: boolean;
-    wishlistFiltering?: number;
-    automatic?: boolean;
-    localKey?: string;
-    historyGuard?: unknown;
-  }
-  /** the configuration Paddock captured of a car (a car profile's configuration; a linked slotcar keeps it) */
-  interface PaddockClientConfiguration {
-    carId: string;
-    databaseId: string;
-    signature: string;
-    capturedAt: string;
-    carRevision?: number;
-    technical?: { motor?: string; pinion?: string; gear?: string; rearTyres?: string; weight?: string };
-  }
-  /** a slotcar's link to its Paddock car (slotcar.paddock: paddock.ts profilePatch) */
-  interface PaddockClientCarLink {
-    databaseId: string;
-    carId: string;
-    name: string;
-    archived: boolean;
-    availability: string;
-    configuration?: PaddockClientConfiguration;
-    mediaHash?: string;
-  }
-  /** a slotcar as the Paddock storage's cars() gives it: the record, its revision and its class's name */
-  interface PaddockClientStoredCar {
-    value: Slotcar & { paddock?: PaddockClientCarLink };
-    revision: unknown;
-    raceClassName: string;
-    pictureKey?: string;
-  }
-  /** a slotcar that is linked to a Paddock car (cars() of a Paddock database) */
-  interface PaddockClientLinkedCar extends PaddockClientStoredCar {
-    value: Slotcar & { paddock: PaddockClientCarLink };
-  }
-  /** a car of a Paddock catalogue (/v1/collection, the scalable listing, the cached catalogue), after its checks */
-  interface PaddockClientPublicCar {
-    id: string;
-    name: string;
-    maker?: string;
-    marque?: string;
-    model?: string;
-    scale?: string;
-    raceClass?: string;
-    picture?: string;
-    availability?: string;
-    archived?: boolean;
-    /** its photo, on the scalable listing only (paddock-scalable.ts media checked it) */
-    media?: PaddockMediaRef | null;
-    [field: string]: unknown;
-  }
-  /** the picture of a catalogue car, by its key (paddock.ts images: catalogueView, catalogueImage, picture) */
-  interface PaddockClientImage {
-    databaseId: string;
-    key: string;
-    source?: string;
-    picture?: string;
-    media?: PaddockMediaRef | null;
-    localId?: string;
-    localKey?: string;
-    localHash?: string;
-    localSource?: string;
-  }
-  /** a Paddock found on the local network (paddock.ts discover) */
-  interface PaddockClientHost {
-    id: string;
-    name: string;
-    address: string;
-  }
-  /** a car profile from Paddock (/v1/timing/cars/:id or the scalable profile), after validateProfile */
-  interface PaddockClientProfile {
-    integrationVersion: number;
-    databaseId: string;
-    car: {
-      id: string;
-      name: string;
-      maker?: string;
-      marque?: string;
-      model?: string;
-      scale?: string;
-      picture?: string;
-      raceClass?: string;
-      archived?: boolean;
-      availability?: string;
-    };
-    configuration: PaddockClientConfiguration;
-    media?: { hash?: string } | null;
-  }
-
-  // ---- the shared car library (shared-library-*.ts) ----
-  /** an error with the code the library, Paddock or the storage gave it (read in a catch by its code) */
+  /** an error with the code the storage gave it (read in a catch by its code) */
   interface CodedFailure extends Error {
     code?: string;
     details?: unknown;
-  }
-  /** a save of the shared library's journal (the Paddock storage's sharedRead: shared-library-client.ts operations) */
-  interface SharedSaveRow {
-    id: string;
-    transport?: string;
-    state?: string;
-    code?: string;
-    request: { databaseId?: string; carId?: string; action?: string; [field: string]: unknown };
-  }
-  /** a car save as shared-library-client.ts save() makes it for the journal */
-  interface SharedSaveRequest {
-    version: number;
-    databaseId: unknown;
-    recoveryId: unknown;
-    sourceId: string;
-    operationId: string;
-    action: unknown;
-    timingExtras?: { sourceId?: unknown };
-    timingSettings?: unknown;
-    [field: string]: unknown;
-  }
-  /** what the shared library's reads need of its client (shared-library-client.ts SharedLibraryClient gives it to shared-library-reads.ts and the others) */
-  interface SharedLibraryReadClient {
-    installationId: string;
-    handle: import('../../vendor/slotforge-library/index.cjs').Handle;
-    /** the library's status: who it is, and which restore of it */
-    status(): Promise<{ databaseId?: unknown; recoveryId?: unknown; revision?: unknown }>;
-    /** the library's id of a car of this computer, and back */
-    canonicalId(id: string): string;
-    localId(id: string): string;
-    /** the save journal (one of the Paddock storages) */
-    storage?: { summary?: unknown };
-  }
-  /** a record (a track record or a personal best) as the history pages hold it: from the library (shared-library-reads.ts mappedRecord) or a local lap */
-  interface SharedLibraryRecordLike {
-    trackId?: string;
-    driverId?: string;
-    time?: unknown;
-  }
-  // ---- paddock-rich-mapper.ts: a saved session as Paddock's history-v1 bundle ----
-  /** a place in a classification of the bundle (paddock-rich-mapper.ts context award): overall, in a class, a heat or a final */
-  interface RichAward {
-    participantId: string;
-    scope: string;
-    scopeId: string | null;
-    classId: string | null;
-    position: number | null;
-    status: string;
-    laps: number | null;
-    elapsedMs: number | null;
-    points: number | null;
-    score: number | null;
-    scoreUnit: string | null;
-    gap: { value: number; unit: string } | null;
-    countedHeatIds: string[];
-    droppedHeatIds: string[];
-    incomplete: boolean | null;
-    estimated: boolean | null;
-    effects: { kind: string; amount: number; reason: string }[];
   }
   // ---- the history reads (history-read.ts, setup-history-read.ts, sqlite-history.ts) ----
   /** the Database as the JSON reads use it: its data (db.ts Database) */
@@ -390,25 +220,6 @@ declare namespace SF {
   }
   /** how a stored record is kept (sqlite-store.ts encode): a field of JSON at a path, or an object of named parts */
   type SqliteRecordShape = ['field', string] | ['object', [string, SqliteRecordShape][]];
-  /** the journal of an import into the shared library (shared-library-import.ts prepare: shared-library-import.json), with its ids frozen first */
-  interface SharedImportJournal {
-    format: 'slotforge-shared-import';
-    version: number;
-    phase: 'prepared' | 'complete';
-    id: string;
-    inputHash: string;
-    databaseId: unknown;
-    recoveryId: unknown;
-    sourceId: string;
-    items: unknown;
-    itemsHash: string;
-    counts: unknown;
-    /** the operation id of every car and session, by 'slotcars:<id>' or 'sessions:<id>' */
-    operations: Record<string, string>;
-    fields?: Record<string, { fieldId: string; operationId: string }>;
-    orphans?: string;
-    completedAt?: string;
-  }
   // ---- parallelport.ts: the parallel port's native helper ----
   /** a reading of the port the helper sent (parallelport.ts packet: a 'sample', after its checks) */
   interface ParallelSample {
@@ -508,15 +319,6 @@ declare namespace SF {
     total: number;
     count: number;
   }
-  /** a field of the shared library's custom schema (shared-library-fields.ts: customSchema, customRead) */
-  interface SharedFieldDefinition {
-    id: string;
-    type?: string;
-    options?: string[];
-    /** the Timing field it was made from */
-    legacy?: { sourceId?: string; fieldId?: string };
-    [field: string]: unknown;
-  }
   // ---- perfstats.ts: the Performance line ----
   /** what the performance collector is given (main.ts: Electron's app and screen, os, process, the storage; the tests give their own) */
   interface PerfCollectorDeps {
@@ -611,7 +413,6 @@ declare namespace SF {
     storage?: unknown;
     timing?: unknown;
     network?: unknown;
-    library?: unknown;
     plugins?: unknown;
     update?: unknown;
     settings?: Settings | null;
@@ -624,11 +425,9 @@ declare namespace SF {
     stateFile: string;
     /** a reason not to run now (a race, an import), or '' */
     busy?: () => string;
-    /** makes the backup at target (a folder when folderKind) */
-    make(target: string, folderKind: boolean): Promise<unknown>;
+    /** makes the backup at target */
+    make(target: string): Promise<unknown>;
     afterMake?: (target: string, info: { kind: string; note: string; reason: string }) => Promise<unknown>;
-    /** true when the backup is a folder (with the shared library) */
-    folderKind?: () => boolean;
     now?: () => number;
     onChange?: (status: unknown) => void;
   }
@@ -642,32 +441,4 @@ declare namespace SF {
     images?: Record<string, unknown>;
     calls?: Record<string, { on?: unknown } | null>;
   }
-  /** a Timing slotcar as the shared library adopts it (integration/timing-legacy/project.cts car: data) */
-  interface LegacyCarProjection {
-    name: string;
-    maker: string;
-    marque: string;
-    model: string;
-    reference: string;
-    scale: string;
-    technical: { motor?: string; rearTyres?: string; pinion?: string; gear?: string; weight?: string };
-    photos?: { id: string; name: string; data: string }[];
-    picture?: string;
-    raceClass?: string;
-    /** number, livery: copied as text */
-    [field: string]: unknown;
-  }
-  /** a local Paddock library's discovery file (paddock-local-discovery.ts descriptor, after its checks) */
-  interface PaddockLocalDescriptor {
-    format: 'slotforge-local-library';
-    version: 1;
-    instanceId: string;
-    pid: number;
-    address: string;
-    token: string;
-    databaseId: string;
-    name: string;
-  }
-  /** a local Paddock library found by a scan (paddock-local-discovery.ts): its checked descriptor, with the key it was found under */
-  type PaddockLocalFound = PaddockLocalDescriptor & { key: string };
 }

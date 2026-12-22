@@ -1,6 +1,6 @@
 // The checks before a race (2.4.0, SlotForgeRestyle.md "Status Lights"): what the three lights of the main menu say and what their drop-down shows.
 // Three subjects, each a light: Timing (the timing hardware), Next race (the race setup on Home: what must be fixed before Start, what is good to know,
-// what is ready) and Sharing (the network, the shared library, the backup). Red: must be put right (for the race: Start stays off); amber: good to
+// what is ready) and Sharing (the network, the backup). Red: must be put right (for the race: Start stays off); amber: good to
 // know; green: ready; grey: off. Pure: Home gives it what it knows (landing.js), the main menu draws it (mainbar.js).
 const RaceCheckLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): RaceCheck is set on it
@@ -22,7 +22,7 @@ const RaceCheckLib = (function (root: any) {
     const t = String(text || '');
     if (/no track|number of lanes|length of the lanes|lane lengths/i.test(t)) return { go: 'setup', label: 'Open the race setup' };
     if (/heat plan|every heat|each heat/i.test(t)) return { go: 'home', label: 'Adjust the plan' };
-    if (/\bcar\b|cars?\b.*(used|choose)|slotcar|paddock car/i.test(t)) return { go: 'home', label: 'Choose a car' };
+    if (/\bcar\b|cars?\b.*(used|choose)|slotcar/i.test(t)) return { go: 'home', label: 'Choose a car' };
     if (/team/i.test(t)) return { go: 'home', label: 'Choose the teams' };
     if (/driver|rival/i.test(t)) return { go: 'home', label: 'Choose the drivers' };
     if (/class/i.test(t)) return { go: 'home', label: 'Choose the classes' };
@@ -131,7 +131,6 @@ const RaceCheckLib = (function (root: any) {
     // ---- sharing ----
     const sharing = [],
       net = chip('net'),
-      lib = chip('library'),
       bk = chip('backup');
     if (net)
       sharing.push({
@@ -139,13 +138,6 @@ const RaceCheckLib = (function (root: any) {
         title: net.text,
         sub: o.netAddress || '',
         fix: net.state === 'on' ? { go: 'qr', label: 'Show QR code' } : { go: 'connections', label: 'Connections' }
-      });
-    if (lib)
-      sharing.push({
-        level: 'warn',
-        title: lib.text,
-        sub: 'They are sent when the library can be reached',
-        fix: { go: 'connections', label: 'See why' }
       });
     if (bk) sharing.push({ level: 'warn', title: bk.text, sub: 'Make a backup now, or see why', fix: { go: 'backup', label: 'Backups' } });
     const count = chip('count');
@@ -166,11 +158,7 @@ const RaceCheckLib = (function (root: any) {
             ? 'Ready to start'
             : '';
     sections[1].note = timing[0] && timing[0].level === 'ok' ? 'Counting laps' : timing.length ? 'Not counting laps' : '';
-    sections[2].note = lib
-      ? lib.text.replace(/ waiting (for the shared library|in Paddock)$/, ' to send')
-      : sections[2].level === 'ok'
-        ? 'Shared'
-        : '';
+    sections[2].note = sections[2].level === 'ok' ? 'Shared' : '';
     // (sharing that is off is grey, not red: it is a choice)
     return {
       sections,

@@ -3,9 +3,8 @@
 declare namespace SF {
   /** a setting found by the search of App Settings (settingsindex.js search), or one Help opens (app.ts settingsGo) */
   interface SettingsHit {
-    /** the page of App Settings, and where on it: the tab of Connections, the page of Timing Hardware */
+    /** the page of App Settings, and where on it: the page of Timing Hardware */
     s: string;
-    ct?: string;
     hw?: string;
     /** 'page': the page itself, no setting on it */
     k?: string;
@@ -249,7 +248,6 @@ declare namespace SF {
         car?: string;
         date: string;
         setupName?: string;
-        pendingLibrary?: boolean;
         time: number;
         driverId?: string;
       } | null;
@@ -484,77 +482,6 @@ declare namespace SF {
     one: string;
     icon: string;
     tone: string;
-  }
-}
-// The Paddock page (pitlane.ts, pitlaneview.ts)
-declare namespace SF {
-  /** a result sent, or to be sent, to Paddock, as main reports it (paddock status deliveries, read by pitlane.ts) */
-  interface PaddockDelivery {
-    sessionId: string;
-    status?: string;
-    error?: string;
-    transport?: string;
-    name?: string;
-    receiptCheckedAt?: string;
-    receivedAt?: string;
-    neverShared?: boolean;
-    convertFailed?: boolean;
-  }
-  /** a Dealership found on the network (paddockDiscover, read by pitlane.ts hosts) */
-  interface PaddockHost {
-    id: string;
-    address: string;
-    name?: string;
-  }
-  /** the connection to a Dealership, as the Paddock status gives it (pitlane.ts, pitlaneview.ts) */
-  interface PaddockConnection {
-    mode?: string;
-    name: string;
-    address: string;
-    databaseId?: string;
-  }
-  /** what the Paddock page is made from: the status, the shared library, the saved sessions and the cars (pitlaneview.ts plLoad, pitlane.ts summary) */
-  interface PitLaneInput {
-    status?: {
-      connection?: PaddockConnection | null;
-      connected?: boolean;
-      hasCode?: boolean;
-      error?: string;
-      deliveries?: PaddockDelivery[];
-    };
-    library?: { available?: boolean } | null;
-    sessions?: Session[];
-    remembered?: boolean;
-    cars?: number;
-    dealerCars?: number;
-  }
-}
-// A track's imported design (trackdesign.ts)
-declare namespace SF {
-  /** the design a track keeps: the SlotForge Circuit document and the design route of every timing lane (trackdesign.ts configured) */
-  interface TrackDesignSaved {
-    version: number;
-    document: any; // any: imported file (a SlotForge Circuit document, prepared by the Track Builder integration)
-    laneRoutes: string[];
-    confirmedMappingRevision: unknown;
-  }
-  /** how a car travels one route of the design: the time at every step along it, and its outline (trackdesign.ts runtime) */
-  interface TrackRoutePlan {
-    route: any; // any: imported file (a route of the prepared geometry)
-    offset: number;
-    times: number[];
-    step: number;
-    total: number;
-    path: string;
-  }
-  /** a track design ready to draw and animate, or why it is not (trackdesign.ts runtime) */
-  interface TrackRuntime {
-    config: TrackDesignSaved;
-    doc: any; // any: imported file (a SlotForge Circuit document)
-    plans: TrackRoutePlan[];
-    laneBounds: number[];
-    picture: { svg: string; width?: number; height?: number };
-    error?: undefined;
   }
 }
 // What a plugin may show (plugindisplay.ts): its descriptor and its views, as they come out of the checks

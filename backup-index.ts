@@ -47,10 +47,10 @@ function record(
   return index;
 }
 // the list: the backups in the folder (auto-backup.js list) with what the index knows of them, and the ones saved elsewhere that still exist,
-// newest first. exists(p) -> true when it is still there. -> [{ id, path, name, kind, date, note, counts, folder }]
+// newest first. exists(p) -> true when it is still there. -> [{ id, path, name, kind, date, note, counts }]
 function entries(
   index: { items: Record<string, SF.BackupIndexItem> },
-  folderList: { path: string; name: string; kind: string; date: string; folder?: boolean }[] | null | undefined,
+  folderList: { path: string; name: string; kind: string; date: string }[] | null | undefined,
   exists = (p: string) => fs.existsSync(p)
 ) {
   const seen = new Set<string>(),
@@ -66,8 +66,7 @@ function entries(
       kind: b.kind,
       date: x.date || b.date,
       note: x.note || '',
-      counts: x.counts || null,
-      folder: !!b.folder
+      counts: x.counts || null
     });
   }
   for (const [id, x] of Object.entries(index.items || {})) {
@@ -79,8 +78,7 @@ function entries(
       kind: x.kind,
       date: x.date,
       note: x.note || '',
-      counts: x.counts || null,
-      folder: !/\.json$/i.test(x.path)
+      counts: x.counts || null
     });
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));

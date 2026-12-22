@@ -5,7 +5,7 @@ import type { Database } from './db.ts';
 const C = require('./catalogue-read');
 const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
-const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap', 'trackDesign'];
+const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap'];
 function read(
   source: any, // any: a store of the records (jsonSource below, or the SQLite one; fields read by name)
   kind: string,
@@ -55,7 +55,6 @@ function read(
           if (v !== undefined) item[key] = v;
         }
         if (entity === 'layouts') item.widgetCount = source.count(entity, id, 'widgets');
-        if (entity === 'tracks') item.hasTrackDesign = source.has(entity, id, 'trackDesign');
         return item;
       });
     return { items, revision, next: rows.length > 100 ? { entity, kind: 'editor', revision, ordinal: rows[99].ordinal } : null };

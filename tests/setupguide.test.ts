@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: the setup guide reworked (renderer/setupwizard.js, SlotForgeRestyle.md "Start Lights"): connect inside the guide (the remembered device, or a port
-// chosen there), cars from the shared library, the Lanes & sensors step with the Lane Check, a Commentary step whose set the test race uses, and a pill
+// chosen there), the Lanes & sensors step with the Lane Check, a Commentary step whose set the test race uses, and a pill
 // that brings you back to the guide from the page it sent you to.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ test('the guide is wired: connect inside, cars from the library, the commentary 
   assert(has(g, 'const port = await navigator.serial.requestPort();'), 'Choose its port…');
   assert(has(g, 'ok = await USE_PORT[hw](port);'));
   assert(has(g, "if (on) return go(5);"), 'connected: on to the lanes');
-  assert(has(g, 'data-wzcarpick'), 'cars from the shared library');
+  assert(!g.includes('data-wzcarpick') && has(g, 'data-wzcar'), 'cars are named in the guide (no shared library)');
   assert(has(g, "Sound.profile(Sound.defaultSet(`Commentary · ${A.preset}`), A.preset)"), 'the preset as an audio set');
   assert(has(g, "...(au ? { audioSet: au } : {})"), 'the test race uses it');
   assert(has(g, 'S.guideBack = { step: p.step, title: STEPS[p.step][1] };'));

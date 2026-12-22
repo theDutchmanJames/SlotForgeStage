@@ -18,8 +18,6 @@ const PAGES = [
 ];
 const SUBS = {
   race: 'Race Sharing',
-  dealership: 'Dealership Mode',
-  library: 'Shared Library',
   trackmate: 'Trackmate Interface',
   nano: 'SlotForge Nano',
   uno: 'SlotForge Uno',
@@ -38,11 +36,7 @@ const push = (e: SF.SettingsIndexEntry) => {
 };
 for (const [s, name] of PAGES) push({ t: name, k: 'page', s });
 for (const [id, name] of Object.entries(SUBS))
-  push(
-    ['race', 'dealership', 'library'].includes(id)
-      ? { t: name, k: 'page', s: 'network', ct: id }
-      : { t: name, k: 'page', s: 'hardware', hw: id }
-  );
+  push(id === 'race' ? { t: name, k: 'page', s: 'network', ct: id } : { t: name, k: 'page', s: 'hardware', hw: id });
 for (const x of raw) {
   if (bad.test(x.text)) continue;
   if (x.text.startsWith('Timing hardware in use')) x.text = 'Timing hardware in use'; // (its question is a second line of the same label)

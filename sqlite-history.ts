@@ -7,24 +7,14 @@ const H = require('./history-read'),
 function selected(s: SF.SqliteWorkSession, entity: string, id: unknown, keys: string[]) {
   if (typeof id !== 'string') return null;
   if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) return null;
-  return Object.fromEntries(
-    keys
-      .map((k: string) => {
-        if (k === 'paddock') {
-          const name = C.read(s, entity, id, ['paddock', 'name']);
-          return [k, name === undefined ? undefined : { name }];
-        }
-        return [k, C.read(s, entity, id, [k])];
-      })
-      .filter(([, v]: unknown[]) => v !== undefined)
-  );
+  return Object.fromEntries(keys.map((k: string) => [k, C.read(s, entity, id, [k])]).filter(([, v]: unknown[]) => v !== undefined));
 }
 function sessionValue(s: SF.SqliteWorkSession, id: string) {
   const shape = s.statement("SELECT shape FROM records WHERE entity='sessions' AND id=?").get(id);
   if (!shape) return null;
   const keys = JSON.parse(shape.shape)[1]
     .map((x: [string, unknown]) => x[0])
-    .filter((k: string) => !['paddockDelivery', 'paddockJournal'].includes(k));
+    .filter((k: string) => !['paddockDelivery', 'paddockJournal'].includes(k)); // (the Paddock fields of a race saved by SlotForge Timing, in restored data)
   return H.sessionValue(selected(s, 'sessions', id, keys));
 }
 function index(s: SF.SqliteWorkSession, entity: string, id: string) {
@@ -171,11 +161,7 @@ function session(s: SF.SqliteWorkSession, pool: string, id: string, value: unkno
     if (o.revision !== undefined && !C.unchangedSince(s, ['sessions', 'laps'], o.revision)) throw Order.stale(); // (2.4.0 review)
     if (!s.statement('SELECT 1 FROM history_sessions WHERE id=? AND token=?').get(id, pool === 'tokens' ? 1 : 0)) return null;
     if (o.summaryOnly)
-      return {
-        revision,
-        session: JSON.parse(s.statement('SELECT summary FROM history_sessions WHERE id=?').get(id).summary),
-        deliveryStatus: C.read(s, 'sessions', id, ['paddockDelivery', 'status']) || null
-      };
+      return { revision, session: JSON.parse(s.statement('SELECT summary FROM history_sessions WHERE id=?').get(id).summary) };
     const saved = sessionValue(s, id);
     return { revision, session: saved, offset: o.offset, ...require('./sqlite-history-detail').read(s, id, saved, o) };
   });

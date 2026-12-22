@@ -91,10 +91,6 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return this.get(entity, id);
     });
   }
-  libraryResult(sessionId: unknown, action: unknown) {
-    const commandId = randomUUID();
-    return this.queue(async () => (await this.commands.execute(commandId, 'libraryResult', { sessionId, action }))?.changed === true);
-  }
   remove(entity: string, id: string) {
     const commandId = randomUUID();
     return this.queue(async () => {
@@ -116,15 +112,6 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
   }
   removeSession(id: string) {
     return this.remove('sessions', id);
-  }
-  affectedSharedSessions(entity: string, id: string) {
-    return this.client.request('affectedSharedSessions', entity, id);
-  }
-  attachSharedHistory(input: unknown) {
-    return this.queue(() => this.client.command({ ...json(input), id: randomUUID(), type: 'attachSharedHistory' }));
-  }
-  importSharedPrepared(input: unknown) {
-    return this.queue(() => this.client.command({ ...json(input), type: 'importSharedPrepared' }));
   }
   saveSession(value: SF.NewSession, rows: SF.NewLap[]) {
     const session = json(value),
@@ -165,9 +152,6 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
     return this.queue(async () => {
       await this.commands.removeCustomField(entity, id, { commandId, expectedRevision: await this.version('@meta', 'customFields') });
     });
-  }
-  localCars() {
-    return this.collect('slotcars', 'cars');
   }
 }
 for (const name of [

@@ -17,7 +17,7 @@ const TRACK = [
   'scale',
   'deslotTime'
 ];
-const CAR = ['id', 'brand', 'manufacturer', 'model', 'scale', 'serviceDate', 'paddock'];
+const CAR = ['id', 'brand', 'manufacturer', 'model', 'scale', 'serviceDate'];
 const pick = (
   value: any, // any: a record, or nothing for an unknown id; read by the keys asked for
   keys: string[]
@@ -179,12 +179,7 @@ function carDetails(
 function jsonGet(db: SF.JsonDatabaseHandle, entity: string, id: unknown, keys: string[]) {
   const row = db.data[entity]?.find((x: SF.RecordBase) => x.id === id);
   if (!row) return null;
-  const out = pick(
-    row,
-    keys.filter((k: string) => k !== 'paddock')
-  );
-  if (keys.includes('paddock') && row.paddock?.name !== undefined) out.paddock = { name: row.paddock.name };
-  return out;
+  return pick(row, keys);
 }
 function jsonPage(db: SF.JsonDatabaseHandle, pool: string, value: unknown) {
   const opts: Record<string, SF.HistoryCursor | null> = options(pool, value),
@@ -243,6 +238,7 @@ function lapOrder(a: SF.Lap | SF.LapFields, b: SF.Lap | SF.LapFields) {
 }
 function sessionValue(s: SF.Session) {
   return noMedia({
+    // (the Paddock fields of a race saved by SlotForge Timing, in restored data, are left out)
     ...Object.fromEntries(Object.entries(s).filter(([k]) => !['paddockDelivery', 'paddockJournal', 'historySummary'].includes(k))),
     standings: Array.isArray(s.standings) ? s.standings : []
   });
@@ -254,7 +250,7 @@ function jsonSession(db: SF.JsonDatabaseHandle, pool: string, id: string, value:
   checkRevision(o.revision, revision);
   const found = db.data.sessions.find((s: SF.Session) => s.id === id && (s.sessionType === 'tokens') === (pool === 'tokens'));
   if (!found) return null;
-  if (o.summaryOnly) return { revision, session: summary(found), deliveryStatus: found.paddockDelivery?.status || null };
+  if (o.summaryOnly) return { revision, session: summary(found) };
   const session: SF.Session = sessionValue(found),
     laps = db.data.laps.filter((l: SF.LapFields) => l.sessionId === id && !!l.token === (pool === 'tokens')).sort(lapOrder);
   const related = refs((...args: [string, unknown, string[]]) => jsonGet(db, ...args), laps, [session]);

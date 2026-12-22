@@ -8,7 +8,7 @@ interface StorageReviewData {
 // field/name matching, track deletion and Virtual Rival Systems, backup identities,
 // the old-name migration of race-resume.json and generic session removal.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Transfer=require('../transfer'),Packs=require('../contentpacks'),Import=require('../shared-library-import'),Cascades=require('../record-cascades');
+const Transfer=require('../transfer'),Packs=require('../contentpacks'),Cascades=require('../record-cascades');
 const Backup=require('../backup'),{migrate}=require('../migrate'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
 const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working');
 const empty=()=>{const d: StorageReviewData={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
@@ -37,17 +37,6 @@ test("'none' image sets and row designs survive an import",()=>{
  Transfer.apply({data:d,saveNow(){}},bundle);assert.equal(d.layouts[0].widgets[0].opt.imageSet,'none');assert.equal(d.layouts[0].widgets[1].opt.design,'none');
 });
 
-test('shared-library private import reuses matching fields and marks name clashes, and resumes',()=>{
- const priv=empty();priv.drivers.push({id:'D0',name:'Ann',custom:{abc12345:'x'}});priv.customFields.drivers.push({id:'abc12345',label:'Club',type:'text',options:[],group:''});
- const bundle={format:Transfer.FORMAT,fileVersion:1,items:{drivers:[{id:'D9',name:'Ann',custom:{f1:'y'}},{id:'D8',name:'Bob',custom:{f2:'z'}}]},customFields:{drivers:[{id:'f1',label:'Club',type:'text'},{id:'f2',label:'Pit',type:'text'}]}};
- const journal=()=>{const facade=empty();Transfer.apply({data:facade,saveNow(){}},bundle);return facade;},first=journal();
- Import.applyPrivate(priv,first);Import.applyPrivate(priv,first); // (a resumed import adds nothing twice)
- Import.applyPrivate(priv,journal());
- assert.deepEqual(priv.customFields.drivers.map((f: SF.DbCustomField)=>f.label),['Club','Pit']);
- assert.deepEqual(priv.drivers.map((d: SF.Driver)=>d.name),['Ann','Ann (imported)','Bob','Ann (imported)','Bob (imported)']);
- const pit=priv.customFields.drivers[1].id;assert.deepEqual(priv.drivers[1].custom,{abc12345:'y'});assert.deepEqual(priv.drivers[4].custom,{[pit]:'z'});
- const changed=structuredClone(first);changed.drivers[0].name='Other';assert.throws(()=>Import.applyPrivate(priv,changed),/changed before recovery/);
-});
 
 test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async (t: import('node:test').TestContext)=>{
  assert.ok(Cascades.dependencies('tracks').includes('virtualrivalsystems'));

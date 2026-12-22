@@ -96,12 +96,7 @@ function home(source: any, value: unknown) {
         .map((x: SF.Driver) => [x.id, x.name || '(unnamed)'])
     ),
     cars = new Map<string, string>(
-      source
-        .meta('slotcars')
-        .map((x: SF.Slotcar & { paddock?: { name?: string } }) => [
-          x.id,
-          x.paddock?.name || [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'
-        ])
+      source.meta('slotcars').map((x: SF.Slotcar) => [x.id, [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'])
     ),
     tracks = new Map<string, SF.Track>(source.meta('tracks').map((x: SF.Track) => [x.id, x]));
   const ctx = {

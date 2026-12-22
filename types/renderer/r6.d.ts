@@ -1,5 +1,5 @@
 // The types of set r6 of docs/typescript-plan.md, phase 8 (the widget register and the widget frame, the garage, the transfers, the sensor test,
-// Paddock, the main bar, the hardware screens and the smaller screens beside them): what those files make and pass around that the shared
+// the main bar, the hardware screens and the smaller screens beside them): what those files make and pass around that the shared
 // types do not already name.
 declare namespace SF {
   /** a box in layout units (widgets.ts geometry: bbox, moveWidget, alignRects ...): a place and a size */
@@ -153,8 +153,6 @@ declare namespace SF {
     kind?: string;
     bytes?: number;
     counts?: BackupCounts | null;
-    /** a backup folder of the shared library */
-    folder?: boolean;
   }
   /** what a backup holds once read (backup:summary), or why it could not be */
   interface BackupSummary {
@@ -169,7 +167,6 @@ declare namespace SF {
     entry?: BackupEntry;
     now?: BackupCounts;
     counts?: Record<string, number>;
-    folder?: boolean;
     lost?: { races?: number; last?: { date: string; name?: string } };
   }
   /** a backup file opened to restore (backup:open) */
@@ -270,49 +267,6 @@ declare namespace SF {
     openHardware?: () => void;
     saveMap?: (key: string, map: number[]) => Settings | Promise<Settings>;
   }
-  /** a field of a shared-library car as its schema rules it (paddock:shared-car; paddockshared.ts changes) */
-  interface SharedCarFieldRule {
-    type: string;
-    clearable?: boolean;
-    minimum?: number;
-    maximum?: number;
-    /** a text field's longest length (changes compares every text with it) */
-    maxLength?: number;
-  }
-  /** a timing setting of a shared-library car (paddock:shared-car timing.fields: the schema.ts fields tyreCompound, damageFactor,
-   * failureFactor and serviceInterval): a choice with its [value, label] options, or a number with its limits (step may be 'any') */
-  type SharedTimingField = DbField &
-    ({ type: 'select'; options: string[][] } | { type: 'number'; min: number; max?: number; step: number | 'any' });
-  /** the timing settings of a shared-library car (paddock:shared-car timing): the fields, their values, and the revision (or the binding) a change is checked against */
-  interface SharedTimingSettings {
-    fields: SharedTimingField[];
-    values: Record<string, unknown>;
-    binding?: { revision: unknown; bindingToken: unknown };
-    sourceId?: string;
-    originalId?: string;
-    revision?: unknown;
-  }
-  /** what a save of a shared-library car sends besides the ids (paddockshared.ts: the fields set and cleared, the timing settings, the extra fields) */
-  interface SharedCarDelta {
-    set: Record<string, unknown>;
-    clear: string[];
-    customValues?: { set: Record<string, string>; clear: string[] };
-    [field: string]: unknown;
-  }
-  /** a save of the shared library as paddock:shared-saves lists it: what was asked, its state, and what came back */
-  interface SharedSave {
-    id: string;
-    state: string;
-    error?: string;
-    code: string;
-    request: { action: string; carId?: string; set?: { name?: string } };
-    receipt?: { car?: { id?: string; fields?: { name?: string } } };
-  }
-  /** a car's look that Timing keeps of its own (garagelooks.ts): up to two livery colours, and whether they were changed in the open form */
-  interface CarLooks {
-    colors: string[];
-    changed?: boolean;
-  }
   /** a status chip of the welcome band (homestats.ts chips): what it is about, its words, and how it stands (on, ok, warn, bad, off) */
   interface StatusChip {
     key: string;
@@ -390,39 +344,6 @@ declare namespace SF {
     say?: (text: string, bad?: boolean) => void;
     appName?: string;
     keeps?: string;
-  }
-  /** a car of the car browser (paddockbrowser.ts): a car of the Dealership's catalogue (paddock:catalogue), or a Timing car not linked yet */
-  interface CatalogueCar {
-    id: string;
-    name: string;
-    maker?: string;
-    model?: string;
-    raceClass?: string;
-    raceClassName?: string;
-    picture?: string;
-    pictureKey?: string;
-    capturedAt?: string;
-    linked?: string;
-    _timingOnly?: boolean;
-    [field: string]: unknown;
-  }
-  /** the Dealership's catalogue as paddock:catalogue gives it: its cars, the connection and how it stands */
-  interface PaddockCatalogue {
-    cars: CatalogueCar[];
-    connected?: boolean;
-    connection?: { name: string; databaseId?: string } | null;
-    lastUpdated?: string;
-    error?: string;
-    sharedCars?: boolean;
-  }
-  /** what the car browser is told (paddockbrowser.ts mount, pick): the shared library or not, which cars to offer, what to do with the one chosen */
-  interface PaddockBrowserOptions {
-    shared?: boolean;
-    guidance?: string;
-    accept?: (car: CatalogueCar, source: string) => boolean;
-    openLocal?: () => unknown;
-    choose?: (car: Slotcar) => unknown;
-    view?: (car: Slotcar) => unknown;
   }
   /** a line of the Needs Attention or Recent Events widget (pitwidgets.ts attention, recent): the lane (-1: the race), who, what kind, its words; an alert
    * has its priority, an event its race time and its place in the list */

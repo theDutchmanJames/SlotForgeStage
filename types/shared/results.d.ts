@@ -1,6 +1,6 @@
 // The results of the database (docs/typescript-plan.md, phase 1): a saved session with its standings, and a saved lap. Global types: SF.Session,
 // SF.Standing, SF.Lap. Written from what renderer/race.js saves (raceSavedRows, the session it builds when a race ends) and what the results read.
-// Every field may be missing in an older result; the parts with a shape of their own (rules, weather, resources, Paddock) are `unknown` until a later
+// Every field may be missing in an older result; the parts with a shape of their own (rules, weather, resources) are `unknown` until a later
 // phase names them.
 declare namespace SF {
   /** the kinds of session ('timed': a timed race of an older version, still read) */
@@ -148,7 +148,6 @@ declare namespace SF {
     multiclass?: unknown;
     rulesSnapshot?: unknown;
     virtualRivals?: unknown;
-    paddockJournal?: unknown;
     [extra: string]: unknown;
   }
 

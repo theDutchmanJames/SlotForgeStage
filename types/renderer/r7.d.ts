@@ -100,7 +100,6 @@ declare namespace SF {
     /** the timing hardware that is connected but does not count laps */
     unused?: string[];
     backupFailed?: unknown;
-    libraryWaiting?: number;
     netError?: unknown;
     netOn?: unknown;
     hasSetup?: unknown;
@@ -450,42 +449,6 @@ declare namespace SF {
     text: string;
     plusOff: boolean;
     minusOff: boolean;
-  }
-}
-// The Track Builder's layouts as the integration reads them (trackbuilder/integration.ts)
-declare namespace SF {
-  /** the timing state of a track design (integration.ts newState, readState): the design id, the direction, the timing line, the lane labels */
-  interface TrackTimingState {
-    designId: string;
-    direction: number;
-    startFinish: { pieceId: string; fraction: number } | null;
-    routeLabels: Record<string, string>;
-    routeMappingRevision: string | null;
-    requiresLaneRemap: boolean;
-  }
-  /** the cut-out corner of an L-shaped table (table-shape.ts shape, checked there) */
-  interface TableLShape {
-    type: string;
-    corner: string;
-    cutoutLengthMm: number;
-    cutoutWidthMm: number;
-  }
-  /** the table a layout is built on (the space guide of a layout's workspace; table-shape.ts): where it is, its size, and an L shape */
-  interface TableGuide {
-    x: number;
-    y: number;
-    lengthMm: number;
-    widthMm: number;
-    shape?: TableLShape;
-  }
-  /** the routes of a layout (core.ts routes, integration.ts network): closed or not (and why not), and the revision of the lane mapping */
-  interface TrackNetwork {
-    /** (core.ts routes gives every route its segments) */
-    routes: (TrackRoute & { segments: TrackSegment[] })[];
-    closed: boolean;
-    reason?: string;
-    openEnds?: number;
-    mappingRevision?: string | null;
   }
 }
 // The Delta Timers (delta.ts)

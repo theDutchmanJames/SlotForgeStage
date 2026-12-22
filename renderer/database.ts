@@ -1,10 +1,6 @@
 function openForm(e: string, item?: any, preset?: any) {
   // any: a record of any kind, read by field key; any: the values a new record starts with, read by key
   // preset: values a new item starts with (Race Setups: Start from a kind)
-  if (e === 'slotcars' && item?.sharedLibrary)
-    return PaddockShared.open(libraryEditorApi(), item.id, () =>
-      manager?.e === 'slotcars' ? mountManager(manager.box, 'slotcars') : render()
-    );
   const s = state.schema[e];
   const fields = [
     ...s.fields.map((f: SF.DbField) => ({ ...f, id: f.key, custom: false })),
@@ -827,7 +823,6 @@ function openForm(e: string, item?: any, preset?: any) {
         dlg.close();
         // (2.4.0 review) the whole record goes with it: the list is drawn again when the form closes, and could not look it up then
         if (manager && manager.e === e && typeof manager.act === 'function') return manager.act(act, item, item);
-        if (act === 'design' && typeof TrackDesignUI !== 'undefined') return TrackDesignUI.open(api, item, () => render());
       }
     });
   if (e === 'racesetups' && typeof DbSheet !== 'undefined') {
@@ -1762,7 +1757,7 @@ function openForm(e: string, item?: any, preset?: any) {
     }
   };
   if (!dlg.open) dlg.showModal(); // (it is already open when Edit was pressed in the view card)
-  // (2026-12) the logo of the car make, after the Model: one for every car of the make (renderer/carmakers.ts); a car of Paddock has its make from there
+  // (2026-12) the logo of the car make, after the Model: one for every car of the make (renderer/carmakers.ts)
   const modelBox = e === 'slotcars' && typeof CarMakers !== 'undefined' ? dlg.querySelector('.field[data-key="model"]') : null;
   if (modelBox) {
     const box = document.createElement('div');
@@ -1777,28 +1772,6 @@ function openForm(e: string, item?: any, preset?: any) {
       () => {}
     );
     makeInput()?.addEventListener('input', () => makeLogo && makeLogo.draw());
-  }
-  if (e === 'slotcars' && item?.paddock) {
-    for (const key of ['brand', 'manufacturer', 'model', 'scale', 'motor', 'gearing', 'tyres', 'weight', 'picture', 'raceClass'])
-      dlg
-        .querySelectorAll('[data-key="' + key + '"] input,[data-key="' + key + '"] select,[data-key="' + key + '"] button')
-        .forEach((el: HTMLInputElement | HTMLSelectElement | HTMLButtonElement) => (el.disabled = true));
-    const note = document.createElement('p');
-    note.className = 'muted';
-    note.textContent =
-      'Linked to Paddock. Edit catalogue details there, then use App Settings → Connections → Paddock → Older connections and repair → Refresh linked cars. Simulation settings and service history remain local.';
-    byId('frm').prepend(note);
-  }
-  if (e === 'slotcars' && item?.paddock && typeof PaddockSpecs !== 'undefined') {
-    const holder = document.createElement('details');
-    holder.className = 'full';
-    holder.dataset.pcsEditor = '';
-    holder.style.gridColumn = '1 / -1';
-    holder.innerHTML = '<summary>Paddock specifications · read only</summary>' + PaddockSpecs.html(item);
-    // (2.4.0 review) the car's form has a rail now: no .formgrid, the sections are in .rsmain
-    const into = byId('frm').querySelector('.rsmain') || byId('frm').querySelector('.formgrid');
-    if (into) into.prepend(holder);
-    PaddockSpecs.mount(holder.querySelector('.paddock-specs'), item);
   }
   if (groups) {
     const first = byId('f-' + fields[0].id);

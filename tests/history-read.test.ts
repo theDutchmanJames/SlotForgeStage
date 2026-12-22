@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),SqliteRepository=require('../sqlite-repository');
+const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client');
 const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),CarStats=require('../renderer/carstats');
 /** The JSON database a fixture fills (db.ts Database, required untyped). */
 interface HistoryFixtureDb {
@@ -59,10 +59,6 @@ test('working format 3 upgrade is atomic and leaves the verified recovery copy u
  require('./fixtures/legacy-media.cjs')(store);store.db.exec("DROP TABLE history_laps;DROP TABLE session_finalizations; DROP TABLE history_sessions;DROP TABLE history_wins;UPDATE info SET value='3' WHERE key='workingFormat'");store.close();
  const reopened=new WorkingStore(work);try{assert.equal(reopened.historyPage('racing').sessions.items.length,12);assert.deepEqual(fs.readFileSync(file),before);}finally{reopened.close();}
 });
-test('worker and adapter expose history and catalogue reads without overriding Paddock writes',async (t: import('node:test').TestContext)=>{
- const f=fixture(t),client=new Client();try{await client.openWorking(f.work);const repo=new SqliteRepository(client);assert.equal((await repo.catalogue('drivers')).items.length,1);assert.equal((await repo.historyPage('racing')).sessions.items.length,12);assert.equal((await repo.historySession('racing','s26')).laps.length,100);assert.equal((await repo.carStatistics('c')).sessions,1);}finally{await client.close();}
- const calls: { type: string }[]=[],repo=new SqliteRepository({command:(c: { type: string })=>calls.push(c)});repo.applyPaddockCatalogue('host',{},[],{commandId:'cache',expectedRevision:0});assert.equal(calls[0].type,'applyPaddockCatalogue');
-});
 test('overview and car queries do not reconstruct whole records or access image blobs',(t: import('node:test').TestContext)=>{
  const {store}=fixture(t);store.get=store.asset=()=>{throw Error('Unexpected broad read');};assert.equal(store.historyPage('racing').sessions.items.length,12);assert.equal(store.carStatistics('c').sessions,1);
 });
@@ -70,9 +66,9 @@ test('large car histories avoid argument-spread limits',()=>{
  const H=require('../history-read');function* laps(){for(let i=0;i<200000;i++)yield {carId:'c',trackId:'t',sessionId:'s',time:5000,lapNumber:i};}
  const result=H.carDetails({id:'c'},laps(),()=>({name:'Track',length:20}),()=>null,0);assert.equal(result.tracks[0].laps,200000);assert.equal(result.mileage.distance,4000000);
 });
-test('Paddock names and Virtual Rival winners survive light summaries without copying host configurations',(t: import('node:test').TestContext)=>{
- const {repo,store}=fixture(t,(db)=>{db.data.slotcars[0].paddock={name:'Host car name',configuration:{photos:['large']}};Object.assign(db.data.sessions[26],{virtualRivals:[{driverId:'v',driverName:'Virtual',carName:'Replay',pos:1,laps:250}],rivalClassification:[{driverId:'v',virtualRival:true,pos:1},{driverId:'d',physicalPos:1,pos:2}]});});
- for(const reader of [repo,store]){const p=reader.historyPage('racing');assert.equal(p.sessions.items[0].standings[0].driverName,'Virtual');assert.deepEqual(p.refs.slotcars[0].paddock,{name:'Host car name'});assert.ok(!JSON.stringify(p).includes('configuration'));const s=reader.historySession('racing','s26');assert.equal(s.session.rivalClassification.length,2);}
+test('Virtual Rival winners survive light summaries',(t: import('node:test').TestContext)=>{
+ const {repo,store}=fixture(t,(db)=>{Object.assign(db.data.sessions[26],{virtualRivals:[{driverId:'v',driverName:'Virtual',carName:'Replay',pos:1,laps:250}],rivalClassification:[{driverId:'v',virtualRival:true,pos:1},{driverId:'d',physicalPos:1,pos:2}]});});
+ for(const reader of [repo,store]){const p=reader.historyPage('racing');assert.equal(p.sessions.items[0].standings[0].driverName,'Virtual');const s=reader.historySession('racing','s26');assert.equal(s.session.rivalClassification.length,2);}
 });
 test('record ties retain earliest saved eligibility and per-driver records do not collide on delimiters',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t,(db)=>{db.data.laps=[{id:'a',trackId:'t0',driverId:'one|two',sessionId:'s26',time:1000},{id:'b',trackId:'t0|one',driverId:'two',sessionId:'s26',time:1000},{id:'c',trackId:'t0',driverId:'one|two',sessionId:'s26',time:1000},{id:'d',trackId:'t0',time:0}];});
@@ -274,11 +270,11 @@ test('shared session figures group once and retain team, missing-ID, scale and o
 
 
 test('session existence and result references stay bounded and exclude media and delivery payloads',async (t: import('node:test').TestContext)=>{
- const {repo,store,work}=fixture(t,(db)=>{db.data.sessions[26].paddockDelivery.status='pending';});
+ const {repo,store,work}=fixture(t);
  const request=[{entity:'tracks',id:'t0'},{entity:'slotcars',id:'c'},{entity:'tracks',id:'missing'}];
  for(const reader of [repo,store]){
-  const selected=reader.historySession('racing','s26',{summaryOnly:true});assert.equal(selected.session.id,'s26');assert.equal(selected.deliveryStatus,'pending');assert.equal(selected.laps,undefined);assert.equal(selected.figures,undefined);assert(!JSON.stringify(selected).includes('payload'));
+  const selected=reader.historySession('racing','s26',{summaryOnly:true});assert.equal(selected.session.id,'s26');assert.equal(selected.laps,undefined);assert.equal(selected.figures,undefined);assert(!JSON.stringify(selected).includes('payload'));
   const refs=reader.historyReferences(request);assert.equal(refs[0].length,20);assert.equal(refs[1].scale,'1:32');assert.equal(refs[2],null);assert(!JSON.stringify(refs).includes('picture'));assert(!JSON.stringify(refs).includes('trackDesign'));assert.throws(()=>reader.historyReferences([{entity:'sessions',id:'s26'}]),/Invalid/);
  }
- const client=new Client();try{await client.openWorking(work);assert.equal((await client.historyReferences(request))[0].length,20);assert.equal((await client.historySession('racing','s26',{summaryOnly:true})).deliveryStatus,'pending');}finally{await client.close();}
+ const client=new Client();try{await client.openWorking(work);assert.equal((await client.historyReferences(request))[0].length,20);assert.equal((await client.historySession('racing','s26',{summaryOnly:true})).session.id,'s26');}finally{await client.close();}
 });

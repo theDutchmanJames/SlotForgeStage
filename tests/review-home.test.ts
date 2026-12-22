@@ -7,12 +7,11 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
 
-test('F1: the More menu of a sheet hands the whole record over, so a list drawn again does not drop Track design and Duplicate', () => {
+test('F1: the More menu of a sheet hands the whole record over, so a list drawn again does not drop Duplicate', () => {
   const db = code('renderer/database.js'),
     mgr = code('renderer/database/manager.js');
   assert(has(db, 'return manager.act(act, item, item);'));
   assert(has(mgr, 'const gxAct = async (act, it, given = null) => {'));
-  assert(has(mgr, 'const track = given || (await fullItem(it.id));'));
   assert(has(mgr, 'const full = given || (await fullItem(it.id));'));
 });
 
@@ -27,13 +26,6 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
   assert(at > 0 && close > at);
 });
 
-test('F2: the form of a Paddock car puts its specifications in the rail form (no .formgrid there)', () => {
-  const db = code('renderer/database.js');
-  assert(has(db, "const into = byId('frm').querySelector('.rsmain') || byId('frm').querySelector('.formgrid');"));
-  assert(has(db, 'if (into) into.prepend(holder);'));
-  assert(!has(db, "byId('frm').querySelector('.formgrid').prepend(holder);"));
-  assert(has(code('renderer/railform.js'), '<div class="rsmain">'), 'the rail form has the place');
-});
 
 test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
   const home = code('renderer/landing.js');
@@ -77,21 +69,17 @@ test('F9: a page of App Settings that was left while it read the storage does no
   );
 });
 
-test('F10: a race class without a name breaks neither Create class nor the shared cars on Home', () => {
+test('F10: a race class without a name does not break Create class', () => {
   assert(
     has(code('renderer/database.js'), "list.find(c => String(c.name || '').trim().toLocaleLowerCase() === label.toLocaleLowerCase())")
   );
   const home = code('renderer/landing.js');
-  assert(
-    has(home, "classDefs.find(x => String(x.name || '').trim().toLocaleLowerCase() === (c.raceClass || '').trim().toLocaleLowerCase())")
-  );
   assert(!has(home, 'x.name.trim()') && !has(home, 'c.name.trim()'));
 });
 
 test('F11: the setup guide keeps the car of every driver at that driver, also when one was deleted meanwhile', () => {
   const w = code('renderer/setupwizard.js');
   assert(has(w, 'return d ? { ...d, _k: k } : null;'));
-  assert(has(w, 'data-wzcarpick="${d._k}"'));
   assert(has(w, 'data-wzcar="${d._k}"'));
   assert(has(w, 'p.carIds[d._k]'));
   const W = require('../renderer/setupwizard.js');

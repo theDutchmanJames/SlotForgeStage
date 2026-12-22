@@ -38,7 +38,6 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
       const working =
         store instanceof WorkingStore &&
         [
-          'affectedSharedSessions',
           'compatibilityRead',
           'lifecycleBarrier',
           'lifecycleDiagnostics',
@@ -53,9 +52,6 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'revision',
           'fieldVersion',
           'changes',
-          'outbox',
-          'deliveryPayload',
-          'deliverySnapshot',
           'snapshot',
           'resourceState',
           'resourceBegin',
@@ -74,8 +70,7 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'homeSessions',
           'raceInputs',
           'raceSeason',
-          'raceCharts',
-          'paddockRead'
+          'raceCharts'
         ].includes(operation);
       if (!reads.has(operation) && !working) throw Error('Unsupported SQLite worker operation.');
       if (!store) throw Error('No SQLite copy is open.');

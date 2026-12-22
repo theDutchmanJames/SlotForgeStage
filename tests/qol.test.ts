@@ -111,8 +111,8 @@ test('D1: the Record Book says when it read its data, and Refresh reads it again
 test('Record Book: the three fastest drivers of a track by their personal best, next to the records', () => {
   const RB = require('../renderer/recordbook.js');
   const l = (id: string, t: string, d: string, ms: number, date: string) => ({ id, trackId: t, driverId: d, time: ms, date });
-  const pb = [l('a', 't1', 'd1', 6700, '2026-11-01'), l('b', 't1', 'd2', 6574, '2026-11-07'), l('c', 't2', 'd3', 3900, ''), l('d', 't1', 'd3', 6700, '2026-10-01'), l('e', 't1', 'd4', 6900, ''), l('f', 't1', '', 6000, ''), l('g', 't1', 'shared:["pc2",""]', 6100, '')];
-  assert.deepEqual(RB.topBests(pb, 't1').map((x: { id: string }) => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest (also not one of another computer)');
+  const pb = [l('a', 't1', 'd1', 6700, '2026-11-01'), l('b', 't1', 'd2', 6574, '2026-11-07'), l('c', 't2', 'd3', 3900, ''), l('d', 't1', 'd3', 6700, '2026-10-01'), l('e', 't1', 'd4', 6900, ''), l('f', 't1', '', 6000, '')];
+  assert.deepEqual(RB.topBests(pb, 't1').map((x: { id: string }) => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest');
   assert.deepEqual(RB.topBests(pb, 't2').map((x: { id: string }) => x.id), ['c'], 'a track with one driver shows one');
   assert.deepEqual(RB.topBests(null, 't1'), []);
   const V = code('renderer/database/recordbookview.js');
@@ -141,15 +141,13 @@ test('Head to head counts the podiums of each in the races together, and the run
   assert.deepEqual(r.run, [[0, 2], [0, 0]], 'the run ends at the first race the other was ahead');
 });
 
-test('Personal bests on the grid give the car and the day of the lap, also from the shared library', () => {
+test('Personal bests on the grid give the car and the day of the lap', () => {
   const H = require('../renderer/homestats.js');
   const laps = [{ sessionType: 'race', trackId: 't', driverId: 'a', carId: 'c1', time: 6600, date: '2026-11-01' }, { trackId: 't', driverId: 'a', carId: 'c2', time: 6574, date: '2026-11-07' }];
   const g = H.gridBests({ laps, trackId: 't', grid: [{ driverId: 'a', color: '#f00' }], driverName: () => 'A', carName: (id: string) => ({ c2: 'Audi' } as Record<string, string>)[id] });
   assert.equal(g[0].time, 6574);
   assert.equal(g[0].car, 'Audi');
   assert.equal(g[0].date, '2026-11-07');
-  const R = code('shared-library-reads.js');
-  assert(has(R, "car: (r && r.carName) || '',") && has(R, "date: (r && (r.startedAt || r.savedAt)) || ''"));
 });
 
 test('Timing Screen in a light theme: the columns fade into white, with dark text', () => {

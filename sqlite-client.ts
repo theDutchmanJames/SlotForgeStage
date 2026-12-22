@@ -208,9 +208,6 @@ class SqliteClient {
   changes(after: unknown, limit: unknown) {
     return this.request('changes', after, limit);
   }
-  outbox(databaseId: string, options: unknown) {
-    return this.request('outbox', databaseId, options);
-  }
   homeStatistics(options: unknown) {
     return this.request('homeStatistics', options);
   }
@@ -259,17 +256,8 @@ class SqliteClient {
   cataloguePicture(entity: unknown, id: unknown, revision: unknown) {
     return this.request('cataloguePicture', entity, id, revision);
   }
-  deliveryPayload(key: string, token: string) {
-    return this.request('deliveryPayload', key, token);
-  }
-  deliverySnapshot(key: string, options: unknown) {
-    return this.request('deliverySnapshot', key, options);
-  }
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.request('snapshot', entity, id, includeMedia);
-  }
-  paddockRead(kind: string, options?: unknown) {
-    return this.request('paddockRead', kind, options);
   }
   resourceState() {
     return this.request('resourceState');

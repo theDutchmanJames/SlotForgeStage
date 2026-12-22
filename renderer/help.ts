@@ -121,78 +121,6 @@ const Help = (() => {
         </ul>`
         },
         {
-          id: 'paddock',
-          title: 'Paddock',
-          note: 'The shared library, a Dealership, results after each race, Fix it',
-          body: `<ul><li>Open <b>App Settings → Paddock</b>. The headline says how things stand; the cards show the <b>Shared library</b> on this computer, the <b>Dealership</b> on the network and the <b>Results</b>.</li>
-          <li><b>Fix it</b> connects to the Dealership again, sends what waits, then opens the race that needs a look.</li>
-          <li>Each race is <b>Delivered</b>, <b>Waiting</b> (sent by itself later), <b>Needs a look</b> (open it, or <b>Leave out</b> a race never shared) or <b>Stays here</b> (Time Token sessions, older races). Corrections replace earlier results.</li>
-          <li><b>Connect</b>: choose a Dealership found on your network (or type its address) and enter its <b>Dealership password</b> (case-sensitive). The check shows each step.</li>
-          <li><b>Remember it on this computer</b> keeps the password encrypted by Windows: Timing reconnects by itself, also when Paddock moved to another port.</li>
-          <li>Too many wrong passwords start a cooldown; results stay queued. Another Paddock database: forget the old host first. A missing receipt: Paddock may be restored to an older backup.</li>
-          <li><b>Older connections and repair</b> holds the tools of before: linking cars, the older local service, forgetting a host and the delivery log.</li></ul>`
-        },
-        {
-          id: 'paddocklocal',
-          title: 'Shared database on this computer',
-          note: 'One collection without a connection setup',
-          body: `<ul><li>Compatible SlotForge apps under the same OS account read and write the same canonical car library. Cars appear in normal <b>Database → Slotcars</b> and race selectors. Paddock does not need to be running.</li><li>No password, LAN hosting or local-service switch is required. Network Dealership access is separate and does not replace this file.</li><li>The older loopback HTTP connection remains under <b>Connect to Dealership → Advanced connections</b> for compatibility and recovery. Disconnecting that service does not disconnect the shared database.</li><li>Existing IDs, saved race configurations and recovery protections remain in place. A database restore or identity change must be resolved deliberately.</li></ul>`
-        },
-        {
-          id: 'paddocksharededit',
-          title: 'Edit cars in your collection',
-          note: 'Direct saves and fitted-part conflicts',
-          body: `<ul><li><b>Add slotcar</b> and <b>Edit car</b> save directly to the shared record, without Review. Only changed fields are sent. Photos stay intact; manage pictures and fitted inventory in Paddock. Timing keeps simulation settings and its race history.</li><li>Another edit or fitted part may prevent a save. Your draft remains open. Inspect the explanation and deliberately reload the current record before editing again. Changing an inventory-controlled motor or tyre requires resolving it in Paddock’s workshop.</li><li>Only controls you change are sent. Shortened text and unparsed measurements stay untouched unless you deliberately replace them.</li><li>Archiving removes a car from new race choices, while keeping historical results. Restore the car before editing it again.</li></ul>`
-        },
-        {
-          id: 'paddockhistory',
-          title: 'Read collection race history',
-          note: 'Classification, laps and car statistics',
-          body: `<ul><li>With the same-computer collection connected, <b>Database → Results and Records → Racing Records</b> shows finalised sessions. Updated libraries list newest first, with name and active/withdrawn filters. Open a session for classification and paged laps.</li><li>Expanded history separates overall, class, heat, final and championship awards. It preserves adjustments, teams and unknown values. Personal-best and track-record eligibility are independent.</li><li><b>Collection statistics for selected car</b> shows accepted laps, averages, bests, distance and separate overall/class wins. Invalid/pit laps do not enter averages. Unknown distance is marked. Manual records and opening counters are excluded; central totals are never added to local totals.</li><li>Previously opened pages work offline, labelled as cached. Background sync refreshes changed sessions and survives restarts. Racing pauses requests. Use <b>Refresh history</b> for updated results.</li><li>Matching delivered sessions appear once; <b>Open local race tools</b> reveals Timing's tools. Record tables below remain local. Read support does not enable richer writes, historical approval or central correction tools.</li></ul>`
-        },
-        {
-          id: 'paddockhistorical',
-          title: 'Submit older races for Historical Review',
-          note: 'Pending evidence is not accepted history',
-          body: `<ul><li>Connect to the same-computer collection. In <b>Database → Results and Records → Racing Records</b>, expand a local session and choose <b>Historical Review…</b>. Check the preview, then submit. Older races are never submitted automatically.</li><li><b>Received is not accepted.</b> Pending evidence adds no laps, mileage, wins or records. Approval remains disabled until joint verification; decisions belong to <b>Paddock → Review → Historical imports</b>.</li><li>Timing preserves the original session and laps before sending. Unknown configurations, lane lengths, boundaries and links remain unknown. Current car details are not substituted. Saved classifications accompany the laps. Unmapped awards and virtual summaries stay in the original evidence. Token stints are not supported.</li><li>The folder shows queued, pending, approved, rejected, cancelled or conflicting submissions. An approved receipt confirms the original acceptance only; Collection race history shows later corrections or withdrawal. Timing does not add those laps again to its local totals. <b>Check status / retry</b> recovers the original request. <b>Cancel pending submission</b> waits for confirmation. Changed evidence can be deliberately submitted after rejection/cancellation; unchanged evidence is never duplicated.</li><li>One session per submission, up to 50,000 laps and 8 MiB. See <b>Resume history transfers</b> for interruptions and recovery.</li></ul>`
-        },
-        {
-          id: 'paddockhistoryuploads',
-          title: 'Resume history transfers',
-          note: 'Saved chunks, cancellation and restore protection',
-          body: `<ul><li>Large result and historical-evidence uploads use saved, checksummed chunks when Paddock advertises support. Restarting resumes missing chunks. Older hosts retain the original submission method.</li><li>Timing checks the original receipt before retrying. Lost replies never create a new session or submission identity. Limits remain 8 MiB and 50,000 laps.</li><li>Historical upload completion means <b>awaiting Review</b>, not approval. Cancelling unfinished staging removes the temporary upload. If delivery already completed, cancellation applies only to pending Review items.</li><li>Background checks use small receipts and pause during racing. Restore or identity mismatches stop automatic retries: compare the retained evidence before reconciling. Full backups preserve the journal and exact upload bytes.</li><li>Ordinary finalised results retain their separate delivery, correction and withdrawal workflow. Only an accepted result receipt counts as delivered race history.</li></ul>`
-        },
-        {
-          id: 'paddocksharedsaves',
-          title: 'Recover car saves',
-          note: 'Receipts, interrupted saves and restored libraries',
-          body: `<ul><li><b>Save history &amp; recovery</b> shows saved requests and their outcomes. A lost response is recovered using the same operation identity. A restored library blocks old requests; compare the restored data before acknowledging a recovery conflict. Acknowledgement never resends it. Cars archived from Timing can be reopened/restored from their saved receipt; other archived cars remain manageable in Paddock.</li><li>Pending saves retry automatically outside racing. Check / retry saved request looks up the original receipt first. Do not make another create request when the outcome is uncertain.</li><li>A complete Timing backup includes the durable save journal. A failed local journal save prevents a network write. Results keep their separate delivery queue.</li></ul>`
-        },
-        {
-          id: 'paddocktransfers',
-          title: 'Share existing Timing cars',
-          note: 'Paddock reviews new cars and links before applying them',
-          body: `<ul><li>For an older local-service connection, open <b>App Settings → Paddock → Older connections and repair → Share existing Timing cars</b>. Select up to 25 cars. For one selected car, you can choose an existing physical Paddock car to link instead. Matching names do not prove physical identity.</li><li>Paddock's Review screen approves or rejects each car. <b>Awaiting Paddock approval</b> means received, not linked. Links cannot overwrite Paddock's existing fields.</li><li>Timing keeps the exact request before sending and resumes interrupted transfers. Original car IDs, race history and simulation settings stay in Timing.</li><li>If a Timing car changes before approval, choose <b>Review changed car</b> before adopting Paddock's specifications. <b>Cancel pending review</b> cancels only undecided items; approved cars remain intact.</li><li>Transfers include basic specifications, race class and one main picture within the 8 MiB request limit. Extra pictures, custom fields, history and simulation settings are not transferred. Reduce an oversized main picture before making a new request; Timing never silently removes it.</li></ul>`
-        },
-        {
-          id: 'paddockreconcile',
-          title: 'Older local-service recovery',
-          note: 'Keep original identities after restarts and restores',
-          body: `<ul><li>For an older local-service connection, Timing reads the new protected local credential after a Paddock restart. This never redirects results or transfers to another database.</li><li>A missing previously acknowledged receipt pauses the transfer. Timing will not create another car. Check whether Paddock was restored to an older backup.</li><li><b>Find original review</b> looks up the saved Timing car identity in Paddock. It shows the original review and physical car ID without applying a link. A pending original review can be rejected or cancelled in Paddock before retrying its replacement.</li><li>For an approved original review whose Timing journal was lost, reconcile with the original Timing backup. Do not delete and recreate the physical car to bypass its identity. Ordinary connection failures only need <b>Check / retry</b>.</li><li>Backups preserve transfer journals; selected-car exports do not transfer connection credentials. The local discovery credential is never saved inside Timing's database.</li></ul>`
-        },
-        {
-          id: 'paddockcatalogue',
-          title: 'Paddock catalogue updates and offline cars',
-          note: 'Lightweight refresh checks without interrupting racing',
-          body: `<ul><li>The visible browser checks every 30 seconds. Newer hosts send changed details; photos load separately. Older hosts refresh the catalogue. <b>Refresh now</b> checks immediately. Checks pause during racing or while hidden.</li><li>Failures slow retries to once every five minutes; authentication cooldowns can take longer. The last complete catalogue stays visible. Expired change history triggers a full refresh.</li><li>Cars with saved configurations can race offline. Uncached cars need a connection. Known archived or removed cars retain history but cannot start a new linked race.</li><li>Open a linked car for <b>Paddock specifications</b>: grouped public fields, installed components and the saved capture date. They are read-only and available offline. Empty groups are hidden; components are paged. For a local shared library, use <b>Edit car</b> on the Slotcars page. For network hosts, edit in Paddock, then use <b>Refresh linked cars</b>.</li><li>Paddock owns specifications, pictures and Race Class. Timing keeps simulation settings and local history. Selecting a car refreshes its details without changing configurations captured for ongoing or saved races.</li><li>Use the host’s Dealership password. Paddock distributes accepted results to connected club copies.</li></ul>`
-        },
-        {
-          id: 'paddockfiles',
-          title: 'Import Paddock cars or link them live?',
-          note: 'Independent file copies versus shared car records',
-          body: `<ul><li><b>Link live:</b> use <b>Database → Slotcars → Dealership Cars</b> to refresh specifications and return finalized results to the original Paddock car. Choose an existing Timing car when linking to preserve its local race history.</li><li><b>Import copies:</b> in Paddock 0.18.0 or later, export selected cars using <b>SlotForge Timing</b> format. In Timing, open <b>App Settings → Backups and storage → Import</b>, choose the JSON file and confirm. No network connection is needed.</li><li>Supported specifications, race classes, the main picture and optional extra pictures come across. Current motor, rear tyres, gearing and weight are included where present. Saved setups, private records and performance history are not transferred.</li><li>Every file import creates new cars and class definitions with new IDs. Reimporting creates additional copies; it does not update existing cars, establish a live link or send results back.</li></ul>`
-        },
-        {
           id: 'database',
           title: 'Database',
           note: 'Tracks, drivers and slot cars',
@@ -216,25 +144,12 @@ const Help = (() => {
           <li><b>The cards</b>: a car without a photo is drawn in its livery with its number, a driver has a helmet and their callsign, a track is drawn with its lanes. Under it are figures from your races: laps, best lap, last raced; races and wins; the record and who holds it.</li>
           <li><b>The bar on top</b>: Add, the search, filters with counts (Service due, Retired, the lanes), <b>Sort</b>, Cards or List, and <b>⋯</b> for Extra fields, View settings and Refresh.</li>
           <li><b>⋯ on a card</b>: a car can be <b>duplicated</b> (no number, no laps) or <b>marked serviced</b>; a driver can be <b>retired</b> (their results stay; Home no longer offers them) or <b>merged</b> into another driver who is in the list twice.</li>
-          <li>In the <b>List</b>, tick rows to set the class of cars, mark them serviced, archive them, or retire drivers.</li>
+          <li>In the <b>List</b>, tick rows to set the class of cars, mark them serviced, delete them, or retire drivers.</li>
           <li><b>Import a club list</b> (Drivers) reads a CSV file: Name, Nickname, Callsign, Country. Names already there are skipped.</li>
-          <li>The <b>car editor</b>: The car (livery colours, Can it race?), Motor and gearing (ratio, one motor turn and top speed worked out), In the race, Service (a meter and a log). Archive, Reload and Save history are under <b>More</b>.</li>
+          <li>The <b>car editor</b>: The car (livery colours, Can it race?), Motor and gearing (ratio, one motor turn and top speed worked out), In the race, Service (a meter and a log).</li>
           <li>The <b>track editor</b>: lanes as tiles, <b>Every lane</b> with its length and difference (a box per lane when Measured), a box per sector name. Driver and team editors show <b>On the record</b>.</li>
           <li><b>Delete</b> a driver with results offers <b>Retire</b> or <b>Merge</b> first; type the name to delete anyway.</li>
         </ul>`
-        },
-        {
-          id: 'trackbuilder',
-          title: 'Circuit designs',
-          note: 'Import a circuit and map it to Live Track',
-          body: `<ol>
-          <li>Export <b>.slotforge.json</b> from SlotForge Circuit (formerly Track Builder). Open <b>Database → Tracks → Import from Circuit</b>, or a track’s <b>Track design</b> button.</li>
-          <li>Create or update a track. Optionally copy its name, nominal lengths and picture. Existing measured lengths and race records stay unchanged by default.</li>
-          <li>Map each timing lane to a different route. Set the sensor section, position and direction, then confirm the preview arrows. For FreeForm, the percentage follows the reference lane around the whole drawing.</li>
-          <li><b>Chart Editor → Live Track → Appearance</b>: choose <b>Original · Coloured Lanes</b> or <b>Circuit Artwork</b>. Both follow the imported lanes. Layout Editor has per-widget overrides; races use the track selected in Race Setup.</li>
-          <li><b>Imported tuning profile</b> uses calculated lap duration, acceleration, braking and cornering. Other pace choices scale that motion to their lap benchmark. Only sensor crossings count laps.</li>
-          <li>Supports older exports, routed and flowing tracks, FreeForm and squeezes. Tracking is 2D; no bridge, height or digital switching simulation. Unavailable routes use the oval. Designs travel with track exports and backups. Edits apply next race.</li>
-        </ol>`
         },
         {
           id: 'settingsnavigation',
@@ -595,7 +510,7 @@ const Help = (() => {
           note: 'Lights, flags and the first lap',
           body: `
         <ul>
-          <li>A fresh install shows the <b>setup guide</b> on Home: track, drivers, cars (from the shared library too), timing hardware (connect it right there), lanes and sensors, commentary, and a 3-lap test race. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help starts it again.</li>
+          <li>A fresh install shows the <b>setup guide</b> on Home: track, drivers, cars, timing hardware (connect it right there), lanes and sensors, commentary, and a 3-lap test race. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help starts it again.</li>
           <li>Press <b>Space</b> (or Start). The five lights come on one by one, then go out after a random time between the shortest and longest <b>Start Lights Off Timer</b> values. The race starts as the lights go out.</li>
           <li>Lights follow the racing flags: green while racing, yellow under yellow and red under a red flag.</li>
           <li><b>After a red flag</b> is either Start immediately or Countdown Timer. A red-flag interruption marks the affected lap invalid, so it cannot make a fastest lap or record.</li>

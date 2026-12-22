@@ -1,5 +1,5 @@
 // (2.4.0) Pit Wall: the main menu as one slim bar. The tabs that app.js draws (renderTabs) are put into three groups, with on the right the status lights
-// (the timing hardware, the shared library, the network), Find (Ctrl K) and Live Race as an ON AIR button. While a race runs and another page is shown,
+// (the timing hardware, the network), Find (Ctrl K) and Live Race as an ON AIR button. While a race runs and another page is shown,
 // a race strip under the bar says the lap, the clock and the leader, with Back to the race. The tabs stay the buttons they were: a click does what it did.
 const MainBar = (() => {
   const esc = (s: string | null | undefined) =>
@@ -59,7 +59,7 @@ const MainBar = (() => {
     fit(true);
   }
 
-  // ---- the status lights: the timing hardware, the shared library, the network ----
+  // ---- the status lights: the timing hardware, the network ----
   function lights() {
     const el = document.getElementById('mb-lights');
     if (!el || typeof HomeStats === 'undefined' || typeof state === 'undefined') return;
@@ -74,27 +74,17 @@ const MainBar = (() => {
         parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
         virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
-        netOn: !!state.settings.netOn,
-        libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0
-      }).filter(c => ['tm', 'library', 'net'].includes(c.key));
+        netOn: !!state.settings.netOn
+      }).filter(c => ['tm', 'net'].includes(c.key));
     } catch {
       list = [];
     }
-    const NAME = { library: 'Library', net: 'Network' };
+    const NAME = { net: 'Network' };
     const html = list
       .slice(0, 3)
       .map(c => {
-        // (the shared library is on this computer: its light only shows results that wait to be sent, in amber with their number, never as "not connected")
-        const waiting = c.key === 'library' ? parseInt(c.text, 10) || 0 : 0;
-        const st =
-          c.key === 'library'
-            ? 'wait'
-            : c.state === 'on' || c.state === 'ok'
-              ? 'on'
-              : c.state === 'warn' || c.state === 'bad'
-                ? 'warn'
-                : 'off';
-        const name = c.key === 'library' ? `${waiting} to send` : (NAME as Record<string, string>)[c.key] || 'Timing';
+        const st = c.state === 'on' || c.state === 'ok' ? 'on' : c.state === 'warn' || c.state === 'bad' ? 'warn' : 'off';
+        const name = (NAME as Record<string, string>)[c.key] || 'Timing';
         return `<span class="mb-light ${st}" title="${esc(c.text)}"><i aria-hidden="true"></i><span>${esc(name)}</span></span>`;
       })
       .join('');
@@ -130,7 +120,6 @@ const MainBar = (() => {
         virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
-        libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0,
         backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
         unused:
           typeof unusedTimingConnected === 'function' && typeof TIMING_NAMES !== 'undefined'
@@ -188,9 +177,8 @@ const MainBar = (() => {
     } else {
       state.tab = 'settings';
       state.settingsSub =
-        ({ hardware: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
+        ({ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
-      if (go === 'connections' && typeof connectionsTab !== 'undefined') connectionsTab = 'paddock';
       if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
         const first = unusedTimingConnected(state.settings)[0];
         if (first) state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(first, state.settings) : first; // (SlotForge Uno is its own entry)

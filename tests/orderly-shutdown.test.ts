@@ -45,6 +45,3 @@ test('network shutdown closes event streams and partial requests',async()=>{
  const stream: OrderlyDeferred=deferred(),request=http.get({host:'127.0.0.1',port,path:'/events',agent:false},(res: import('node:http').IncomingMessage)=>{res.on('data',()=>stream.resolve!());});request.on('error',()=>{});await stream.promise;
  const partial=http.request({host:'127.0.0.1',port,path:'/api/auth',method:'POST',headers:{'Content-Length':'100'},agent:false});partial.on('error',()=>{});partial.write('{');await turn();await server.close();partial.destroy();request.destroy();
 });
-test('Paddock quiesce preserves credentials for accepted work and disables rescheduling',()=>{
- const {Paddock}=require('../paddock'),p=new Paddock(null,{storage:{},deliveryStore:{}});p.code='secret';p.schedule();p.quiesce();assert.equal(p.code,'secret');assert.equal(p.timer,null);assert.doesNotThrow(()=>p.active());p.schedule();assert.equal(p.timer,null);p.stop();assert.equal(p.code,'');
-});

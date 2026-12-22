@@ -9,10 +9,9 @@ const optionsOf = (
 ) =>
   `<option value="">${esc(blank)}</option>` +
   list
-    .filter((i: SF.HomeOptionRecord) => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
     .map((i: SF.HomeOptionRecord) => {
       const used = taken && i.id !== chosen ? taken.get(i.id) : '';
-      return `<option value="${esc(i.id)}"${i.id === chosen ? ' selected' : ''}${(entity === 'slotcars' && i.paddock?.archived) || used ? ' disabled' : ''}>${esc(titleOf(entity, i))}${entity === 'slotcars' && i.paddock && !i._sameComputerLibrary ? (i.paddock.archived ? ' · unavailable' : ' · Paddock') : ''}${used ? ' · ' + esc(used) : ''}</option>`;
+      return `<option value="${esc(i.id)}"${i.id === chosen ? ' selected' : ''}${used ? ' disabled' : ''}>${esc(titleOf(entity, i))}${used ? ' · ' + esc(used) : ''}</option>`;
     })
     .join('');
 
@@ -49,7 +48,6 @@ function homeSoftDraw() {
   if (state.tab === 'home' && !(c && c.typing)) renderHome();
 }
 let homeBackupFailed = false; // (2.3.0: the last automatic backup failed: the chip on Home)
-let homeLibraryWaiting = 0; // (results waiting for the shared library, last known: the chip on Home)
 function resetHome() {
   homeLaps = null;
 }
@@ -152,7 +150,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const readEntities = entities.filter(e => e !== 'sessions' || !api.homeSessions);
   // (2.4.0 review, speed) the other lists are asked for at the same time as the main ones, not one after another
   // (audit 2026-11, speed) a lane edit draws Home again at once: the lists of a moment ago are used again while this window wrote nothing
-  // (3 s at most, for a change made elsewhere, like the shared library). Every drawing gets its own copies of the lists.
+  // (3 s at most, for a change made elsewhere). Every drawing gets its own copies of the lists.
   const epoch = api.writeEpoch ? api.writeEpoch() : null,
     reuse =
       !display &&
@@ -187,7 +185,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             )
           )
         ).then(Object.fromEntries);
-  const sharedRead = api.paddockCatalogue && !display ? api.paddockCatalogue(false).catch(() => null) : Promise.resolve(null); // (the second screen does not offer Paddock cars)
   const resumeRead =
     api.getResume && !(typeof raceActive === 'function' && raceActive()) ? api.getResume().catch(() => null) : Promise.resolve(null);
   extraLists.catch(() => {});
@@ -223,38 +220,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const [multiProfiles, classDefs, rivalProfiles] = await extraLists;
   const sysLists = await sysRead.catch(() => ({}));
   sysLists.multiClass = multiProfiles;
-  // Shared choices remain metadata only until selected; cache a signed racing profile before saving a local car ID.
-  if (api.paddockCatalogue) {
-    try {
-      const shared = await sharedRead;
-      if (shared && shared.connection?.mode === 'local') {
-        for (const c of cars) if (c.paddock?.databaseId === shared.connection.databaseId) c._sameComputerLibrary = true;
-        for (const c of shared.cars) {
-          if (c.archived || cars.some((x: any) => x.paddock?.databaseId === shared.connection.databaseId && x.paddock.carId === c.id))
-            // any: a car whose link is read after an optional check the types cannot follow
-            continue;
-          if (!shared.connected) continue;
-          cars.push({
-            id: 'shared:' + c.id,
-            model: c.name,
-            brand: c.maker || '',
-            _sharedCar: c.id,
-            _sameComputerLibrary: true,
-            raceClass:
-              classDefs.find(
-                (x: SF.RaceClass) =>
-                  String(x.name || '')
-                    .trim()
-                    .toLocaleLowerCase() === (c.raceClass || '').trim().toLocaleLowerCase()
-              )?.id || '', // (2.4.0 review: a class without a name does not drop the shared cars)
-            paddock: { name: c.name, databaseId: shared.connection.databaseId, carId: c.id }
-          });
-        }
-      }
-    } catch {
-      /* Local cars and captured configurations remain usable. */
-    }
-  }
   const champs = (Array.isArray(champRaw) ? champRaw : []).map(c => Champ.clean(c, true)); // (1.55.0: the championships; 1.56.1: one of them is chosen in the Start a race card, and only then its card shows, inside Start a race)
   const imageSets = Array.isArray(imagesets) ? imagesets : []; // (1.26.0: the picture sets of Customization > Picture sets, for the Weather and Tyres Available cards)
   const saved = state.settings;
@@ -270,7 +235,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     SetupWizard.shouldShow(saved, { setups: setups.length }) &&
     !(typeof raceActive === 'function' && raceActive())
   )
-    return SetupWizard.render(view, { tracks, drivers, cars: cars.filter((c: SF.Slotcar) => !c._sharedCar) });
+    return SetupWizard.render(view, { tracks, drivers, cars });
   const setupId = setups.some((x: SF.RaceSetup) => x.id === saved.lastSetupId) ? saved.lastSetupId : setups[0]?.id || '';
   const rawSetup = setups.find((x: SF.RaceSetup) => x.id === setupId);
   const setup = Endurance.effective(rawSetup); // (1.9.0: an Endurance Race is a race, a timed race or heats, with the rules of the swaps in setup.endurance)
@@ -511,12 +476,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if (seats) {
       if (setup.multiClass) issues.push('Swap Seats does not go with a Multi-Class System. Turn one of the two off in Race Setup.');
     }
-    if (
-      (seats ? laneCarIds.map(carId => ({ carId })) : rows).some(
-        (r: SF.HomeLaneRow) => !isRival(r) && cars.find((c: SF.Slotcar) => c.id === r.carId)?.paddock?.archived
-      )
-    )
-      issues.push('A selected Paddock car is no longer available. Choose another car.');
   }
 
   // a heat-based race: the plan of the heats, made before the race so that it can be looked at (and shuffled again). The seed makes the shuffle repeatable: the plan shown here is the plan that is raced.
@@ -898,7 +857,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     return `<div class="lane${rot ? ' rot' : ''}${gone ? ' away' : ''}${byTeam ? ' byteam' : ''}${withTeam && !byTeam ? ' threesel' : ''}${!ready ? ' need' : ''}" data-row="${i}" style="--c:${esc(laneHue(li))}">
       <strong class="hs-num" style="--on:${onLane(laneHue(li))}" title="${esc(who)}"><span class="hs-vh">${esc(who)}</span><span aria-hidden="true">${li + 1}</span></strong>
       <div class="hs-fields">${byTeam ? sel2('', teamSelect(r, i)) : `${withTeam ? sel2('', teamSelect(r, i)) : ''}${sel2('driver', `<select data-k="driverId" aria-label="${enduSingle ? 'Starting driver' : 'Driver'} for row ${i + 1}"${away(r) ? ' disabled' : ''}>${driverOpts(enduSingle && !r.teamId ? [] : driverList(r), r.driverId, tokens ? 'Guest (no driver)' : enduSingle ? (setup.endurance.next === 'random' ? '(starting driver: by lot)' : '(starting driver: the first of the team)') : undefined, takenBy('driverId', i))}</select>`)}`}${isRival(r) && allowRival ? rivalSelect(r, i) : seats ? '' : sel2('car', `<select data-k="carId" aria-label="Car for row ${i + 1}"${away(r) ? ' disabled' : ''}>${optionsOf('slotcars', MultiClass.carsFor(r, mc, { cars, drivers, teams }), r.carId, mc?.assignment === 'roster' ? (MultiClass.assignedClass(r, mc, { cars, drivers, teams }) ? 'Choose a matching car' : 'Choose a class first') : tokens ? '(no car)' : undefined, takenBy('carId', i))}</select>`)}</div>
-      ${more || (!isRival(r) && !seats && typeof PaddockBrowser !== 'undefined') ? `<div class="hs-more">${more}${!isRival(r) && !seats && typeof PaddockBrowser !== 'undefined' ? `<button type="button" class="btn hs-paddock-pick" data-paddock-pick="${i}"${away(r) || raceOn ? ' disabled' : ''} title="Browse available slotcars">Browse cars</button>` : ''}</div>` : ''}
+      ${more ? `<div class="hs-more">${more}</div>` : ''}
       ${r.driverId && !gone && !byTeam ? `<span class="hs-avatar" aria-hidden="true" data-avatar-driver="${esc(r.driverId)}"><img src="${esc(avatarSrc(r.driverId, i))}" alt=""${homeAvatarCache.get(r.driverId) ? ' class="own"' : ''}></span>` : ''}
       ${gone ? '<span class="hs-tick off" aria-hidden="true"></span>' : `<span class="hs-tick ${ready ? 'ok' : 'warn'}" role="img" aria-label="${ready ? 'Ready' : 'Not ready yet'}">${Icons.svg(ready ? 'check' : 'alert', { size: 13, stroke: 2.6 })}</span>`}
       ${note ? `<div class="hs-note">${note}</div>` : ''}</div>`;
@@ -1299,19 +1258,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         }
       })
       .catch(() => {});
-  // finished races that could not reach the shared library (asked after the page is drawn: the chip follows when the answer comes)
-  if (api.libraryResults && api.libraryStatus && !display)
-    api
-      .libraryStatus()
-      .then(st => (st && st.available ? api.libraryResults!() : null))
-      .then(r => {
-        const n = r && Array.isArray(r.results) ? r.results.length : 0;
-        if (n !== homeLibraryWaiting && draw === homeDraw) {
-          homeLibraryWaiting = n;
-          if (typeof MainBar !== 'undefined' && MainBar.lights) MainBar.lights(); // (2.4.0: the Sharing light and its drop-down)
-        }
-      })
-      .catch(() => {});
 
   if (keep) {
     // the field that had the cursor has it again, with the same part of the text selected (a number has no part: all of it, as when you come into it with Tab)
@@ -1413,10 +1359,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     const c = state.homeCustom;
     if (c) c.typing = homeFocusId(ev.target) !== '';
   }; // (typing in such a field: Home is left alone until the field is left)
-  let sharedSelecting = false;
   hv.onchange = async (ev: any) => {
     // any: a change of any control of Home: an input, a select or a textarea, read by its kind
-    if (sharedSelecting) return;
     if (ev.target.dataset?.mcEntry !== undefined) {
       rows[Number(ev.target.dataset.mcEntry)].raceClass = ev.target.value;
       persist();
@@ -1512,19 +1456,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       return;
     }
     if (ev.target.dataset && ev.target.dataset.lanecar !== undefined) {
-      // Swap Seats: the car of a lane (a Paddock car is linked first, as for a driver)
-      const l = Number(ev.target.dataset.lanecar);
-      let v = ev.target.value;
-      if (v.startsWith('shared:')) {
-        try {
-          v = (await api.paddockLink(v.slice(7))).id;
-        } catch (error: unknown) {
-          Dialog.alert((error as Error).message);
-          ev.target.value = laneCarIds[l] || '';
-          return;
-        }
-        if (state.tab !== 'home' || draw !== homeDraw) return;
-      }
+      // Swap Seats: the car of a lane
+      const l = Number(ev.target.dataset.lanecar),
+        v = ev.target.value;
       // (audit 2026-11) from the settings as they are now, not as this drawing read them: a second car picked before the redraw keeps the first one
       const nowCars = (state.settings.laneCars || {})[setupId],
         next = SwapSeats.laneIds(nowCars, lanes);
@@ -1539,26 +1473,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         k = ev.target.dataset.k,
         v = ev.target.value,
         r = rows[i];
-      if (k === 'carId' && v.startsWith('shared:')) {
-        sharedSelecting = true;
-        const controls = [...view.querySelectorAll('button,select')].map(x => [x, x.disabled]);
-        controls.forEach(([x]) => (x.disabled = true));
-        try {
-          const car = await api.paddockLink(v.slice(7));
-          if (state.tab !== 'home' || draw !== homeDraw) return;
-          if (!MultiClass.carsFor(r, mc, { cars: [car], drivers, teams }).some((c: SF.Slotcar) => c.id === car.id))
-            throw Error('This car no longer matches the driver’s race class.');
-          rows[i].carId = car.id;
-          await persist();
-        } catch (error: unknown) {
-          Dialog.alert((error as Error).message);
-          ev.target.value = r.carId || '';
-        } finally {
-          sharedSelecting = false;
-          controls.forEach(([x, disabled]) => (x.disabled = disabled));
-        }
-        return;
-      }
       if (k === 'teamId') {
         // a team for the row (only in a session with teams): an Endurance Race row has its starting driver from the team too
         if (!v) delete r.teamId;
@@ -1638,7 +1552,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   if (heatDrag) heatDragNow = heatDrag;
   hv.onclick = async (ev: MouseEvent & { target: Element }) => {
     if (heatDrag && heatDrag.suppressed()) return; // (the click that comes after a drag is not a click)
-    if (sharedSelecting) return;
     const b = ev.target.closest('button');
     if (!b) return;
     // (2.4.0) the class of an entry, chosen in its lane; a car without that class label is taken off the lane (in a system with driver assignments)
@@ -1667,39 +1580,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       await api.update('multiclasssystems', sys.id, { driverClasses: [...keep, ...add] });
       await Dialog.alert(`${add.length} ${add.length === 1 ? 'driver is' : 'drivers are'} saved as defaults in ${sys.name}.`);
       return renderHome();
-    }
-    if (b.dataset.paddockPick !== undefined) {
-      const i = Number(b.dataset.paddockPick);
-      return PaddockBrowser.pick(
-        api,
-        async (car: SF.Slotcar) => {
-          if (state.tab !== 'home' || draw !== homeDraw) throw Error('Race setup changed. Reopen the car selector.');
-          if (!MultiClass.carsFor(rows[i], mc, { cars: [car], drivers, teams }).some((c: SF.Slotcar) => c.id === car.id))
-            throw Error('This car does not match the driver’s assigned race class. Choose a matching car.');
-          rows[i].carId = car.id;
-          await persist();
-        },
-        mc?.assignment === 'roster'
-          ? {
-              guidance: 'Only cars matching this driver’s assigned race class are shown.',
-              accept: (car: SF.Slotcar, source: string) => {
-                const raceClass =
-                  source === 'local'
-                    ? car.raceClass
-                    : classDefs.find(
-                        (c: SF.RaceClass) =>
-                          String(c.name || '')
-                            .trim()
-                            .toLocaleLowerCase() ===
-                          String(car.raceClass || '')
-                            .trim()
-                            .toLocaleLowerCase()
-                      )?.id; // (2.4.0 review)
-                return MultiClass.carsFor(rows[i], mc, { cars: [{ ...car, raceClass }], drivers, teams }).length > 0;
-              }
-            }
-          : {}
-      );
     }
     if (b.id === 'hmcustom') {
       hc.open = !hc.open;

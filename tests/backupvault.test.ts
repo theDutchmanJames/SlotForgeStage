@@ -51,7 +51,7 @@ test('backups by hand and for safety: their own names, listed with the automatic
     'newest first'
   );
   assert.equal(AB.own(out).length, 0, 'none of them is an automatic one, so none is removed');
-  assert.match(AB.nameOf(new Date(2026, 10, 20, 21, 4, 5), true, 'hand'), /^SlotForge-Timing-hand-2026-11-20-210405\.slotforge-backup$/);
+  assert.match(AB.nameOf(new Date(2026, 10, 20, 21, 4, 5), 'hand'), /^SlotForge-Timing-hand-2026-11-20-210405\.json$/);
   assert(ab.status().next, 'when the next one is due');
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -176,10 +176,7 @@ test('the main process, the bridge and the page are wired', () => {
   ['backups:list', 'backups:summary', 'backups:make', 'backups:show', 'backups:pick'].forEach(c =>
     assert(has(main, `bulkAccess.handle('${c}'`), c)
   );
-  assert(
-    has(main, "const picked = typeof backupId === 'string' && backupId ? backupById(backupId) : null;"),
-    'library:restore takes a backup of the list'
-  );
+  assert(!main.includes("'library:restore'"), 'no shared-library restore');
   assert(has(main, 'const p = transfer.plan(pendingImport,'));
   assert(
     has(main, 'await records.update(r.e, r.id, r.row);') &&

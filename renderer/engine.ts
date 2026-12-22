@@ -430,7 +430,6 @@ const RaceEngineLib = (function (root: any) {
         type,
         car: i,
         t,
-        ...(type === 'swapdone' && cfg.paddockClock ? { paddockAt: cfg.paddockClock(t) } : {}),
         raceMs: Math.max(0, R.elapsed ? R.elapsed(t) : 0),
         lane: R.cars[i]?.lane ?? -1,
         driverName: R.cars[i]?.driverName || '',

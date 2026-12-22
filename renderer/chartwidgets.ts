@@ -38,11 +38,9 @@ const ChartWidgetsLib = (function (root: any) {
       name: String(d.name || 'New chart').slice(0, 100),
       note: String(d.note || '').slice(0, 500),
       style,
-      // Retain the saved 'oval' key for the original lane styling; geometry comes from the race track.
-      trackDrawing: choice(d.trackDrawing, ['oval', 'design'], 'oval'),
       virtual: d.virtual !== false,
       direction: choice(d.direction, ['cw', 'ccw'], 'cw'),
-      pace: choice(d.pace, ['median', 'average', 'last', 'track', 'profile'], 'median'),
+      pace: choice(d.pace, ['median', 'average', 'last', 'track'], 'median'),
       motion: choice(String(d.motion), ['10', '4', '0'], '10'),
       whisker: choice(d.whisker, ['range', 'iqr'], 'range'),
       bin: choice(String(d.bin), ['0.1', '0.2', '0.5'], '0.2'),
@@ -407,29 +405,15 @@ const ChartWidgetsLib = (function (root: any) {
   const sample = (d: Record<string, unknown> | null | undefined, width: number, height: number, layout: Partial<SF.WidgetLayout> = {}) =>
     html(model(d, { ...sampleState(), layout }), width, height);
   const cache = new WeakMap();
-  // (audit 2026-11, speed) the lane routes of a track design, written out once per object and not four times a second (a changed design is a new object)
-  const routeKeys = new WeakMap(),
-    routesKey = (r?: unknown) => {
-      if (!r || typeof r !== 'object') return r;
-      let k = routeKeys.get(r);
-      if (k === undefined) routeKeys.set(r, (k = JSON.stringify(r)));
-      return k;
-    };
   function content(w: SF.TimingWidget, S: SF.ChartWidgetState) {
     const raw = (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign);
     if (!raw) return { html: '<div class="race-chart-empty">Choose a saved design from Customization → Chart Editor</div>' };
-    // A widget can override appearance without changing shared geometry or its saved chart.
-    const appearance =
-      raw.style === 'track' && (['oval', 'design'] as (string | undefined)[]).includes(w.opt?.trackDrawing)
-        ? w.opt!.trackDrawing
-        : 'inherit';
-    const effective = appearance === 'inherit' ? raw : { ...raw, trackDrawing: appearance };
     // Editor changes must be visible immediately; the live cache throttles only race updates.
-    if (S.preview) return { html: html(model(effective, S), w.chartSize?.width, w.chartSize?.height) };
+    if (S.preview) return { html: html(model(raw, S), w.chartSize?.width, w.chartSize?.height) };
     let items = cache.get(S.eng);
     if (!items) cache.set(S.eng, (items = new Map()));
     const size = w.chartSize || { width: 480, height: 290 },
-      key = raw.id + '|' + appearance + '|' + JSON.stringify(S.layout?.laneColors || []),
+      key = raw.id + '|' + JSON.stringify(S.layout?.laneColors || []),
       t = typeof performance !== 'undefined' ? performance.now() : Date.now(),
       old = items.get(key);
     const cars = [...S.eng.cars, ...(raw.virtual !== false ? S.eng.rivals || [] : [])];
@@ -440,12 +424,9 @@ const ChartWidgetsLib = (function (root: any) {
     let current = old;
     if (!old || old.raw !== raw || old.count !== count || t - old.at >= 250) {
       const meta = JSON.stringify([
-        effective,
+        raw,
         S.track?.targetLap,
         S.track?.lanes,
-        S.track?.trackDesign?.document?.design?.revision,
-        routesKey(S.track?.trackDesign?.laneRoutes),
-        S.track?.trackDesign?.confirmedMappingRevision,
         S.layout?.laneColors,
         S.trackRecord?.()?.time,
         cars.map(c => [
@@ -482,10 +463,10 @@ const ChartWidgetsLib = (function (root: any) {
           at: t,
           meta,
           snapshot: cars.map(c => ({ laps: c.laps.slice(), bad: (c.bad || []).slice() })),
-          model: model(effective, S)
+          model: model(raw, S)
         };
     }
-    // Reuse geometry when several differently sized widgets share one design.
+    // Reuse the model when several differently sized widgets share one design.
     const sizeKey = Math.round(size.width) + ':' + Math.round(size.height);
     current.renders ||= new Map();
     if (!current.renders.has(sizeKey)) {

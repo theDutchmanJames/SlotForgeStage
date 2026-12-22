@@ -135,8 +135,6 @@ declare namespace SF {
     setupId: string;
     trackId: string;
     savedAt: string;
-    /** the Paddock capture of the session (a shared library only) */
-    paddockJournal?: unknown;
     /** the timing plugin it was timed with, if one */
     timingPlugin?: unknown;
     /** the session's lanes and stints (tokens.ts serialise) */

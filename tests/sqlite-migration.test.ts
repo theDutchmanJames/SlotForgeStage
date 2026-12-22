@@ -166,15 +166,6 @@ test('historical orphan laps are preserved and explicitly reported rather than s
   const db = openCopy(f.destination); try { assert.deepEqual(db.get('laps', 'manual', true).value, data.laps[1]); } finally { db.close(); }
 });
 
-test('all captured Paddock result forms retain their exact ordered JSON hashes', (t: import('node:test').TestContext) => {
-  const data = sample(), names = ['normal', 'correction', 'withdrawal', 'endurance', 'multi-heat'];
-  data.sessions = names.map(id => ({ id, paddockDelivery: { payload: JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/paddock/fixtures', id + '.json'))) } }));
-  data.laps = [];
-  const f = setup(t, data); migrate(f); const db = openCopy(f.destination);
-  try {
-    for (const session of data.sessions) assert.equal(hash(JSON.stringify(db.get('sessions', session.id, true).value.paddockDelivery.payload)), hash(JSON.stringify(session.paddockDelivery.payload)));
-  } finally { db.close(); }
-});
 
 test('field reads identify extracted media rather than presenting it as a real null', (t: import('node:test').TestContext) => {
   const f = setup(t, sample()); migrate(f); const db = openCopy(f.destination);

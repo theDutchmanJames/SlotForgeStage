@@ -227,7 +227,7 @@ function bvRestoreHtml(pick: SF.BackupPick, counts: SF.BackupCounts | null | und
           return `<tr><td>${esc((BV_WORDS as Record<string, string[]>)[k][1][0].toUpperCase() + (BV_WORDS as Record<string, string[]>)[k][1].slice(1))}</td><td>${a}</td><td${a !== b ? ' class="bv-diff"' : ''}>${b}</td></tr>`;
         })
         .join('')}</tbody></table>`
-    : `<p class="muted">${pick.folder ? 'A backup folder of the shared library: the car library and the racing history of both apps, and the settings of Timing.' : 'What it holds could not be read.'}</p>`;
+    : '<p class="muted">What it holds could not be read.</p>';
   return `<h3>Restore the backup of ${esc(when)}?</h3><div class="appdlg-body"><p>The app goes back to how it was then.${counts ? ' Next to what you have now:' : ''}</p>${table}
     <div class="bv-lost"><b>What is lost</b><span>${esc(bvLost(counts, now, pick.lost))}</span></div>
     <p class="muted bv-safe">What you have now is first saved as a backup “Before a restore”, so you can come back to it from the list. Timing restarts to restore.</p></div>
@@ -265,9 +265,6 @@ async function renderTransferSettings(box: any) {
     return;
   }
   const sqlite = api.storageStatus && (await api.storageStatus()).backend === 'sqlite';
-  const sharedStatus = api.libraryStatus ? await api.libraryStatus() : null,
-    shared = sharedStatus?.available;
-  if (shared) trState.bk = null;
   // (2.4.0) the backups are asked for at the same time as the items to export (each waits on the database)
   const bvJob = api.backupList ? api.backupList().catch(() => null) : null;
   const lists = api.transferChoices ? await api.transferChoices() : {};
@@ -301,21 +298,15 @@ async function renderTransferSettings(box: any) {
   const holdsCell = (b: SF.BackupEntry) => {
     const c = sumOf(b),
       s: SF.BackupSummary | undefined = trState.sums[b.id];
-    return c
-      ? esc(bvHolds(c))
-      : b.folder
-        ? `Backup folder${s && s.appVersion ? ' · version ' + esc(s.appVersion) : ''}`
-        : s && s.error
-          ? esc(s.error)
-          : '<span class="muted">reading…</span>';
+    return c ? esc(bvHolds(c)) : s && s.error ? esc(s.error) : '<span class="muted">reading…</span>';
   };
   const totalBytes = blist.reduce((n: number, b: SF.BackupEntry) => n + (b.bytes || 0), 0);
   const backupsBody = `<div class="bv-hero bv-${health.tone}"><span class="bv-shield" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>${health.tone === 'ok' ? '<path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 8v5M12 16.5v.01"/>'}</svg></span>
     <div><span class="bv-k">${esc(health.kicker)}</span><h3>${esc(health.title)}</h3><p>${esc(health.line)}</p>
     <div class="bv-chips"><span class="bv-chip"><b>${blist.length}</b> ${blist.length === 1 ? 'backup' : 'backups'}</span>${totalBytes ? `<span class="bv-chip"><b>${esc(abSize(totalBytes))}</b> in all</span>` : ''}${bv && bv.sameDrive ? '<span class="bv-chip warn">⚠ On the same drive as your data: choose a folder on a USB stick or another drive</span>' : ''}</div></div>
-    <div class="bv-act"><input id="bv-note" maxlength="120" placeholder="A note, e.g. Before club night" value="${esc(trState.bvNote)}" aria-label="A note for the backup"><button type="button" class="btn primary" id="ab-now"${abSt && abSt.running ? ' disabled' : ''}>Back up now</button><button type="button" class="btn" id="bk-save">${shared ? 'Save a backup folder to…' : 'Save a backup to…'}</button></div></div>
+    <div class="bv-act"><input id="bv-note" maxlength="120" placeholder="A note, e.g. Before club night" value="${esc(trState.bvNote)}" aria-label="A note for the backup"><button type="button" class="btn primary" id="ab-now"${abSt && abSt.running ? ' disabled' : ''}>Back up now</button><button type="button" class="btn" id="bk-save">Save a backup to…</button></div></div>
     <p class="muted bv-msg" id="bk-msg" role="status">${esc(trState.bkMsg)}</p>
-    <div class="bv-card"><div class="bv-ch"><h4>Your backups</h4><small>newest first · Restore puts the app back as it was then</small><span class="bv-sp"></span>${api.autoBackupOpen ? '<button type="button" class="btn sm" id="ab-open">Open the folder</button>' : ''}<button type="button" class="btn sm" id="bk-open">${shared ? 'Restore from another folder…' : 'Restore from another file…'}</button></div>
+    <div class="bv-card"><div class="bv-ch"><h4>Your backups</h4><small>newest first · Restore puts the app back as it was then</small><span class="bv-sp"></span>${api.autoBackupOpen ? '<button type="button" class="btn sm" id="ab-open">Open the folder</button>' : ''}<button type="button" class="btn sm" id="bk-open">Restore from another file…</button></div>
     ${
       blist.length
         ? `<table class="bv-list"><thead><tr><th>When</th><th>Kind</th><th>What it holds</th><th>Size</th><th></th></tr></thead><tbody>${blist
@@ -339,7 +330,7 @@ async function renderTransferSettings(box: any) {
     }
     ${bvScheduleHtml(abSt)}
     ${
-      sqlite && !shared
+      sqlite
         ? '<div class="bv-card bv-large"><div class="bv-ch"><h4>For large collections</h4><small>a native SQLite backup folder, without the size limit of one file</small></div><p class="muted">Keep the entire folder together. Restoring verifies a separate copy on restart and keeps the previous database. It needs a Timing that can use SQLite.</p><div class="row"><button class="btn" id="bk-native-save">Create native backup folder…</button><button class="btn" id="bk-native-restore">Restore native backup folder…</button></div></div>'
         : ''
     }`;
@@ -439,7 +430,7 @@ async function renderTransferSettings(box: any) {
   const here = items ? items.filter((m: SF.TransferImportItem) => m.match).length : 0;
   const racesHere = items ? items.filter((m: SF.TransferImportItem) => m.e === 'sessions' && m.match && m.how === 'id').length : 0;
   const allNow = items && here ? [...new Set(items.filter((m: SF.TransferImportItem) => m.match && m.e !== 'sessions').map(choiceOf))] : [];
-  const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Timing, or from SlotForge Paddock (choose SlotForge Timing as the export format there).</span>'}</div>
+  const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Stage.</span>'}</div>
     ${
       pending
         ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Timing ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${Object.entries<{
@@ -525,7 +516,6 @@ async function renderTransferSettings(box: any) {
           `<div class="bv-storage" data-storage-body>${stor.html}</div>`
         )
       : '');
-  if (shared && box.querySelector('#bk-open')) box.querySelector('#bk-open').id = 'bk-library-restore';
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'transfer');
   if (stor && typeof GeneralPage !== 'undefined') GeneralPage.storageOn(box.querySelector('[data-storage-body]'));
   if (stor && typeof settingsStorageBind === 'function') settingsStorageBind();
@@ -608,7 +598,7 @@ async function renderTransferSettings(box: any) {
         bmsg('Saving what you have now as a backup “Before a restore”…');
         if (!(await safety('Before a restore'))) return;
         bmsg('Restoring…');
-        const result = pick.folder ? await api.libraryRestore(d.bvRestore) : await api.backupRestore();
+        const result = await api.backupRestore();
         bmsg(result?.restarting ? 'Restarting to restore the backup.' : result?.canceled ? 'Cancelled.' : 'The backup is restored.');
       } catch (x: unknown) {
         bmsg('Could not restore the backup: ' + (x as Error).message);
@@ -633,20 +623,7 @@ async function renderTransferSettings(box: any) {
     if (t && t.id === 'tr-name') trState.exName = t.value;
     if (t && t.id === 'bv-note') trState.bvNote = t.value;
   };
-  if (shared && $('bk-library-restore'))
-    $('bk-library-restore').onclick = async () => {
-      const button = $('bk-library-restore');
-      button.disabled = true;
-      try {
-        const result = await api.libraryRestore();
-        bmsg(result.restarting ? 'Restarting to restore the shared library.' : 'Cancelled.');
-      } catch (e: unknown) {
-        bmsg((e as Error).message);
-      } finally {
-        button.disabled = false;
-      }
-    };
-  if (sqlite && !shared && $('bk-native-save'))
+  if (sqlite && $('bk-native-save'))
     for (const [id, action] of [
       ['bk-native-save', 'nativeBackup'],
       ['bk-native-restore', 'nativeRestore']
@@ -699,7 +676,7 @@ async function renderTransferSettings(box: any) {
       bmsg('Could not save the backup: ' + (x as Error).message);
     }
   };
-  if (!shared && $('bk-open'))
+  if ($('bk-open'))
     $('bk-open').onclick = async () => {
       try {
         const res = await api.backupOpen();
@@ -803,15 +780,6 @@ async function renderTransferSettings(box: any) {
       }
     };
     box.addEventListener('toggle', box._trToggle, true);
-  }
-  if (sharedStatus?.restoreRecovery?.held) {
-    const notice = document.createElement('p');
-    notice.className = 'muted';
-    notice.setAttribute('role', 'status');
-    notice.textContent =
-      'A restore was held for reconciliation. Current library remains in use. Exact request and safety copies: ' +
-      sharedStatus.restoreRecovery.folder;
-    box.prepend(notice);
   }
   if ($('tr-all'))
     $('tr-all').onclick = () => {

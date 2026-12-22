@@ -8,5 +8,5 @@
     "types": []
   },
   "include": ["renderer/**/*.js", "renderer/**/*.ts", "types/renderer/**/*.d.ts", "types/shared/**/*.d.ts"],
-  "exclude": ["renderer/shared-thumbnail-worker.*", "renderer/fonts/**", "renderer/assets/**", "renderer/avatars/**"]
+  "exclude": ["renderer/fonts/**", "renderer/assets/**", "renderer/avatars/**"]
 }

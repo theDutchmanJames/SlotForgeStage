@@ -1,4 +1,4 @@
-// The types of the main process and its storage (set m1, typed by hand: main.ts, server.ts, the sqlite-*, paddock-*, shared-library-* and
+// The types of the main process and its storage (set m1, typed by hand: main.ts, server.ts, the sqlite-* and
 // backup files). Global names in the namespace SF; each is made by the main process and read there.
 declare namespace SF {
   /** what main.ts keeps of the live race for a window or a phone that opens late (live:static, live:push; relayed and served by server.ts) */
@@ -44,43 +44,6 @@ declare namespace SF {
     until: number;
     last: number;
   }
-  /** a Timing car as the collection migration lists it (paddock-collection-store.ts: the store's inventory) */
-  interface CollectionInventoryCar {
-    id: string;
-    name?: string;
-    brand?: string;
-    manufacturer?: string;
-    model?: string;
-    reference?: string;
-    /** the Paddock car it is linked to already */
-    paddock: { databaseId: string; carId: string } | null;
-  }
-  /** a car or a race of a collection migration (paddock-collection-store.ts change, start), and how far it is */
-  interface CollectionMigrationItem {
-    id: string;
-    kind: string;
-    localId: string;
-    name: unknown;
-    state: string;
-    /** the existing Paddock car chosen for it */
-    target?: { carId: string; revision?: number };
-    carId?: string;
-    error?: string;
-    /** the transfer or the historical review that carries it (paddock-collection.ts syncCollectionMigration) */
-    ref?: string;
-  }
-  /** the plan of moving a local collection into Paddock (paddock-collection-store.ts change, start), kept by the store */
-  interface CollectionMigrationPlan {
-    id: string;
-    migrationId: string;
-    databaseId: string;
-    recoveryId: string | null;
-    sourceId: unknown;
-    state: string;
-    error?: string;
-    items: Record<string, CollectionMigrationItem>;
-    createdAt: string;
-  }
   /** what Home asks of the race history (dashboard-read.ts options checks it; api.homeStatistics): the track, the cards and the grid */
   interface HomeStatisticsRequest {
     trackId: string;
@@ -107,23 +70,6 @@ declare namespace SF {
     /** the catalogue revision the page read (a newer one: the page reads again) */
     revision?: string;
   }
-  /** what an upload of history to Paddock says about itself (paddock-history-upload.ts prepare makes it; verify and status check it) */
-  interface HistoryUploadManifest {
-    version: number;
-    databaseId: string;
-    recoveryId: string;
-    uploadId: string;
-    editor: unknown;
-    kind: string;
-    byteLength: number;
-    sha256: string;
-  }
-  /** the encryption a remembered Dealership password is kept with (paddock-keep.ts PaddockKeep; main.ts gives Electron's safeStorage) */
-  interface SecretCrypt {
-    available(): boolean;
-    encrypt(text: string): Uint8Array;
-    decrypt(secret: Uint8Array): string;
-  }
   /** what the index of the backups knows of one backup (backup-index.ts record): where it is, its kind and note, what it held, when it was made */
   interface BackupIndexItem {
     path: string;
@@ -139,51 +85,6 @@ declare namespace SF {
   interface SqliteWriteOptions {
     commandId: unknown;
     expectedRevision?: unknown;
-  }
-  /** a Timing car linked to an existing Paddock car by a local transfer (paddock-local-transfers.ts create: request.targets) */
-  interface LocalTransferTarget {
-    timingCarId: string;
-    paddockCarId: string;
-    expectedRevision: number;
-  }
-  /** what a local transfer sends to the local Paddock library: one car as an export file (paddock-local-transfers.ts create) */
-  interface LocalTransferRequest {
-    version: number;
-    databaseId: string;
-    sourceId: unknown;
-    transferId: string;
-    export: {
-      format: string;
-      fileVersion: number;
-      exported: string;
-      items: { slotcars: Record<string, unknown>[]; raceclasses?: { id: unknown; name: unknown }[] };
-    };
-    targets?: LocalTransferTarget[];
-  }
-  /** the journal of one local transfer of a car to Paddock, as it is kept (paddock-local-transfers.ts create, read back by the store's get) */
-  interface LocalTransferJournal {
-    request: LocalTransferRequest;
-    /** the request without the car's details (what a list reads) */
-    identity: unknown;
-    recoveryId: string | null;
-    requestHash: string;
-    localRevision: string;
-    versioned: boolean;
-    /** the receipt of Paddock once received (paddock-local-transfers.ts receipt checks it) */
-    receipt: any; // any: wire data, checked by receipt() when it was received
-    cancelRequested: boolean;
-    /** what the Paddock page lists (api.paddockTransfers) */
-    summary: {
-      id: string;
-      databaseId: string;
-      localId: string;
-      name: unknown;
-      targetId: string;
-      action: string;
-      state: string;
-      error: string;
-      updatedAt: string;
-    };
   }
   /** a custom field's definition once saved: it has an id (sqlite-records.ts addCustomDefinition, db.ts addCustomField) */
   interface CustomFieldDef {

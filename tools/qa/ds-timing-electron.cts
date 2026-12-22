@@ -5,7 +5,6 @@ const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',i
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);
 const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));db.saveNow();fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>open({...options,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
 let done=false;const timer=setTimeout(()=>app.exit(2),100000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 const trace=(s: string)=>fs.appendFileSync(path.join(out,'steps.log'),s+'\n');
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{

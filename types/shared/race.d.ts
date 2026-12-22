@@ -281,7 +281,6 @@ declare namespace SF {
     raceMs: number;
     lane: number;
     driverName: string;
-    paddockAt?: number;
     action?: string;
     amount?: number;
     asked?: string;

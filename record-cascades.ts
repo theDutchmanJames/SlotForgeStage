@@ -1,6 +1,5 @@
 'use strict';
 // Shared domain deletion rules; each backend supplies its transaction and lap/counter removal.
-const PaddockRecords = require('./paddockrecords');
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
@@ -22,24 +21,6 @@ function dependencies(entity: string) {
   ];
 }
 function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
-  if (['tracks', 'drivers', 'slotcars', 'laps'].includes(entity))
-    for (const s of d.sessions) {
-      const key = entity === 'drivers' ? 'driverId' : 'carId';
-      const affected =
-        entity === 'tracks'
-          ? s.trackId === id || d.laps.some((l: SF.Lap) => l.sessionId === s.id && l.trackId === id)
-          : d.laps.some((l: SF.Lap) => l.sessionId === s.id && (entity === 'laps' ? l.id === id : l[key] === id)) ||
-            (entity !== 'laps' &&
-              ((s.standings || []).some((row: SF.Standing) => row[key] === id) ||
-                (s.paddockJournal?.heats || []).some((h: SF.PaddockJournalHeat) =>
-                  (h.entries || []).some(
-                    (e: SF.PaddockJournalEntry) =>
-                      e[key] === id ||
-                      (entity === 'drivers' && (e.changes || []).some((change: { driverId?: string }) => change.driverId === id))
-                  )
-                )));
-      if (affected) PaddockRecords.withdraw(d, s, 'Timing records were removed from this session.');
-    }
   if (entity === 'raceclasses') {
     // Remove current catalogue links, never frozen race/heat/championship history.
     for (const table of ['slotcars', 'drivers', 'teams'])
@@ -126,27 +107,18 @@ function merge(
   if (!from) throw new Error('The driver to merge was not found.');
   if (!into) throw new Error('The driver to keep was not found.');
   const name = into.name;
-  // (a session row is put back field by field when a merge fails: its standings and journal get new objects, never changed in place)
+  // (a session row is put back field by field when a merge fails: its standings get new objects, never changed in place)
   const relabel = (row: any) => {
-    // any: a standings row, a heat entry or a driver change, as stored (any of them, given back as it is)
+    // any: a standings row, as stored (given back as it is)
     if (!row || row.driverId !== fromId) return row;
     const next = { ...row, driverId: intoId };
     if (Object.hasOwn(row, 'driverName') && name !== undefined) next.driverName = name;
     return next;
   };
-  const named = (e: SF.PaddockJournalEntry) => e.driverId === fromId || (e.changes || []).some(change => change.driverId === fromId);
   // (2.4.0 review) every driver link of a result (team members, stints, best lap by, class and heat rows, virtual rivals), as an export follows them
   const T = require('./transfer'),
     linked = (entity: string, row: unknown) =>
       T.refsOf(entity, row).filter((r: { entity: string; get(): unknown }) => r.entity === 'drivers' && r.get() === fromId);
-  for (const s of d.sessions || []) {
-    const affected =
-      (d.laps || []).some((l: SF.Lap) => l.sessionId === s.id && l.driverId === fromId) ||
-      (s.standings || []).some((row: SF.Standing) => row.driverId === fromId) ||
-      linked('sessions', s).length > 0 ||
-      (s.paddockJournal?.heats || []).some((h: SF.PaddockJournalHeat) => (h.entries || []).some(named));
-    if (affected) PaddockRecords.withdraw(d, s, 'Timing records were changed in this session.');
-  }
   relabelLapsWhere(
     (l: SF.Lap) => l.driverId === fromId,
     Object.assign({ driverId: intoId }, name !== undefined ? { driverName: name } : {})
@@ -162,23 +134,6 @@ function merge(
       linked('sessions', copy).forEach((r: { set(v: unknown): void }) => r.set(intoId));
       Object.assign(s, copy);
     }
-    const heats = s.paddockJournal?.heats;
-    if (Array.isArray(heats) && heats.some(h => (h.entries || []).some(named)))
-      s.paddockJournal = {
-        ...s.paddockJournal,
-        heats: heats.map(h =>
-          Array.isArray(h.entries)
-            ? {
-                ...h,
-                entries: h.entries.map((e: any) => {
-                  // any: a heat entry, as stored (relabel gives it back as it is)
-                  const next = relabel(e);
-                  return Array.isArray(e.changes) ? { ...next, changes: e.changes.map(relabel) } : next;
-                })
-              }
-            : h
-        )
-      };
   }
   (d.teams || []).forEach((t: SF.Team) => {
     if (!Array.isArray(t.drivers) || !t.drivers.includes(fromId)) return;

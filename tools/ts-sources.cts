@@ -13,17 +13,8 @@ const fs = require('node:fs'),
 const root = path.join(__dirname, '..');
 // (on Windows and macOS a path in other capitals is the same file)
 const fold = (p: string) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
-// the projects whose sources the tests run on: this one, and Paddock (some tests load its src/, found as they find it: PADDOCK_SOURCE, or beside this
-// project). Paddock becomes TypeScript too: its x.cjs may be x.cts.
-const ROOTS = [
-  root,
-  process.env.PADDOCK_SOURCE,
-  process.env.SLOTFORGE_PADDOCK_SOURCE,
-  path.resolve(root, '..', '..', 'SlotForge Slotcar Database'),
-  path.resolve(root, '..', 'Paddock')
-]
-  .filter(Boolean)
-  .map(r => path.resolve(r));
+// the project whose sources the tests run on
+const ROOTS = [root];
 const INSIDE = ROOTS.map(r => fold(r + path.sep)),
   OUTSIDE = ROOTS.flatMap(r => ['node_modules', 'app', 'dist'].map(d => fold(path.join(r, d) + path.sep)));
 const twinOf = (file: unknown) => {

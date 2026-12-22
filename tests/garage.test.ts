@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: the Garage lists of the Database (renderer/garage.js, database/manager.js, database/garageactions.js, SlotForgeRestyle.md "Garage") and the
-// Build Sheet of a car (renderer/paddockshared.js, schema.js slotcars rail): drawn cars, helmets and tracks instead of letter tiles, figures from the races,
+// slotcars rail of schema.js: drawn cars, helmets and tracks instead of letter tiles, figures from the races,
 // filters and sorts, the list with ticks, retire and merge, a club list from CSV, the gearing worked out, the service log.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -175,7 +175,7 @@ test('a card: the drawing, badges, the line over the name, three figures, Edit a
   assert.match(row, /class="gx-tr sel"/);
   assert.match(row, /data-pick="c1" aria-label="Choose BRM Chevron B19 #18" checked/);
   assert.match(row, /<span class="x">GT<\/span>/);
-  assert.match(G.bulkHtml('slotcars', 2, { direct: true }), /2 chosen.*data-bulk="class".*data-bulk="service".*data-bulk="archive"/);
+  assert.match(G.bulkHtml('slotcars', 2), /2 chosen.*data-bulk="class".*data-bulk="service".*data-bulk="delete"/);
   assert.match(G.bulkHtml('drivers', 1), /data-bulk="retire".*data-bulk="unretire"/);
   assert.equal(G.bulkHtml('drivers', 0), '');
   assert.match(G.emptyHtml('teams'), /No teams yet.*Add a team/s);
@@ -245,14 +245,13 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
   );
 });
 
-test('the page: Garage lists in the manager, the menus, retire and merge; the Build Sheet of a car; retired drivers not offered on Home', () => {
+test('the page: Garage lists in the manager, the menus, retire and merge; retired drivers not offered on Home', () => {
   const m = code('renderer/database/manager.js'),
     a = code('renderer/database/garageactions.js'),
-    p = code('renderer/paddockshared.js'),
     html = code('renderer/index.html');
   assert(has(m, "const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e);"));
   assert(has(m, "Garage.statsOf(await api.list('sessions').catch(() => []))"), 'the figures come from the saved races');
-  assert(has(m, 'garageMenu(b, garageCardMenu(e, it, direct), act => gxAct(act, it))'));
+  assert(has(m, 'garageMenu(b, garageCardMenu(e, it), act => gxAct(act, it))'));
   assert(has(m, "if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the drivers');"));
   assert(has(a, 'const r = await api.mergeDrivers(from.id, v);'));
   assert(has(a, "await api.update('drivers', i.id, { retired: retired ? 'retired' : '' });"));
@@ -261,9 +260,6 @@ test('the page: Garage lists in the manager, the menus, retire and merge; the Bu
     'livery colours and the service log are kept by Timing'
   );
   assert(html.indexOf('garage.js') < html.indexOf('database/manager.js') && html.includes('database/garageactions.js'));
-  assert(has(p, "d.className = 'paddock-dialog shared-car-dialog bs-dialog';"));
-  assert(has(p, 'data-bs-calc') && has(p, 'data-look') && has(p, 'data-avail') && has(p, 'opts.copyOf'));
-  assert(has(p, '<details class="bs-more"><summary class="btn">More</summary>'), 'Archive, Reload and Save history under More');
   assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
   const S = require('../schema.js');
   assert.deepEqual(

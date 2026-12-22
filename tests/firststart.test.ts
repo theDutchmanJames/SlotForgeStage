@@ -1,18 +1,11 @@
 'use strict';
-// 2.4.0: the first start with a large race history (2,500 races, 450,000 laps) sat on the opening screen for more than 20 minutes while the car
-// library copied the races, and then stopped at the library's 200 MiB limit. Now: the laps of a race are found through the race (one query took
-// 273 ms, it takes under 1 ms), the history check no longer builds an error for every shape it tries, the library view is kept from one save to the
-// next, the opening screen says how far the copy is, and the limit is 1 GiB.
+// 2.4.0: the first start with a large race history (2,500 races, 450,000 laps) sat on the opening screen for a long time. Now: the laps of a race
+// are found through the race (one query took 273 ms, it takes under 1 ms), and the opening screen says what it is doing.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
-const { code, has } = require('./source.cjs');
-const V = 'vendor/slotforge-library/';
-
+const { code } = require('./source.cjs');
 const LAP_FILES = [
-  'integration/timing-legacy/index.cjs',
-  V + 'engine/src/timing-legacy/index.cjs',
-  'paddock-historical-store.js',
   'sqlite-bulk.js',
   'sqlite-dashboard.js',
   'sqlite-records.js',
@@ -52,41 +45,7 @@ test('the laps of a race, a driver or a track are found through the lap index fi
   assert.equal(rows('CROSS JOIN').length, 20);
 });
 
-test('the history check finds the same faults, without an Error for every shape it tries', () => {
-  const S = require('../' + V + 'engine/src/timing-schema.cjs');
-  const def = { anyOf: [{ type: 'null' }, { type: 'integer', minimum: 0 }, { type: 'string', pattern: '^[a-z]+$' }] };
-  for (const ok of [null, 0, 42, 'abc']) assert.doesNotThrow(() => S.validate(ok, def));
-  for (const bad of [-1, 1.5, 'ABC', true, {}])
-    assert.throws(() => S.validate(bad, def, '$.x'), /^Error: \$\.x: does not match a supported shape$/);
-  const obj = {
-    type: 'object',
-    required: ['a'],
-    properties: { a: def, b: { type: 'array', items: { type: 'string', pattern: '^\\d+$' } } }
-  };
-  assert.throws(
-    () => S.validate({ a: 1, b: ['12', 'x'] }, obj),
-    /^Error: \$\.b\[1\]: invalid text format$/,
-    'the place of a fault is still named'
-  );
-  assert.throws(() => S.validate({ b: [] }, obj), /missing a/);
-  const t = performance.now();
-  for (let i = 0; i < 20000; i++) S.validate(i % 2 ? 'abc' : null, def);
-  assert.ok(performance.now() - t < 1500, 'trying the shapes is cheap');
-});
 
-test('the first-start copy keeps its view of the library between saves, and says how far it is', () => {
-  const B = code(V + 'engine/src/shared-library-bootstrap.cjs');
-  assert.ok(has(B, 'if (kept && keptCurrent(file, kept)) return kept;'));
-  assert.ok(has(B, "if (sessions % 5 === 0 || sessions === 1) tell('sessions', sessions, sessionTotal);"));
-  // (library 1.1.0 is built from Paddock's TypeScript: `(progress: any) =>` keeps its parentheses once the type is blanked)
-  assert.ok(has(code(V + 'engine/src/shared-library-worker.cjs'), '(progress) => parentPort.postMessage({ progress })'));
-  const I = code(V + 'index.cjs');
-  assert.ok(has(I, 'const {thumbnailEncoder,onProgress,...workerOptions}=options;'), 'the function is not sent to the worker');
-  assert.ok(has(I, 'if(m&&m.progress&&m.id===undefined){try{onProgress?.(m.progress)}catch{}return;}'));
-  const M = code('main.js');
-  assert.ok(has(M, 'onProgress: p => startupFeedback?.status?.(libraryProgressText(p))'));
-  assert.ok(has(M, '`Copying your race history into the car library: ${n(p.done)}${of} races`'));
-});
 
 test('the opening screen shows a new status line and title, the newest replacing the one before', async () => {
   const { EventEmitter } = require('node:events');
@@ -131,21 +90,4 @@ test('the opening screen shows a new status line and title, the newest replacing
   f.dispose();
 });
 
-test('the library holds up to 1 GiB of race history and other records', () => {
-  const R = require('../' + V + 'engine/src/storage-resources.cjs');
-  assert.equal(R.METADATA_LIMIT, 1024 * 1024 * 1024);
-  assert.doesNotThrow(() => R.checkCollectionSize(400 * 1024 * 1024));
-  assert.throws(() => R.checkCollectionSize(R.METADATA_LIMIT + 1), /1 GiB working limit/);
-});
 
-test('a car lap count looks only at the races of its own cars, and the original-only races through their index', () => {
-  const T = code(V + 'engine/src/shared-library-timing-read.cjs');
-  assert.ok(has(T, 'WHERE key IN (SELECT key FROM query_car_results WHERE car_id IN (SELECT value FROM json_each(?)))'));
-  assert.ok(has(T, 'r.db.prepare(SERVICE_COUNT(!!from)).get(JSON.stringify(own), ...(from ? [from] : []), carId)')); // (1.2.0: a blanked type cast leaves spaces before `.n`)
-  for (const f of ['shared-library-lap-counts.cjs', 'shared-library-originals.cjs', 'shared-library-raw-history.cjs'])
-    assert.ok(code(V + 'engine/src/' + f).includes('FROM record_fields p CROSS JOIN records r ON r.key=p.record'), f);
-  const L = code(V + 'engine/src/timing-legacy/index.cjs');
-  assert.ok(has(L, 'if (!st) prepared.set(sql, (st = db.prepare(sql)));'), 'the reader prepares its queries once');
-  const M = code('main.js');
-  assert.ok(has(M, "if (p.phase === 'service') return `Setting the service counters of your cars: ${n(p.done)}${of}`;"));
-});

@@ -16,7 +16,6 @@ test('Home can be drawn read-only into another element, with nothing that acts',
     'if (api.autoBackupStatus && !display)'
   ])
     assert(has(L, guard), guard);
-  assert(has(L, 'api.paddockCatalogue && !display ?'), 'the second screen does not ask for Paddock cars (main window only)');
   assert(/if \(!display\)\s+api\.setSettings\(\{ heatSeeds: seeds \}\)/.test(L), 'no heat seed saved by the second screen');
   assert(has(L, "${display ? 'Next race' : 'Start a race'}") && has(L, '${display ? waitHtml : lightsHtml}'));
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');

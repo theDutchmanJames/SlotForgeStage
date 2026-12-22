@@ -107,12 +107,7 @@
     ed.cars = await sample('slotcars');
     const teams = await sample('teams');
     ed.teams = ed.teams.map((t: SF.Team) => ({ ...t, ...teams.find((s: SF.Team) => s.id === t.id) }));
-    if (ed.previewTrackId === undefined)
-      ed.previewTrackId =
-        (
-          ed.previewTracks.find((t: SF.Track) => t.id === raceTrackId && (t.hasTrackDesign || t.trackDesign)) ||
-          ed.previewTracks.find((t: SF.Track) => t.hasTrackDesign || t.trackDesign)
-        )?.id || '';
+    if (ed.previewTrackId === undefined) ed.previewTrackId = ed.previewTracks.find((t: SF.Track) => t.id === raceTrackId)?.id || '';
     ed.previewLoads = new Map();
     await refresh(api, ed);
   }

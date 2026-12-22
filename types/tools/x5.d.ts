@@ -20,20 +20,4 @@ declare namespace SF {
   interface X5FakeApi {
     [call: string]: X5FakeApiCall;
   }
-
-  // The SQLite worker and repository that tests/paddock-scalable.test.ts and tests/paddock-history-write.test.ts open.
-
-  /** the SQLite worker's client (sqlite-client.ts SqliteClient) as the Paddock tests open, read and close it (new Client() of a required module) */
-  interface X5SqliteWorker {
-    openWorking(destination: string): Promise<unknown>;
-    close(): Promise<unknown>;
-    sessionLaps(id: string): Promise<Lap[]>;
-    deliverySnapshot(key: string): Promise<PaddockStoredDelivery>;
-    outbox(databaseId: string, options?: { limit?: number }): Promise<DeliveryOutboxRow[]>;
-  }
-  /** the working copy's repository (sqlite-repository.ts SqliteRepository) as the Paddock tests read and write it (new Repo() of a required module) */
-  interface X5SqliteRepository {
-    get(entity: string, id: string, includeMedia?: boolean): Promise<any>; // any: wire data (the worker's answer: the record and its revision)
-    execute(commandId: string, type: string, values: Record<string, unknown>): Promise<any>; // any: wire data (the worker's answer to the command)
-  }
 }

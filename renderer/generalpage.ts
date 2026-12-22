@@ -430,7 +430,6 @@ const SettingsRail = (() => {
     director: { lead: 'How the Race Director looks, what its buttons do, and its page on a phone.' },
     // (2.4.0, Settings Hub) the pages that were tabs or views of another page
     sharing: { lead: 'Phones, tablets and other computers that follow the race.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
-    paddock: { lead: 'SlotForge Paddock: the shared car library and the Dealership.' },
     packs: { lead: 'Named collections of layouts, widgets and more, with versions.' },
     calculations: {
       lead: 'How pace is measured and what every racing system adds.',
@@ -543,16 +542,7 @@ const SettingsRail = (() => {
           icon: (b.querySelector('svg') || {}).outerHTML || ''
         };
       });
-    // (Dealership Mode has a small list of its own: buttons that jump to #paddock-<name>)
-    return [...canvas.querySelectorAll('.paddock-shell > nav [data-jump]')].map(b => ({
-      id: b.dataset.jump,
-      title: txt(b),
-      sub: '',
-      ready: false,
-      cap: '',
-      el: canvas.querySelector('#paddock-' + CSS.escape(b.dataset.jump || '')),
-      icon: ''
-    }));
+    return [];
   };
   const sheetSections = (canvas: Element) =>
     [...canvas.querySelectorAll('.tm-nav[data-interface-go],.tm-nav[data-tm-go]')].map(b => {
@@ -652,7 +642,7 @@ const SettingsRail = (() => {
             );
         parts.forEach(p => {
           if (p.closest && p.closest('.pp-frame')) return; // (the Parallel Port page keeps its own controls)
-          if (p.matches && (p.matches('.pl, .cb-on') || p.querySelector(':scope > .pl, :scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Paddock Pit Lane, the Engineer's Bench and the Backup Vault are drawn as they are)
+          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
           if (SettingsSheet.fresh(p)) SettingsSheet.convert(p);
           SettingsSheet.folds(p);
           // the short words that open a section become its Page Note: the section's picture and those words

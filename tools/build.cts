@@ -19,14 +19,11 @@ const SOURCES: [string, boolean | string][] = [
   ['.', 'top'], // the main process: *.js and *.ts in the project root
   ['renderer', true],
   ['vendor', true],
-  ['integration/timing-legacy', true],
   ['native/parallel', true],
   ['node_modules/flag-icons', true]
 ];
 const SKIP = (rel: string) =>
   /\.d\.(c|m)?ts$/.test(rel) || // (types only)
-  rel.startsWith('vendor/slotforge-library/merge-contract/') ||
-  (rel.startsWith('vendor/slotforge-library/') && rel.endsWith('.md')) ||
   /(^|\/)\.DS_Store$/.test(rel);
 const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cts and the other tools stay out)
 

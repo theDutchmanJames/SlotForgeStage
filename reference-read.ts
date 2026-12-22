@@ -38,19 +38,10 @@ function project(entity: string, id: string, read: (parts: string[]) => unknown)
           : schema[entity].fields
               .filter((f: { type: string }) => !['image', 'gallery', 'longtext'].includes(f.type))
               .map((f: { key: string }) => f.key);
-  const result: { id: string; paddock?: Record<string, unknown> } = { id };
+  const result: { id: string } = { id };
   for (const key of keys) {
     const value = read([key]);
     if (value !== undefined) Object.defineProperty(result, key, { value, enumerable: true });
-  }
-  if (entity === 'slotcars') {
-    const fields = ['name', 'archived'],
-      paddock: Record<string, unknown> = {};
-    for (const key of fields) {
-      const value = read(['paddock', key]);
-      if (value !== undefined) paddock[key] = value;
-    }
-    if (read(['paddock'])) result.paddock = paddock;
   }
   return structuredClone(result);
 }

@@ -20,8 +20,7 @@ function page(store: WorkingStore, table: string, options: any = {}) {
   // any: untrusted IPC payload (a page request: its cursor and mode, checked here)
   entity(table);
   const { cursor = null, mode = 'full' } = options;
-  if (!['full', 'choices', 'cars', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
-  if (mode === 'cars' && table !== 'slotcars') throw Error('Invalid car projection.');
+  if (!['full', 'choices', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
   if (
     cursor &&
     (cursor.entity !== table ||
@@ -64,20 +63,9 @@ function page(store: WorkingStore, table: string, options: any = {}) {
                   .filter(([, v]: [string, unknown]) => v !== undefined)
               )
             }
-          : mode === 'cars'
-            ? {
-                id: row.id,
-                ...Object.fromEntries(['brand', 'manufacturer', 'model'].map(k => [k, Catalogue.read(store, table, row.id, [k])])),
-                paddock: Catalogue.read(store, table, row.id, ['paddock', 'databaseId'])
-                  ? {
-                      databaseId: Catalogue.read(store, table, row.id, ['paddock', 'databaseId']),
-                      carId: Catalogue.read(store, table, row.id, ['paddock', 'carId'])
-                    }
-                  : null
-              }
-            : mode === 'choices'
-              ? { id: row.id, name: Catalogue.read(store, table, row.id, ['name']) || 'Untitled' }
-              : store.get(table, row.id, true)!.value;
+          : mode === 'choices'
+            ? { id: row.id, name: Catalogue.read(store, table, row.id, ['name']) || 'Untitled' }
+            : store.get(table, row.id, true)!.value;
       const size = Buffer.byteLength(JSON.stringify(value)) + 1;
       if (size > MAX_RECORD_BYTES) throw Error('This item is too large for a compatibility list. Open it through a targeted view.');
       if (items.length && bytes + size > PAGE_BYTES) break;

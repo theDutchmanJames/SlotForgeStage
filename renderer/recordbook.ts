@@ -88,11 +88,10 @@ const RecordBookLib = (function (root: any) {
       });
     return out;
   }
-  // (2.5.3) the fastest drivers of a track: their personal bests (one per driver), fastest first; the earlier lap first on a tie. Never a Guest, also not one
-  // of another computer of the shared library (its driver is then shared:["source",""])
+  // (2.5.3) the fastest drivers of a track: their personal bests (one per driver), fastest first; the earlier lap first on a tie. Never a Guest
   function topBests(personal: SF.LapFields[] | null | undefined, trackId: string, n = 3): SF.LapFields[] {
     return (Array.isArray(personal) ? personal : [])
-      .filter(l => l && l.trackId === trackId && l.driverId && !/^shared:\[.*,""\]$/.test(l.driverId) && Number(l.time) > 0)
+      .filter(l => l && l.trackId === trackId && l.driverId && Number(l.time) > 0)
       .sort((a, b) => Number(a.time) - Number(b.time) || String(a.date || '').localeCompare(String(b.date || '')))
       .slice(0, n);
   }

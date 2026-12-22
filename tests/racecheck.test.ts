@@ -44,7 +44,7 @@ test('the next race: what must be fixed first (red, Start stays off), then what 
   assert.equal(RC.build({ chips: chips() }).sections[0].items[0].title, 'No race setup chosen');
 });
 
-test('timing and sharing: no hardware is red, connected is green; results waiting are amber; the database counts along the bottom', () => {
+test('timing and sharing: no hardware is red, connected is green; a failed backup is amber; the database counts along the bottom', () => {
   const none = RC.build({ ...next(), chips: chips() });
   assert.equal(none.lights.timing, 'bad');
   assert.deepEqual(none.sections[1].items[0].fix, { go: 'hardware', label: 'Choose hardware' });
@@ -54,15 +54,15 @@ test('timing and sharing: no hardware is red, connected is green; results waitin
   assert.deepEqual(tm.sections[1].items[0].fix, { go: 'sensors', label: 'Test sensors' });
   const unused = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true, unused: ['DS Electronics'] }) });
   assert.equal(unused.sections[1].items[1].level, 'warn');
-  const lib = RC.build({ ...next(), chips: chips({ libraryWaiting: 9 }) });
-  assert.deepEqual([lib.lights.sharing, lib.sections[2].note], ['warn', '9 results to send']);
+  const lib = RC.build({ ...next(), chips: chips({ backupFailed: true }) });
+  assert.deepEqual([lib.lights.sharing, lib.sections[2].note], ['warn', '']);
   assert.equal(RC.build({ ...next(), chips: chips() }).lights.sharing, 'ok');
   assert.equal(RC.build({ ...next(), chips: chips({ netOn: false }) }).lights.sharing, 'off', 'sharing that is off is a choice: grey, not red');
   assert.equal(lib.foot, '34 drivers · 62 slotcars · 9 tracks');
 });
 
 test('the button of the main menu and its drop-down', () => {
-  const c = RC.build({ ...next({ audioName: '' }), chips: chips({ libraryWaiting: 2 }) });
+  const c = RC.build({ ...next({ audioName: '' }), chips: chips({ backupFailed: true }) });
   const btn = RC.lightsHtml(c, false);
   assert.match(btn, /^<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="false"/);
   assert.deepEqual(

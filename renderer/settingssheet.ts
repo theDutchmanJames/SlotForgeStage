@@ -256,7 +256,7 @@ const SettingsSheet = (() => {
       if (
         n.matches('div,section,fieldset,form') &&
         n.querySelector(CONTROL + ',button,h3,h4') &&
-        !n.matches(RAW + ',.paddock-delivery,[class*=card],[class*=tile],[class*=item]')
+        !n.matches(RAW + ',[class*=card],[class*=tile],[class*=item]')
       ) {
         n.classList.add('ss-nest');
         convert(n);

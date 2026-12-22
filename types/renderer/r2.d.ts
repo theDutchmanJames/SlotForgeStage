@@ -485,58 +485,6 @@ declare namespace SF {
     sections: InterfaceSection[];
     footer?: string;
   }
-  /** how a routed piece is built (trackbuilder/routed-spline.ts: piece.routed): its slots, conductors and edges (mm) */
-  interface RoutedSplineSettings {
-    laneCount: number;
-    laneSpacingMm: number;
-    slotWidthMm: number;
-    conductorGapMm: number;
-    conductorWidthMm: number;
-    /** 'table': one continuous board (the edges are the conductors') */
-    constructionMode?: string;
-    innerClearanceMm: number;
-    outerClearanceMm: number;
-  }
-  /** a flowing (routed spline) piece of a track design (trackbuilder/routed-spline.ts derive): its curve is checked there */
-  interface RoutedPiece {
-    controlPointsMm: unknown;
-    routed: RoutedSplineSettings;
-    /** the squeeze of its lanes (routed-spline.ts squeezeSettings checks it) */
-    squeeze?: unknown;
-    referenceOffsetMm?: number;
-    deferIntersections?: boolean;
-    squeezeDomain?: number[];
-  }
-  /** a routed piece as the CAD export reads it (routed-spline.ts edgePoints, crossSection): with its lanes' offsets and its width */
-  interface RoutedCadPiece extends RoutedPiece {
-    /** (checked when the piece was made) */
-    controlPointsMm: number[][];
-    laneOffsetsMm: number[];
-    widthMm: number;
-  }
-  /** a sampled line of a routed piece (routed-spline.ts polyline) */
-  interface RoutedSegment {
-    points: number[][];
-    distancesMm: number[];
-    headingsDeg: number[];
-    curvaturesPerMm: number[];
-    lengthMm: number;
-    /** a lane's: where along the reference line each point is (0 to 1) */
-    referenceFractions?: number[];
-  }
-  /** an end of a routed piece (routed-spline.ts derive), with where each lane meets it */
-  interface RoutedConnector {
-    id: string;
-    position: number[];
-    outwardAngleDeg: number;
-    lanes?: { pathId: string; position: number[] | undefined }[];
-  }
-  /** what the CAD export reads of a routed piece's geometry (routed-spline.ts derive) */
-  interface RoutedGeometry {
-    parametersT: number[];
-    lanePaths: { segments: RoutedSegment[] }[];
-    reference: { distancesMm: number[]; lengthMm: number };
-  }
   /** a car's row of the tyre view, as the Tyre Degradation widget draws it (tyrewidgets.ts; made by tyrewear.ts view, or a made-up one for
    * the editor) */
   interface TyreRow {

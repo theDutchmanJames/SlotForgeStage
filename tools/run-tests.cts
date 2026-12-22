@@ -1,7 +1,7 @@
 'use strict';
 // Runs the test suite (tests/suite.cts) in parallel child processes and prints one summary.
 //   node tools/run-tests.cts                 every test, in parallel
-//   node tools/run-tests.cts paddock sqlite  only test files whose name contains one of these words
+//   node tools/run-tests.cts sqlite race      only test files whose name contains one of these words
 //   options: -j N (at most N at once; default: processor count - 1, at most 8), --serial (one at a time),
 //            --list (print the files and stop), --verbose (print the output of passing tests too)
 // A test that fails is run once more on its own: one that passes the second time is reported as unstable, not as passed.

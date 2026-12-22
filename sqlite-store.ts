@@ -176,18 +176,7 @@ class SqliteStore {
         count = 0;
       for (const [key, value] of Object.entries(data) as [string, any][]) {
         // any: imported file (a collection or a value of any kind, checked below)
-        // Internal transfer journals are separate records too: receipt updates
-        // must not scan/rewrite the shape or photos of every previous transfer.
-        const collection =
-          Object.hasOwn(schema, key) ||
-          [
-            'localLibraryTransfers',
-            'paddockHistoricalImports',
-            'sharedCarOperations',
-            'paddockHistoryCache',
-            'paddockHistorySync',
-            'paddockHistoryStage'
-          ].includes(key);
+        const collection = Object.hasOwn(schema, key);
         if (collection && !Array.isArray(value)) throw Error(`Invalid collection: ${key}`);
         this.statement('INSERT INTO roots VALUES(?,?,?)').run(key, ordinal++, collection ? 'collection' : 'meta');
         if (!collection) this.putRecord('@meta', key, ordinal, value);

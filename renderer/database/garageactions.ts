@@ -1,5 +1,5 @@
-// database: what the buttons and menus of the Garage lists do (2.4.0, SlotForgeRestyle.md "Garage"): the looks of a car kept by Timing (its livery colours and its
-// service log, for a car of the shared library too), mark serviced, duplicate, archive, a race class for many cars at once, retire a driver, merge two drivers,
+// database: what the buttons and menus of the Garage lists do (2.4.0, SlotForgeRestyle.md "Garage"): the looks of a car (its livery colours and its
+// service log), mark serviced, duplicate, a race class for many cars at once, retire a driver, merge two drivers,
 // and a club list of drivers read from a CSV file.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 
@@ -88,49 +88,18 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
 }
 
 // ---- cars ----
-// a car of the shared library: its record, revision and service counters (the editor's own reading)
-const libraryRead = (id: string) => api.libraryCar(id);
-async function librarySaveOne(id: string, action: string, delta: Record<string, unknown> = {}) {
-  const loaded = await libraryRead(id),
-    { schema, car } = loaded;
-  if (!car) throw Error('This car is no longer in the library.');
-  const r = await api.librarySave({
-    databaseId: schema.databaseId,
-    recoveryId: schema.recoveryId,
-    action,
-    carId: car.id,
-    expectedRevision: car.revision,
-    ...delta
-  });
-  if (r.state !== 'committed') throw Error(r.error || 'The library has not applied it yet. Check Save history before trying again.');
-  return r;
-}
 // mark a car serviced: the laps since the last service start again at 0, the day is today, one more service; a line in its service log
-async function garageServiced(e: SF.Entity, item: SF.Slotcar, direct: boolean, note = '') {
-  let before = CarStats.sinceOf(item);
-  if (direct) {
-    const loaded = await libraryRead(item.id);
-    if (!loaded.service || !api.libraryService) throw Error('This library does not keep service counters.');
-    before = Number(loaded.service.service.lapsSinceService) || 0;
-    const r = await api.libraryService({
-      databaseId: loaded.schema.databaseId,
-      recoveryId: loaded.schema.recoveryId,
-      carId: loaded.car.id,
-      expectedCarRevision: loaded.car.revision,
-      expectedRevision: loaded.service.service.revision,
-      action: 'reset'
-    });
-    if (r.state !== 'committed') throw Error(r.error || 'The service is not saved yet. Check Save history before trying again.');
-  } else
-    await api.update(e, item.id, {
-      lapsSinceService: 0,
-      serviceDate: new Date().toISOString(),
-      servicesDone: CarStats.servicesOf(item) + 1
-    });
+async function garageServiced(e: SF.Entity, item: SF.Slotcar, note = '') {
+  const before = CarStats.sinceOf(item);
+  await api.update(e, item.id, {
+    lapsSinceService: 0,
+    serviceDate: new Date().toISOString(),
+    servicesDone: CarStats.servicesOf(item) + 1
+  });
   await GarageLooks.log(item.id, { note, laps: before });
 }
 // a race class for many cars at once (or none)
-async function garageSetClass(e: SF.Entity, items: SF.Slotcar[], direct: boolean) {
+async function garageSetClass(e: SF.Entity, items: SF.Slotcar[]) {
   const classes = state.refs.raceclasses || [];
   const v = (await garageAsk({
     title: `Race class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
@@ -140,10 +109,7 @@ async function garageSetClass(e: SF.Entity, items: SF.Slotcar[], direct: boolean
     read: (d: HTMLDialogElement) => ({ id: d.querySelector('[data-class]').value })
   })) as { id: string } | null;
   if (!v) return false;
-  const name = (classes.find((c: SF.RaceClass) => c.id === v.id) || {}).name || '';
-  for (const i of items)
-    if (direct) await librarySaveOne(i.id, 'patch', name ? { set: { raceClass: name }, clear: [] } : { set: {}, clear: ['raceClass'] });
-    else await api.update(e, i.id, { raceClass: v.id });
+  for (const i of items) await api.update(e, i.id, { raceClass: v.id });
   return true;
 }
 // duplicate a car: the same car with no number, no laps and no service history (a photo is not copied)
@@ -157,7 +123,6 @@ const COPY_SKIP = [
   'picture',
   'pictureFrame',
   'extraPictures',
-  'paddock',
   'custom',
   'revision'
 ];
@@ -257,7 +222,7 @@ async function garageImport() {
 // ---- the page ----
 // what the cards of a list need to know: names, figures from the races, classes, service, the looks of a car
 const garageView = { filter: {}, sort: {}, picked: new Map() };
-function garageContext(e: string, items: { id: string }[], stats: ReturnType<typeof Garage.statsOf>, direct: boolean) {
+function garageContext(e: string, items: { id: string }[], stats: ReturnType<typeof Garage.statsOf>) {
   const map = (
       { slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' } as Record<string, 'cars' | 'drivers' | 'tracks' | 'teams'>
     )[e],
@@ -274,13 +239,12 @@ function garageContext(e: string, items: { id: string }[], stats: ReturnType<typ
     }
   }
   return {
-    direct,
     most,
     title: (i: SF.RecordBase) => titleOf(e, i),
     stat: (i: SF.RecordBase) => of.get(i.id),
     laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
     due: (i: SF.Slotcar) => e === 'slotcars' && CarStats.status(i).due,
-    archived: (i: any) => !!(i.archived || (i.paddock && i.paddock.archived)), // any: a record of the list: a car of the shared library is archived in its paddock part
+    archived: (i: SF.RecordBase) => !!i.archived,
     className: (i: SF.Slotcar) => {
       if (!i.raceClass) return '';
       const c = (state.refs.raceclasses || []).find((x: SF.RaceClass) => x.id === i.raceClass);
@@ -344,14 +308,14 @@ function garageMenu(button: HTMLElement, items: ('-' | SF.GarageMenuItem)[], act
   menu.querySelector('button:not([disabled])')?.focus();
 }
 // the items of the More menu of a card
-function garageCardMenu(e: string, i: SF.RecordBase, direct: boolean): ('-' | SF.GarageMenuItem)[] {
+function garageCardMenu(e: string, i: SF.RecordBase): ('-' | SF.GarageMenuItem)[] {
   if (e === 'slotcars')
     return [
       { act: 'edit', label: 'Edit' },
       { act: 'duplicate', label: 'Duplicate' },
       { act: 'service', label: 'Mark serviced' },
       '-',
-      direct ? { act: 'archive', label: i.archived ? 'Restore…' : 'Archive…' } : { act: 'delete', label: 'Delete…', danger: true }
+      { act: 'delete', label: 'Delete…', danger: true }
     ];
   if (e === 'drivers')
     return [
@@ -361,12 +325,6 @@ function garageCardMenu(e: string, i: SF.RecordBase, direct: boolean): ('-' | SF
       '-',
       { act: 'delete', label: 'Delete…', danger: true, note: 'Retire keeps their results' }
     ];
-  if (e === 'tracks')
-    return [
-      { act: 'edit', label: 'Edit' },
-      { act: 'design', label: 'Track design' },
-      '-',
-      { act: 'delete', label: 'Delete…', danger: true }
-    ];
+  if (e === 'tracks') return [{ act: 'edit', label: 'Edit' }, '-', { act: 'delete', label: 'Delete…', danger: true }];
   return [{ act: 'edit', label: 'Edit' }, '-', { act: 'delete', label: 'Delete…', danger: true }];
 }

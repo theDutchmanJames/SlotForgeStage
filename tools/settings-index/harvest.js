@@ -8,8 +8,6 @@ const pages = [
   ['director', {}],
   ['calculations', {}],
   ['network', { connectionsTab: 'race' }],
-  ['network', { connectionsTab: 'dealership' }],
-  ['network', { connectionsTab: 'library' }],
   ['hardware', { hwSub: 'trackmate' }],
   ['hardware', { hwSub: 'arduino' }],
   ['hardware', { hwSub: 'parallel' }],

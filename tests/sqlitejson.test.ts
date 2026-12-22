@@ -8,7 +8,7 @@ const test = require('node:test'),
   path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const ROOTS = [path.join(__dirname, '..', 'vendor', 'slotforge-library', 'engine', 'src'), path.join(__dirname, '..')];
+const ROOTS = [path.join(__dirname, '..')];
 const files = () =>
   ROOTS.flatMap(dir =>
     fs

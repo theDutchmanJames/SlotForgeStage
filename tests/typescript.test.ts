@@ -11,27 +11,22 @@ const root = path.join(__dirname, '..'),
   json = (rel: string) => JSON.parse(read(rel));
 const B = require('../tools/build.cts');
 
-test('npm run typecheck: the main process, the renderer and the picture worker pass tsc', () => {
+test('npm run typecheck: the main process and the renderer pass tsc', () => {
   const r = spawnSync(process.execPath, [path.join(root, 'tools', 'typecheck.cts')], { cwd: root, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  for (const p of ['tsconfig.main.json', 'tsconfig.renderer.json', 'tsconfig.worker.json'])
-    assert.match(r.stdout, new RegExp('ok   ' + p.replace(/\./g, '\\.')));
+  for (const p of ['tsconfig.main.json', 'tsconfig.renderer.json']) assert.match(r.stdout, new RegExp('ok   ' + p.replace(/\./g, '\\.')));
 });
 
-test('the projects: erasable TypeScript only, nothing emitted; the renderer is the one global scope of index.html, the worker apart', () => {
+test('the projects: erasable TypeScript only, nothing emitted; the renderer is the one global scope of index.html', () => {
   const base = json('tsconfig.base.json').compilerOptions;
   assert.equal(base.erasableSyntaxOnly, true, 'only syntax that can be blanked out (no enum, namespace, parameter properties)');
   assert.equal(base.noEmit, true, 'tsc writes nothing: tools/build.cts strips the types');
-  assert.equal(json('tsconfig.main.json').compilerOptions.module, 'nodenext', 'the .d.cts files beside the shared car library are found');
+  assert.equal(json('tsconfig.main.json').compilerOptions.module, 'nodenext');
   const ren = json('tsconfig.renderer.json');
   assert.equal(ren.compilerOptions.moduleDetection, 'legacy', 'a renderer file is a script of the page, not a module');
-  assert.ok(ren.include.includes('renderer/**/*.ts') && ren.exclude.includes('renderer/shared-thumbnail-worker.*'));
+  assert.ok(ren.include.includes('renderer/**/*.ts'));
   const scripts = [...read('renderer/index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(
-    scripts.length > 200 && scripts.every(s => !s.startsWith('../') && s !== 'shared-thumbnail-worker.js'),
-    'every script of the page is in the renderer project'
-  );
-  assert.ok(json('tsconfig.worker.json').include.includes('renderer/shared-thumbnail-worker.ts'));
+  assert.ok(scripts.length > 200 && scripts.every(s => !s.startsWith('../')), 'every script of the page is in the renderer project');
   assert.ok(
     !/<script>/.test(read('renderer/index.html')) && !/<script/.test(read('renderer/startup.html')),
     'no script in the pages themselves'
@@ -52,7 +47,7 @@ test('stripping: the types become spaces, so every line and column stays; TypeSc
   assert.throws(() => B.strip('enum E { A }\n', 'e.ts'), 'an enum is not erasable');
   assert.equal(B.outName('renderer/race.ts'), 'renderer/race.js');
   assert.equal(B.outName('update-check.cts'), 'update-check.cjs');
-  assert.ok(B.isTs('main.ts') && !B.isTs('types/main/x.d.ts') && !B.isTs('vendor/slotforge-library/index.d.cts'));
+  assert.ok(B.isTs('main.ts') && !B.isTs('types/main/x.d.ts') && !B.isTs('types/main/x.d.cts'));
 });
 
 test('the build: app/ holds what the installer packs (package.json build.files), and nothing of the tools, the tests or the notes', () => {
@@ -67,7 +62,6 @@ test('the build: app/ holds what the installer packs (package.json build.files),
     'update-check.cjs',
     'renderer/index.html',
     'renderer/startup.html',
-    'vendor/slotforge-library/index.cjs',
     'native/parallel/SlotForgeParallel.exe'
   ])
     assert.ok(files.has(f), f);
@@ -76,12 +70,6 @@ test('the build: app/ holds what the installer packs (package.json build.files),
   assert.ok(
     !names.some(n => /^(tests|tools|docs|firmware|dist|app)\//.test(n) || n === 'eslint.config.cts' || n.startsWith('tsconfig')),
     'no tools, tests or notes'
-  );
-  assert.ok(
-    !names.some(
-      n => n.startsWith('vendor/slotforge-library/merge-contract/') || (n.startsWith('vendor/slotforge-library/') && n.endsWith('.md'))
-    ),
-    'as the installer leaves them out'
   );
   assert.ok(!names.some(n => /\.d\.(c|m)?ts$/.test(n)), 'types only: not in the app');
   // every file pattern of the installer has its files in app/ (electron-builder reads them there: build.directories.app)
@@ -237,7 +225,7 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
     G.render(list, G.optional()),
     'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cts'
   );
-  assert.ok(list.length > 150);
+  assert.ok(list.length > 80);
   const names = new Set(list.map((m: { name: string }) => m.name)),
     typed = [...read('types/renderer/api.d.ts').matchAll(/^\s+\| '(\w+)'/gm)].map(m => m[1]);
   assert.ok(
@@ -272,7 +260,7 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
   const used = G.channels(src),
     { handle, on } = G.handled();
   assert.ok(
-    used.invoke.size > 150 && used.send.size > 5 && handle.has('plugins:list') && handle.has('packs:list') && handle.has('transfer:deps')
+    used.invoke.size > 80 && used.send.size > 5 && handle.has('plugins:list') && handle.has('packs:list') && handle.has('transfer:deps')
   );
   assert.deepEqual(
     [...used.invoke].filter(c => !handle.has(c)),
@@ -284,47 +272,6 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
     [],
     'a channel preload.js sends to that the main process does not listen to'
   );
-});
-
-test('(phase 1, 7) the car library types sit beside index.cjs (index.d.cts, thumbnail-client.d.cts), match what it gives, and are in its MANIFEST: Paddock ships them since 1.1.0', () => {
-  const dts = read('vendor/slotforge-library/index.d.cts'),
-    js = read('vendor/slotforge-library/index.cjs');
-  const methods = JSON.parse(/Object\.fromEntries\((\[[^\]]+\])/.exec(js)![1].replace(/'/g, '"'));
-  const all = [...methods, 'thumbnail', 'car', 'bootstrapInfo', 'close'];
-  for (const m of all) assert.match(dts, new RegExp('\n  ' + m + '[:(]'), 'Handle.' + m);
-  // (review) and the other way: nothing in Handle that index.cjs no longer gives (a new library from Paddock is checked by this test)
-  const declared = [.../export interface Handle \{([\s\S]*?)\n\}/.exec(dts)![1].matchAll(/\n  (\w+)[:(]/g)].map(m => m[1]);
-  assert.deepEqual(
-    declared.filter(m => !all.includes(m)),
-    [],
-    'Handle has a method index.cjs does not give'
-  );
-  assert.match(read('tsconfig.types.json'), /"vendor\/slotforge-library\/\*\.d\.cts"/, 'the file itself is checked strictly');
-  // (1.1.0 and 1.2.x are built from Paddock's TypeScript with the types blanked, lines kept: `module .exports`)
-  assert.match(js, /const api=\{open,version:'1\.2\.1'\};\s*module\s*\.exports=api;/);
-  assert.match(dts, /export declare function open\(options: OpenOptions\): Promise<Handle>;/);
-  assert.match(dts, /export declare const version: string;/);
-  assert.ok(!/export default|export =/.test(dts), 'named exports, as the CommonJS object has them');
-  assert.match(
-    read('vendor/slotforge-library/thumbnail-client.d.cts'),
-    /\nexport = thumbnailClient;/,
-    'thumbnail-client.cjs is module.exports = one function'
-  );
-  // both type files are Paddock's now: in the MANIFEST with the hash of what is vendored (tools/vendor-shared-library.cts checks it)
-  const manifest = json('vendor/slotforge-library/MANIFEST.json');
-  for (const f of ['index.d.cts', 'thumbnail-client.d.cts']) {
-    const entry = manifest.files.find((x: { path: string }) => x.path === f);
-    assert.ok(entry, f + ' is in the MANIFEST');
-    assert.equal(
-      entry.sha256,
-      require('node:crypto')
-        .createHash('sha256')
-        .update(fs.readFileSync(path.join(root, 'vendor/slotforge-library', f)))
-        .digest('hex'),
-      f + ' as shipped'
-    );
-    assert.ok(!B.plan().has('vendor/slotforge-library/' + f), 'types only: not in the app');
-  }
 });
 
 // ---- phase 2: the race and results maths become TypeScript ----
@@ -411,31 +358,6 @@ test('(phase 2) the hook also finds a converted file by its whole path (require(
     });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.stdout.trim().split(/\r?\n/), ['2', 'MODULE_NOT_FOUND']);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.js gives phones the page scripts that way) and the Paddock sources', async () => {
-  const dir = path.join(root, '.tmp-test', 'ts-async-' + process.pid);
-  fs.mkdirSync(dir, { recursive: true });
-  try {
-    fs.writeFileSync(path.join(dir, 'page.ts'), 'var pageNumber: number = 7;\n');
-    fs.writeFileSync(
-      path.join(dir, 'use.js'),
-      "require('fs').promises.readFile(__dirname + '/page.js', 'utf8').then(t => console.log(JSON.stringify(t)), e => console.log(e.code));\n"
-    );
-    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cts'), path.join(dir, 'use.js')], {
-      cwd: root,
-      encoding: 'utf8'
-    });
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout.trim()), 'var pageNumber = 7;\n'); // (the JavaScript as written: tools/untyped.cts)
-    const hook = read('tools/ts-sources.cts');
-    assert.ok(
-      hook.includes("path.resolve(root, '..', 'Paddock')") && hook.includes('process.env.PADDOCK_SOURCE'),
-      'the Paddock sources some tests load'
-    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -3,7 +3,7 @@ import type { WorkingStore } from './sqlite-working.ts';
 const C = require('./sqlite-catalogue'),
   E = require('./editor-read');
 // Reconstruct only the requested top-level field, including its own media.
-// Galleries, Paddock captures and other unrelated fields never enter memory.
+// Galleries and other unrelated fields never enter memory.
 function field(s: WorkingStore, e: string, id: string, key: string, media = false) {
   if (!media) return C.read(s, e, id, [key]);
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(e, id);

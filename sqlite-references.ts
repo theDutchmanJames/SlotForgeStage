@@ -24,8 +24,6 @@ function details(s: SF.SqliteWorkSession, entity: string, ids: string[], revisio
 }
 function project(s: SF.SqliteWorkSession, entity: string, id: string) {
   return R.project(entity, id, (parts: string[]) => {
-    if (entity === 'slotcars' && parts.length === 1 && parts[0] === 'paddock')
-      return s.statement("SELECT local FROM catalogue_index WHERE entity='slotcars' AND id=?").get(id)?.local === 0 ? true : undefined;
     return C.read(s, entity, id, parts);
   });
 }

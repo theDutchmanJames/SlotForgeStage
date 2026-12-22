@@ -88,49 +88,11 @@ class DataRepository {
   get(entity: string, id: string) {
     return this.db.getRecord(entity, id);
   }
-  localCars() {
-    return this.db.localCarSummaries();
-  }
   linkedLaps(entity: string, id: string) {
     return this.db.linkedLaps(entity, id);
   }
   customFields(entity: string) {
     return this.db.listCustomFields(entity);
-  }
-  affectedSharedSessions(entity: string, id: string) {
-    return require('./shared-library-cascade').json(this.db.data, entity, id);
-  }
-  async attachSharedHistory(input: { sessionId: string }) {
-    const old = this.db.data.sessions.find((s: SF.Session) => s.id === input.sessionId),
-      next = require('./shared-library-adopted-history').attach(
-        old,
-        this.db.data.laps.filter((l: SF.LapFields) => l.sessionId === input.sessionId),
-        input
-      );
-    const index = this.db.data.sessions.indexOf(old);
-    this.db.data.sessions[index] = next;
-    this.db.touch(next);
-    try {
-      await this.db.commit();
-      await this.db.saved();
-    } catch (e) {
-      this.db.data.sessions[index] = old;
-      this.db.touch(old);
-      throw e;
-    }
-  }
-  async importSharedPrepared({ items }: { items: unknown }) {
-    const before = Object.fromEntries(require('./transfer').ORDER.map((e: string) => [e, this.db.data[e].length])),
-      fields = this.db.data.customFields;
-    try {
-      require('./shared-library-import').applyPrivate(this.db.data, items);
-      await this.db.commit();
-      await this.db.saved();
-    } catch (e) {
-      for (const [key, length] of Object.entries(before)) this.db.data[key].length = length;
-      this.db.data.customFields = fields;
-      throw e;
-    }
   }
   // (audit 2.2.5) a background write that fails takes the change back (db.guard / takeUndo)
   async undone(change: () => unknown) {
@@ -149,17 +111,7 @@ class DataRepository {
   }
   async update(entity: string, id: string, patch: any) {
     // any: untrusted IPC payload (a patch from the page)
-    if (entity === 'slotcars') {
-      // Paddock owns linked catalogue fields. Local race/maintenance fields
-      // remain editable, exactly as in the former main-process handler.
-      patch = { ...patch };
-      delete patch.paddock;
-      if (this.db.isPaddockLinkedCar(id)) for (const key of require('./paddock').COPY_FIELDS) delete patch[key];
-    }
     return this.undone(() => this.db.update(entity, id, patch));
-  }
-  async libraryResult(sessionId: string, action: string) {
-    return this.undone(() => this.db.libraryResult(sessionId, action));
   }
   async remove(entity: string, id: string) {
     if (entity === 'sessions') return this.removeSession(id);

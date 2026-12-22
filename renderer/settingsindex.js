@@ -13,7 +13,6 @@
     { t: 'Share the race', k: 'page', s: 'sharing' },
     { t: 'Calculations', k: 'page', s: 'calculations' },
     { t: 'Backups and storage', k: 'page', s: 'transfer' },
-    { t: 'Paddock', k: 'page', s: 'paddock' },
     { t: 'Content Packs', k: 'page', s: 'packs' },
     { t: 'Plugins', k: 'page', s: 'plugins' },
     { t: 'Performance', k: 'page', s: 'performance' },
@@ -113,35 +112,6 @@
     { t: 'Password for the Race Director', k: 's', s: 'director' },
     { t: 'Pair a phone', k: 'a', s: 'director' },
     { t: 'Save QR code as PDF', k: 'a', s: 'sharing' },
-    { t: 'Connect to Dealership', k: 's', s: 'paddock' },
-    { t: 'Paddock Dealership', k: 's', s: 'paddock' },
-    { t: 'Available cars', k: 's', s: 'paddock' },
-    { t: 'Result delivery', k: 's', s: 'paddock' },
-    { t: 'Older local integration service', k: 's', s: 'paddock' },
-    { t: 'Fix it', k: 'a', s: 'paddock' },
-    { t: 'Remember it on this computer', k: 's', s: 'paddock' },
-    { t: 'Older connections and repair', k: 's', s: 'paddock' },
-    { t: 'Share existing Timing cars', k: 's', s: 'paddock' },
-    { t: 'Host address and port', k: 's', s: 'paddock' },
-    { t: 'Dealership password', k: 's', s: 'paddock' },
-    { t: 'Local Timing cars', k: 's', s: 'paddock' },
-    { t: 'What should Paddock do?', k: 's', s: 'paddock' },
-    { t: 'Dealership', k: 'a', s: 'paddock' },
-    { t: 'Advanced connections', k: 'a', s: 'paddock' },
-    { t: 'Find Dealership on network', k: 'a', s: 'paddock' },
-    { t: 'Forget host', k: 'a', s: 'paddock' },
-    { t: 'Load catalogue', k: 'a', s: 'paddock' },
-    { t: 'Refresh linked cars', k: 'a', s: 'paddock' },
-    { t: 'Retry pending results', k: 'a', s: 'paddock' },
-    { t: 'Refresh local status', k: 'a', s: 'paddock' },
-    { t: 'Retry service connection', k: 'a', s: 'paddock' },
-    { t: 'Find local services', k: 'a', s: 'paddock' },
-    { t: 'Connect to service', k: 'a', s: 'paddock' },
-    { t: 'Forget service connection', k: 'a', s: 'paddock' },
-    { t: 'Use existing Timing collection', k: 'a', s: 'paddock' },
-    { t: 'Send to Paddock for review', k: 'a', s: 'paddock' },
-    { t: 'Refresh transfers', k: 'a', s: 'paddock' },
-    { t: 'Race results in the shared library', k: 's', s: 'paddock' },
     { t: 'Connection', k: 's', s: 'hardware', hw: 'trackmate' },
     { t: 'Lane sensors', k: 's', s: 'hardware', hw: 'trackmate' },
     { t: 'Live monitor', k: 's', s: 'hardware', hw: 'trackmate' },
@@ -244,9 +214,7 @@
     { t: 'Keep the newest', k: 's', s: 'transfer' },
     { t: 'File name', k: 's', s: 'transfer' },
     { t: 'Back up now', k: 'a', s: 'transfer' },
-    { t: 'Save a backup folder to', k: 'a', s: 'transfer' },
     { t: 'Open the folder', k: 'a', s: 'transfer' },
-    { t: 'Restore from another folder', k: 'a', s: 'transfer' },
     { t: 'Restore', k: 'a', s: 'transfer' },
     { t: 'Tick all shown', k: 'a', s: 'transfer' },
     { t: 'Untick all', k: 'a', s: 'transfer' },
@@ -279,17 +247,12 @@
     sharing: 'Share the race',
     calculations: 'Calculations',
     transfer: 'Backups and storage',
-    paddock: 'Paddock',
     packs: 'Content Packs',
     plugins: 'Plugins',
     performance: 'Performance',
     updates: 'Updates and help'
   });
   const SUB = /** @type {Record<string, string>} */ ({
-    race: 'Race Sharing',
-    paddock: 'Paddock',
-    dealership: 'Paddock',
-    library: 'Paddock',
     trackmate: 'Trackmate Interface',
     nano: 'SlotForge Nano',
     uno: 'SlotForge Uno',
@@ -308,7 +271,7 @@
       .trim();
   // where an entry is, in words: "Timing Hardware › DS Electronics"
   const where = (/** @type {any} */ e) =>
-    [PAGE[e.s], SUB[e.hw] || SUB[e.ct]]
+    [PAGE[e.s], SUB[e.hw]]
       .filter(Boolean)
       .filter((v, i, a) => a.indexOf(v) === i)
       .join(' › ');

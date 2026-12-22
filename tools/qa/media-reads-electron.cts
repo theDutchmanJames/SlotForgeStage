@@ -5,7 +5,6 @@ const {app,dialog,nativeImage}=require('electron'),fs=require('node:fs'),path=re
 const backend=process.env.SF_MEDIA_QA_BACKEND||'json',out=path.resolve(__dirname,'../../../outputs/media-read-review',backend);fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-ui-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);
-const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=(o: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};
 const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));

@@ -313,7 +313,6 @@ test('Speed: results remembered while nothing changed, one query per session, on
   const old = Object.fromEntries(keys.map(k => [k, C.read(fake, 'sessions', 's1', [k])]).filter(([, v]) => v !== undefined));
   assert.deepEqual(JSON.parse(JSON.stringify(C.readFields(fake, 'sessions', 's1', keys))), JSON.parse(JSON.stringify(old)));
   assert(has(code('sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
-  assert(has(code('shared-library-reads.js'), 'looked.push(...(await base.historyReferences(wanted.slice(at, at + 100))));'), 'the records page asks for its references together');
   const canvas = code('renderer/canvas.js');
   assert(has(canvas, 'fits.forEach(([n, fit]) => protect(n, fit));'), 'widgets are written first, then fitted');
   assert(has(code('renderer/race.js'), "racehost.classList.contains('parked')"), 'a parked race does not paint its widgets');

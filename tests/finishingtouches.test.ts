@@ -19,13 +19,6 @@ test('the startup window: the checkered strip, five start lights instead of the 
   assert.match(css, /BarlowCondensed-BoldItalic\.ttf/);
 });
 
-test('Circuit design: the Circuit file is a drop card with the real file input over it; the body draws no focus ring', () => {
-  const ui = read('trackdesignui.js'),
-    css = read('styles.css');
-  assert.ok(ui.includes('<span class="td-drop">') && ui.includes('<input type="file" accept=".json,.slotforge.json" data-file></span></label>'));
-  assert.ok(css.includes('html .track-design-dialog .td-body:focus{outline:none}'));
-  assert.ok(css.includes('html .track-design-dialog .td-drop>input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}'));
-});
 
 test('Results and Records: a note in the record tables wraps; an empty page is a card; the race folders with the Lane Desk off', () => {
   const css = read('styles.css'),

@@ -1,18 +1,18 @@
 'use strict';
 // Automatic backups (2.3.0): a complete backup by itself, every day or every week the app is used, into a folder of the person's choice
 // (standard: Documents\SlotForge Timing backups), keeping the newest few. It makes the same backup as Import and Export > Back up
-// (one .json file; with the shared library a .slotforge-backup folder), so it restores the same way.
+// (one .json file), so it restores the same way.
 // Never during a race, never while an import or restore runs, and only its own backups are ever removed: names of the exact form
-//   SlotForge-Timing-auto-YYYY-MM-DD-HHMMSS.json  or  ...-HHMMSS.slotforge-backup
+//   SlotForge-Timing-auto-YYYY-MM-DD-HHMMSS.json
 // What happened last is kept in a small state file (lastAt, lastPath, ok, error, bytes).
 const fs = require('node:fs'),
   path = require('node:path');
 
 const PREFIX = 'SlotForge-Timing-auto-',
-  OWN = /^SlotForge-Timing-auto-\d{4}-\d{2}-\d{2}-\d{6}(-\d{1,3})?(\.json|\.slotforge-backup)$/, // (-2, -3…: a second backup in the same second)
+  OWN = /^SlotForge-Timing-auto-\d{4}-\d{2}-\d{2}-\d{6}(-\d{1,3})?\.json$/, // (-2, -3…: a second backup in the same second)
   // (2.4.0, SlotForgeRestyle.md "Backup Vault") also the backups made by hand (Back up now) and the safety backups made before a restore or an
   // import: in the same folder, never removed by the app
-  ANY = /^SlotForge-Timing-(auto|hand|safety)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})(-\d{1,3})?(\.json|\.slotforge-backup)$/,
+  ANY = /^SlotForge-Timing-(auto|hand|safety)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})(-\d{1,3})?\.json$/,
   KINDS = ['auto', 'hand', 'safety'],
   DAY = 24 * 3600 * 1000,
   SLACK = 3600 * 1000; // (a backup made at 20:05 yesterday is due again at 19:05 today: club nights do not start at the same minute)
@@ -34,17 +34,16 @@ function due(cfg: ReturnType<typeof config>, lastAt: string | null | undefined, 
   return now - last >= (cfg.every === 'week' ? 7 : 1) * DAY - SLACK;
 }
 const two = (n: number) => String(n).padStart(2, '0');
-function nameOf(date: number | Date, folderKind: boolean, kind = 'auto') {
+function nameOf(date: number | Date, kind = 'auto') {
   const d = new Date(date);
   return (
     `SlotForge-Timing-${KINDS.includes(kind) ? kind : 'auto'}-` +
-    `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}` +
-    (folderKind ? '.slotforge-backup' : '.json')
+    `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.json`
   );
 }
 // a name that is not taken yet, so a failed run can remove what it made without touching an earlier backup of the same second
 function freeName(folder: string, name: string) {
-  const ext = name.endsWith('.slotforge-backup') ? '.slotforge-backup' : '.json',
+  const ext = '.json',
     base = name.slice(0, -ext.length);
   let n = 1,
     p = path.join(folder, name);
@@ -54,7 +53,7 @@ function freeName(folder: string, name: string) {
 // (newest first also within one second: -2 after the plain name, -10 after -9)
 const order = (n: string) =>
   n.replace(
-    /-(\d{6})(?:-(\d{1,3}))?(\.json|\.slotforge-backup)$/,
+    /-(\d{6})(?:-(\d{1,3}))?(\.json)$/,
     (_m: string, t: string, k: string | undefined, e: string) => `-${t}-${String(k || 1).padStart(3, '0')}${e}`
   );
 // the automatic backups in a folder, newest first
@@ -76,7 +75,7 @@ function sizeOf(p: string) {
     return 0;
   }
 }
-// (2.4.0) every backup of the app in a folder, newest first: { name, path, kind, date (from the name), folder (a .slotforge-backup folder) }
+// (2.4.0) every backup of the app in a folder, newest first: { name, path, kind, date (from the name) }
 function list(folder: string) {
   let names = [];
   try {
@@ -94,7 +93,6 @@ function list(folder: string) {
         path: path.join(folder, name),
         kind: m[1],
         date: date.toISOString(),
-        folder: m[9] === '.slotforge-backup',
         order: order(name.replace(/-(auto|hand|safety)-/, '-x-'))
       };
     })
@@ -113,7 +111,7 @@ function prune(folder: string, keep: number, mine?: unknown) {
 }
 
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
-//      make(target, folderKind) -> makes the backup at target, folderKind() -> true when the backup is a folder (the shared library),
+//      make(target) -> makes the backup at target,
 //      now(), onChange(status) }
 function createAutoBackup(o: SF.AutoBackupOptions) {
   const now = o.now || (() => Date.now());
@@ -170,11 +168,10 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
         busy = o.busy ? o.busy() : '';
       if (busy && (kind === 'auto' || busy === 'a race is open')) return { skipped: busy };
       const before = readState(),
-        folderKind = !!(o.folderKind && o.folderKind()),
-        target = freeName(cfg.folder, nameOf(now(), folderKind, kind));
+        target = freeName(cfg.folder, nameOf(now(), kind));
       try {
         fs.mkdirSync(cfg.folder, { recursive: true });
-        await o.make(target, folderKind);
+        await o.make(target);
         if (o.afterMake) await o.afterMake(target, { kind, note: String(opts.note || '').slice(0, 120), reason });
         // (audit 2026-11) the automatic backups this copy made: adopted from the folder the first time, then only its own
         const made = kind === 'auto' ? path.basename(target) : '';

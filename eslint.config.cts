@@ -140,10 +140,6 @@ module.exports = [
     rules: MISTAKES
   },
   {
-    files: ['renderer/shared-thumbnail-worker.js', 'renderer/shared-thumbnail-worker.ts/*.js'],
-    languageOptions: { globals: { ...globals.worker } }
-  },
-  {
     // the main process, preload, tests and tools: CommonJS in node
     files: [
       '*.js',

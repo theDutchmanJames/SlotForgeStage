@@ -9,7 +9,7 @@ function fixture(t: import('node:test').TestContext){
  db.data.drivers=[{id:'empty',name:'No photo'},{id:'driver',name:'Driver',avatar:picture,gallery:[gallery]}];
  db.data.slotcars=[{id:'car',model:'Car',picture,gallery:[gallery],paddock:{capture:{private:'unused'}}}];
  db.data.teams=[{id:'team',name:'Team',picture,gallery:[gallery]}];
- db.data.tracks=[{id:'track',name:'Track',lanes:2,targetLap:8,laneLengths:'20,21',picture:gallery,trackDesign:{empty:{},routes:[{points:[[1,2],[3,4]]}],artwork:{image:picture}}}];
+ db.data.tracks=[{id:'track',name:'Track',lanes:2,targetLap:8,laneLengths:'20,21',picture:gallery}];
  db.data.layouts=Array.from({length:203},(_,i)=>({id:'layout'+i,name:'Layout '+i,note:'Keep',ratioW:16,ratioH:9,widgets:[{type:'fuel',opt:{imageSet:'fuel'}}],bgImage:gallery}));
  db.data.imagesets=[{id:'fuel',name:'Fuel',kind:'fuel',images:[picture]},{id:'unused',name:'Unused',kind:'flag',images:{green:gallery}}];db.saveNow();const before=fs.readFileSync(db.file);
  const copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);
@@ -21,12 +21,12 @@ test('editor metadata pages match JSON/SQLite without loading layouts, gallery o
  for(const entity of ['layouts','tracks','teams','imagesets']){
   let a=null,b=null,total=0;do{const x: LayoutReadPage=repo.editorRead('page',entity,{cursor:a}),y: LayoutReadPage=store.editorRead('page',entity,{cursor:b});assert.deepEqual(plain(x),plain(y));assert(!JSON.stringify(y).includes('base64'));total+=y.items.length;a=x.next;b=y.next;}while(a);assert.equal(total,entity==='layouts'?203:entity==='imagesets'?2:1);
  }
- assert.equal(store.editorRead('page','tracks').items[0].hasTrackDesign,true);assert.equal(store.editorRead('page','layouts').items[0].widgetCount,1);
+ assert.equal(store.editorRead('page','tracks').items[0].name,'Track');assert.equal(store.editorRead('page','layouts').items[0].widgetCount,1);
 });
 test('targeted framing samples and track preserve needed media, arrays and empty objects without whole-record reads',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);store.get=()=>{throw Error('Full record requested');};
  for(const entity of ['drivers','slotcars','teams'])assert.deepEqual(store.editorRead('sample',entity),repo.editorRead('sample',entity));
- const track=store.editorRead('track','tracks','track');assert.deepEqual(track,repo.editorRead('track','tracks','track'));assert.equal(track.trackDesign.artwork.image,picture);assert(!('picture'in track));assert.deepEqual(track.trackDesign.empty,{});assert.equal(store.editorRead('track','tracks','deleted'),null);
+ const track=store.editorRead('track','tracks','track');assert.deepEqual(track,repo.editorRead('track','tracks','track'));assert.equal(track.laneLengths,'20,21');assert(!('picture'in track));assert(!('trackDesign'in track));assert.equal(store.editorRead('track','tracks','deleted'),null);
 });
 test('oversized unrelated media reproduces compatibility error but cannot prevent layout choices or editor data loading',async (t: import('node:test').TestContext)=>{
  const {store}=fixture(t),bytes=Buffer.alloc(34*1024*1024,7),digest=crypto.createHash('sha256').update(bytes).digest('hex');

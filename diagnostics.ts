@@ -4,15 +4,7 @@
 // folder is written as %USERPROFILE% (or ~). The person can read the file before sending it.
 
 const SECRET = /pass(word)?|pin\b|pin$|token|secret|key$|apikey|credential/i;
-const PRIVATE = new Set<string>([
-  'appName',
-  'welcome',
-  'clubLogo',
-  'homeHeader',
-  'directorPassword',
-  'paddockPassword',
-  'dealershipPassword'
-]);
+const PRIVATE = new Set<string>(['appName', 'welcome', 'clubLogo', 'homeHeader', 'directorPassword']);
 const MAX_TEXT = 120;
 
 // settings without secrets, names and pictures; long texts and data are replaced by what they are
@@ -56,7 +48,7 @@ function redactPaths(text: string, home: string) {
 }
 const section = (title: string, body: unknown) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
 
-// info: { app, versions, system, storage, settings, timing, network, library, plugins, update, errors: [lines] }; home: the user's folder
+// info: { app, versions, system, storage, settings, timing, network, plugins, update, errors: [lines] }; home: the user's folder
 function report(info: SF.DiagnosticsInfo, home: string) {
   const parts = [
     'SlotForge Timing diagnostics',
@@ -69,7 +61,6 @@ function report(info: SF.DiagnosticsInfo, home: string) {
     section('Storage', info.storage || {}),
     section('Timing hardware', info.timing || {}),
     section('Network sharing', info.network || {}),
-    section('Shared library (Paddock)', info.library || {}),
     section('Plugins', info.plugins || []),
     section('Update check', info.update || {}),
     section('Settings (cleaned)', cleanSettings(info.settings)),

@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),Help=require('../renderer/help'),V=re
 const v=V.create({folders:Help.folders,WELCOME:Help.WELCOME}),topics=Help.folders(),ids=v.groups.flatMap((g: HelpGroup)=>g.ids);
 /** a group of topics of the help view (helpview.js create: groups) */
 interface HelpGroup { id: string; ids: string[] }
-assert.equal(topics.length,128,'all current topics after retiring Phidget support and the retired SlotForge box (Arduino during a race), with Sector times and Timing Colours, with Database lists, Record Book, Timing Desk, Commentary Booth and Widget Workshop, the Paddock recovery topics in one Paddock article, Find and Racing Rules (2.4.0), Swap Seats (2.5.0), Solo (2.5.2), Statistics (2.5.5), SlotForge Mega (2026-12), Serial Port Sensors (2026-12)');assert(ids.includes('statistics'));assert(ids.includes('slotforgemega'));assert(ids.includes('swapseats'));assert(ids.includes('solo'));assert(!ids.includes('phidget'));assert(ids.includes('paddock'));assert(ids.includes('dscapture'));assert(ids.includes('sqlitestorage'));assert.equal(new Set(ids).size,ids.length);assert.deepEqual([...ids].sort(),topics.map((t: { id: string })=>t.id).sort());
+assert.equal(topics.length,116,'all current topics after retiring Phidget support and the retired SlotForge box (Arduino during a race), with Sector times and Timing Colours, with Database lists, Record Book, Timing Desk, Commentary Booth and Widget Workshop, Find and Racing Rules (2.4.0), without the Paddock and Circuit topics (SlotForge Stage), Swap Seats (2.5.0), Solo (2.5.2), Statistics (2.5.5), SlotForge Mega (2026-12), Serial Port Sensors (2026-12)');assert(ids.includes('statistics'));assert(ids.includes('slotforgemega'));assert(ids.includes('swapseats'));assert(ids.includes('solo'));assert(!ids.includes('phidget'));assert(!ids.includes('paddock'));assert(ids.includes('dscapture'));assert(ids.includes('sqlitestorage'));assert.equal(new Set(ids).size,ids.length);assert.deepEqual([...ids].sort(),topics.map((t: { id: string })=>t.id).sort());
 for(const t of topics){assert(v.search(t.title).some((x: { id: string })=>x.id===t.id),'search reaches '+t.id);assert(v.select(t.id));assert(v.html().includes(t.body),'full article is available: '+t.id);}
 assert.equal(v.select('not-a-topic'),false);assert(v.select('start-guide'));assert(v.html().includes('Your first race'));
 assert.equal(v.search('Lap Highlights')[0].id,'laphighlights');assert(v.search('flash').some((t: { id: string })=>t.id==='laphighlights'));
@@ -17,9 +17,9 @@ assert.deepEqual(V.ROUTES.fuel,{tab:'setup',setupSub:'fuel'});assert.equal(V.ROU
 let dest: Record<string, string> | undefined;const box: SF.ScreenTestBox={innerHTML:'',querySelectorAll:()=>[]};v.render(box,{onNavigate:(d: Record<string, string>)=>{dest=d;}});box.onclick({target:{closest:()=>null}});box.onclick({target:{}});
 box.onclick({target:{closest:()=>({dataset:{helpRoute:'unknown'}})}});assert.equal(dest,undefined);
 box.onclick({target:{closest:()=>({dataset:{helpRoute:'fuel'}})}});
-Promise.resolve().then(()=>{assert.deepEqual(dest,V.ROUTES.fuel);dest!.setupSub='wrong';assert.equal(V.ROUTES.fuel.setupSub,'fuel');console.log('Help view: all 118 topics, grouping, full-content search, escaping, example validation, state and navigation passed.');});
+Promise.resolve().then(()=>{assert.deepEqual(dest,V.ROUTES.fuel);dest!.setupSub='wrong';assert.equal(V.ROUTES.fuel.setupSub,'fuel');console.log('Help view: all 116 topics, grouping, full-content search, escaping, example validation, state and navigation passed.');});
 
-for(const id of ['paddock','paddockcatalogue','paddockfiles'])assert(v.groups.find((g: HelpGroup)=>g.id==='settings').ids.includes(id));
-assert(v.search('cooldown').some((t: { id: string })=>t.id==='paddock'));assert(v.search('independent copies').some((t: { id: string })=>t.id==='paddockfiles'));
+for(const id of ['paddock','paddockcatalogue','paddockfiles','trackbuilder'])assert(!v.groups.some((g: HelpGroup)=>g.ids.includes(id)));
 
-for(const id of ['paddockhistory','paddockhistorical','paddockhistoryuploads'])assert(v.groups.find((g: HelpGroup)=>g.id==='results').ids.includes(id));
+
+for(const id of ['paddockhistory','paddockhistorical','paddockhistoryuploads'])assert(!v.groups.some((g: HelpGroup)=>g.ids.includes(id)));

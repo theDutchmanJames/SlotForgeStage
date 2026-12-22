@@ -18,30 +18,6 @@ const working = {
 };
 const media = { media_blobs: ['digest', 'bytes'], asset_refs: ['entity', 'id', 'path', 'mime', 'digest', 'original'] };
 const legacyMedia = { assets: ['entity', 'id', 'path', 'mime', 'bytes', 'digest', 'original'] };
-const delivery = {
-  delivery_outbox: [
-    'sequence',
-    'key',
-    'owner',
-    'databaseId',
-    'sourceId',
-    'sessionId',
-    'revision',
-    'state',
-    'payloadHash',
-    'payload',
-    'current',
-    'status',
-    'error',
-    'receipt',
-    'receiptCheckedAt',
-    'receiptCheckError',
-    'attempts',
-    'attemptToken',
-    'leaseUntil',
-    'nextAttemptAt'
-  ]
-};
 const finalization = { session_finalizations: ['saveKey', 'sessionId'] };
 function fault(detail: string) {
   return Object.assign(
@@ -73,10 +49,9 @@ function check(db: import('node:sqlite').DatabaseSync) {
   tables(db, version >= 6 ? media : legacyMedia);
   if (version) {
     tables(db, working);
-    if (version >= 2) tables(db, delivery);
     if (version >= 5) tables(db, finalization);
   }
   return version;
 }
-module.exports = { check, tables, fault, base, working, media, legacyMedia, delivery, finalization };
+module.exports = { check, tables, fault, base, working, media, legacyMedia, finalization };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

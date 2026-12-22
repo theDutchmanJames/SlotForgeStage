@@ -70,17 +70,12 @@ async function open(directory: string, { profileRoot = directory } = {}) {
       throw Error('Restore to a separate working copy with the SQLite tools; in-place test-profile restore is not enabled.');
     };
     bulk.restore = bulk.safetyCopy;
-    const createPaddock = () =>
-      new (require('./paddock').Paddock)(null, {
-        storage: new (require('./paddock-storage').SqlitePaddockStorage)(commands),
-        deliveryStore: client
-      });
-    return { file, client, records, resources, lifecycle, bulk, createPaddock };
+    return { file, client, records, resources, lifecycle, bulk };
   } catch (error) {
     await client.cancel();
     throw error;
   }
 }
 module.exports = { FORMAT, validateProfile, open };
-type SqliteRuntime = Awaited<ReturnType<typeof open>>; // (what open gives main.ts: the client, the repositories and the Paddock maker)
+type SqliteRuntime = Awaited<ReturnType<typeof open>>; // (what open gives main.ts: the client and the repositories)
 export type { SqliteRuntime }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the type is exported for main.ts)

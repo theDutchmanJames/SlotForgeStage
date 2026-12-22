@@ -1,4 +1,4 @@
-// database: pictures of Paddock catalogue cars in the lists, loaded when they come into view
+// database: pictures of the cars in the lists, loaded when they come into view
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 let slotcarSource = 'local';
 const cataloguePages = new Map();

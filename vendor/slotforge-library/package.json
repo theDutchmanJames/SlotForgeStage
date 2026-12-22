@@ -1,8 +1,0 @@
-{
-  "name": "@slotforge/shared-library",
-  "version": "1.2.1",
-  "main": "index.cjs",
-  "types": "index.d.cts",
-  "private": true,
-  "license": "SEE LICENSE IN LICENSE"
-}

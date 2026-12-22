@@ -29,15 +29,13 @@ test('invalid requests and escaping selections fail closed without a new databas
 for(const phase of ['session-written','laps-written','finalization-reconciled','before-commit','after-commit'])test('abrupt finalization exit at '+phase+' commits all results or none',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t);Activation.request(dir);const selected=await Activation.startup(dir),work=path.join(selected.directory,'working');
  const snap={v:1,race:{storageRunId:'run',setup:{id:'race'}},eng:{v:1},phase:'review'};
- let r=await Runtime.open(selected.directory);await r.lifecycle.saveResume(snap);await r.client.command({id:'connect',type:'setPaddockConnection',expectedRevision:0,connection:{databaseId:'host',address:'127.0.0.1:5000',name:'Fixture',timing:true,results:true}});await r.lifecycle.shutdown();
- const journal={captures:{car:{name:'Kept',configuration:{databaseId:'host',carId:'remote'}}},lanes:[20],heats:[{id:'1',name:'Heat',startedAt:100000,endedAt:120000,entries:[{carId:'car',driverId:'driver',driverName:'Kept',lane:1,laps:[{number:1,time:1500,at:110000,driverId:'driver',valid:true}]}]}]};
- const command={id:'finalize-crash',type:'finalizeSession',session:{saveKey:'run',setupName:'Crash race',standings:[],paddockJournal:journal},laps:[{carId:'car',driverId:'driver',time:1500,valid:true}]};
+ let r=await Runtime.open(selected.directory);await r.lifecycle.saveResume(snap);await r.lifecycle.shutdown();
+ const command={id:'finalize-crash',type:'finalizeSession',session:{saveKey:'run',setupName:'Crash race',standings:[]},laps:[{carId:'car',driverId:'driver',time:1500,valid:true}]};
  const file=path.join(dir,'command.json');fs.writeFileSync(file,JSON.stringify(command));
  const script="const S=require(process.argv[1]).WorkingStore,s=new S(process.argv[2],{checkpoint:p=>{if(p===process.argv[4])process.exit(73)}});s.command(JSON.parse(require('fs').readFileSync(process.argv[3])));if(process.argv[4]==='after-commit')process.exit(73);s.close();";
  const result=spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-working'),work,file,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  r=await Runtime.open(selected.directory);try{
   const committed=phase==='after-commit';assert.equal((await r.records.list('sessions')).length,committed?1:0);assert.equal((await r.records.list('laps')).length,committed?1:0);assert.equal(!!await r.lifecycle.resume(),!committed);
-  assert.equal((await r.client.outbox('host')).length,committed?1:0);
   const saved=await r.records.saveSession(command.session,command.laps);assert.equal(await r.records.saveSession({...command.session,date:'a later retry'},command.laps),saved);
   await r.lifecycle.saveResume(snap);assert.equal(await r.lifecycle.resume(),null);assert.equal((await r.records.get('slotcars','car')).lapsDriven,1);assert.equal((await r.records.list('sessions')).length,1);
   await r.records.removeSession(saved);await assert.rejects(r.records.saveSession(command.session,command.laps),/deleted/);

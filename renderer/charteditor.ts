@@ -1,13 +1,11 @@
 // Separate saved chart designs; Layout Editor only places and links widgets.
-let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTrack, previewTheme, narrow }
-  chartPreviewTracks: SF.Track[] = [],
+let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTheme, narrow }
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
 async function refreshRaceCharts() {
   if (typeof live !== 'undefined' && live && live.alive && live.reloadCharts) await live.reloadCharts();
 }
 async function renderChartEditor(box: HTMLElement) {
   manager = null;
-  chartPreviewTracks = (await api.list('tracks')).filter(t => t.trackDesign);
   if (chartEd) return renderChartForm(box);
   const designs = await api.list('chartdesigns');
   // (2.4.0) every design is a card with a small version of the chart, drawn from the sample race (at 640 × 360 and scaled to the card)
@@ -146,27 +144,19 @@ function renderChartForm(box: HTMLElement) {
     true
   )}${folder(
     'Style Settings',
-    `<div id="chart-track-options">${select('trackDrawing', 'Appearance', [
-      ['oval', 'Original · Coloured Lanes'],
-      ['design', 'Circuit Artwork']
-    ])}<label class="field" id="chart-track-preview-field">Preview track<select id="chart-track-preview">${chartPreviewTracks.length ? chartPreviewTracks.map((t, _i) => `<option value="${esc(t.id)}"${(ed.previewTrack || chartPreviewTracks[0]?.id) === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('') : '<option value="">No imported tracks yet</option>'}</select></label><p class="muted">Both appearances follow the imported layout of the track selected in Race Setup, including its sensor position, direction and movement profile. Coloured Lanes keeps the original simple look; Circuit Artwork adds the road pieces and markings. Import and confirm the layout in Database → Tracks → Track design. Without a usable layout, both use the original oval and its direction below. The preview track is only for this editor. Each widget can override the appearance in Layout Editor.</p>${select(
-      'direction',
-      'Fallback oval direction',
-      [
-        ['cw', 'Clockwise'],
-        ['ccw', 'Counterclockwise']
-      ]
-    )}${select('pace', 'Estimate lap progress using', [
+    `<div id="chart-track-options">${select('direction', 'Direction', [
+      ['cw', 'Clockwise'],
+      ['ccw', 'Counterclockwise']
+    ])}${select('pace', 'Estimate lap progress using', [
       ['median', 'Median of last 5 eligible laps'],
       ['average', 'Average of last 5 eligible laps'],
       ['last', 'Last eligible lap'],
-      ['track', 'Track target lap time'],
-      ['profile', 'Imported tuning profile (estimated lap time)']
+      ['track', 'Track target lap time']
     ])}${select('motion', 'Movement', [
       ['10', 'Balanced · up to 10 updates / second'],
       ['4', 'Economy · up to 4 updates / second'],
       ['0', 'Crossings only']
-    ])}<p class="muted">The imported tuning profile controls acceleration, braking and cornering in both appearances. Choose Imported tuning profile to also use its calculated lap duration, even before a timed lap exists; other choices scale that movement to your selected lap benchmark. Virtual rivals keep their replay duration. Estimated position only. Cars wait near the line when overdue. Pauses freeze movement; pits and finishes stop it. Virtual rivals use their replay timing. Reduced-motion preferences use crossings only. Editor previews are static.</p></div><div id="chart-box-options">${select(
+    ])}<p class="muted">Estimated position only. Cars wait near the line when overdue. Pauses freeze movement; pits and finishes stop it. Virtual rivals use their replay timing. Reduced-motion preferences use crossings only. Editor previews are static.</p></div><div id="chart-box-options">${select(
       'whisker',
       'Whiskers',
       [
@@ -228,12 +218,7 @@ function renderChartForm(box: HTMLElement) {
   const paint = () => {
     if (!preview.isConnected) return;
     preview.style.height = (({ hist: 660, box: 480, heat: 480, track: 500 } as Record<string, number>)[ed.draft.style] || 340) + 'px';
-    const track = ed.draft.style === 'track' ? chartPreviewTracks.find(t => t.id === (ed.previewTrack || chartPreviewTracks[0]?.id)) : null;
     const sample = ChartWidgets.sampleState();
-    if (track) {
-      sample.track = track;
-      sample.eng = { ...sample.eng, cars: sample.eng.cars.filter((c: { lane: number }) => c.lane < Number(track.lanes)), rivals: [] };
-    }
     box.querySelector('#chart-preview-description').textContent =
       `Sample race · ${sample.eng.cars.length} preview lanes · ${Math.max(0, ...sample.eng.cars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane`;
     // (2026-12) the look of a widget theme, as a placed chart has it: the preview is the widget (a preview only, nothing is saved)
@@ -292,11 +277,6 @@ function renderChartForm(box: HTMLElement) {
   box.oninput = (ev: Event) => {
     const t = ev.target as SF.FormControl,
       k = t.dataset.chartField;
-    if (t.id === 'chart-track-preview') {
-      ed.previewTrack = t.value;
-      paint();
-      return;
-    }
     if (t.id === 'chart-preview-theme') {
       ed.previewTheme = t.value;
       paint();

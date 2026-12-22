@@ -40,9 +40,9 @@ async function apiChecks(): Promise<void> {
   // @ts-expect-error only these four kinds of file
   await api.shareSave('a', 'x.pdf', 'pdf');
   const epoch: number | undefined = api.writeEpoch?.();
-  const loose: Promise<any> = api.libraryCar('c1'); // any: a method not typed by hand yet (api-generated.d.ts): its answer stays loose
-  // @ts-expect-error the page checks for paddockStatus (a phone has none): optional
-  api.paddockStatus();
+  const loose: Promise<any> = api.pluginTimingList(); // any: a method not typed by hand yet (api-generated.d.ts): its answer stays loose
+  // @ts-expect-error the page checks for pluginsList (a phone has none): optional
+  api.pluginsList();
   void [cars, one, added, id, pic, saved.saved, epoch, loose, lapId];
 }
 void apiChecks;

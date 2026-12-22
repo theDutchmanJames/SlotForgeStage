@@ -29,11 +29,11 @@ function fixture(t: import('node:test').TestContext){
 }
 function damage(f: HardFixture,sql: string){const db=new DatabaseSync(f.file);try{db.exec('PRAGMA foreign_keys=OFF; '+sql);}finally{db.close();}}
 function refused(f: HardFixture,detail: string){const bytes=fs.readFileSync(f.file);for(const open of [()=>f.open(),()=>new SqliteStore(f.file)])assert.throws(open,(e: NodeJS.ErrnoException)=>e.code==='STORAGE_STRUCTURE_INVALID'&&e.message.includes(detail));assert.deepEqual(fs.readFileSync(f.file),bytes);}
-for(const name of Object.keys({...Structure.base,...Structure.working,...Structure.media,...Structure.delivery,...Structure.finalization}))test('missing authoritative '+name+' is refused before any repair or opening writes',(t: import('node:test').TestContext)=>{
+for(const name of Object.keys({...Structure.base,...Structure.working,...Structure.media,...Structure.finalization}))test('missing authoritative '+name+' is refused before any repair or opening writes',(t: import('node:test').TestContext)=>{
  const f=fixture(t);damage(f,'DROP INDEX lap_session; DROP TABLE '+name);refused(f,name);
  const db=new DatabaseSync(f.file,{readOnly:true});try{assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name='lap_session'").get(),undefined);}finally{db.close();}
 });
-for(const [table,column]of [['fields','json'],['command_receipts','fingerprint'],['delivery_outbox','attemptToken'],['asset_refs','original']])test('missing required column '+table+'.'+column+' stops opening',(t: import('node:test').TestContext)=>{
+for(const [table,column]of [['fields','json'],['command_receipts','fingerprint'],['asset_refs','original']])test('missing required column '+table+'.'+column+' stops opening',(t: import('node:test').TestContext)=>{
  const f=fixture(t);damage(f,(table==='asset_refs'?'DROP VIEW assets; ':'')+'ALTER TABLE '+table+' RENAME COLUMN '+column+' TO unexpected');refused(f,table+'.'+column);
 });
 test('a view cannot impersonate durable receipts',(t: import('node:test').TestContext)=>{const f=fixture(t);damage(f,'ALTER TABLE command_receipts RENAME TO saved_receipts; CREATE VIEW command_receipts AS SELECT * FROM saved_receipts');refused(f,'command_receipts');});

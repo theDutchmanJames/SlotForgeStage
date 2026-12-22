@@ -347,7 +347,7 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
   const recRow =
     (kind: string) =>
     (l: SF.LapFields) => `<tr>${recKeys.map(c => `<td>${(RECCELL as Record<string, (l: SF.LapFields) => string>)[c.key](l)}</td>`).join('')}
-    <td class="actions">${l.pendingLibrary ? '<small class="rec-pending" title="This race has not reached the shared library yet (App Settings, Connections, Shared Library). Its record counts here until it does.">Not yet in the shared library</small> ' : ''}${l.readOnly ? '<small>Recorded by another source</small>' : `<button class="btn danger" data-delrec="${kind}" data-lap="${esc(l.id)}">Remove</button>`}</td></tr>`;
+    <td class="actions">${l.readOnly ? '<small>Recorded by another source</small>' : `<button class="btn danger" data-delrec="${kind}" data-lap="${esc(l.id)}">Remove</button>`}</td></tr>`;
   const head = `<tr>${recKeys.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr>`;
   const byTrack = (a: SF.LapFields, b: SF.LapFields) =>
     name(tracks, a.trackId, 'tracks').localeCompare(name(tracks, b.trackId, 'tracks')) || a.time - b.time;
@@ -547,7 +547,7 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
               ''
             )}</tbody></table></div><p class="rr-legend"><span class="rr-lg-best">Best lap of a driver</span><span class="rr-lg-pit">Pit stop</span><span class="rr-lg-bad">Invalid or too slow</span></p>`
         : '<p class="muted">No laps</p>';
-      const actions = `<div class="rr-actions">${pdfButton(`data-pdf="${esc(s.id)}"`)}${shareButtons(s.id)}${typeof RecordBook !== 'undefined' && RecordBook.canCorrect(s) && typeof rbCorrect === 'function' ? `<button class="btn" data-correct="${esc(s.id)}">Correct the result…</button>` : ''}${!s.readOnly && api.paddockHistoricalReview ? `<button class="btn" data-historical-session="${esc(s.id)}">Historical Review…</button>` : ''}${s.readOnly ? '' : `<button class="btn danger" data-delsession="${esc(s.id)}">Delete this session</button>`}<span class="muted" id="pdfmsg-${esc(s.id)}" role="status"></span></div>`;
+      const actions = `<div class="rr-actions">${pdfButton(`data-pdf="${esc(s.id)}"`)}${shareButtons(s.id)}${typeof RecordBook !== 'undefined' && RecordBook.canCorrect(s) && typeof rbCorrect === 'function' ? `<button class="btn" data-correct="${esc(s.id)}">Correct the result…</button>` : ''}${s.readOnly ? '' : `<button class="btn danger" data-delsession="${esc(s.id)}">Delete this session</button>`}<span class="muted" id="pdfmsg-${esc(s.id)}" role="status"></span></div>`;
       const body =
         actions +
         (!s.readOnly && s.champ && typeof s.champ === 'object' && s.champ.id
@@ -689,12 +689,7 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
     }
     const corr = (ev.target as Element).closest('[data-correct]');
     if (corr) return rbCorrect(corr.dataset.correct, reload);
-    const historical = (ev.target as Element).closest('[data-historical-session]');
-    if (historical && typeof PaddockHistorical !== 'undefined') {
-      await PaddockHistorical.open(api, historical.dataset.historicalSession);
-      return;
-    }
-    // the whole session (with the shared library or a big database it is read in full first) -> { s, mine, pdfTracks, pdfCars } or null (said in msg)
+    // the whole session (with a big database it is read in full first) -> { s, mine, pdfTracks, pdfCars } or null (said in msg)
     // (without a page to load from, the answer is there at once: the PDF choices open in the same click)
     const fullSession = (id: string, msg: HTMLElement): any => {
       // any: the session itself, or a promise of it (see above)

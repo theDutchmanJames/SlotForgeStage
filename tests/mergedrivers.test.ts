@@ -13,8 +13,8 @@ interface MergeTestStore {
   statement(sql: string): { all(...params: unknown[]): { id: string }[] };
   get(table: string, id: string, raw: boolean): { value: unknown };
 }
-/** A saved session of the seed, as the SQLite merge checks read it back (its standings and Paddock journal). */
-interface MergeTestSession { standings: unknown[]; paddockJournal: { heats: { entries: { changes: unknown[] }[] }[] } }
+/** A saved session of the seed, as the SQLite merge checks read it back (its standings). */
+interface MergeTestSession { standings: unknown[] }
 /** The IPC handler of db:merge-drivers that main.js registers. */
 type MergeTestHandler = (event: unknown, from: string, into: string) => unknown;
 const seed = () => ({
@@ -31,10 +31,7 @@ const seed = () => ({
       standings: [
         { pos: 1, driverId: 'dup', driverName: 'Anna A.', carId: 'car1' },
         { pos: 2, driverId: 'bob', driverName: 'Bob', carId: 'car1' }
-      ],
-      paddockJournal: {
-        heats: [{ entries: [{ driverId: 'bob', driverName: 'Bob', changes: [{ driverId: 'dup', driverName: 'Anna A.' }] }] }]
-      }
+      ]
     },
     { id: 's2', date: '2026-01-02', standings: [{ pos: 1, driverId: 'bob', carId: 'car1' }] }
   ],
@@ -82,7 +79,6 @@ test('the kept driver takes over all of the duplicate and the duplicate is remov
     assert.equal(Object.hasOwn(laps[0], 'driverName'), false, 'a lap without a name gets none');
     const s1 = d.list('sessions')[0];
     assert.deepEqual(s1.standings[0], { pos: 1, driverId: 'anna', driverName: 'Anna', carId: 'car1' }, 'standings relabelled with name');
-    assert.deepEqual(s1.paddockJournal.heats[0].entries[0].changes[0], { driverId: 'anna', driverName: 'Anna' }, 'journal driver changes');
     const [t1, t2] = d.list('teams');
     assert.deepEqual(t1.drivers, ['anna', 'bob'], 'team without duplicate');
     assert.deepEqual(t2.drivers, ['anna']);
@@ -198,7 +194,6 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
   assert.equal(s.driverProgress('dup'), null);
   const s1 = rows<MergeTestSession>(s, 'sessions')[0];
   assert.deepEqual(s1.standings[0], { pos: 1, driverId: 'anna', driverName: 'Anna', carId: 'car1' }, 'standings relabelled with name');
-  assert.deepEqual(s1.paddockJournal.heats[0].entries[0].changes[0], { driverId: 'anna', driverName: 'Anna' });
   assert.deepEqual(rows<SF.Team>(s, 'teams').map(r => r.drivers), [['anna', 'bob'], ['anna']], 'team without duplicate');
   assert.deepEqual(
     rows<SF.Championship>(s, 'championships').map(c => c.roster),

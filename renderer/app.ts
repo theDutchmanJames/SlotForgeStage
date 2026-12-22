@@ -30,13 +30,11 @@ const state: SF.AppState = {
 };
 
 const titleOf = (entity: string, item: any) =>
-  // any: a record of any kind, from every screen (landing.ts passes one it has not checked); a Paddock car's name read unchecked
-  (entity === 'slotcars' && (item.sharedLibrary ? item.name : item.paddock?.name)) ||
+  // any: a record of any kind, from every screen (landing.ts passes one it has not checked)
   state.schema[entity].title
     .map((k: string) => item[k])
     .filter(Boolean)
-    .join(' ') ||
-  '(unnamed)';
+    .join(' ') || '(unnamed)';
 
 // Native selectors still offer every record. Fetch metadata in bounded pages,
 // restarting the complete read if a concurrent edit invalidates a cursor.
@@ -217,8 +215,7 @@ function showRace(on: boolean) {
 // App Settings: General and Network
 // ---- searching App Settings (2.3.0, settingsindex.js): type a few words, pick a result, and the page opens with that setting in view ----
 async function settingsGo(e: SF.SettingsHit) {
-  if (e.ct && typeof connectionsTab !== 'undefined') connectionsTab = e.ct;
-  state.settingsSub = settingsRoute(e.s, e.ct);
+  state.settingsSub = settingsRoute(e.s);
   if (e.hw) state.hwSub = e.hw;
   await renderSettings();
   if (e.k === 'page') return;
@@ -315,7 +312,6 @@ const SETTINGS_TABS = [
   ['sharing', 'Share the race', 'parallel'],
   ['calculations', 'Calculations', 'sliders'],
   ['transfer', 'Backups and storage', 'database'],
-  ['paddock', 'Paddock', 'garage'],
   ['packs', 'Content Packs', 'layers'],
   ['plugins', 'Plugins', 'bolt'],
   ['performance', 'Performance', 'gauge'],
@@ -340,13 +336,10 @@ const GENERAL_TOPIC_PAGE = {
   updates: 'updates',
   storage: 'transfer'
 };
-// an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the race or Paddock
-function settingsRoute(sub: string, ct?: string) {
+// an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the race
+function settingsRoute(sub: string) {
   if (sub === 'general') return 'display';
-  if (sub === 'network' || sub === 'connections')
-    return ['paddock', 'dealership', 'library'].includes(ct || (typeof connectionsTab !== 'undefined' ? connectionsTab : ''))
-      ? 'paddock'
-      : 'sharing';
+  if (sub === 'network' || sub === 'connections') return 'sharing';
   if (sub === 'contentpacks') return 'packs';
   return SETTINGS_TABS.some(t => t[0] === sub) ? sub : 'overview';
 }
@@ -396,8 +389,6 @@ async function renderSettings() {
   if (state.settingsSub === 'overview') return typeof SettingsOverview !== 'undefined' ? SettingsOverview.render(sbox) : null;
   if (state.settingsSub === 'transfer') return renderTransferSettings(sbox);
   if (state.settingsSub === 'packs') return typeof ContentPacksPage !== 'undefined' ? ContentPacksPage.render(sbox) : null;
-  if (state.settingsSub === 'paddock')
-    return typeof renderPitLane === 'function' ? renderPitLane(sbox) : typeof PaddockUI !== 'undefined' ? PaddockUI.mount(api, sbox) : null;
   if (state.settingsSub === 'sharing') return renderNetworkSettings(sbox, 'sharing');
   if (state.settingsSub === 'theme') return renderThemeSettings(document.getElementById('settingsbox'));
   if (state.settingsSub === 'director') return renderPadSettings(document.getElementById('settingsbox'));
@@ -1074,96 +1065,6 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
   }
 }
 
-let connectionsTab = 'race';
-async function renderConnectionsSettings(box: HTMLElement) {
-  // Preserve the stored network route and its existing race-sharing settings.
-  if (box.nodeType !== 1) return renderNetworkSettings(box);
-  box.innerHTML = '<div class="sub connections-tabs" role="tablist" aria-label="Connections"></div><div data-connections-body></div>';
-  const body = box.querySelector('[data-connections-body]');
-  // (2.4.0, "Paddock Pit Lane") Dealership Mode and Shared Library are one page: Paddock
-  if (['dealership', 'library'].includes(connectionsTab)) connectionsTab = 'paddock';
-  renderTabs(
-    box.querySelector('.connections-tabs'),
-    [
-      ['race', 'Race Sharing'],
-      ['paddock', 'Paddock']
-    ],
-    connectionsTab,
-    (id: string) => {
-      connectionsTab = id;
-      renderConnectionsSettings(box);
-    }
-  );
-  if (connectionsTab === 'paddock') return typeof renderPitLane === 'function' ? renderPitLane(body) : PaddockUI.mount(api, body);
-  return renderNetworkSettings(body);
-}
-
-// (audit 2.2.5, #14) The race results the shared library could not take: a result refused after a restore of the library (it holds another version
-// of the race), changes from before a restore that are held, or another error. Retry offers the ones that can be sent again.
-async function renderSharedLibraryResults(box: HTMLElement, note = '') {
-  let view;
-  try {
-    view = await api.libraryResults!();
-  } catch (error: unknown) {
-    box.innerHTML = `<p class="err">Could not read the shared race results: ${esc((error as Error).message)}</p>`;
-    return;
-  }
-  if (!box.isConnected && box.isConnected !== undefined) return;
-  if (typeof homeLibraryWaiting !== 'undefined') homeLibraryWaiting = view.results.length; // (2.4.0: the light in the main menu follows right away, after a Retry or a Remove)
-  const rows = view.results
-    .map(
-      (r: { name: string; status: string; error?: string; removable?: boolean; sessionId: string }) =>
-        `<div class="paddock-delivery" data-library-result><b>${esc(r.name)}</b><span>${r.status === 'attention' ? 'Needs attention' : 'Waiting to send again'}</span>${r.error ? `<p>${esc(r.error)}</p>` : ''}${r.removable && api.libraryResultsRemove ? `<button type="button" class="btn small" data-library-remove="${esc(r.sessionId)}" title="The race stays in Timing; only its copy for the shared library is dropped">Remove from this list</button>` : ''}</div>`
-    )
-    .join('');
-  box.innerHTML = `<section data-settings-group="library-results"><h3>Race results in the shared library</h3><p class="muted">Finished races are sent to the shared slotcar library by themselves. A result that could not be sent is listed here with the reason.</p>
-    ${view.deliveryError ? `<p class="paddock-warning" data-library-error>Last delivery attempt: ${esc(view.deliveryError)}</p>` : ''}
-    ${rows || '<p class="muted" data-library-none>All race results have been sent.</p>'}
-    <div class="row"><button class="btn" data-library-retry ${rows ? '' : 'disabled'}>Retry</button></div><p data-library-msg role="status">${esc(note)}</p></section>`;
-  const b = box.querySelector('[data-library-retry]');
-  b.onclick = async () => {
-    b.disabled = true;
-    const m = box.querySelector('[data-library-msg]');
-    if (m) m.textContent = 'Working…';
-    let msg;
-    try {
-      const r = await api.libraryResultsRetry!();
-      const conv = r?.converted ? `Converted ${r.converted} race${r.converted === 1 ? '' : 's'} again. ` : '',
-        still = r?.failed
-          ? `${r.failed} race${r.failed === 1 ? '' : 's'} still cannot be converted: remove ${r.failed === 1 ? 'it' : 'them'} from this list, or keep ${r.failed === 1 ? 'it' : 'them'} for a later version. `
-          : '';
-      msg = r?.background
-        ? conv + still + 'Sending goes on by itself: this list shows it when it is done.'
-        : r?.deferred
-          ? conv + still + 'Results are sent after the race.'
-          : conv + still + `Sent ${r?.sent || 0} of ${r?.offered || 0} result${r?.offered === 1 ? '' : 's'} offered again.`;
-    } catch (error: unknown) {
-      msg = 'Retry failed: ' + (error as Error).message;
-    }
-    await renderSharedLibraryResults(box, msg);
-  };
-  box.querySelectorAll('[data-library-remove]').forEach((x: HTMLButtonElement) => {
-    x.onclick = async () => {
-      if (
-        !(await Dialog.confirm(
-          'Remove this race from the shared library list? The race stays in Timing; it is only not sent to the shared library.',
-          { ok: 'Remove', danger: true }
-        ))
-      )
-        return;
-      x.disabled = true;
-      let msg;
-      try {
-        await api.libraryResultsRemove!(x.dataset.libraryRemove);
-        msg = 'Removed from the list. The race stays in Timing.';
-      } catch (error: unknown) {
-        msg = 'Could not remove it: ' + (error as Error).message;
-      }
-      await renderSharedLibraryResults(box, msg);
-    };
-  });
-}
-
 // (2.4.0, Settings Hub) the password, pairing a phone and the warning: a part of the Race Director page ("Phones and tablets")
 function netAccessHtml() {
   const S = state.settings || {};
@@ -1543,30 +1444,12 @@ function bootFailed(e?: Error) {
   if (typeof ppInit === 'function') ppInit();
   if (typeof ptInit === 'function') ptInit();
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
-  const libraryState = api.libraryStatus ? await api.libraryStatus() : null;
-  if (typeof PaddockCollection !== 'undefined' && !libraryState?.available) PaddockCollection.init(api);
   applyUiScale();
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a
   // large history the statistics took minutes, and the opening gave up after 3 minutes ("The first screen is taking too long to open").
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
-  if (libraryState?.available && typeof SharedLibraryWatch !== 'undefined') {
-    const stop = SharedLibraryWatch.watch({
-      initial: libraryState,
-      read: () => api.libraryStatus!(),
-      refresh: () => render(),
-      canRefresh: () =>
-        !document.hidden &&
-        ['home', 'database'].includes(state.tab) &&
-        !raceActive() &&
-        !state.editing &&
-        !document.querySelector('dialog[open],.central-session[open],details.sess[open]') &&
-        !document.activeElement?.matches('input,select,textarea,[contenteditable="true"]') &&
-        !state.homeCustom?.typing
-    });
-    addEventListener('beforeunload', stop, { once: true });
-  }
   if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
   if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
   if (typeof ppAutoConnect === 'function') ppAutoConnect();

@@ -9,38 +9,8 @@ import type { QrModule } from './qr.ts';
 import type { SqliteRuntime } from './sqlite-runtime.ts';
 import type { StorageLifecycle } from './storage-lifecycle.ts';
 import type { Database as JsonDatabase } from './db.ts';
-import type { PaddockKeep } from './paddock-keep.ts';
-import type { SharedLibraryClient } from './shared-library-client.ts';
 import type { UpdateCheck } from './update-check.cts';
-const { app, BrowserWindow, ipcMain, dialog, screen, safeStorage } = require('electron');
-// (2.4.0, "Paddock Pit Lane") the Dealership password remembered on this computer (paddock-keep.js), and reconnecting by itself every minute while
-// the Dealership is offline (never during a race)
-let paddockKeepStore: PaddockKeep | null = null,
-  paddockReconnectTimer: any = null; // any: a Node interval, null until set (Node's clearInterval takes no null)
-function paddockKeep() {
-  if (!paddockKeepStore)
-    paddockKeepStore = new (require('./paddock-keep').PaddockKeep)(path.join(app.getPath('userData'), 'paddock-dealership.json'), {
-      available: () => safeStorage.isEncryptionAvailable(),
-      encrypt: (text: string) => safeStorage.encryptString(text),
-      decrypt: (buf: Buffer) => safeStorage.decryptString(buf)
-    }) as PaddockKeep;
-  return paddockKeepStore;
-}
-function paddockKeepState() {
-  return { canRemember: paddockKeep().available(), remembered: paddockKeep().has() };
-}
-function paddockAutoReconnect() {
-  clearInterval(paddockReconnectTimer);
-  const go = () => {
-    if (!paddock || paddock.stopped || !paddockKeep().has()) return;
-    require('./paddock-keep')
-      .reconnect(paddock, paddockKeep(), () => require('./paddock').discover())
-      .catch(() => {});
-  };
-  setTimeout(go, 5000).unref?.();
-  paddockReconnectTimer = setInterval(go, 60000);
-  paddockReconnectTimer.unref?.();
-}
+const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 let Database: typeof JsonDatabase,
@@ -100,14 +70,12 @@ else
 
 let db: JsonDatabase | undefined, // (the JSON database; none on SQLite)
   sqliteRuntime: SqliteRuntime | undefined, // (the SQLite store, when the profile has one)
-  records: any, // any: one of three repositories used by method name (data-repository.ts, sqlite-app-repository.ts, or either wrapped by shared-library-records.ts wrap), which share no class or interface
-  bulkStorage: any, // any: one of the bulk storages used by method name (bulk-storage.ts JsonBulkStorage or SqliteBulkStorage, or either wrapped by shared-library-bulk.ts wrap), which share no class or interface
+  records: any, // any: one of two repositories used by method name (data-repository.ts or sqlite-app-repository.ts), which share no class or interface
+  bulkStorage: any, // any: one of the bulk storages used by method name (bulk-storage.ts JsonBulkStorage or SqliteBulkStorage), which share no class or interface
   lifecycle: StorageLifecycle,
   mainWin: Electron.BrowserWindow | undefined,
   resourceStore: ResourceStore,
-  pluginHost: ReturnType<typeof registerPlugins>,
-  paddock: any, // any: the Paddock (paddock.ts): main calls the methods it gets from Object.assign of paddock-local.ts and the other method files, which its class does not list
-  sharedLibrary: any; // any: the shared library client (shared-library-client.ts) or undefined when it is off; main reads it inside callbacks and after try blocks, where a SharedLibraryClient | undefined type is not narrowed by the checks before them
+  pluginHost: ReturnType<typeof registerPlugins>;
 let startupClosing = false,
   startupFeedback: ReturnType<typeof createStartupFeedback> | null = null;
 const { WorkGate, Shutdown } = require('./work-gate'),
@@ -538,9 +506,7 @@ function openLiveWindow() {
 // (locals that several steps share)
 let watch: ReturnType<typeof createWatcher>,
   backgroundOn: (s: SF.Settings | null | undefined) => boolean,
-  paddockOwner: (e: Electron.IpcMainInvokeEvent) => void,
-  paddockIdle: (e: Electron.IpcMainInvokeEvent) => void,
-  library: () => SharedLibraryClient,
+  mainOwner: (e: Electron.IpcMainInvokeEvent) => void,
   resourceOwner: (e: Electron.IpcMainInvokeEvent) => void,
   parallelOwner: (e: Electron.IpcMainInvokeEvent) => void;
 // the core modules
@@ -559,8 +525,8 @@ function loadCore() {
     }
   });
 }
-// the storage lifecycle, the Paddock, and the shared library when it is enabled
-async function openStorageAndPaddock() {
+// the storage lifecycle
+async function openStorage() {
   // what keeps the core busy and is worth a note in the Performance report (1.61.1): a full save of the database, a list sent to the window (each from 20 ms)
   watch = require('./perfstats').createWatcher({
     mark: (t: unknown) => {
@@ -581,333 +547,11 @@ async function openStorageAndPaddock() {
     records = new (require('./data-repository'))(db, { getResourceStore: () => resourceStore });
   }
   ipcMain.handle('schema', () => schema);
-  paddock = sqliteRuntime ? sqliteRuntime.createPaddock() : new (require('./paddock').Paddock)(db);
-  paddock.isRacing = () => !!live.dyn && ['countdown', 'running', 'paused', 'between'].includes(live.dyn.phase);
-  paddockAutoReconnect();
-  if (require('./shared-library-activation').enabled) {
-    const descriptor = require('./integration/timing-legacy/index.cjs').describe(app.getPath('userData'));
-    const sourceId = await paddock.storage.localRead({ kind: 'source' });
-    if (!sourceId && !descriptor?.originKey) throw Error('Cannot identify this Timing profile for shared library adoption.');
-    const thumbnailEncoder = require('./shared-thumbnail-encoder')({ ipcMain, getMain: () => mainWin });
-    const libraryOptions = {
-      thumbnailEncoder,
-      installationId: sourceId || 'legacy-' + descriptor.originKey,
-      storage: paddock.storage,
-      appData: app.getPath('appData'),
-      originKey: descriptor?.originKey,
-      // (2.4.0) the first start with a large history copies every race into the car library: the opening screen says how far it is
-      onProgress: (p: unknown) => startupFeedback?.status?.(libraryProgressText(p))
-    };
-    sharedLibrary = await require('./shared-library-client').SharedLibraryClient.open(libraryOptions);
-    const recovery = require('./shared-library-restore');
-    const pendingLibraryRestore = recovery.read(app.getPath('userData'));
-    if (pendingLibraryRestore && !['complete', 'held'].includes(pendingLibraryRestore.phase)) {
-      let held = false;
-      // (2.4.0) a restore of a large history takes minutes: the opening screen says what it is doing (it showed nothing for 10 minutes)
-      startupFeedback?.status?.('Restoring the car library from your backup. With a large race history this takes several minutes…');
-      try {
-        await recovery.run(sharedLibrary, app.getPath('userData'));
-      } catch (error: unknown) {
-        const answer = await dialog.showMessageBox({
-          type: 'warning',
-          title: 'Shared library restore needs attention',
-          message: String((error as Error).message),
-          detail:
-            'No request will be retried against a newer database revision. Close to retry the exact retained request next time, or keep the library currently on disk and hold this restore. Holding is not an undo: if a reply was lost, the restore may already have committed. The exact request, selected backup and before-restore safety copy remain available for reconciliation.',
-          buttons: ['Close and retain request', 'Keep current library and hold restore'],
-          defaultId: 0,
-          cancelId: 0
-        });
-        if (answer.response !== 1) throw error;
-        recovery.hold(app.getPath('userData'), error);
-        held = true;
-      }
-      libraryOptions.installationId = sharedLibrary.installationId;
-      startupFeedback?.status?.('Opening the restored car library…');
-      await sharedLibrary.close();
-      sharedLibrary = await require('./shared-library-client').SharedLibraryClient.open(libraryOptions);
-      if (!held) await recovery.complete(sharedLibrary, app.getPath('userData'));
-    }
-    const imports = require('./shared-library-import');
-    if (imports.read(app.getPath('userData'))?.phase === 'prepared') await imports.resume(sharedLibrary, records, app.getPath('userData'));
-    records = require('./shared-library-records').wrap(records, sharedLibrary, {
-      cacheFile: path.join(app.getPath('userData'), 'library-car-cache.json')
-    });
-    bulkStorage = require('./shared-library-bulk').wrap(bulkStorage, records, sharedLibrary, app.getPath('userData'));
-    // (audit 2.2.5, #14) remember the library's current restore generation: corrections of races from before a restore are written for it
-    try {
-      const now = await sharedLibrary.status();
-      await paddock.storage.setSharedLibraryGuard({ databaseId: now.databaseId, recoveryId: now.recoveryId });
-    } catch (error) {
-      console.error('[shared library] generation', (error && (error as Error).message) || error);
-    }
-    sharedLibrary.startDelivery(paddock.deliveryStore, () => paddock.isRacing());
-  }
-  const selectedConnection = (await paddock.connection()).connection;
-  if (!sharedLibrary || (selectedConnection && selectedConnection.mode !== 'local')) paddock.startLocal();
-}
-// the shared library and Paddock: what the pages may ask
-function registerLibraryHandlers() {
-  paddockOwner = (e: Electron.IpcMainInvokeEvent) => {
+  // (a request that changes the storage itself comes from the main window only)
+  mainOwner = (e: Electron.IpcMainInvokeEvent) => {
     if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== mainWin.webContents.mainFrame)
-      throw Error('Use the main Timing window.');
+      throw Error('Use the main window.');
   };
-  paddockIdle = (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    if (paddock.isRacing()) throw Error('Finish the race before changing Paddock connections or cars.');
-  };
-  library = () => {
-    if (!sharedLibrary) throw Error('Shared database activation is not enabled.');
-    return sharedLibrary;
-  };
-  ipcMain.handle('library:status', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return sharedLibrary
-      ? sharedLibrary.status().then((s: Record<string, unknown>) => ({
-          available: true,
-          ...s,
-          deliveryError: sharedLibrary.deliveryError || '',
-          restoreRecovery:
-            require('./shared-library-restore').read(app.getPath('userData'))?.phase === 'held'
-              ? { held: true, folder: path.dirname(require('./shared-library-restore').read(app.getPath('userData')).request.source) }
-              : null
-        }))
-      : { available: false };
-  });
-  ipcMain.handle('library:car', async (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return library().editor(id as string, await records.list('tyrewearsystems'));
-  });
-  ipcMain.handle('library:save', (e: Electron.IpcMainInvokeEvent, input: unknown) => {
-    paddockIdle(e);
-    return library().save(input);
-  });
-  ipcMain.handle('library:service', (e: Electron.IpcMainInvokeEvent, input: unknown) => {
-    paddockIdle(e);
-    return library().stateSave('serviceWrite', input);
-  });
-  ipcMain.handle('library:saves', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return library().operations();
-  });
-  ipcMain.handle('library:original-history', (e: Electron.IpcMainInvokeEvent, options: unknown) => {
-    paddockOwner(e);
-    return library().originalHistory(options);
-  });
-  ipcMain.handle('library:retry', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return library().retry(id as string); // (an id the page was given; send() finds nothing for another)
-  });
-  // (audit 2.2.5, #14) App Settings > Connections > Shared Library: the race results that need attention, and their Retry
-  ipcMain.handle('library:results', async (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    const c = library(),
-      all = (await paddock.storage.summary()).deliveries;
-    return {
-      deliveryError: c.deliveryError || '',
-      results: all
-        .filter(
-          (d: { transport?: string; status?: string; error?: string }) =>
-            d.transport === 'engine' && (d.status === 'attention' || (d.status === 'pending' && d.error))
-        )
-        .map((d: { name?: string; sessionId: string; status?: string; error?: string; neverShared?: boolean }) => ({
-          name: d.name,
-          sessionId: d.sessionId,
-          status: d.status,
-          error: d.error,
-          removable: !!d.neverShared
-        }))
-    };
-  });
-  // (2.4.0) Retry first prepares the races whose conversion failed again (a later version may convert them), then offers every result again
-  ipcMain.handle('library:results-retry', async (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    const c = library();
-    let converted = 0,
-      failed = 0;
-    for (const d of (await paddock.storage.summary()).deliveries)
-      if (d.transport === 'engine' && d.convertFailed && d.sessionId) {
-        await records.libraryResult(d.sessionId, 'reconvert');
-        const now = (await paddock.storage.summary()).deliveries.find(
-          (x: { sessionId: string; transport?: string }) => x.sessionId === d.sessionId && x.transport === 'engine'
-        );
-        if (now?.convertFailed) failed++;
-        else converted++;
-      }
-    // (a delivery that is already running, or a library that does not answer, must not leave the button without an answer: after 20 s the page is
-    // told that sending goes on by itself)
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const r = await Promise.race([
-      c.retryResults(),
-      new Promise<{ background: boolean; offered: number; sent: number }>(res => {
-        timer = setTimeout(() => res({ background: true, offered: 0, sent: 0 }), 20000);
-      })
-    ]).finally(() => clearTimeout(timer));
-    return { ...r, converted, failed };
-  });
-  ipcMain.handle('library:results-remove', async (e: Electron.IpcMainInvokeEvent, sessionId: unknown) => {
-    paddockIdle(e);
-    if (typeof sessionId !== 'string' || !sessionId) throw Error('Not a race result.');
-    const d = (await paddock.storage.summary()).deliveries.find(
-      (x: { sessionId: string; transport?: string }) => x.sessionId === sessionId && x.transport === 'engine'
-    );
-    if (!d?.neverShared) throw Error('This race is already in the shared library. Correct or delete the race in Timing instead.');
-    await records.libraryResult(sessionId, 'remove');
-    return { removed: true };
-  });
-  ipcMain.handle('library:resolve', async (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    const c = library();
-    if (!(await c.operations()).some((r: { id: unknown }) => r.id === id)) throw Error('Not a shared database save.');
-    return c.storage.sharedChange({ action: 'resolve', operationId: id });
-  });
-  ipcMain.handle('paddock:collection-migration', (e: Electron.IpcMainInvokeEvent, options: any) => {
-    // any: untrusted IPC payload
-    if (options?.action === 'status') paddockOwner(e);
-    else paddockIdle(e);
-    return paddock.collectionMigration(options);
-  });
-  ipcMain.handle('paddock:historical-review', (e: Electron.IpcMainInvokeEvent, options: any) => {
-    // any: untrusted IPC payload
-    if (options?.action === 'list') paddockOwner(e);
-    else paddockIdle(e);
-    return paddock.historicalReview(options);
-  });
-  ipcMain.handle('paddock:history', (e: Electron.IpcMainInvokeEvent, options: unknown) => {
-    paddockOwner(e);
-    return sharedLibrary ? sharedLibrary.history(options) : paddock.historyRead(options);
-  });
-  ipcMain.handle('paddock:status', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return paddock.status();
-  });
-  ipcMain.handle('paddock:discover', (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    return require('./paddock').discover();
-  });
-  ipcMain.handle('paddock:shared-car', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.sharedCar(id);
-  });
-  ipcMain.handle('paddock:shared-save', (e: Electron.IpcMainInvokeEvent, input: unknown) => {
-    paddockIdle(e);
-    return paddock.sharedSave(input);
-  });
-  ipcMain.handle('paddock:shared-saves', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return paddock.sharedOperations();
-  });
-  ipcMain.handle('paddock:shared-resolve', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.sharedResolve(id);
-  });
-  ipcMain.handle('paddock:shared-retry', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.sharedRetry(id);
-  });
-  ipcMain.handle('paddock:local-start', async (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    await paddock.startSharedLibrary(true);
-    return paddock.status();
-  });
-  ipcMain.handle('paddock:local-discover', (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    return paddock.discoverLocal();
-  });
-  ipcMain.handle('paddock:transfers', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return paddock.localTransfers();
-  });
-  ipcMain.handle('paddock:transfer-create', (e: Electron.IpcMainInvokeEvent, items: unknown) => {
-    paddockIdle(e);
-    return paddock.createLocalTransfers(items);
-  });
-  ipcMain.handle('paddock:transfer-refresh', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.refreshLocalTransfer(id);
-  });
-  ipcMain.handle('paddock:transfer-cancel', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.cancelLocalTransfer(id);
-  });
-  ipcMain.handle('paddock:transfer-preview', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.previewLocalTransfer(id);
-  });
-  ipcMain.handle('paddock:transfer-origin', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.findLocalOrigin(id);
-  });
-  ipcMain.handle('paddock:transfer-accept', (e: Electron.IpcMainInvokeEvent, id: unknown, expected: unknown) => {
-    paddockIdle(e);
-    return paddock.acceptLocalTransfer(id, expected);
-  });
-  ipcMain.handle('paddock:connect', async (e: Electron.IpcMainInvokeEvent, input: any) => {
-    // any: untrusted IPC payload
-    paddockIdle(e);
-    const status = await paddock.connect(input);
-    // (2.4.0, "Paddock Pit Lane") Remember it on this computer: the password kept encrypted by Windows, for reconnecting by itself
-    if (input && input.mode !== 'local' && typeof input.remember === 'boolean') {
-      if (input.remember) paddockKeep().remember(status.connection, input.code);
-      else paddockKeep().forget();
-    }
-    return { ...status, remembered: paddockKeep().has(status.connection?.databaseId) };
-  });
-  ipcMain.handle('paddock:disconnect', async (e: Electron.IpcMainInvokeEvent, forget: unknown) => {
-    paddockIdle(e);
-    const status = await paddock.disconnect(forget);
-    if (forget) paddockKeep().forget();
-    return status;
-  });
-  // (2.4.0) is a password remembered, can it be (Windows encryption), and connect again now (Fix it)
-  ipcMain.handle('paddock:keep', async (e: Electron.IpcMainInvokeEvent, action: unknown) => {
-    paddockOwner(e);
-    if (action === 'forget') paddockKeep().forget();
-    if (action === 'reconnect') {
-      paddockIdle(e);
-      return {
-        ...(await require('./paddock-keep').reconnect(paddock, paddockKeep(), () => require('./paddock').discover())),
-        ...paddockKeepState()
-      };
-    }
-    return paddockKeepState();
-  });
-  ipcMain.handle('paddock:browse', (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    return paddock.browse();
-  });
-  ipcMain.handle('paddock:catalogue', (e: Electron.IpcMainInvokeEvent, force: unknown) => {
-    paddockOwner(e);
-    return paddock.catalogue(force, false);
-  });
-  ipcMain.handle('paddock:picture', (e: Electron.IpcMainInvokeEvent, id: unknown, key: unknown) => {
-    paddockOwner(e);
-    return paddock.picture(id, key);
-  });
-  ipcMain.handle('paddock:locals', (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
-    return records.localCars();
-  });
-  ipcMain.handle('paddock:link', (e: Electron.IpcMainInvokeEvent, id: unknown, local: unknown) => {
-    paddockIdle(e);
-    return paddock.link(id, local);
-  });
-  ipcMain.handle('paddock:refresh', (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    return paddock.refresh();
-  });
-  ipcMain.handle('paddock:prepare', (e: Electron.IpcMainInvokeEvent, ids: unknown) => {
-    paddockIdle(e);
-    return sharedLibrary ? sharedLibrary.prepare(ids) : paddock.prepare(ids);
-  });
-  ipcMain.handle('paddock:retry', (e: Electron.IpcMainInvokeEvent) => {
-    paddockIdle(e);
-    return paddock.retry();
-  });
-  ipcMain.handle('paddock:receipt', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
-    paddockIdle(e);
-    return paddock.checkReceipt(id);
-  });
 }
 // content packs and plugins
 function registerPluginHandlers() {
@@ -955,15 +599,14 @@ function registerDatabaseHandlers() {
       : null
   }));
   ipcMain.handle('storage:activate', async (e: Electron.IpcMainInvokeEvent) => {
-    paddockOwner(e);
+    mainOwner(e);
     const idle = () => {
       if (
         sqliteRuntime ||
         (live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)) ||
-        paddock?.busy ||
         pluginHost?.timing?.reservation
       )
-        throw Error('Finish the race and Paddock operations before changing storage.');
+        throw Error('Finish the race before changing storage.');
     };
     idle();
     const answer = await dialog.showMessageBox(mainWin, {
@@ -1069,9 +712,7 @@ function registerResourceAndSessionHandlers() {
     return resourceStore.read();
   });
   ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
-    const id = await records.saveSession(session, laps);
-    paddock?.schedule(0);
-    return id;
+    return records.saveSession(session, laps);
   });
   ipcMain.handle('session:remove', (_e: Electron.IpcMainInvokeEvent, id: string) => records.removeSession(id));
 }
@@ -1313,97 +954,7 @@ function registerBackupHandlers() {
     pendingImportList = null;
   });
   // Complete backup: the whole database in one file, and restoring it
-  const sharedBackup = async (e: Electron.IpcMainInvokeEvent) => {
-    bulkAccess.idle();
-    const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Create a complete shared-library backup folder',
-      defaultPath: `SlotForge-Timing-${localDate()}.slotforge-backup`
-    });
-    if (choice.canceled || !choice.filePath) return { saved: false };
-    bulkStorage.assertExportTarget(choice.filePath);
-    await resourceStore.idle();
-    await lifecycle.idle();
-    bulkAccess.idle();
-    return require('./shared-library-backup').create({
-      client: sharedLibrary,
-      profile: app.getPath('userData'),
-      destination: choice.filePath,
-      backend: sqliteRuntime ? 'sqlite' : 'json',
-      version: app.getVersion(),
-      privateBackup: (target: unknown) =>
-        sqliteRuntime
-          ? sqliteRuntime.client.backupSnapshot(target, { version: app.getVersion() })
-          : bulkStorage.backup(target, { version: app.getVersion() })
-    });
-  };
-  bulkAccess.handle('library:restore', async (e: Electron.IpcMainInvokeEvent, backupId: unknown) => {
-    paddockIdle(e);
-    // (2.4.0) a backup of the list (the page showed what it holds and asked); otherwise a folder is chosen and the question asked here
-    const picked = typeof backupId === 'string' && backupId ? backupById(backupId) : null;
-    if (backupId && (!picked || !picked.folder)) throw Error('That backup is not there any more.');
-    const client = library(),
-      choice = picked
-        ? { canceled: false, filePaths: [picked.path] }
-        : await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-            title: 'Choose a complete shared-library backup folder',
-            properties: ['openDirectory']
-          });
-    if (choice.canceled || !choice.filePaths?.length) return { canceled: true };
-    bulkAccess.idle();
-    await require('./shared-library-backup').verify(choice.filePaths[0]);
-    const answer = picked
-      ? { response: 1 }
-      : await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
-          type: 'warning',
-          title: 'Restore the shared car library',
-          message: 'Replace the car library and racing history used by both apps?',
-          detail:
-            'This restores all Paddock library data from this backup. Timing settings, drivers and current recovery data stay as they are. A complete before-restore backup is retained. Old pending saves will be held for review, never automatically replayed into the restored library. Timing will restart to perform the restore.',
-          buttons: ['Cancel', 'Restore shared library and restart'],
-          defaultId: 0,
-          cancelId: 0
-        });
-    if (answer.response !== 1) return { canceled: true };
-    paddockIdle(e);
-    if (appWork.jobs.size !== 1) throw Error('Wait for the other Timing operations to finish before restoring.');
-    appWork.stop();
-    net.server?.quiesce();
-    paddock.quiesce();
-    try {
-      backupRunner?.stop();
-      await backupRunner?.idle(); // (2.4.0 review) a backup that is being made finishes before the library is paused
-      await client.pause();
-      await net.server?.close();
-      await paddock.idle();
-      await resourceStore.idle();
-      await lifecycle.idle();
-      if ((await resourceStore.read()).checkpoint) throw Error('Finish or discard the unfinished resource event before restoring.');
-      await require('./shared-library-restore').prepare({
-        client,
-        profile: app.getPath('userData'),
-        directory: choice.filePaths[0],
-        backend: sqliteRuntime ? 'sqlite' : 'json',
-        privateBackup: (target: unknown) =>
-          sqliteRuntime
-            ? sqliteRuntime.client.backupSnapshot(target, { version: app.getVersion() })
-            : bulkStorage.backup(target, { version: app.getVersion() })
-      });
-    } catch (error: unknown) {
-      dialog.showErrorBox(
-        'Shared-library restore was not scheduled',
-        String((error as Error).message) + '\nTiming will restart. Retained recovery files have not been deleted.'
-      );
-    }
-    app.relaunch();
-    app.quit();
-    return { restarting: true };
-  });
   bulkAccess.handle('backup:save', async (e: Electron.IpcMainInvokeEvent) => {
-    if (sharedLibrary) {
-      const r = await sharedBackup(e);
-      if (r && r.saved && r.path) await noteBackup(r.path, { kind: 'hand', outside: true }).catch(() => {});
-      return r;
-    }
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
       defaultPath: `slotforge-timing-backup-${localDate()}.json`,
       filters: [{ name: 'SlotForge Timing backup', extensions: ['json'] }]
@@ -1458,10 +1009,7 @@ function registerBackupHandlers() {
     }
   });
   bulkAccess.handle('backup:restore', async () => {
-    if (sharedLibrary)
-      throw Error('Use a coordinated shared-library backup restore. A Timing-only backup must not replace shared cars or history.');
     if (sqliteTestProfile) throw Error('Restore into a separate working copy with the SQLite tools for a test profile.');
-    if (paddock?.busy) throw Error('Wait for the Paddock operation before restoring a backup.');
     if (pluginHost?.timing?.reservation) throw Error('Finish or leave the race before restoring a backup.');
     await pluginHost?.timing?.reset();
     await resourceStore.idle();
@@ -1471,13 +1019,13 @@ function registerBackupHandlers() {
     if (sqliteRuntime) {
       await lifecycle.idle();
       bulkAccess.idle();
-      if (!pendingRestoreSource || paddock?.busy) throw Error('Reopen the backup and wait for Paddock before restoring.');
+      if (!pendingRestoreSource) throw Error('Reopen the backup before restoring.');
       const source = pendingRestoreSource;
       await require('./storage-activation').requestRestore(app.getPath('userData'), source.file, source.sha256, {
         beforePublish: () => {
           bulkAccess.idle();
-          if (pendingRestoreSource !== source || paddock?.busy || pluginHost?.timing?.reservation)
-            throw Error('Restore was cancelled or Paddock or timing hardware became busy. Open the backup again.');
+          if (pendingRestoreSource !== source || pluginHost?.timing?.reservation)
+            throw Error('Restore was cancelled or timing hardware became busy. Open the backup again.');
         }
       });
       app.relaunch();
@@ -1490,17 +1038,9 @@ function registerBackupHandlers() {
     const safety = await bulkStorage.safetyCopy();
     bulkAccess.idle();
     if (!pendingRestore) throw Error('Backup restore was cancelled.');
-    if (paddock?.busy) throw Error('Wait for the Paddock operation before restoring a backup.');
-    paddock.stop();
-    try {
-      await bulkStorage.restore(pendingRestore);
-      await lifecycle.refreshSettings();
-      pendingRestore = null;
-    } finally {
-      paddock = sqliteRuntime ? (sqliteRuntime as SqliteRuntime).createPaddock() : new (require('./paddock').Paddock)(db); // (SQLite's restore returned above, so TypeScript sees no store here)
-      paddock.isRacing = () => !!live.dyn && ['countdown', 'running', 'paused', 'between'].includes(live.dyn.phase);
-      paddock.startLocal();
-    }
+    await bulkStorage.restore(pendingRestore);
+    await lifecycle.refreshSettings();
+    pendingRestore = null;
     applyNet().finally(() =>
       BrowserWindow.getAllWindows().forEach((w: Electron.BrowserWindow) => {
         if (!w.isDestroyed()) w.webContents.reload();
@@ -1533,25 +1073,10 @@ function registerBackupHandlers() {
         ? 'a race is open'
         : bulkAccess.busy()
           ? 'an import or restore is running'
-          : paddock?.busy
-            ? 'Paddock is busy'
-            : '',
-    folderKind: () => !!sharedLibrary,
-    make: async (target: unknown, folderKind: unknown) => {
+          : '',
+    make: async (target: unknown) => {
       await resourceStore.idle();
       await lifecycle.idle();
-      if (folderKind)
-        return require('./shared-library-backup').create({
-          client: sharedLibrary,
-          profile: app.getPath('userData'),
-          destination: target,
-          backend: sqliteRuntime ? 'sqlite' : 'json',
-          version: require('./package.json').version,
-          privateBackup: (t: unknown) =>
-            sqliteRuntime
-              ? sqliteRuntime.client.backupSnapshot(t, { version: require('./package.json').version })
-              : bulkStorage.backup(t, { version: require('./package.json').version })
-        });
       return bulkStorage.backup(target, { version: require('./package.json').version });
     },
     afterMake: (target: string, o: { kind: string; note?: unknown; outside?: boolean }) =>
@@ -1585,22 +1110,13 @@ function registerBackupHandlers() {
       status: st,
       list,
       now: await holdsNow(),
-      sameDrive: BackupIndex.sameDrive(st.folder, app.getPath('userData')),
-      shared: !!sharedLibrary
+      sameDrive: BackupIndex.sameDrive(st.folder, app.getPath('userData'))
     };
   });
-  // what an older backup without counts holds (a backup file of one piece is read; a folder says only what its manifest says)
+  // what an older backup without counts holds (the backup file is read)
   bulkAccess.handle('backups:summary', async (_e: Electron.IpcMainInvokeEvent, id: unknown) => {
     const b = backupById(id);
     if (!b) throw Error('That backup is not there any more.');
-    if (b.folder) {
-      try {
-        const m = JSON.parse(fs.readFileSync(path.join(b.path, 'manifest.json'), 'utf8'));
-        return { folder: true, appVersion: m.appVersion || '', date: m.createdAt || b.date };
-      } catch {
-        return { folder: true };
-      }
-    }
     if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { error: 'The file is too big to read.' };
     const c = backup.check(JSON.parse(fs.readFileSync(b.path, 'utf8')));
     if (!c.ok) return { error: c.error };
@@ -1627,7 +1143,7 @@ function registerBackupHandlers() {
     require('electron').shell.showItemInFolder(b.path);
     return true;
   });
-  // a backup of the list to restore: read and checked as with Restore from a backup (a folder of the shared library is restored with library:restore)
+  // a backup of the list to restore: read and checked as with Restore from a backup
   bulkAccess.handle('backups:pick', async (_e: Electron.IpcMainInvokeEvent, id: unknown) => {
     pendingRestore = null;
     pendingRestoreSource = null;
@@ -1638,7 +1154,6 @@ function registerBackupHandlers() {
       .filter((x: { date?: string }) => String(x.date || '') > String(b.date || ''))
       .sort((x: any, y: any) => (x.date < y.date ? 1 : -1)); // any: a race of transferChoices; any: another (a date may be missing, compared as it is)
     const lost = { races: since.length, last: since[0] ? { name: since[0].setupName || '', date: since[0].date } : null };
-    if (b.folder) return { ok: true, folder: true, shared: !!sharedLibrary, entry: b, lost, now: await holdsNow() };
     try {
       if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { ok: false, error: 'The file is too big.' };
       const bytes = fs.readFileSync(b.path),
@@ -1647,7 +1162,7 @@ function registerBackupHandlers() {
         pendingRestore = JSON.parse(bytes.toString('utf8'));
         pendingRestoreSource = { file: b.path, sha256: require('node:crypto').createHash('sha256').update(bytes).digest('hex') };
       }
-      return { ...c, file: b.name, entry: b, lost, now: await holdsNow(), shared: !!sharedLibrary };
+      return { ...c, file: b.name, entry: b, lost, now: await holdsNow() };
     } catch {
       return { ok: false, error: 'The file could not be read: it is not a backup file from this app.' };
     }
@@ -1673,7 +1188,6 @@ function registerBackupHandlers() {
     pendingRestoreSource = null;
   });
   bulkAccess.handle('backup:native-save', async (e: Electron.IpcMainInvokeEvent) => {
-    if (sharedLibrary) return sharedBackup(e);
     if (!sqliteRuntime) throw Error('Native backups require SQLite storage.');
     const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
       title: 'Create a new native SQLite backup folder',
@@ -1688,12 +1202,10 @@ function registerBackupHandlers() {
     return { saved: true, path: choice.filePath };
   });
   bulkAccess.handle('backup:native-restore', async (e: Electron.IpcMainInvokeEvent) => {
-    if (sharedLibrary)
-      throw Error('Use a coordinated shared-library backup restore. This older Timing-only restore cannot replace the common database.');
     if (!sqliteRuntime || sqliteTestProfile) throw Error('Use a production SQLite profile for native restore.');
     const idle = () => {
       bulkAccess.idle();
-      if (paddock?.busy || pluginHost?.timing?.reservation) throw Error('Finish Paddock and timing operations before restoring.');
+      if (pluginHost?.timing?.reservation) throw Error('Finish timing operations before restoring.');
     };
     idle();
     const choice = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
@@ -2167,9 +1679,6 @@ function startUpdateCheck() {
           };
         }),
         network: await net,
-        library: await safe(async () =>
-          sharedLibrary ? { ...(await sharedLibrary.status()), deliveryError: sharedLibrary.deliveryError || '' } : { available: false }
-        ),
         plugins: await safe(async () => (pluginHost?.list ? await pluginHost.list() : 'not available')),
         update: await safe(() => updateCheck!.status()), // (null only when the check failed to start: safe() reports that)
         settings: lifecycle.settings(),
@@ -2182,18 +1691,6 @@ function startUpdateCheck() {
   }
 }
 
-// (2.4.0) "Copying your race history into the car library: 340 of 2,500 races"
-function libraryProgressText(p: any) {
-  // any: progress of the shared library client (its fields are checked here)
-  if (!p || typeof p !== 'object' || !Number.isFinite(p.done)) return '';
-  const n = (x: number) => Math.round(x).toLocaleString('en-GB'),
-    of = Number.isFinite(p.total) && p.total > 0 ? ' of ' + n(p.total) : '';
-  if (p.phase === 'cars') return `Copying your cars into the car library: ${n(p.done)}${of}`;
-  if (p.phase === 'sessions') return `Copying your race history into the car library: ${n(p.done)}${of} races`;
-  if (p.phase === 'laps') return 'Checking for laps without a race…';
-  if (p.phase === 'service') return `Setting the service counters of your cars: ${n(p.done)}${of}`;
-  return '';
-}
 const startupTask = app.whenReady().then(async () => {
   if (!gotLock) return;
   try {
@@ -2249,8 +1746,7 @@ const startupTask = app.whenReady().then(async () => {
       return;
     }
     if (startupClosing) return;
-    await openStorageAndPaddock();
-    registerLibraryHandlers();
+    await openStorage();
     registerPluginHandlers();
     registerDatabaseHandlers();
     registerResourceAndSessionHandlers();
@@ -2264,8 +1760,6 @@ const startupTask = app.whenReady().then(async () => {
     startUpdateCheck();
     await applyNet();
     if (startupClosing) return;
-    // QA profiles never discover or launch a user's real library. Joint tests opt in with an isolated LOCALAPPDATA.
-    if (!sharedLibrary && (!process.env.SF_UI_QA_RUN_ID || process.env.SF_UI_QA_LOCAL_LIBRARY === '1')) await paddock.startSharedLibrary();
     await createWindow();
     app.on('activate', () => {
       if (!startupClosing && BrowserWindow.getAllWindows().length === 0)
@@ -2289,12 +1783,10 @@ app.on('window-all-closed', () => app.quit());
 const shutdown = new Shutdown({
   gate: appWork,
   quiesce() {
-    paddock?.quiesce();
     net.server?.quiesce();
   },
   async drain() {
     await startupTask; // Preparation may still be constructing the storage worker.
-    paddock?.quiesce();
     net.server?.quiesce();
     await pluginSafety;
     await appWork.idle();
@@ -2303,9 +1795,6 @@ const shutdown = new Shutdown({
     await netChain;
     await net.server?.close();
     parallel?.shutdown();
-    await paddock?.idle();
-    paddock?.stop();
-    await sharedLibrary?.close();
     await pluginHost?.shutdown();
     await resourceStore?.idle();
     const storage = lifecycle || sqliteRuntime?.lifecycle;
@@ -2317,7 +1806,7 @@ const shutdown = new Shutdown({
 });
 let quitWaiting = false,
   pluginSafety = Promise.resolve();
-let backupRunner: { stop(): void; idle(): Promise<unknown> } | null = null; // (2.4.0 review) the automatic backups: closing and a shared-library restore wait for a backup that is being made
+let backupRunner: { stop(): void; idle(): Promise<unknown> } | null = null; // (2.4.0 review) the automatic backups: closing waits for a backup that is being made
 app.on('before-quit', (e: Electron.Event) => {
   if (shutdown.ready || !gotLock) return;
   e.preventDefault();

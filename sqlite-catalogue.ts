@@ -63,20 +63,8 @@ function index(s: SF.SqliteWorkSession, entity: string, id: string) {
   s.statement('DELETE FROM catalogue_index WHERE entity=? AND id=?').run(entity, id);
   if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) return;
   const name = C.label(entity, (p: string[]) => read(s, entity, id, p));
-  const linked =
-    entity === 'slotcars' &&
-    (s
-      .statement(
-        `SELECT 1 FROM fields WHERE entity=? AND id=? AND (path='["paddock"]' AND json NOT IN ('null','false','0','""') OR substr(path,1,11)='["paddock",') LIMIT 1`
-      )
-      .get(entity, id) ||
-      s
-        .statement(
-          `SELECT 1 FROM records r,json_each(r.shape,'$[1]') m WHERE r.entity=? AND r.id=? AND json_extract(m.value,'$[0]')='paddock' AND json_extract(m.value,'$[1][0]')='object' LIMIT 1`
-        )
-        .get(entity, id));
-  const local = !linked;
-  s.statement('INSERT INTO catalogue_index VALUES(?,?,?,?,?,?)').run(entity, id, C.key(name), C.fold(name), name, local ? 1 : 0);
+  // (local: 1 for every record; SlotForge Timing marked its Paddock-linked cars 0 and left them out of the catalogue)
+  s.statement('INSERT INTO catalogue_index VALUES(?,?,?,?,?,?)').run(entity, id, C.key(name), C.fold(name), name, 1);
 }
 function upgrade(s: SF.SqliteWorkSession) {
   s.transaction(() => {

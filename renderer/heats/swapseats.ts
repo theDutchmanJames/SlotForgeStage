@@ -39,18 +39,6 @@ const SwapSeatsLib = (function (root: typeof globalThis) {
       carName: (c && c.carName) || ''
     }));
 
-  // the time every lane car raced over all heats, with penalties (for Paddock's car journal): carId => ms
-  function carTimes(results: SF.HeatResult[] | null | undefined) {
-    const by = new Map<string, number>();
-    for (const hr of results || [])
-      for (const r of hr.rows || []) {
-        if (!r.carId) continue;
-        const ms = Number.isFinite(r.spentPen) ? r.spentPen : r.total;
-        if (Number.isFinite(ms)) by.set(r.carId, (by.get(r.carId) || 0) + ms!);
-      }
-    return by;
-  }
-
   // how every lane car did in a saved race: its laps over all heats, its best lap and who drove it. [{ lane, carId, carName, laps, best, by, drivers }]
   function cars(session: SF.Session | null | undefined) {
     if (!session || !Array.isArray(session.laneCars) || !session.laneCars.length) return [];
@@ -120,7 +108,7 @@ const SwapSeatsLib = (function (root: typeof globalThis) {
     );
   }
 
-  const api = { on, laneIds, problems, keep, carTimes, cars, driven, drivenText, carsTable };
+  const api = { on, laneIds, problems, keep, cars, driven, drivenText, carsTable };
   root.SwapSeats = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

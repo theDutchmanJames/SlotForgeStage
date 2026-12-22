@@ -1,4 +1,3 @@
-const TrackDesign = require('./renderer/trackdesign');
 // Export and import of items as a file: pick items (and what they use), write them to a file, add them to another database as copies.
 // Pure functions over the database's data object, so they can be tested without Electron.
 const crypto = require('crypto');
@@ -308,9 +307,11 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     if (!have[e]) return;
     items[e] = [...have[e].values()].map(row => {
       const out = clone(row);
+      // (fields of SlotForge Timing's Paddock link and Circuit designs, in data that came from Timing: never passed on)
       delete out.paddock;
       delete out.paddockJournal;
       delete out.paddockDelivery;
+      delete out.trackDesign;
       if (e === 'sessions') {
         delete out.resourceRunId;
         delete out.saveKey;
@@ -454,7 +455,7 @@ function apply(
           delete row.resourceRunId;
           delete row.saveKey;
         }
-        if (e === 'tracks' && Object.hasOwn(row, 'trackDesign')) row.trackDesign = TrackDesign.validateSaved(row.trackDesign);
+        delete row.trackDesign; // (a Circuit design of a track exported by SlotForge Timing: not used here)
         const oldId = row.id;
         row.id = map[e][oldId] && !d[e].some((x: { id: string }) => x.id === map[e][oldId]) ? map[e][oldId] : crypto.randomUUID();
         map[e][oldId] = row.id;
@@ -596,6 +597,7 @@ function plan(
     delete row.paddock;
     delete row.paddockJournal;
     delete row.paddockDelivery;
+    delete row.trackDesign;
     delete row.custom;
     refsOf(r.e, row).forEach(ref => ref.set((keep[ref.entity] && keep[ref.entity][ref.get()]) || ''));
     // (2.4.0 review) as for a copy: a driver that did not come along leaves the team and the roster, an older race setup is brought up to date

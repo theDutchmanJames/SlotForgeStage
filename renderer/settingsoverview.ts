@@ -11,7 +11,7 @@ const SettingsOverview = (() => {
   const GROUPS: [string, string, string[]][] = [
     ['Look and feel', 'How the app looks on this computer', ['display', 'theme', 'home']],
     ['Race night', 'What you set up before the first race', ['hardware', 'director', 'sharing', 'calculations']],
-    ['Your data', 'Where everything is kept, and copies of it', ['transfer', 'paddock', 'packs', 'plugins']],
+    ['Your data', 'Where everything is kept, and copies of it', ['transfer', 'packs', 'plugins']],
     ['This computer', 'How the app runs here', ['performance', 'updates']]
   ];
   const ICON = {
@@ -23,7 +23,6 @@ const SettingsOverview = (() => {
     sharing: 'parallel',
     calculations: 'sliders',
     transfer: 'database',
-    paddock: 'garage',
     packs: 'layers',
     plugins: 'bolt',
     performance: 'gauge',
@@ -38,7 +37,6 @@ const SettingsOverview = (() => {
     sharing: 'Share the race',
     calculations: 'Calculations',
     transfer: 'Backups and storage',
-    paddock: 'Paddock',
     packs: 'Content Packs',
     plugins: 'Plugins',
     performance: 'Performance',
@@ -46,7 +44,7 @@ const SettingsOverview = (() => {
   };
   const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : '');
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
-  // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), library, paddock, plugins,
+  // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), plugins,
   // packs, version, lib: { uiScale, depth, speed, dist } (the words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
   function tiles(S: SF.Settings | null | undefined, x: any = {}) { // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
     S = S || {};
@@ -98,11 +96,6 @@ const SettingsOverview = (() => {
                 : ''
       };
     } else t.transfer = { line: 'Backups, export, import' + (x.storage ? ' · ' + x.storage : '') };
-    t.paddock = x.library
-      ? { line: 'Shared library · in use', tone: 'ok' }
-      : x.paddock && x.paddock.connection
-        ? { line: 'Connected to ' + (x.paddock.connection.name || 'Paddock'), tone: 'ok' }
-        : { line: 'Not connected' };
     t.packs = {
       line: Number.isFinite(x.packs)
         ? x.packs
@@ -162,7 +155,6 @@ const SettingsOverview = (() => {
       typeof Hardware !== 'undefined' ? ((Hardware.TIMING.find(x => x[0] === id) || [])[1] || '').replace(/\s*\(.*\)$/, '') : '';
     const level = (L: { LEVELS?: unknown[][] } | null | undefined, v: unknown) => (L ? ((L.LEVELS || []).find((x: unknown[]) => x[0] === v) || [])[1] || '' : '');
     const store = api.storageStatus ? await safe(() => api.storageStatus!()) : null;
-    const lib = await safe(() => (api.libraryStatus ? api.libraryStatus() : null));
     const plugins = await safe(() => (api.pluginsList ? api.pluginsList() : null));
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
@@ -171,8 +163,6 @@ const SettingsOverview = (() => {
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
       storage: store ? (store.backend === 'sqlite' ? 'SQLite' : 'JSON') : '',
-      library: !!(lib && lib.available),
-      paddock: await safe(() => (api.paddockStatus ? api.paddockStatus() : null)),
       plugins: plugins && Array.isArray(plugins.plugins) ? plugins.plugins.length : NaN,
       packs: packs && Array.isArray(packs.packs) ? packs.packs.length : NaN,
       version: (plugins && plugins.appVersion) || (packs && packs.appVersion) || '',

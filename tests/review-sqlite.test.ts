@@ -7,8 +7,6 @@ const test = require('node:test'),
   os = require('node:os'),
   path = require('node:path');
 const Database = require('../db'),
-  Transfer = require('../transfer'),
-  schema = require('../schema'),
   Client = require('../sqlite-client'),
   Bulk = require('../sqlite-bulk'),
   Catalogue = require('../sqlite-catalogue');
@@ -50,30 +48,8 @@ const resume = (s: ReviewSqliteStore) =>
     snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } },
     expectedRevision: s.revision('@meta', 'raceResume')
   });
-const names = (s: ReviewSqliteStore, e: string) =>
-  s
-    .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
-    .all(e)
-    .map((r) => s.get(e, r.id).value.name);
 
-test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: SF.TestDbData) => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
-  const s = f.open(),
-    facade = { customFields: {} };
-  for (const k of Object.keys(schema)) (((facade as Record<string, unknown>)[k] = []), ((facade.customFields as Record<string, unknown[]>)[k] = []));
-  Transfer.apply(
-    { data: facade, saveNow() {} },
-    { format: Transfer.FORMAT, fileVersion: 1, items: { drivers: [{ id: 'D9', name: 'Ann' }] } }
-  );
-  const command = { id: 'shared-import', type: 'importSharedPrepared', items: facade };
-  s.command(command);
-  assert.deepEqual(names(s, 'drivers'), ['Ann', 'Ann (imported)']);
-  // A resumed import (a new command over the same journal) recognises the row it added.
-  s.command({ ...command, id: 'shared-import-again' });
-  assert.deepEqual(names(s, 'drivers'), ['Ann', 'Ann (imported)']);
-});
-
-test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
+test('S2: reference and history revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: SF.TestDbData) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
@@ -86,7 +62,6 @@ test('S2: reference, history and Paddock car revisions survive unrelated writes 
   resume(s);
   assert.equal(s.referencePage('drivers', { cursor: page.next, limit: 1 }).items.length, 1);
   assert.equal(s.referenceDetails('tracks', ['t1'], rev)[0].name, 'Track 1');
-  assert.doesNotThrow(() => s.paddockRead('cars', { revision: rev }));
   assert.equal(history, null);
   assert.doesNotThrow(() => s.historySession('racing', 'missing', { revision: rev }));
   s.command({

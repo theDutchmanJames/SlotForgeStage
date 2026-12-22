@@ -1,8 +1,6 @@
 // The only bridge between the app window and the database.
 // It carries the database, the live race, the Trackmate permission list and the import, export and backup files.
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
-const thumbnailListeners = new Set();
-ipcRenderer.on('library:thumbnail-job', (_e, job) => thumbnailListeners.forEach(fn => fn(job)));
 const listeners = {
   static: new Set(),
   push: new Set(),
@@ -22,7 +20,7 @@ ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|library:restore|library:results-remove|backups:pick|library:save|paddock:shared-save|packs:(?:install|remove|enable|rollback|recover)|paddock:(?:link|transfer-accept|keep|shared-resolve|shared-retry|refresh|prepare|collection-migration|connect|disconnect|retry)|library:(?:resolve|retry|results-retry|service)|storage:activate|session:remove|custom:(?:add|remove|group))$/;
+  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|custom:(?:add|remove|group))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -158,54 +156,6 @@ contextBridge.exposeInMainWorld(
   'api',
   /** @type {Record<string, (...args: any[]) => any>} */ ({
     startupReady: () => ipcRenderer.send('startup:ready'),
-    onThumbnailJob: fn => {
-      thumbnailListeners.add(fn);
-    },
-    thumbnailReady: () => ipcRenderer.send('library:thumbnail-ready'),
-    thumbnailResult: (id, data) => ipcRenderer.send('library:thumbnail-result', id, data),
-    paddockStatus: () => call('paddock:status'),
-    paddockKeep: action => call('paddock:keep', action),
-    libraryStatus: () => call('library:status'),
-    libraryCar: id => call('library:car', id),
-    librarySave: input => call('library:save', input),
-    libraryService: input => call('library:service', input),
-    librarySaves: () => call('library:saves'),
-    libraryOriginalHistory: options => call('library:original-history', options),
-    libraryRestore: backupId => call('library:restore', backupId),
-    libraryRetry: id => call('library:retry', id),
-    libraryResults: () => call('library:results'),
-    libraryResultsRetry: () => call('library:results-retry'),
-    libraryResultsRemove: id => call('library:results-remove', id),
-    libraryResolve: id => call('library:resolve', id),
-    paddockCollectionMigration: options => call('paddock:collection-migration', options),
-    paddockHistoricalReview: options => call('paddock:historical-review', options),
-    paddockHistory: options => call('paddock:history', options),
-    paddockDiscover: () => call('paddock:discover'),
-    paddockSharedCar: id => call('paddock:shared-car', id),
-    paddockSharedSave: input => call('paddock:shared-save', input),
-    paddockSharedSaves: () => call('paddock:shared-saves'),
-    paddockSharedResolve: id => call('paddock:shared-resolve', id),
-    paddockSharedRetry: id => call('paddock:shared-retry', id),
-    paddockLocalStart: () => call('paddock:local-start'),
-    paddockLocalDiscover: () => call('paddock:local-discover'),
-    paddockTransfers: () => call('paddock:transfers'),
-    paddockTransferCreate: items => call('paddock:transfer-create', items),
-    paddockTransferRefresh: id => call('paddock:transfer-refresh', id),
-    paddockTransferCancel: id => call('paddock:transfer-cancel', id),
-    paddockTransferPreview: id => call('paddock:transfer-preview', id),
-    paddockTransferOrigin: id => call('paddock:transfer-origin', id),
-    paddockTransferAccept: (id, expected) => call('paddock:transfer-accept', id, expected),
-    paddockConnect: value => call('paddock:connect', value),
-    paddockDisconnect: forget => call('paddock:disconnect', forget),
-    paddockBrowse: () => call('paddock:browse'),
-    paddockCatalogue: (force = false) => call('paddock:catalogue', force),
-    paddockPicture: (id, key) => call('paddock:picture', id, key),
-    paddockLocalCars: () => call('paddock:locals'),
-    paddockLink: (id, localId) => call('paddock:link', id, localId),
-    paddockRefresh: () => call('paddock:refresh'),
-    paddockPrepare: ids => call('paddock:prepare', ids),
-    paddockRetry: () => call('paddock:retry'),
-    paddockCheckReceipt: id => call('paddock:receipt', id),
     pluginDisplayCatalog: () => call('plugins:displayCatalog'),
     pluginRuleCatalog: () => call('plugins:ruleCatalog'),
     pluginRulePrepare: (id, saved) => call('plugins:rulePrepare', id, saved),

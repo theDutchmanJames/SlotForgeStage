@@ -35,44 +35,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   box.innerHTML = '<p role="status" aria-live="polite">Loading ' + esc(state.schema[e]?.plural || 'database') + '…</p>';
   let s = state.schema[e];
   const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e); // (2.4.0, "Garage": tracks, drivers, teams and slotcars as cards that say what they are)
-  const direct = e === 'slotcars' && api.libraryStatus ? (await api.libraryStatus()).available : false;
-  if (direct && !s.fields.some((f: any) => f.key === 'name'))
-    // any: a schema field (state.schema is untyped)
-    s = { ...s, fields: [{ key: 'name', label: 'Car name', type: 'text' }, ...s.fields] };
-  const shared = !direct && e === 'slotcars' && api.paddockStatus ? (await api.paddockStatus()).connection?.mode === 'local' : false;
   if (run !== subRun || box.isConnected === false) return;
-  const remoteView = () =>
-    e === 'slotcars' &&
-    (slotcarSource === 'paddock' || (shared && slotcarSource !== 'timing-only')) &&
-    typeof PaddockBrowser !== 'undefined';
-  const mountPaddock = () => {
-    box.innerHTML = '<div data-paddock-browser></div>';
-    box.onclick = null;
-    box.onchange = null;
-    box.onkeydown = null;
-    PaddockBrowser.mount(box.querySelector('[data-paddock-browser]'), api, {
-      shared,
-      openLocal: () => {
-        slotcarSource = shared ? 'timing-only' : 'local';
-        mountManager(box, e);
-      },
-      view: async (car: SF.Slotcar) => {
-        const [custom, classes, tyres] = await Promise.all([
-          api.customFields('slotcars'),
-          api.list('raceclasses'),
-          api.list('tyrewearsystems')
-        ]);
-        if (run !== subRun) return;
-        state.custom.slotcars = custom;
-        state.refs.raceclasses = classes;
-        state.refs.tyrewearsystems = tyres;
-        openView('slotcars', car);
-      }
-    });
-  };
-  // A remote listing does not need the photo-heavy local slotcar table.
-  // Explicit "view this car" navigation is resolved below before choosing a view.
-  if (remoteView() && !state.focusCar) return mountPaddock();
   const paged = VIEW_ENTITIES.includes(e) && typeof api.catalogue === 'function';
   if (!cataloguePages.has(e)) cataloguePages.set(e, { search: '', cursors: [null], index: 0 });
   const paging = cataloguePages.get(e);
@@ -104,7 +67,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         ...(s.gallery && galleryCount ? { [s.gallery]: { _catalogueGallery: galleryCount } } : {})
       }))
     : listed;
-  const items = paged ? storedItems : databaseOrdered(e, e === 'slotcars' ? storedItems.filter((c: any) => !c.paddock) : storedItems); // any: dynamic key (a record of any kind, read by its schema's keys)
+  const items = paged ? storedItems : databaseOrdered(e, storedItems);
   if (run !== subRun) return;
   state.custom[e] = custom;
   if (e === 'racesetups') state.rulePlugins = api.pluginRuleCatalog ? await api.pluginRuleCatalog() : [];
@@ -129,7 +92,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     CarMakers.noteCars(paged ? [] : items); // (a library shown a page at a time: no count, the form says it without one)
   }
   // the figures of the cards: races, wins, best laps and records, from the saved races
-  const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => [])), direct) : null;
+  const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => []))) : null;
   if (run !== subRun) return;
   let detailRequest = 0,
     pagingBusy = false,
@@ -150,16 +113,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       if (item) openView(e, item);
     });
   };
-  const focused =
-    paged && e === 'slotcars' && state.focusCar
-      ? await fullItem(state.focusCar)
-      : storedItems.find((c: SF.RecordBase) => c.id === state.focusCar);
-  if (e === 'slotcars' && state.focusCar && focused?.paddock) {
-    state.focusCar = null;
-    openView(e, focused);
-  }
-  if (e === 'slotcars' && state.focusCar) slotcarSource = 'local';
-  if (remoteView()) return mountPaddock();
   const cols = s.list
     ? s.list.map((k: string) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => columnCell(f, i) })) // any: a schema field (state.schema is untyped); any: dynamic key (a record of any kind, read by its schema's keys)
     : [
@@ -220,8 +173,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const toggle = !s.card
     ? ''
     : `<span class="seg" role="group" aria-label="View"><button class="btn${mode === 'list' ? ' on' : ''}" id="vlist" aria-pressed="${mode === 'list'}">${e === 'racesetups' ? 'Table' : 'List'}</button><button class="btn${mode === 'grid' ? ' on' : ''}" id="vgrid" aria-pressed="${mode === 'grid'}">${e === 'racesetups' ? 'Comparison rows' : 'Grid'}</button></span>`;
-  const designButton = (i: SF.RecordBase) =>
-    e === 'tracks' ? `<button class="btn" data-track-design="${esc(i.id)}" title="Track design">Track design</button>` : '';
   const copyButton = (i: SF.RecordBase) =>
     COPY_SETUP_ENTITIES.has(e)
       ? `<button class="btn" type="button" data-copy="${esc(i.id)}" title="Create an independent copy of ${esc(titleOf(e, i))}">Copy</button>`
@@ -266,7 +217,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             ? `<div class="gd muted">+${i[s.gallery]._catalogueGallery || i[s.gallery].length} more pictures</div>`
             : '');
         return `<article class="gcard${canView ? ' clickable' : ''}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="gimg">${img?._cataloguePicture ? catalogueImage(img, '', frame) : img ? `<img src="${esc(img)}" alt="" style="transform:${Widgets.frameTransform(frame)}">` : noPicture(e, t)}</div>
-      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}${typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.setupHtml(i, { compact: true, id: i.id }) : ''}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}${designButton(i).replace('>Track design<', '><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0"/></svg>Track design<')}${direct ? `<button class="btn danger" data-del="${esc(i.id)}">Archive…</button>` : `<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div></article>`;
+      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}${typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.setupHtml(i, { compact: true, id: i.id }) : ''}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></article>`;
       })
       .join('')}</div>`;
   const tableHtml = (items: any, cols: { label: string; get(i: SF.RecordBase): string }[]) =>
@@ -277,7 +228,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         (
           i: any // any: dynamic key (a record of any kind, read by its schema's keys)
         ) => `<tr${canView ? ` class="clickable" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(titleOf(e, i))}"` : ''}>${cols.map((c: { get(i: SF.RecordBase): string }, n: number) => `<td>${c.get(i)}${n === 0 ? rowMark(e, i) : ''}</td>`).join('')}<td class="actions">
-      <button class="btn" data-edit="${esc(i.id)}">Edit</button> ${copyButton(i)} ${designButton(i)} <button class="btn danger" data-del="${esc(i.id)}">${direct ? 'Archive…' : 'Delete'}</button></td></tr>`
+      <button class="btn" data-edit="${esc(i.id)}">Edit</button> ${copyButton(i)} <button class="btn danger" data-del="${esc(i.id)}">Delete</button></td></tr>`
       )
       .join('') +
     '</table></div>';
@@ -309,7 +260,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       <span class="rsready${d.ready.ok ? '' : ' off'}" title="${esc(d.ready.text)}">${d.ready.ok ? 'Ready' : 'Not ready'}</span></div>
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
       <div class="rsfacts"><div class="rslv"><span class="k">Ends</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
-      <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? `${enabled} on${linked.length > enabled ? ` · ${linked.length - enabled} off` : ''}` : 'None linked'}</span></div>${linked.length ? RaceSystems.setupHtml(i, { compact: true, overview: true, id: i.id }) : `<p class="rslinked-empty">${i.sessionType === 'tokens' ? 'This session uses Time Tokens instead of Race Systems.' : 'A simple session without extra systems.'}</p>`}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}${designButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? `${enabled} on${linked.length > enabled ? ` · ${linked.length - enabled} off` : ''}` : 'None linked'}</span></div>${linked.length ? RaceSystems.setupHtml(i, { compact: true, overview: true, id: i.id }) : `<p class="rslinked-empty">${i.sessionType === 'tokens' ? 'This session uses Time Tokens instead of Race Systems.' : 'A simple session without extra systems.'}</p>`}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
   const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as Record<string, string[]>)[e] : null;
@@ -403,11 +354,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         )
       : [];
   const gxLogo = (i: SF.Slotcar) => (e === 'slotcars' && typeof CarMakers !== 'undefined' ? CarMakers.badgeHtml(i.manufacturer) : '');
-  const gxMark = (i: any) =>
-    // any: a record of the Garage (a car's paddock link read with a check)
-    e === 'slotcars' && i.paddock
-      ? `<span class="badge paddock-source" title="Details managed in SlotForge Paddock">Paddock${i.paddock.archived ? ' · unavailable' : ''}</span>`
-      : '';
   const gxBody = !garage
     ? ''
     : !items.length
@@ -418,8 +364,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             plural: s.plural.toLowerCase()
           })
         : mode === 'grid'
-          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), mark: gxMark(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
-          : `${Garage.bulkHtml(e, gxPicked.size, { direct })}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
+          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
+          : `${Garage.bulkHtml(e, gxPicked.size)}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
               e,
               gxCols,
               gxShown.length > 0 && gxShown.every((i: SF.RecordBase) => gxPicked.has(i.id))
@@ -434,12 +380,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
                 })
               )
               .join('')}</div>`;
-  const gxSource =
-    e === 'slotcars'
-      ? `<span class="gx-gear gx-source" role="group" aria-label="Car database"><button type="button" class="on" aria-pressed="true">${direct ? 'Slotcar library' : 'Local database'}</button><button type="button" id="paddock-view" aria-pressed="false">Dealership cars</button></span>`
-      : '';
   if (garage)
-    box.innerHTML = `<div class="gx"><div class="gx-top">${Garage.summary(e, items, gx)}${gxSource}</div>${Garage.stripHtml({
+    box.innerHTML = `<div class="gx"><div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml({
       e,
       label: s.label.toLowerCase(),
       plural: s.plural.toLowerCase(),
@@ -460,13 +402,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const ecShow =
       !items.length && !(paged && paging.search) && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
     box.innerHTML =
-      (e === 'slotcars'
-        ? '<div class="pb-toolbar"><div class="seg" role="group" aria-label="Car database"><button class="btn on" aria-pressed="true">' +
-          (direct ? 'Slotcar library' : 'Local Database') +
-          '</button><button class="btn" id="paddock-view" aria-pressed="false">Dealership Cars</button></div></div>'
-        : '') +
       `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add"${ecShow ? ' hidden' : ''}>＋ New ${esc(s.label.toLowerCase())}</button>
-      ${e === 'tracks' ? '<button class="btn" id="track-import">Import from Circuit</button>' : ''}${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${ecShow ? '' : toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
+      ${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${ecShow ? '' : toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
       (e === 'racesetups'
         ? rsBody
         : items.length && mode === 'grid'
@@ -476,7 +413,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
           : items.length
             ? tableHtml(items, viewCols || cols)
             : ecShow
-              ? EmptyCard.html(e, { proxy: 'add', starts: !direct })
+              ? EmptyCard.html(e, { proxy: 'add', starts: true })
               : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
   }
   if (paged) {
@@ -592,16 +529,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   // fullItem then answers null
   const gxAct = async (act: string, it: SF.RecordBase, given = null) => {
     if (act === 'edit') {
-      if (direct && e === 'slotcars') return PaddockShared.open(libraryEditorApi(), it.id, remount);
       const full = given || (await fullItem(it.id));
       return full && openForm(e, full);
     }
-    if (act === 'design') {
-      const track = given || (await fullItem(it.id));
-      return track && TrackDesignUI.open(api, track, remount);
-    }
     if (act === 'duplicate') {
-      if (direct) return PaddockShared.open(libraryEditorApi(), null, remount, { copyOf: it.id });
       const full = given || (await fullItem(it.id));
       return full && openForm(e, null, carCopy(full));
     }
@@ -613,20 +544,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
           }))
         )
           return false;
-        await garageServiced(e, direct ? it : given || (await fullItem(it.id)), direct);
+        await garageServiced(e, given || (await fullItem(it.id)));
       }, 'mark the car serviced');
-    if (act === 'archive')
-      return gxTry(async (): Promise<boolean | void> => {
-        const back = !!it.archived;
-        if (
-          !(await Dialog.confirm(
-            back ? `Restore ${titleOf(e, it)} to the library?` : `Archive ${titleOf(e, it)} in both apps? Its race history stays.`,
-            back ? { ok: 'Restore' } : { ok: 'Archive', danger: true }
-          ))
-        )
-          return false;
-        await librarySaveOne(it.id, back ? 'restore' : 'archive');
-      }, 'archive the car');
     if (act === 'delete') return gxTry(() => gxDelete([it]), 'delete');
     if (act === 'retire' || act === 'unretire') return gxTry(() => garageRetire([it], act === 'retire'), 'change the driver');
     if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the drivers');
@@ -658,7 +577,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       if (r !== false) gxPicked.clear();
       return r;
     };
-    if (act === 'class') return gxTry(() => done(() => garageSetClass(e, list, direct)), 'set the class');
+    if (act === 'class') return gxTry(() => done(() => garageSetClass(e, list)), 'set the class');
     if (act === 'service')
       return gxTry(
         () =>
@@ -669,27 +588,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
               }))
             )
               return false;
-            for (const i of list) await garageServiced(e, direct ? i : await fullItem(i.id), direct);
+            for (const i of list) await garageServiced(e, await fullItem(i.id));
           }),
         'mark the cars serviced'
-      );
-    if (act === 'archive')
-      return gxTry(
-        () =>
-          done(async (): Promise<boolean | void> => {
-            if (
-              !(await Dialog.confirm(
-                `Archive ${list.length} ${list.length === 1 ? 'car' : 'cars'} in both apps? Their race history stays.`,
-                {
-                  ok: 'Archive',
-                  danger: true
-                }
-              ))
-            )
-              return false;
-            for (const i of list) await librarySaveOne(i.id, 'archive');
-          }),
-        'archive the cars'
       );
     if (act === 'delete') return gxTry(() => done(() => gxDelete(list)), 'delete');
     if (act === 'retire' || act === 'unretire') return gxTry(() => done(() => garageRetire(list, act === 'retire')), 'change the drivers');
@@ -709,7 +610,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const b = ev.target.closest('button');
     if (garage && b) {
       const it = items.find((i: SF.RecordBase) => i.id === b.dataset.more);
-      if (it) return garageMenu(b, garageCardMenu(e, it, direct), (act: string) => gxAct(act, it));
+      if (it) return garageMenu(b, garageCardMenu(e, it), (act: string) => gxAct(act, it));
       if (b.hasAttribute('data-gx-page-more'))
         return garageMenu(
           b,
@@ -804,17 +705,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       await viewReset([[e, mode]]);
       return mountManager(box, e);
     }
-    if (e === 'tracks' && (b.id === 'track-import' || b.dataset.trackDesign)) {
-      const track = b.dataset.trackDesign ? await fullItem(b.dataset.trackDesign) : null;
-      if (run !== subRun) return;
-      return TrackDesignUI.open(api, track, () => mountManager(box, e));
-    }
 
-    if (b.id === 'paddock-view') {
-      slotcarSource = 'paddock';
-      return mountManager(box, e);
-    }
-    if (b.id === 'add') return direct ? PaddockShared.open(libraryEditorApi(), null, () => mountManager(box, e)) : openForm(e, null);
+    if (b.id === 'add') return openForm(e, null);
     if (b.id === 'extra') return openExtra(e);
     if (b.id === 'vgrid' || b.id === 'vlist') {
       state.settings = await api.setSettings({ [viewKey]: b.id === 'vgrid' ? 'grid' : 'list' });
@@ -838,11 +730,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     }
     const it = items.find((i: SF.RecordBase) => i.id === (b.dataset.edit || b.dataset.del));
     if (b.dataset.edit) {
-      if (direct) return PaddockShared.open(libraryEditorApi(), it.id, () => mountManager(box, e));
       const full = await fullItem(it.id);
       if (full) openForm(e, full);
     } else if (b.dataset.del) {
-      if (direct) return PaddockShared.open(libraryEditorApi(), it.id, () => mountManager(box, e));
       const n = s.linked === false ? 0 : await api.linkedLaps(e, it.id);
       const extra =
         s.linked === false

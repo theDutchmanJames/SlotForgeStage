@@ -7,8 +7,6 @@ const schema = require('./schema');
 const CarStats = require('./renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
 const RaceLimit = require('./renderer/racelimit.js'); // what limits a race (1.62.0)
 
-const TrackDesign = require('./renderer/trackdesign.js');
-const PaddockRecords = require('./paddockrecords');
 const VERSION = 1;
 
 // 1.86.0: Track Call used to combine its action and its power behaviour in one
@@ -686,18 +684,6 @@ class Database {
     const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     return row === undefined ? null : structuredClone(row);
   }
-  isPaddockLinkedCar(id: string) {
-    return !!this.data.slotcars.find((row: SF.Slotcar) => row.id === id)?.paddock;
-  }
-  localCarSummaries() {
-    return this.data.slotcars.map((row: SF.Slotcar & { paddock?: { databaseId: string; carId: string } }) => ({
-      id: row.id,
-      brand: row.brand,
-      manufacturer: row.manufacturer,
-      model: row.model,
-      paddock: row.paddock ? { databaseId: row.paddock.databaseId, carId: row.paddock.carId } : null
-    }));
-  }
   // (audit 2.2.5) A change whose write fails is taken back, as saveSession does: at once when the file is written in the program's own time, or by
   // takeUndo() when a background write fails (DataRepository does that). Undoing never overwrites what was changed again since: per field,
   // or for a removal only when nothing at all was changed after it.
@@ -751,10 +737,7 @@ class Database {
       else if (n === 'slotcars' || n === 'sessions')
         (out as Record<string, SF.DbSavedTable>)[n] = {
           list: t.slice(),
-          rows: t.map((r: Record<string, unknown> & { paddockDelivery?: object }) => [
-            r,
-            { ...r, ...(r.paddockDelivery ? { paddockDelivery: { ...r.paddockDelivery } } : {}) }
-          ])
+          rows: t.map((r: Record<string, unknown>) => [r, { ...r }])
         };
       else (out as Record<string, SF.DbSavedTable>)[n] = { copy: structuredClone(t) };
     }
@@ -786,14 +769,12 @@ class Database {
     const lapsToo = ['tracks', 'drivers', 'slotcars', 'laps'].includes(entity);
     return [
       ...require('./record-cascades').dependencies(entity),
-      ...(lapsToo ? ['laps', 'slotcars', 'sessions', 'paddock'] : []),
+      ...(lapsToo ? ['laps', 'slotcars', 'sessions'] : []),
       ...(entity === 'raceclasses' ? ['slotcars', 'drivers', 'teams'] : [])
     ];
   }
   add(entity: string, item: Record<string, unknown>) {
     this.check(entity);
-    if (entity === 'tracks' && Object.hasOwn(item, 'trackDesign'))
-      item = { ...item, trackDesign: TrackDesign.validateSaved(item.trackDesign) };
     const row = Object.assign({ custom: {} }, item, { id: crypto.randomUUID() });
     this.data[entity].push(row);
     this.guard(() => {
@@ -805,8 +786,6 @@ class Database {
   }
   update(entity: string, id: string, patch: Record<string, unknown>) {
     this.check(entity);
-    if (entity === 'tracks' && Object.hasOwn(patch, 'trackDesign'))
-      patch = { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) };
     const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     if (!row) throw new Error('Not found');
     const keys = Object.keys(patch).filter(k => k !== 'id'),
@@ -814,29 +793,16 @@ class Database {
     Object.assign(row, patch, { id });
     const after = Object.fromEntries(keys.map(k => [k, row[k]]));
     this.touch(row);
-    const session =
-        entity === 'laps' ? this.data.sessions.find((s: SF.Session) => s.id === row.sessionId) : entity === 'sessions' ? row : null,
-      delivery = session ? session.paddockDelivery : undefined;
     if (entity === 'laps') {
-      if (session) {
-        PaddockRecords.revise(this.data, session);
-        this.touch(session);
-      }
+      const session = this.data.sessions.find((s: SF.Session) => s.id === row.sessionId);
+      if (session) this.touch(session); // (its laps changed)
     }
-    if (
-      entity === 'sessions' &&
-      row.paddockDelivery?.transport === 'engine' &&
-      (Object.hasOwn(patch, 'champ') || Object.hasOwn(patch, 'standings'))
-    )
-      PaddockRecords.revise(this.data, row);
-    const revised = session ? session.paddockDelivery : undefined;
     this.guard(() => {
       for (const k of keys) {
         if (!Object.is(row[k], after[k])) continue;
         if (before[k]) row[k] = before[k].v;
         else delete row[k];
       }
-      if (session && session.paddockDelivery === revised && revised !== delivery) session.paddockDelivery = delivery;
     });
     return row;
   }
@@ -857,21 +823,6 @@ class Database {
   linkedLaps(entity: string, id: string) {
     const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as Record<string, string>)[entity];
     return key ? this.data.laps.filter((l: SF.Lap) => l[key] === id).length : 0;
-  }
-  // (2.4.0) App Settings > Shared Library: prepare a race whose conversion failed again ('reconvert'), or take one that never reached the library
-  // off the list ('remove'). Returns whether the race changed.
-  libraryResult(sessionId: string, action: string) {
-    const H = require('./shared-library-history'),
-      s = this.data.sessions.find((r: SF.Session) => r.id === sessionId);
-    if (!s) throw new Error('Not found');
-    const delivery = s.paddockDelivery;
-    if (action === 'remove') H.dismiss(s);
-    else if (action !== 'reconvert' || !H.reconvert(this.data, s)) return false;
-    this.touch(s);
-    this.guard(() => {
-      s.paddockDelivery = delivery;
-    });
-    return true;
   }
   remove(entity: string, id: string) {
     this.check(entity);
@@ -930,7 +881,6 @@ class Database {
       before = new Map<SF.Slotcar, { since: SF.Num | undefined; driven: SF.Num | undefined }>(),
       added: SF.Lap[] = [];
     const storedRows = laps.map((l: SF.NewLap) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
-    PaddockRecords.prepare(this.data, s, storedRows);
     this.data.sessions.push(s);
     for (const l of storedRows) {
       const row = l;
@@ -980,17 +930,8 @@ class Database {
     return id;
   }
   removeSession(id: string) {
-    const saved = this.tablesNow(['laps', 'slotcars', 'sessions', 'paddock']);
+    const saved = this.tablesNow(['laps', 'slotcars', 'sessions']);
     const session = this.data.sessions.find((s: SF.Session) => s.id === id);
-    if (session) {
-      try {
-        PaddockRecords.withdraw(this.data, session, 'Session deleted in Timing.');
-      } catch (x) {
-        this.putBack(saved);
-        this.touchAll();
-        throw x;
-      }
-    }
     this.removeLapsWhere((l: SF.Lap) => l.sessionId === id);
     this.data.sessions = this.data.sessions.filter((s: SF.Session) => s.id !== id);
     if (session && typeof session.saveKey === 'string' && session.saveKey)

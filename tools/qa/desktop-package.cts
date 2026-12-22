@@ -5,9 +5,6 @@ fs.mkdirSync(out,{recursive:true});const isolated=path.join(out,'profile-'+proce
 const relative=process.platform==='win32'?'win-unpacked/resources/app.asar':process.platform==='darwin'?'mac-universal/SlotForge Timing.app/Contents/Resources/app.asar':'linux-unpacked/resources/app.asar';
 const asar=path.join(root,'dist',relative);assert(fs.existsSync(asar),'Packaged application missing');
 assert.equal(require(path.join(asar,'package.json')).version,require('../../package.json').version);
-// The shared library also stays inside this disposable profile on every OS.
-const engine=require(path.join(asar,'vendor/slotforge-library/index.cjs')),open=engine.open;
-engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>open({...options,sharedRoot:path.join(isolated,'shared-library')});
 require('./qa-completion.cts').preventRelaunch(app);
 let done=false;setTimeout(()=>app.exit(2),60000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{
@@ -18,7 +15,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
     try{
       await new Promise(r=>setTimeout(r,800));win.setContentSize(1250,950);
-      const status=await win.webContents.executeJavaScript(`(async()=>{if(Widgets.REGISTRY.length<70)throw Error('Widget catalogue missing');if(typeof WidgetView.fit!=='function')throw Error('Widget renderer missing');state.tab='database';state.sub='slotcars';await render();const ed=await PaddockUI.open(api);if(!ed.dialog.textContent.includes('Connect to Dealership')||!ed.dialog.querySelector('[data-address]'))throw Error('Dealership UI missing');const s=await api.paddockStatus();if(s.connected||s.linked.length)throw Error('Profile not isolated');return {widgets:Widgets.REGISTRY.length,paddock:true};})()`);
+      const status=await win.webContents.executeJavaScript(`(async()=>{if(Widgets.REGISTRY.length<70)throw Error('Widget catalogue missing');if(typeof WidgetView.fit!=='function')throw Error('Widget renderer missing');state.tab='database';state.sub='slotcars';await render();return {widgets:Widgets.REGISTRY.length};})()`);
       assert.equal(errors.length,0);assert(app.getPath('userData').startsWith(out));
       // DOM/IPC work can finish before Chromium presents the new dialog frame.
       await new Promise(r=>setTimeout(r,350));

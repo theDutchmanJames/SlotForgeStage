@@ -28,7 +28,9 @@ SlotForge Timing is part of the **SlotForge App Collection**—apps for running 
 - <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeLivery/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Livery](https://github.com/theDutchmanJames/SlotForgeLivery)** — Plan paint schemes, stripes, race numbers and decals on editable 2D car templates.
 - <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeDecals/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Decals](https://github.com/theDutchmanJames/SlotForgeDecals)** — Size and arrange artwork into decal sheets, then export a PDF for printing.
 
-Visit each app's repository for its features, downloads and getting-started guide. Circuit was previously called SlotForge Track Builder; its repository is now SlotForgeCircuit.
+Visit each app's repository for its features, downloads and getting-started guide.
+
+SlotForge Stage (this fork) is standalone: it has no connection to the other apps (no Paddock, shared car library, Circuit track import or Telemetry).
 
 ## Pictures of the app
 
@@ -132,25 +134,6 @@ Make SlotForge look and feel like your own app. Choose a ready-made theme or giv
 Keep drivers, teams, slotcars and tracks together with their pictures, descriptions, class labels and settings. Track records and personal bests stay linked to the people, cars and tracks that produced them.
 
 The **Slotcar Database** includes more than a car list. View laps driven, mileage, sessions, wins, last use, fastest laps, per-track lap statistics, service intervals and mileage/laps since servicing. Deslot estimates use the track's configured lap-time threshold. Set a **Race Class** label, such as GT3 or Prototype, to make the car available to the matching Multi-Class entries.
-
-### Bring your Circuit track into Live Track
-
-Import a **SlotForge Circuit** design into the Track Database, including its name, lane lengths, artwork and supported route/tuning data. Circuit was previously called SlotForge Track Builder.
-
-The **Live Track** chart follows the imported lane shapes. Choose the original coloured-lane appearance or the track's imported artwork, and use its supported tuning profile to shape the cars' estimated movement. The tracker visualises lap-timing estimates; it does not measure a car's physical position between sensors. [Track import and Live Track guide](docs/TRACK-BUILDER-INTEGRATION.md).
-
-### Race cars from SlotForge Paddock
-
-Start **Dealership hosting** in Paddock, then open **Database → Slotcars → Dealership Cars** in Timing. Find the host on your local network or enter its displayed address and port, and connect with its **Dealership password**. These controls and result delivery are also available in **App Settings → Connections → Dealership Mode**.
-
-- Switch between **Slotcar library** and **Dealership Cars**. Browse Paddock cars directly when assigning entries on Home; selected cars are cached automatically.
-- Keep catalogue specifications, pictures and Race Class connected to Paddock while Timing retains its own simulation settings and local race history.
-- Finalize the Race Director's reviewed results to save the session and queue delivery back to Paddock. Failed connections leave results waiting for retry; delivered revisions and withdrawals prevent duplicate or stale statistics.
-- Race offline with previously cached configurations. Historical results retain the car configuration captured for that race.
-
-Catalogue checks refresh changed data while browsing and pause during racing. For an independent copy instead of a live connection, export cars from Paddock in **SlotForge Timing** format and import them through **App Settings → Import and Export**. Repeated file imports create new copies.
-
-The connection uses Paddock's **Timing v1 API**; capabilities depend on the host. Overall classifications are delivered, while separate Multi-Class awards remain in Timing. Virtual rivals do not add physical mileage. [Connection, delivery and compatibility guide](docs/PADDOCK-INTEGRATION.md).
 
 ### Import, Export and sharing between users
 
@@ -280,7 +263,6 @@ Open a [GitHub issue](https://github.com/theDutchmanJames/SlotForgeTiming/issues
 - A screenshot and the exact error message, if one appears.
 - For timing problems: interface/model, affected lane, sensor configuration and enabled Race Systems.
 - For display problems: window size, interface scaling, theme and a sample layout/widget export if relevant.
-- For Paddock or Circuit connections: the other app's version and the operation that failed.
 
 Use sample data or a small export where possible. Remove connection passwords and private information before sharing files. The in-app **Help** and [source-build troubleshooting](docs/BUILDING-FROM-SOURCE.md#common-first-time-setup-problems) may answer setup questions.
 

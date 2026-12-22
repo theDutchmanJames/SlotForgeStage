@@ -395,7 +395,7 @@ const GarageLib = (function (root: any) {
       color = e === 'drivers' ? driverColor(i) : '';
     return `<article class="gx-card${ctx.archived(i) || i.retired ? ' dim' : ''}" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"${color ? ` style="--c:${color}"` : ''}><div class="gx-pic${o.picture ? ' photo' : ''}">${pictureOf(e, i, ctx, o.picture)}${color ? '<span class="gx-line"></span>' : ''}${badge(l, 'l')}${badge(r, 'r')}</div>
 <div class="gx-body">${f.eye ? `<span class="gx-eye">${esc(f.eye)}</span>` : ''}<h3>${o.logo || ''}${esc(t)}</h3>${o.mark || ''}<div class="gx-stats">${f.stats.map(([a, b, c]) => stat(a, b, c)).join('')}</div>${o.details || ''}</div>
-<div class="gx-foot"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button>${e === 'tracks' ? `<button class="btn sm" type="button" data-track-design="${esc(i.id)}">${ICON.oval}Track design</button>` : ''}<button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></div></article>`;
+<div class="gx-foot"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></div></article>`;
   }
   // the head of the list view and a row: a tick, a small picture, the name, the figures, the extra columns, the buttons
   function rowHead(e: string, cols: { label: string }[], all: boolean) {
@@ -476,7 +476,7 @@ const GarageLib = (function (root: any) {
     if (o.filtered)
       return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} on this page are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
     const [icon, title, text, add] = (EMPTY as Record<string, string[]>)[e] || EMPTY.teams;
-    return `<div class="gx-empty"><span class="t">${(ICON as Record<string, string>)[icon]}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn primary" type="button" id="add">${esc(add)}</button>${e === 'drivers' ? '<button class="btn" type="button" data-gx-import>Import a club list</button>' : ''}${e === 'tracks' ? '<button class="btn" type="button" id="track-import">Import from Circuit</button>' : ''}</div></div></div>`;
+    return `<div class="gx-empty"><span class="t">${(ICON as Record<string, string>)[icon]}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn primary" type="button" id="add">${esc(add)}</button>${e === 'drivers' ? '<button class="btn" type="button" data-gx-import>Import a club list</button>' : ''}</div></div></div>`;
   }
   // the Control Strip: Add (and the page's own import), the search, the filters with their counts, the sort, List / Grid, the page's More
   function stripHtml(o: SF.GarageStripOptions) {
@@ -493,18 +493,22 @@ const GarageLib = (function (root: any) {
         : '';
     const sorts = (SORTS as Record<string, string[][]>)[o.e] || [];
     return `<div class="gx-strip">
-<button class="btn primary" type="button" id="add">${plus}New ${esc(o.label === 'slot car' ? 'slotcar' : o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}${o.e === 'tracks' ? '<button class="btn" type="button" id="track-import">Import from Circuit</button>' : ''}
+<button class="btn primary" type="button" id="add">${plus}New ${esc(o.label === 'slot car' ? 'slotcar' : o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}
 <form class="gx-search" data-catalogue-search role="search"><label>${search}<span class="hs-vh">Find ${esc(o.plural)}</span><input name="search" type="search" maxlength="200" value="${esc(o.search || '')}" placeholder="${esc(o.placeholder || 'Find ' + o.plural)}" aria-label="Find ${esc(o.plural)}"></label></form>
 ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>')}<span>Sort</span><select data-gx-sort aria-label="Sort">${sorts.map(([k, l]: string[]) => `<option value="${k}"${k === o.sort ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
 <span class="gx-gear" role="group" aria-label="View"><button type="button" class="${o.mode === 'grid' ? 'on' : ''}" id="vgrid" aria-pressed="${o.mode === 'grid'}" title="Cards">${grid}<span class="hs-vh">Cards</span></button><button type="button" class="${o.mode === 'list' ? 'on' : ''}" id="vlist" aria-pressed="${o.mode === 'list'}" title="List">${list}<span class="hs-vh">List</span></button></span>
 <button class="btn ghost icon gx-more" type="button" data-gx-page-more aria-haspopup="menu" aria-label="More: extra fields, view settings, refresh" title="More">${ICON.more}</button></div>`;
   }
   // the bar over the list when some are chosen: how many, and what can be done with all of them
-  function bulkHtml(e: string, n: number, o: { direct?: boolean } = {}) {
+  function bulkHtml(e: string, n: number) {
     if (!n) return '';
     const acts =
       e === 'slotcars'
-        ? [['class', 'Set class…'], ['service', 'Mark serviced'], o.direct ? ['archive', 'Archive'] : ['delete', 'Delete…']]
+        ? [
+            ['class', 'Set class…'],
+            ['service', 'Mark serviced'],
+            ['delete', 'Delete…']
+          ]
         : e === 'drivers'
           ? [
               ['retire', 'Retire'],
