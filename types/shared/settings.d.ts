@@ -84,8 +84,6 @@ declare namespace SF {
     setupGuide?: SetupGuideSetting | 'done' | 'skipped';
     /** the race systems a club hides from the race setup (editor.ts) */
     setupHidden?: string[];
-    /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
-    raceMonitor?: string;
     perfLine?: boolean;
     pdfMode?: string;
     /** the pages a results PDF has (database/results.ts) */

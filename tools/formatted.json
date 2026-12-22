@@ -126,7 +126,6 @@
     "renderer/railform.ts",
     "renderer/racereport.ts",
     "renderer/raceover.ts",
-    "renderer/racecontrol.ts",
     "renderer/racecheck.ts",
     "renderer/garage.ts",
     "renderer/database/garageactions.ts",

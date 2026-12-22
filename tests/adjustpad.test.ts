@@ -419,7 +419,6 @@ const css = R('renderer/styles.css'),
   idx = R('renderer/index.html'),
   app = R('renderer/app.js'),
   live = R('renderer/liveview.js'),
-  race = R('renderer/race.js'),
   rv = R('renderer/review.js');
 ok(
   'the style sheet has the pads: grid, plus and minus colours from the variables, a visible focus, a switched off look',
@@ -463,15 +462,6 @@ ok(
   /\['hardware','TimingHardware'(,'\w+')?\],\['director','RaceDirector'(,'\w+')?\]/.test(require('./source.cjs').flat(app)) &&
     app.includes('renderPadSettings(')
 );
-{
-  const flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
-  ok(
-    'the race window does the pad commands (and only during the race)',
-    flatRace.includes('pad(group,lane,amount){') &&
-      flatRace.includes("cmd.type==='pad')actions.pad(cmd.group,Number(cmd.lane),Number(cmd.amount))") &&
-      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(!\['running','paused'\]/.test(flatRace)
-  );
-}
 ok(
   'the review draws pads instead of fields (no typed fields with Add and Deduct any more)',
   rv.includes('AdjustPad.padsHtml') && !rv.includes('data-rva') && !rv.includes('>Deduct<')
@@ -493,9 +483,8 @@ ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'A
     A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
-    'main-screen review and remote director use App Settings for pad values',
-    race.includes('settings: state.settings') &&
-      live.includes('const padSettings = () => state.settings') &&
+    'the remote director uses App Settings for pad values',
+    live.includes('const padSettings = () => state.settings') &&
       live.includes('settings: padSettings()')
   );
   ok(
