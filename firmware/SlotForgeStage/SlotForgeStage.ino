@@ -1,5 +1,5 @@
 /*
-  SlotForge Stage board 1.0.0 (protocol SFSTAGE 1) - the beams, the Christmas tree, the win lights and the lane relays of a two-lane slot car drag strip,
+  SlotForge Stage board 1.0.1 (protocol SFSTAGE 1) - the beams, the Christmas tree, the win lights and the lane relays of a two-lane slot car drag strip,
   driven by SlotForge Stage over USB at 115200 baud. One sketch for four boards: the board you choose in the IDE picks its file.
 
   It timestamps every edge of every beam itself (pin interrupts: 4 us on an AVR, 1 us on an ESP32) and runs the tree itself, so every amber and the green

@@ -5,7 +5,9 @@
 // - stage: the SlotForge Stage board over Web Serial (stagelink.ts, docs/slotforge-stage/PROTOCOL.md). The board runs the tree (TREE with the
 //   profile's mode, amber time, Pro delay, handicap offsets, ambers that stay lit, the leave beam, relay launch and power at green), switches lane
 //   power (P), launch relays (LAUNCH) and the win lights (W), and stamps every beam edge in µs. Board µs map to the app clock with one offset per run
-//   (latched at the first edge after the call, from the link's tick clock), so differences of board times stay exact.
+//   (latched at the first edge after the call, from the link's tick clock), so differences of board times stay exact. The board says when its tree
+//   started (TS): from that every lane gets the green it has or would have had (dueGreens), so a red light's reaction time is exact too, also when both
+//   lanes are red. The real green (G) replaces it. A board that sends no TS leaves the app's computed green, moved with the other lane's G (run.ts).
 // - virtual: the same protocol against the virtual board (stagesim.ts): the demo without hardware. Its cars stage by themselves when staging opens and
 //   run with the figures of their car (carFor) when the board starts the tree.
 // - trackmate: ET only for now (the TrackMate drag protocol is not known): the app runs the tree, the cars count as staged when staging opens, the
@@ -31,6 +33,18 @@ const DragSourcesLib = (function (root: any) {
   ): SF.DragBinding {
     // any: a StageLink link and a StageSim board (their methods are added at run time)
     let off: number | null = null;
+    // the TREE that was sent: its options until the board's TS answers it, then 'on' until the app stops it or calls the next pair
+    let tree: any = null; // any: StageLink TreeOpts
+    let treeOn = false;
+    // the board dropped out (cable, restart, safe state, a tree it did not start) after the tree was sent: this run switches nothing on any more, or the
+    // power at green would come on by itself on a board that is back without a tree. The next call clears it
+    let lost = false;
+    const drop = () => {
+      if (tree || treeOn) lost = true;
+      tree = null;
+      treeOn = false;
+    };
+    const fault = (text: string) => ctx.emit({ type: 'fault', text });
     const map = (boardUs: number) => {
       if (off === null) {
         const pc = link.toPc(boardUs);
@@ -47,7 +61,16 @@ const DragSourcesLib = (function (root: any) {
       if (e.type === 'edge' && ctx.lanes().includes(e.lane))
         ctx.emit({ type: 'sensor', ev: { lane: e.lane, role: e.role, edge: e.edge, us: map(e.boardUs) } });
       else if (e.type === 'green' && ctx.lanes().includes(e.lane)) ctx.emit({ type: 'green', lane: e.lane, us: map(e.boardUs) });
-      else if (e.type === 'treeStart' && o.sim) {
+      else if (e.type === 'treeStart') {
+        if (!tree) return; // (not this race's tree: a test on the Timing Hardware page)
+        const opts = tree;
+        tree = null;
+        treeOn = true;
+        for (const l of treeLanes) {
+          const due = K().greenDueUs(opts, l);
+          if (due !== null) ctx.emit({ type: 'green', lane: l, us: map(e.boardUs + due) });
+        }
+        if (!o.sim) return;
         // the virtual cars go: reaction and ET from their car (a forced figure first)
         for (const l of treeLanes) {
           const f = forced[l],
@@ -69,15 +92,43 @@ const DragSourcesLib = (function (root: any) {
             times: { ...times, finish: Math.round(et * 10) / 10 }
           });
         }
+      } else if (e.type === 'treeAbort') {
+        if (treeOn)
+          fault('The board stopped the tree (its safe state, or a stop from another page). Abort the run and call the pair again.');
+        drop();
+      } else if (e.type === 'restart') {
+        off = null; // (a new board clock: the old offset would put every edge at the wrong time)
+        if (tree || treeOn || lost)
+          fault('The board restarted during the run: its tree and the lane power are off. Abort the run and call the pair again.');
+        drop();
+      } else if (e.type === 'notSent') {
+        if (/^TREE/i.test(e.text)) drop();
+        fault(
+          'The board did not answer, so nothing was switched on (' + e.text.split(' ')[0] + '). Abort the run and call the pair again.'
+        );
+      } else if (e.type === 'message') {
+        if (tree && /^refused/.test(e.text)) {
+          drop();
+          fault('The board did not start the tree (' + e.text + '). Abort the run and call the pair again.');
+        }
       } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state') ctx.emit({ type: 'status' });
     });
-    const unstat = link.onStatus(() => ctx.emit({ type: 'status' }));
+    const unstat = link.onStatus((on: boolean) => {
+      if (!on) drop();
+      ctx.emit({ type: 'status' });
+    });
     const prof = () => ctx.profile();
     function send(cmd: Drag.Command) {
       const C = K().C;
       if (cmd.cmd === 'state') {
+        if (['finished', 'review', 'judged', 'aborted'].includes(cmd.state)) {
+          tree = null;
+          treeOn = false;
+        }
         if (cmd.state === 'called') {
           off = null;
+          tree = null;
+          treeOn = lost = false;
           link.send(C.treeClear());
           if (o.sim) for (const l of LANES) for (const r of STAGING) if (link.beams[l] && link.beams[l][r]) o.sim.beam(l, r, false);
         }
@@ -101,21 +152,25 @@ const DragSourcesLib = (function (root: any) {
         treeLanes = LANES.filter(l => ok(cmd.greens[l]));
         const offset: Partial<Record<Drag.Lane, number | null>> = {};
         for (const l of LANES) offset[l] = treeLanes.includes(l) ? cmd.schedule[l].offsetUs : null;
-        link.send(
-          C.tree({
-            mode: p.tree,
-            amberMs: p.amberMs,
-            proDelayMs: p.proDelayMs,
-            offsetUs: offset,
-            ambersStayLit: p.ambersStayLit,
-            leave: p.etStart === 'prestageRelease' ? 'prestage' : p.etStart === 'startTrigger' ? 'start' : 'stage',
-            launch: cmd.relay ? treeLanes : [],
-            powerAtGreen: p.powerOn === 'atGreen' ? treeLanes : []
-          })
-        );
-      } else if (cmd.cmd === 'treeAbort') link.send(C.treeAbort());
-      else if (cmd.cmd === 'power') link.send(C.power([cmd.lane], cmd.on));
-      else if (cmd.cmd === 'win') link.send(C.win([cmd.lane]));
+        tree = {
+          mode: p.tree,
+          amberMs: p.amberMs,
+          proDelayMs: p.proDelayMs,
+          offsetUs: offset,
+          ambersStayLit: p.ambersStayLit,
+          leave: p.etStart === 'prestageRelease' ? 'prestage' : p.etStart === 'startTrigger' ? 'start' : 'stage',
+          launch: cmd.relay ? treeLanes : [],
+          powerAtGreen: p.powerOn === 'atGreen' ? treeLanes : []
+        };
+        treeOn = false;
+        link.send(C.tree(tree));
+      } else if (cmd.cmd === 'treeAbort') {
+        tree = null;
+        treeOn = false;
+        link.send(C.treeAbort());
+      } else if (cmd.cmd === 'power') {
+        if (!cmd.on || !lost) link.send(C.power([cmd.lane], cmd.on));
+      } else if (cmd.cmd === 'win') link.send(C.win([cmd.lane]));
     }
     return {
       send,
@@ -151,38 +206,63 @@ const DragSourcesLib = (function (root: any) {
     await port.open({ baudRate: K().BAUD });
     board.port = port;
     board.writer = port.writable.getWriter();
-    link.setSender((b: Uint8Array) => board.writer.write(b));
+    const writer = board.writer;
+    link.setSender((b: Uint8Array) => {
+      Promise.resolve(writer.write(b)).catch(() => {}); // (the port went away: the read loop says so)
+    });
     link.setGuard(true);
     link.setConnected(true);
+    // the first keep-alive at once (it waits until the board is heard): from then on the board goes to its safe state when the app goes silent, so no
+    // relay is ever switched on without that watch. '?' for a board that does not reset when its port opens (an ESP32): it says no HELLO by itself
+    link.send(K().C.keepalive());
+    link.send(K().C.hello());
     board.ka = setInterval(() => link.connected && link.send(K().C.keepalive()), K().KEEPALIVE_MS);
     (async () => {
-      board.reader = port.readable.getReader();
-      try {
-        for (;;) {
-          const { value, done } = await board.reader.read();
-          if (done) break;
-          if (value) link.feed(value);
+      // a break, a framing error or a full buffer ends the stream but not the port: port.readable is then a new stream; it is null when the port is gone
+      let ended = false;
+      while (!ended && board.port === port && port.readable) {
+        const reader = (board.reader = port.readable.getReader());
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) {
+              ended = true;
+              break;
+            }
+            if (value) link.feed(value);
+          }
+        } catch {
+          /* a line error, or the port went away */
         }
-      } catch {
-        /* the port went away */
+        try {
+          reader.releaseLock();
+        } catch {
+          /* already released */
+        }
       }
-      link.setConnected(false);
-      clearInterval(board.ka);
+      if (board.port !== port) return; // (closed by boardClose, perhaps already open again)
+      await boardClose();
     })();
     return true;
   }
   async function boardClose() {
-    const link = boardLink();
+    const link = boardLink(),
+      { port, reader, writer } = board;
     clearInterval(board.ka);
-    try {
-      if (board.reader) await board.reader.cancel();
-      if (board.writer) board.writer.releaseLock();
-      if (board.port) await board.port.close();
-    } catch {
-      /* already closed */
-    }
     board.port = board.reader = board.writer = null;
     link.setConnected(false);
+    // (each on its own: a stream that is already gone does not leave the port open, which would make the next connect fail)
+    for (const f of [
+      () => reader && reader.cancel(),
+      () => reader && reader.releaseLock(),
+      () => writer && writer.releaseLock(),
+      () => port && port.close()
+    ])
+      try {
+        await f();
+      } catch {
+        /* already closed */
+      }
   }
 
   // ---- the virtual board ----
@@ -197,6 +277,7 @@ const DragSourcesLib = (function (root: any) {
     virt.link.setConnected(true);
     virt.sim.start();
     virt.timer = setInterval(() => virt.sim.tick(), 5);
+    virt.link.send(K().C.keepalive());
     virt.ka = setInterval(() => virt.link.send(K().C.keepalive()), 1000);
     return virt;
   }
@@ -224,27 +305,33 @@ const DragSourcesLib = (function (root: any) {
     let greens: Partial<Record<Drag.Lane, number>> = {};
     const timers: ReturnType<typeof setTimeout>[] = [];
     const strip = () => ctx.strip();
-    const emit = (ev: Drag.SensorEvent) => ctx.emit({ type: 'sensor', ev });
-    const leaveEdges = (l: Drag.Lane, us: number) => {
+    // (an event may say what was not measured: run.ts Extra)
+    const emit = (ev: DragRunEvent) => ctx.emit({ type: 'sensor', ev });
+    const leaveEdges = (l: Drag.Lane, us: number, noRt = false) => {
       const s = strip(),
         S = St();
-      const out: Drag.SensorEvent[] = [];
+      const out: DragRunEvent[] = [];
       if (S.has(s, l, 'prestage') && S.prestageRole(s, l)) out.push({ lane: l, role: 'prestage', edge: 'clear', us: us - 2000 });
       if (S.has(s, l, 'start') && S.stageRole(s, l) !== 'start') out.push({ lane: l, role: 'start', edge: 'block', us: us - 1000 });
       const st = S.stageRole(s, l);
       if (st) out.push({ lane: l, role: st, edge: 'clear', us });
-      return out;
+      return noRt ? out.map(e => ({ ...e, noRt })) : out;
     };
-    const finishEdges = (l: Drag.Lane, us: number, mph?: number | null): Drag.SensorEvent[] => {
+    // the finish of a lane; mph: the real speed that was given (none: the run has no speed); noEt: only the order counts, there is no ET
+    const finishEdges = (l: Drag.Lane, us: number, mph?: number | null, noEt = false): DragRunEvent[] => {
       const s = strip(),
         S = St();
-      const out: Drag.SensorEvent[] = [];
-      if (ok(mph) && mph > 0 && S.has(s, l, 'trapIn')) {
+      const out: DragRunEvent[] = [];
+      const mmps = ok(mph) && mph > 0 ? (mph * 1609344) / 3600 : null;
+      if (mmps && S.has(s, l, 'trapIn')) {
         const mm = S.between(s, l, 'trapIn', 'finish');
-        const mmps = (mph * 1609344) / 3600;
         if (mm) out.push({ lane: l, role: 'trapIn', edge: 'block', us: us - Math.round((mm / mmps) * 1e6) });
       }
-      out.push({ lane: l, role: 'finish', edge: 'block', us }, { lane: l, role: 'finish', edge: 'clear', us: us + 20000 });
+      const block = mmps && s.carLengthMm > 0 ? Math.round((s.carLengthMm / mmps) * 1e6) : 20000; // (as long as the car takes to pass)
+      out.push(
+        { lane: l, role: 'finish', edge: 'block', us, speedMmps: mmps, noEt },
+        { lane: l, role: 'finish', edge: 'clear', us: us + block }
+      );
       return out;
     };
     const unfinish = o.finishFrom
@@ -290,7 +377,10 @@ const DragSourcesLib = (function (root: any) {
           if (ok(leftAt[lane])) return false;
           leftAt[lane] = t;
           leaveEdges(lane, t).forEach(emit);
-          finishEdges(lane, t + 1000000).forEach(emit); // (no finish beam: the lane is done one second later; the ET is not kept)
+          // no finish beam: the lane is done about a second later, without an ET. Both lanes from the same moment plus their reaction time, so the better
+          // reaction time comes first, also when a handicap gives them different greens
+          const from = Math.max(...LANES.map(l => greens[l]).filter(ok)) + 1000000;
+          finishEdges(lane, from + t - greens[lane]!, null, true).forEach(emit);
           return true;
         }
         if (o.finishKeys) {
@@ -301,13 +391,13 @@ const DragSourcesLib = (function (root: any) {
       },
       manual: o.manual
         ? (values, _t) => {
-            const evs: Drag.SensorEvent[] = [];
+            const evs: DragRunEvent[] = [];
             for (const l of LANES) {
               const v = values[l],
                 g = greens[l];
               if (!v || !ok(g)) continue;
               const rt = ok(v.rt) ? Math.round(v.rt) : 0;
-              evs.push(...leaveEdges(l, g + rt));
+              evs.push(...leaveEdges(l, g + rt, !ok(v.rt)));
               if (ok(v.et) && v.et > 0) evs.push(...finishEdges(l, g + rt + Math.round(v.et), v.mph));
             }
             evs.sort((a, b) => a.us - b.us).forEach(emit);

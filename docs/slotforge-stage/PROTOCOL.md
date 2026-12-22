@@ -19,16 +19,16 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 
 | Line | Meaning |
 |---|---|
-| `HELLO SFSTAGE <fw> <proto> <board> lanes=2 pins=<n> q=32 res=<us> store=<eeprom\|nvs>` | After reset and in answer to `?`. `<fw>` e.g. `1.0.0`, `<proto>` `1`, `<board>` `mega`, `uno`, `nano` or `esp32`; `pins` direct pins (70, 20, 40), `q` chain bits the board can drive, `res` clock step in µs (4 on an AVR, 1 on an ESP32), `store` where the configuration is kept. Then the `BEAM` lines and the `Q` line. |
+| `HELLO SFSTAGE <fw> <proto> <board> lanes=2 pins=<n> q=32 res=<us> store=<eeprom\|nvs>` | After reset and in answer to `?`. `<fw>` e.g. `1.0.1`, `<proto>` `1`, `<board>` `mega`, `uno`, `nano` or `esp32`; `pins` direct pins (70, 20, 40), `q` chain bits the board can drive, `res` clock step in µs (4 on an AVR, 1 on an ESP32), `store` where the configuration is kept. Then the `BEAM` lines and the `Q` line. |
 | `I config empty` | After `HELLO`: nothing saved yet (every function without a pin). |
 | `T <us>` | Clock tick every 250 ms, sent only when nothing waits in the queue before it. The app maps the board clock to its own with the lowest (arrival − tick) of the recent ticks. |
 | `X <lane> <role> <b\|c> <us>` | A beam was blocked (`b`) or cleared (`c`) at `<us>`, after the glitch filter; the time is the edge's own. Roles: `prestage` `stage` `start` `guard` `s60` `s330` `s660` `s1000` `trapIn` `finish`. A block within the beam's lockout after its last reported block is not reported, nor its clear. |
 | `BEAM <lane> <role> <b\|c>` | A beam's state now, without a time: after `HELLO` for every fitted beam, and after an `IN` that gives a beam a pin. |
-| `TS <us>` | The tree started (the board time of `TREE`). |
+| `TS <us>` | The tree started: t0, the board time at which it took the `TREE` line. Every lane's green is due at t0 + offset + 3 × `amberMs` (full) or + `proDelayMs` (pro), whether it gets its green or a red light. |
 | `G <lane> <us>` | The lane's green came on: the time read right after the outputs were written (within a few µs of the schedule; the board waits for a step in a tight loop from 1.5 ms before it). |
-| `RL <lane> <us>` | Red light: the lane's car left before its green; `<us>` is the leave. Only that lane's red burns from now; its green never comes. The other lane runs on. |
+| `RL <lane> <us>` | Red light: the lane's car left before its green; `<us>` is the leave. Only that lane's red burns from now; its green never comes. The other lane runs on. A leave less than about 2 ms (plus `glitch`) before the green is only known when the green is already lit: then `RL` follows the lane's `G`, its green, its launch relay and its power at green go off again. |
 | `TA <us>` | A running tree was stopped (`TREE ABORT`, `TREE CLEAR`, the safe state). |
-| `Q <power> <launch> <win> <tree> <safe> <test>` | The outputs, after every change: lane power on (`0`/`L`/`R`/`LR`), launch relays pulled in, win lights wanted, the tree `i` idle / `r` running / `d` done (every running lane green or red), `1` in the safe state, `1` while a test runs. |
+| `Q <power> <launch> <win> <tree> <safe> <test>` | The outputs, after every change (when the queue is full: as soon as there is room): lane power on (`0`/`L`/`R`/`LR`), launch relays pulled in, win lights wanted, the tree `i` idle / `r` running / `d` done (every running lane green or red), `1` in the safe state, `1` while a test runs. |
 | `F <pin> <0\|1>` | Finder mode only: an input pin changed to that level (0 = low). |
 | `IN <lane> <role> <pin\|-> <inv> <lockoutMs>` | One beam of the configuration (answer to `DUMP`). |
 | `OUT <lane> <role> <pin\|-> <inv>` | One output of the configuration (answer to `DUMP`). |
@@ -44,7 +44,7 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | Command | Meaning |
 |---|---|
 | `?` | `HELLO` again, the `BEAM` lines, the current `Q`. |
-| `!` | Keep-alive, every second while connected. After the first `!`, `safe` ms without one = **safe state**: lane power off, launch relays off, a running tree stopped (`TA`), every tree bulb out but both reds lit, `S 1`. The next `!` ends it (`S 0`); lane power stays off until the app asks again. |
+| `!` | Keep-alive, every second while connected. After the first `!`, `safe` ms without one = **safe state**: lane power off, launch relays off, a running tree stopped (`TA`), every tree bulb out (also those the app lit with `B`) but both reds lit, `S 1`; the staging bulbs still follow their beams. The next `!` ends it (`S 0`); lane power stays off until the app asks again. |
 | `TREE <full\|pro> <amberMs> <proDelayMs> <offL\|-> <offR\|-> <stay 0\|1> [<leave> [<launch> [<powerAtGreen>]]]` | Start the tree now (see below). Refused in the safe state and while a tree runs. |
 | `TREE ABORT` | Stop a running tree: ambers and greens out, launch relays off; a red stays lit. `TA` when one was running. |
 | `TREE CLEAR` | As `ABORT`, and the reds, the win lights and the bulbs the app lit (`B`) go out: ready for the next pair. |
@@ -64,7 +64,7 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | `SAVE` | Keep the configuration (EEPROM; NVS on an ESP32): `I saved`. |
 | `FORGET` | Every function back to no pin, every option to its default; not kept until `SAVE`. |
 
-Configuration changes (`IN`, `OUT`, `O sr`, `FORGET`) are refused while a tree runs.
+Configuration changes (`IN`, `OUT`, `O sr`, `FORGET`) and `SAVE` are refused while a tree runs.
 
 ## The tree
 
@@ -105,5 +105,12 @@ disabled (OE high, by its own pull-up resistor) until its first all-off image is
 
 The app sends nothing to an AVR board while it is silent after the port opens (its bootloader listens for about a second after the reset the port open
 causes, and a byte then keeps it there) and from 400 ms after its last line until it is heard again, for at most 3 s; what would have been sent goes out
-the moment it is heard. Edges carry the board time (`boardUs`: exact; use differences of board times for reaction times, ETs, splits) and the PC time
+when its next `T` or `HELLO` comes. When that shows that the board restarted (a `HELLO`, or a `T` that went back), or the board stays silent for 3 s, a
+waiting command that switches something on (`P`, `LAUNCH`, `TREE`, `TEST`) is thrown away, so no relay comes on by itself after a restart. The app sends
+its first `!` as soon as the port opens, and `?` for a board that does not reset then. Edges carry the board time (`boardUs`: exact; use differences of board times for reaction times, ETs, splits) and the PC time
 (`at`, ms, mapped from the ticks).
+
+**The green of every lane.** At `TS` the app works out when each lane's green is due on the board's clock, from the options it sent (whole milliseconds,
+the handicap offset included), and uses that for the reaction time and the red light; a lane's `G` replaces it with the time its green really came on. A
+lane with a red light gets no `G`: its reaction time is its leave minus its due green, also when both lanes are red. Without a `TS` (a board that does
+not send it, a lost line) the app uses its own computed green, moved with the `G` of the other lane.

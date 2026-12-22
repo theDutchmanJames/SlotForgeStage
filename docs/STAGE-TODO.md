@@ -191,9 +191,6 @@ heats, laps, pits and pads on the race window. What the drag window guarantees i
   in the left rail.
 - **Setup guide**: the test pass opens the real race window and comes back with the pill; the mockup shows the pass inside the card.
 - **Beam Check**: tree lamps, lane relays and win lights are steps after the two lanes, not three cards beside them.
-- **Both cars red**: the board gives no green for a lane that left early. With one red light the app takes the green of the other lane; with two it uses
-  its own computed green, so both reaction times are off by the time the start took to reach the board (some ms). Who left first is not affected.
-  A "tree started at" message in the protocol would solve it.
 - **Mockup speeds**: home.html and race-control.html show about 24.6 mph at 1.07 s on 1/8 mile in 1/24, which does not fit their own splits (the average
   is already 17.4 mph and the splits give about 38 mph in the trap). The app calculates; its virtual cars run 36-40 mph.
 - **Rain delay** (Track & weather preset): Home asks "Start anyway?" while it rains. A session that is already running is not paused by it.

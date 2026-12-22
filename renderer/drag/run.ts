@@ -26,6 +26,8 @@
 // - lockoutMs: a beam edge within the lockout after a counted edge of the same beam and kind is a bounce. For carLength speed the finish block lasts
 //   until the last finish clear within the lockout after the first one (bounces at the tail end).
 // - A red light is a leave before the lane's green (minus redToleranceMs); the board's treeGreen replaces the computed green and re-checks it.
+//   It may come ahead of time (the due green of every lane, as soon as the board says when its tree started: also for a lane that goes red and so
+//   never lights its green), and again when the green really lit.
 // - A lane is done when it finished, deslotted, is disqualified or out, or timed out (maxRunMs after its green): never left = noStart; left = deslot
 //   (timeout), unless it passed the last beam before the finish (a missed finish beam: problem 'finishMissed', review). A lane whose power was cut
 //   for a foul is done at once (it gets no timeout deslot on top of its foul, so first-or-worse stays fair).
@@ -34,6 +36,13 @@
 // - Deslot (director button) before the tree is ignored (warning): the car is put back. After the lane finished it is kept as deslotAfterFinish
 //   (the judge counts it per the profile).
 // - Repair pause (pause/resume): stops the shot clock, the limits and the auto-start; it ends by itself after repairPauseMs.
+// - An event may carry more than a beam sees (DragRunEvent, from a source that types or makes up its beams): noRt / noEt = the lane has no reaction
+//   time / no ET (they stay null; the moments still give the order), speedMmps = the speed that was given (null: none, and none is worked out).
+interface DragRunEvent extends Drag.SensorEvent {
+  noRt?: boolean;
+  noEt?: boolean;
+  speedMmps?: number | null;
+}
 const DragRunLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
@@ -81,7 +90,12 @@ const DragRunLib = (function (root: any) {
     noShow: boolean;
     noStart: boolean;
     cut: boolean;
-    powered: boolean;
+    /** null: not known yet (the run before may have left it on) */
+    powered: boolean | null;
+    noRt: boolean;
+    noEt: boolean;
+    /** the speed the source gave (undefined: it is worked out from the beams) */
+    givenSpeed: number | null | undefined;
     done: boolean;
     courtesy: number;
     warnings: string[];
@@ -102,6 +116,7 @@ const DragRunLib = (function (root: any) {
       rnd = opts.rnd || Math.random;
     const maxRun = profile.maxRunMs > 0 ? ms(profile.maxRunMs) : S.maxRunUs(strip);
     let state = 'idle';
+    let seen = 0; // (the latest moment a call told us about: a green that is still to come is no such moment)
     let calledAt: number | null = null,
       openAt: number | null = null,
       treeStart: number | null = null,
@@ -157,7 +172,10 @@ const DragRunLib = (function (root: any) {
         noShow: false,
         noStart: false,
         cut: false,
-        powered: false,
+        powered: null,
+        noRt: false,
+        noEt: false,
+        givenSpeed: undefined,
         done: false,
         courtesy: 0,
         warnings: [],
@@ -201,9 +219,11 @@ const DragRunLib = (function (root: any) {
       }
       calledAt = t;
       setState('called', t, out);
+      // off for certain, whatever the run before left on; also a lane without a car. (Power at staging that opens right now: no click off and on.)
+      for (const l of LANES) if (!lanes[l]) out.push({ cmd: 'power', lane: l, on: false, at: t });
       for (const l of present()) {
         if (powerAtCall) power(l, true, t, out);
-        else if (!powerAtStage) power(l, false, t, out);
+        else if (!powerAtStage || profile.startBy === 'director') power(l, false, t, out);
       }
       if (profile.startBy !== 'director') out.push(...startStaging(t));
       return out;
@@ -249,6 +269,7 @@ const DragRunLib = (function (root: any) {
       L.deep = onSt && !!pre && !onPre && !L.rolledOut;
       L.staged = onSt && !L.rolledOut && !(L.deep && profile.deepStage === 'notAllowed');
       if (state === 'called') return;
+      if (wasStaged && !L.staged && L.prestagedAt !== null) L.prestagedAt = t; // (rolled out of the stage beam: the stage limit starts again)
       if (L.prestaged && !L.everPrestaged) {
         L.everPrestaged = true;
         L.prestagedAt = t;
@@ -316,6 +337,7 @@ const DragRunLib = (function (root: any) {
     }
     function startTree(t: number, out: Drag.Command[]) {
       treeStart = t;
+      seen = Math.max(seen, t);
       treeAt = null;
       paused = false; // (the director may start the tree during a repair pause: that ends it)
       pausedAt = null;
@@ -353,7 +375,7 @@ const DragRunLib = (function (root: any) {
       for (const l of present()) if (lanes[l]!.red) foul(l, 'redLight', t, out);
       settle(t, out);
     }
-    // the board reports the moment a lane's green really lit
+    // the board's green of a lane: when it is due (told at the start of the tree, so `us` may lie ahead) or when it really lit
     function treeGreen(lane: Drag.Lane, us: number): Drag.Command[] {
       const out: Drag.Command[] = [];
       const L = lanes[lane];
@@ -368,18 +390,19 @@ const DragRunLib = (function (root: any) {
           const o = lanes[l];
           if (l !== lane && o && o.greenFrom === 'computed' && ok(o.green)) o.green += late;
         }
-      settle(us, out);
+      settle(seen, out); // (not at `us`: a green that is only due does not make the run 'running'; tick() does at its time)
       return out;
     }
 
     // ---- sensor events ----
-    function sensor(ev: Drag.SensorEvent): Drag.Command[] {
+    function sensor(ev: DragRunEvent): Drag.Command[] {
       const out: Drag.Command[] = [];
       if (!ev || !LANES.includes(ev.lane) || !S.isRole(ev.role) || (ev.edge !== 'block' && ev.edge !== 'clear') || !ok(ev.us)) return out;
       const L = lanes[ev.lane];
       if (!L || state === 'idle' || state === 'judged' || state === 'aborted') return out;
       events.push({ lane: ev.lane, role: ev.role, edge: ev.edge, us: Math.round(ev.us) });
       const us = Math.round(ev.us);
+      seen = Math.max(seen, us);
       if (treeStart === null || us < treeStart) {
         // staging: the beams as they are now (a late event from before the tree start no longer changes the staging)
         if (treeStart !== null) return out;
@@ -396,6 +419,9 @@ const DragRunLib = (function (root: any) {
       const last = L.lastCounted[key];
       if (ev.role === 'finish' && ev.edge === 'clear') L.finishClears.push(us);
       if (last !== undefined && Math.abs(us - last) < lockout(ev.role) && us >= last) return out;
+      if (ev.noRt) L.noRt = true;
+      if (ev.noEt) L.noEt = true;
+      if (ev.speedMmps !== undefined) L.givenSpeed = ev.speedMmps;
       L.lastCounted[key] = us;
       (L.edges[key] = L.edges[key] || []).push(us);
       settle(us, out);
@@ -519,6 +545,7 @@ const DragRunLib = (function (root: any) {
     // ---- the clock: timers that end staging, start the tree, time out a lane ----
     function tick(t: number): Drag.Command[] {
       const out: Drag.Command[] = [];
+      seen = Math.max(seen, t);
       if (paused && pausedAt !== null && profile.repairPauseMs > 0 && t >= pausedAt + ms(profile.repairPauseMs))
         out.push(...resume(pausedAt + ms(profile.repairPauseMs)));
       if (stagingPhase() && state !== 'called' && openAt !== null && !paused) {
@@ -691,7 +718,7 @@ const DragRunLib = (function (root: any) {
       pausedTotal += Math.max(0, t - pausedAt);
       for (const l of present()) {
         const L = lanes[l]!;
-        if (L.prestagedAt !== null) L.prestagedAt += Math.max(0, t - pausedAt); // (a stage limit does not run during the pause)
+        if (L.prestagedAt !== null) L.prestagedAt += Math.max(0, t - Math.max(pausedAt, L.prestagedAt)); // (a stage limit does not run during the pause)
       }
       paused = false;
       pausedAt = null;
@@ -711,10 +738,10 @@ const DragRunLib = (function (root: any) {
           const v = firstBlock(L, b.role, lv.us);
           if (v === null) continue;
           beams[b.role] = v;
-          if (b.role !== 'finish' && lv.us !== null) splits[b.role] = v - lv.us;
+          if (b.role !== 'finish' && lv.us !== null && !L.noEt) splits[b.role] = v - lv.us;
         }
       const finishAt = beams.finish ?? L.finishAt ?? null; // (from the leave as it is now: a leave edge that came late may move it)
-      const et = ok(finishAt) && ok(lv.us) ? finishAt - lv.us : null;
+      const et = ok(finishAt) && ok(lv.us) && !L.noEt ? finishAt - lv.us : null;
       const warnings = [...L.warnings];
       if (lv.fallback && !warnings.includes('leaveFallback')) warnings.push('leaveFallback');
       return {
@@ -727,7 +754,7 @@ const DragRunLib = (function (root: any) {
         greenFrom: L.greenFrom,
         leave: lv.us,
         leaveFrom: lv.from,
-        rt: ok(lv.us) && ok(L.green) ? lv.us - L.green : null,
+        rt: ok(lv.us) && ok(L.green) && !L.noRt ? lv.us - L.green : null,
         red: L.red,
         beams,
         splits,
@@ -751,6 +778,7 @@ const DragRunLib = (function (root: any) {
       const L = lanes[lane]!,
         fin = beams.finish;
       if (!ok(fin)) return null;
+      if (L.givenSpeed !== undefined) return ok(L.givenSpeed) ? U.speeds(L.givenSpeed, strip.scale) : null;
       const seg = (from: Drag.Role, at: number | null | undefined) => {
         const mm = S.between(strip, lane, from, 'finish');
         return mm !== null && ok(at) ? U.mmps(mm, fin - at) : null;
@@ -831,6 +859,8 @@ const DragRunLib = (function (root: any) {
       const L = lanes[l]!,
         d = laneData(l);
       const red = L.red || (stagingPhase() && L.rolledOut);
+      // the board's tree starts a little after the app's (the way of the command): the screen follows the board's
+      const treeRel = rel !== null && schedule && L.greenFrom === 'board' && ok(L.green) ? t - (L.green - schedule[l].green) : rel;
       return {
         entry: L.entry,
         prestaged: L.prestaged,
@@ -850,11 +880,11 @@ const DragRunLib = (function (root: any) {
         bulbs: T.bulbs(
           schedule,
           l,
-          rel,
+          treeRel,
           { prestaged: L.prestaged && (d.leave === null || red), staged: L.staged && (d.leave === null || red), deep: L.deep, red },
           profile
         ),
-        powered: L.powered,
+        powered: !!L.powered,
         warnings: [...L.warnings],
         problems: [...L.problems]
       };

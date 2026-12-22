@@ -48,10 +48,10 @@ function board(o: { board?: string; layout?: any } = {}) {
 
 test('start: HELLO, the beams, the state; an empty board says so', () => {
   const b = board();
-  assert.deepEqual(b.lines().slice(0, 2), ['HELLO SFSTAGE 1.0.0 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom', 'BEAM L prestage c']);
+  assert.deepEqual(b.lines().slice(0, 2), ['HELLO SFSTAGE 1.0.1 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom', 'BEAM L prestage c']);
   const e = board({ board: 'esp32', layout: null });
   const l = e.lines();
-  assert.deepEqual(l, ['HELLO SFSTAGE 1.0.0 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs', 'I config empty', 'Q 0 0 0 i 0 0']);
+  assert.deepEqual(l, ['HELLO SFSTAGE 1.0.1 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs', 'I config empty', 'Q 0 0 0 i 0 0']);
 });
 
 test('the full tree: one amber after another 500 ms apart, green at 1500 ms, G with its time; ambers that stay lit; a lane not in the run', () => {
@@ -286,4 +286,41 @@ test('an Uno: its chain pins are taken, Q bits past the chain refused', () => {
   ]);
   b.send('O sr 0');
   assert.deepEqual(b.lines(), ['E Q0 is in use: free it first']);
+});
+
+test('a leave in the last moment before a green that both lanes share is still a red light: the green, the relay and the power go off again', () => {
+  const b = board();
+  b.sim.beam('L', 'stage', true);
+  b.sim.beam('R', 'stage', true);
+  b.to(1000000);
+  b.send('TREE pro 500 400 0 0 0 s LR LR');
+  b.to(1399950);
+  b.lines();
+  b.sim.beam('L', 'stage', false); // (50 us before the green: known only after the glitch time, with the tree done)
+  b.to(1400000);
+  assert.equal(b.sim.tree.state, 'd');
+  b.run(1);
+  assert.ok(b.lines().includes('RL L 1399950'));
+  assert.equal(b.bulbs('L'), '0000001');
+  assert.ok(!b.out('L', 'launch') && !b.out('L', 'power'));
+  assert.ok(b.out('R', 'launch') && b.out('R', 'power') && b.out('R', 'green'), 'the other lane runs on');
+  b.sim.beam('R', 'stage', false);
+  b.run(1);
+  assert.equal(b.lines().filter(l => l.startsWith('RL')).length, 0, 'a leave after the green is none');
+});
+
+test('the safe state puts out a green the app lit; SAVE waits for the tree', () => {
+  const b = board();
+  b.send('!');
+  b.send('B LR green 1');
+  assert.ok(b.out('L', 'green'));
+  b.run(3001);
+  assert.equal(b.sim.safe, true);
+  assert.ok(!b.out('L', 'green') && !b.out('R', 'green') && b.out('L', 'red'));
+  b.send('!');
+  assert.ok(!b.out('L', 'green'), 'and it does not come back by itself');
+  b.send('TREE pro 500 400 0 0 0');
+  b.lines();
+  b.send('SAVE');
+  assert.deepEqual(b.lines(), ['E refused: tree running']);
 });

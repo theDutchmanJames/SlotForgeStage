@@ -11,11 +11,13 @@
 //   { type: 'hello', version, proto, board, caps }         the board started or answered '?'
 //   { type: 'edge', lane, role, edge, boardUs, at }        a beam was blocked ('block') or cleared ('clear'); lane 'L' | 'R'
 //   { type: 'beam', lane, role, blocked }                  a beam's state now (after HELLO and after IN): no time
-//   { type: 'treeStart', boardUs, at }                     the board started the tree (TS)
+//   { type: 'treeStart', boardUs, at }                     the board started the tree (TS): every lane's green is due at this + greenDueUs()
 //   { type: 'green', lane, boardUs, at }                   the lane's green came on (G): its real time
 //   { type: 'redLight', lane, boardUs, at }                the lane's car left before its green (RL): the time it left
 //   { type: 'treeAbort', boardUs, at }                     a running tree was stopped (TA)
 //   { type: 'state', q }                                   the outputs changed (q: { power, launch, win: lane lists, tree: 'idle'|'running'|'done', safe, test })
+//   { type: 'restart' }                                    the board's clock went back: it restarted (everything off, a tree gone)
+//   { type: 'notSent', text }                              a command that would switch something on waited while the board restarted: not sent
 //   { type: 'finder', pin, level }                         finder mode: an input pin changed
 //   { type: 'layout', layout, options }                    the end of a dump: the board's configuration
 //   { type: 'safe', on }                                   the board's safe state (no keep-alive)
@@ -24,7 +26,7 @@
 //   { type: 'ack' }                                        the answer to a keep-alive
 const StageLinkLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.0.0',
+  const VERSION = '1.0.1',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -463,6 +465,14 @@ const StageLinkLib = (function (root: any) {
     return out;
   }
 
+  // when the green of a lane is due after the board's tree start (TS), in us: as the board works it out from the TREE command of the same options
+  // (whole milliseconds, its handicap offset included), whether that lane gets its green or a red light
+  function greenDueUs(o: TreeOpts, lane: Lane): number | null {
+    const v = o.offsetUs ? o.offsetUs[lane] : 0;
+    if (v === null) return null;
+    return int(v ?? 0, 0, 60000000, 0) + 1000 * (o.mode === 'pro' ? int(o.proDelayMs, 100, 5000, 400) : 3 * int(o.amberMs, 100, 5000, 500));
+  }
+
   // ---- the parser: bytes in, lines out ----
   function lineReader() {
     let buf = '';
@@ -569,11 +579,14 @@ const StageLinkLib = (function (root: any) {
   // ---- the board clock on the PC's: the lowest (arrival - tick) of the recent ticks is the tick with the least delay on the way ----
   function createClock() {
     let recent: number[] = [],
+      last = -1,
       offset: number | null = null;
     return {
       // a tick (board us) arrived at the PC time arrival (ms)
       tick(boardUs: number, arrival: number) {
         const d = arrival - boardUs / 1000;
+        if (boardUs <= last) recent = []; // (its time went back: the board restarted, however short it had been on)
+        last = boardUs;
         recent.push(d);
         if (recent.length > 20) recent.shift();
         offset = Math.min(...recent);
@@ -585,6 +598,7 @@ const StageLinkLib = (function (root: any) {
       },
       reset() {
         recent = [];
+        last = -1;
         offset = null;
       },
       known: () => offset !== null,
@@ -625,10 +639,12 @@ const StageLinkLib = (function (root: any) {
       guard = false,
       openedAt = 0,
       heardAt = 0,
-      held: Uint8Array[] = [],
+      held: { b: Uint8Array; mid: boolean }[] = [], // (mid: the board had been heard on this connection before it went silent)
+      lastTickUs = -1, // (kept over a reconnect: a tick that goes back is a board that restarted)
       heldTimer: ReturnType<typeof setTimeout> | null = null;
     const QUIET_MS = 400,
-      GUARD_MS = 3000;
+      GUARD_MS = 3000,
+      SWITCH_ON = /^((P|LAUNCH) \S+ 1|TREE (full|pro) .*|TEST (?!OFF).*)$/i;
     const emptyDump = () => ({ inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, options: {} as Record<string, number> });
     const emit = (e: any) =>
       // any: as above
@@ -648,17 +664,24 @@ const StageLinkLib = (function (root: any) {
       const t = clockNow();
       return heardAt ? t - heardAt > QUIET_MS && t - heardAt < GUARD_MS : t - openedAt < GUARD_MS;
     };
-    const flushHeld = () => {
+    const transmit = (b: Uint8Array) => {
+      if (sender && L.connected)
+        try {
+          sender(b);
+        } catch (x) {
+          /* the page reports it */
+        }
+    };
+    // what waited goes out. stale: the board restarted, or stayed silent for GUARD_MS: what was asked of the board as it was before (a relay on, a tree)
+    // is not done now by itself; the app hears it ('notSent')
+    const flushHeld = (stale = false) => {
       const out = held;
       held = [];
-      out.forEach(b => {
-        if (sender && L.connected)
-          try {
-            sender(b);
-          } catch (x) {
-            /* the page reports it */
-          }
-      });
+      for (const h of out) {
+        const cmd = String.fromCharCode(...h.b).trim();
+        if (stale && h.mid && SWITCH_ON.test(cmd)) emit({ type: 'notSent', text: cmd });
+        else transmit(h.b);
+      }
     };
     L.on = (f: (e: any) => void) => {
       // any: as above
@@ -702,20 +725,19 @@ const StageLinkLib = (function (root: any) {
       guard = !!on;
       held = [];
     };
-    // true when b must wait (the board may be in its bootloader); the same bytes waiting twice go out once, at the place of the last
+    // true when b must wait (the board may be in its bootloader); the same bytes waiting twice go out once, at the place of the last. Once something
+    // waits, all that follows waits behind it, until a tick or a HELLO tells whether the board restarted
     L.hold = (b: Uint8Array) => {
-      if (!quiet()) {
-        if (held.length) flushHeld();
-        return false;
-      }
-      held = held.filter(h => !(h.length === b.length && h.every((x, i) => x === b[i])));
-      held.push(b);
+      if (!quiet() && !held.length) return false;
+      const mid = held.length ? held[0].mid : heardAt > 0;
+      held = held.filter(h => !(h.b.length === b.length && h.b.every((x, i) => x === b[i])));
+      held.push({ b, mid });
       if (held.length > 512) held.shift();
       if (!heldTimer && typeof setTimeout === 'function') {
         const later = () => {
           heldTimer = null;
           if (!held.length) return;
-          if (!quiet()) flushHeld();
+          if (!quiet() && clockNow() - (heardAt || openedAt) >= GUARD_MS) flushHeld(true);
           else {
             heldTimer = setTimeout(later, 250);
             if (heldTimer && typeof (heldTimer as any).unref === 'function') (heldTimer as any).unref(); // any: Node's timer has unref(), the page's is a number
@@ -728,18 +750,16 @@ const StageLinkLib = (function (root: any) {
     };
     L.send = (b: Uint8Array) => {
       if (L.hold(b)) return;
-      if (sender && L.connected)
-        try {
-          sender(b);
-        } catch (x) {
-          /* the page reports it */
-        }
+      // (a board silent for longer than a boot takes is gone or hangs: nothing is switched on into the silence)
+      const cmd = String.fromCharCode(...b).trim();
+      if (guard && L.connected && clockNow() - (heardAt || openedAt) >= GUARD_MS && SWITCH_ON.test(cmd))
+        emit({ type: 'notSent', text: cmd });
+      else transmit(b);
     };
     L.feed = (bytes: Iterable<number> | ArrayLike<number>) => {
       const arrival = clockNow();
       heardAt = arrival;
       L.lastDataAt = arrival;
-      if (held.length) flushHeld();
       read(bytes).forEach(line => {
         L.lastLines.push(line);
         if (L.lastLines.length > 200) L.lastLines.shift();
@@ -749,12 +769,20 @@ const StageLinkLib = (function (root: any) {
           case 'tick':
             L.ticks++;
             clock.tick(m.us, arrival);
+            {
+              const back = m.us <= lastTickUs;
+              lastTickUs = m.us;
+              if (back) emit({ type: 'restart' });
+              if (held.length) flushHeld(back);
+            }
             return;
           case 'hello':
             L.version = { version: m.version, proto: m.proto, board: m.board, caps: m.caps };
             clock.reset(); // (the board may have started again: a new clock)
             L.beams = { L: {}, R: {} };
             emit(m);
+            // (a HELLO that ends a silence is a restart; when it is the first of the connection, what waited was asked after the port opened: it goes)
+            if (held.length) flushHeld(true);
             return;
           case 'edge':
             L.edges++;
@@ -851,6 +879,7 @@ const StageLinkLib = (function (root: any) {
     check,
     C,
     layoutCommands,
+    greenDueUs,
     lineReader,
     parseLine,
     createClock,
