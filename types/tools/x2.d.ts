@@ -10,7 +10,7 @@ declare namespace SF {
   /** A stand-in page element of the screen tests (mk() in tests/live.test.ts and its copies in the other screen tests): a Proxy that starts with
    * these fields, keeps what is set on it and gives another stand-in for anything else. */
   interface ScreenTestElement extends ScreenTestBox {
-    style: Record<string, string>;
+    style: Record<string, any>; // any: test fake (a CSS property, or setProperty)
     dataset: Record<string, string>;
     hidden: boolean;
     /** '' to begin with; the page sets a number on some */

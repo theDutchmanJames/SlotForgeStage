@@ -91,7 +91,7 @@ function query(value: unknown) {
     const v = value[k];
     if (v === undefined || v === null || v === '') continue;
     if (!text(v)) throw Error('Invalid pass query.');
-    (out as Record<string, unknown>)[k] = v;
+    (out as unknown as Record<string, unknown>)[k] = v;
   }
   const limit = value.limit ?? 200;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) throw Error('Invalid pass query.');

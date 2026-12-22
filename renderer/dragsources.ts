@@ -57,7 +57,17 @@ const DragSourcesLib = (function (root: any) {
           if (!(f && ok(f.rtMs)) && car.redChance && Math.random() < car.redChance) rt = -(5 + Math.random() * 30);
           const et = f && ok(f.etMs) ? f.etMs : car.etMs + (Math.random() - 0.5) * 12;
           delete forced[l];
-          o.sim.car(l, { reactionMs: Math.round(rt * 10) / 10, etMs: Math.round(et * 10) / 10 });
+          // the car passes every beam where this strip has it, on the curve of the drag simulator (sim.ts): so the splits and the trap speed fit the ET
+          const S = St(),
+            s = ctx.strip(),
+            fin = S.posOf(s, l, 'finish') || S.timedMm(s),
+            times: Record<string, number> = {};
+          for (const b of S.beamsOf(s, l)) if (S.isTimed(b.role)) times[b.role] = et * Math.pow(Math.max(0, b.posMm) / fin, 0.43);
+          o.sim.car(l, {
+            reactionMs: Math.round(rt * 10) / 10,
+            etMs: Math.round(et * 10) / 10,
+            times: { ...times, finish: Math.round(et * 10) / 10 }
+          });
         }
       } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state') ctx.emit({ type: 'status' });
     });

@@ -90,6 +90,10 @@ test('the virtual board runs the tree: exact reaction times and ETs, the win lig
   assert.equal(v.perLane.R.et, 1081200);
   assert.equal(v.winner, 'L');
   assert.equal(v.reason, 'holeshot');
+  // the trap speed fits the run: above the average speed over the strip, below 3 times it (it was 58 mph on a 17 mph run)
+  const avg = S.timedMm(strip) / 1.0874;
+  assert.ok(v.perLane.L.speed.mmps > avg && v.perLane.L.speed.mmps < 3 * avg, String(v.perLane.L.speed.mmps));
+  assert.ok(v.perLane.L.splits.s60 < v.perLane.L.splits.s330 && v.perLane.L.splits.s330 < v.perLane.L.et);
   assert.equal(R.ses.run.result().lanes.L.greenFrom, 'board');
   assert.ok(R.sent.some((c: { cmd: string; lane: string }) => c.cmd === 'win' && c.lane === 'L'));
   R.advance(20);

@@ -176,3 +176,22 @@ test('the commentary: staging calls, silent between staged and green, the verdic
   );
   assert.equal(Calls.speakMargin(21800), 'two hundredths');
 });
+
+test('the event is over: there is always a way on, and the desk uses none of the lap race classes', () => {
+  const caps = (o: Record<string, unknown>) =>
+    C.controlsOf('done', o)
+      .filter((x: { disabled: boolean }) => !x.disabled)
+      .map((x: { act: string }) => x.act);
+  assert.deepEqual(caps({ saved: true, hasResults: true }), ['results', 'newsession', 'setup']);
+  assert.deepEqual(caps({ saved: true, hasResults: false }), ['newsession', 'setup'], 'nothing was run: no results to show');
+  assert.deepEqual(caps({ saved: false }), ['save', 'newsession', 'setup'], 'saving failed: it can be tried again');
+  for (const o of [{ saved: true, hasResults: true }, { saved: true }, { saved: false }])
+    assert.equal(C.controlsOf('done', o).filter((x: { cls: string }) => x.cls === 'primary').length, 1, 'one red button');
+  const over = C.overHtml({ title: 'Jeroen <b> wins', facts: [{ k: 'Low ET', v: '1.0750', note: 'Jeroen' }] });
+  assert.match(over, /Jeroen &lt;b&gt; wins/);
+  // styles.css dissolves .rdeck .lc (display:contents) for the lap race: the drag desk must not carry those names
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const src = ['dragcontrol.ts', 'race.ts'].map(f => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8')).join('');
+  assert.doesNotMatch(src, /class="(rdeck|lc|lc-h|rd-box)[ "]/);
+});

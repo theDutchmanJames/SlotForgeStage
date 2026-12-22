@@ -36,7 +36,24 @@ const DragControlLib = (function (root: any) {
   ];
   type Ctl = { act: string; label: string; key: string; cls: string; disabled: boolean };
   // the key caps of a state: the one main action red, Foul / DQ outlined red, Abort as red text; what the state cannot do is dimmed, never hidden
-  function controlsOf(key: string, o: { manual?: boolean; done?: boolean; canCall?: boolean } = {}): Ctl[] {
+  // (when nothing is left to run the race keys make way for where to go next: the bar never stands there without a way on)
+  function controlsOf(
+    key: string,
+    o: { manual?: boolean; canCall?: boolean; saved?: boolean; saving?: boolean; hasResults?: boolean } = {}
+  ): Ctl[] {
+    if (key === 'done') {
+      const c = (act: string, label: string, k: string, cls = '', disabled = false): Ctl => ({ act, label, key: k, cls, disabled });
+      const off = !!o.saving;
+      return [
+        ...(o.saved
+          ? o.hasResults
+            ? [c('results', 'Show results', 'Enter', 'primary')]
+            : []
+          : [c('save', o.saving ? 'Saving…' : 'Save results', 'Enter', 'primary', off)]),
+        c('newsession', 'New session', 'N', o.saved && !o.hasResults ? 'primary' : '', off),
+        c('setup', 'Race Setup', 'S', '', off)
+      ];
+    }
     const on: Record<string, string[]> = {
       between: ['call', 'next'],
       called: ['foul', 'abort'],
@@ -47,8 +64,7 @@ const DragControlLib = (function (root: any) {
       result: ['accept', 'rerun', 'foul'],
       red: ['accept', 'rerun', 'foul'],
       review: ['accept', 'rerun', 'foul'],
-      aborted: ['call', 'rerun', 'next'],
-      done: []
+      aborted: ['call', 'rerun', 'next']
     };
     const main: Record<string, string> = {
       between: 'call',
@@ -96,7 +112,7 @@ const DragControlLib = (function (root: any) {
           `<button type="button" class="btn ${esc(x.cls)}" data-dr="${esc(x.act)}"${x.disabled ? ' disabled' : ''}><span>${esc(x.label)}</span><kbd>${esc(x.key)}</kbd></button>`
       )
       .join('');
-    return `<div class="rc-flag${vm.state.key === 'result' ? ' chq' : ''}" aria-hidden="true"></div><div class="rc-in dr-in"><div class="rc-state"><span class="rc-dot" aria-hidden="true"></span><div class="rc-words"><div class="rc-race">${esc(vm.race)}</div><div role="status" aria-live="polite"><div class="rc-k">${esc(vm.state.kicker)}</div><div class="rc-t">${esc(vm.state.title)}</div>${vm.state.sub ? `<div class="rc-s">${esc(vm.state.sub)}</div>` : ''}</div>${vm.msg ? `<div class="rc-msg">${vm.msg}</div>` : ''}</div></div><div class="rc-lanes">${vm.lanes.map(barLane).join('')}</div><div class="rc-clock"><b>${esc(vm.clock)}</b><small>${esc(vm.clockNote || '')}</small></div><div class="rc-ctl dr-ctl" role="group" aria-label="Race controls">${ctl}<span class="dr-pills">${vm.pills}</span></div></div>`;
+    return `<div class="rc-flag${vm.state.key === 'result' ? ' chq' : ''}" aria-hidden="true"></div><div class="rc-in dr-in"><div class="rc-state"><span class="rc-dot" aria-hidden="true"></span><div class="rc-words"><div class="rc-race">${esc(vm.race)}</div><div role="status" aria-live="polite"><div class="rc-k">${esc(vm.state.kicker)}</div><div class="rc-t">${esc(vm.state.title)}</div>${vm.state.sub ? `<div class="rc-s">${esc(vm.state.sub)}</div>` : ''}</div>${vm.msg ? `<div class="rc-msg">${vm.msg}</div>` : ''}</div></div>${vm.state.key === 'done' ? '<span></span><span></span>' : `<div class="rc-lanes">${vm.lanes.map(barLane).join('')}</div><div class="rc-clock"><b>${esc(vm.clock)}</b><small>${esc(vm.clockNote || '')}</small></div>`}<div class="rc-ctl dr-ctl" role="group" aria-label="Race controls">${ctl}<span class="dr-pills">${vm.pills}</span></div></div>`;
   }
 
   // ---- the Lane Desk ----
@@ -126,18 +142,18 @@ const DragControlLib = (function (root: any) {
       .join('');
     const more = `<div class="dr-more"><button type="button" class="btn" data-dr="lanefoul" data-foul="noShow" data-lane="${l.lane}"${l.can.foul ? '' : ' disabled'}>No-show</button><button type="button" class="btn" data-dr="bye" data-lane="${l.lane}"${l.can.bye ? '' : ' disabled'}>Bye run</button>${l.dialEdit ? `<label class="dr-dial">Dial-in <input type="text" inputmode="decimal" data-dr-dial="${esc(l.entryId)}" value="${esc(l.dial)}" aria-label="Dial-in of ${esc(l.name)}"></label>` : ''}</div>`;
     const manual = o.manual
-      ? `<div class="rd-fr dr-manual"><i>Slip</i><span class="dr-man">${(['rt', 'et', 'mph'] as const)
+      ? `<div class="dr-fr dr-manual"><i>Slip</i><span class="dr-man">${(['rt', 'et', 'mph'] as const)
           .map(
             k =>
               `<label>${k.toUpperCase()}<input type="text" inputmode="decimal" data-dr-man="${l.lane}:${k}" placeholder="${k === 'rt' ? '0.050' : k === 'et' ? '1.0874' : '24.61'}"></label>`
           )
           .join('')}</span><span></span></div>`
       : '';
-    return `<section class="lc" style="--lc:${LANE_COLOR[l.lane]}" aria-label="Lane ${esc(l.label)}"><div class="lc-h"><span class="lt">${esc(l.label)}</span><span><b>${esc(l.name || 'Empty lane')}</b><small>${esc(l.sub)}</small></span><span class="st">${badges}</span></div>${l.name ? `<div class="lc-btns">${fin}${fouls}</div>${more}` : ''}<div class="rd-facts"><div class="rd-fr"><i>Staging</i><span class="lamps"><span>PRE ${lamp(l.bulbs.prestage)}</span><span>STAGE ${lamp(l.bulbs.stage)}</span></span><span class="muted">${esc(l.stagingText)}</span></div><div class="rd-fr"><i>Dial-in</i><span class="mono">${esc(l.dial || '—')}</span><span class="muted">${esc(l.dialNote)}</span></div>${manual}<div class="rd-fr"><i>This run</i>${cells(l.run)}<span></span></div><div class="rd-fr"><i>Best today</i><span class="mono">${esc(l.best || '—')}</span><span class="muted">${esc(l.bestNote)}</span></div>${l.tyres ? `<div class="rd-fr"><i>Tyres</i><span class="muted">${esc(l.tyres)}</span><span></span></div>` : ''}</div></section>`;
+    return `<section class="dr-lane" style="--lc:${LANE_COLOR[l.lane]}" aria-label="Lane ${esc(l.label)}"><div class="dr-lane-h"><span class="lt">${esc(l.label)}</span><span><b>${esc(l.name || 'Empty lane')}</b><small>${esc(l.sub)}</small></span><span class="st">${badges}</span></div>${l.name ? `<div class="dr-lane-btns">${fin}${fouls}</div>${more}` : ''}<div class="dr-facts"><div class="dr-fr"><i>Staging</i><span class="lamps"><span>PRE ${lamp(l.bulbs.prestage)}</span><span>STAGE ${lamp(l.bulbs.stage)}</span></span><span class="muted">${esc(l.stagingText)}</span></div><div class="dr-fr"><i>Dial-in</i><span class="mono">${esc(l.dial || '—')}</span><span class="muted">${esc(l.dialNote)}</span></div>${manual}<div class="dr-fr"><i>This run</i>${cells(l.run)}<span></span></div><div class="dr-fr"><i>Best today</i><span class="mono">${esc(l.best || '—')}</span><span class="muted">${esc(l.bestNote)}</span></div>${l.tyres ? `<div class="dr-fr"><i>Tyres</i><span class="muted">${esc(l.tyres)}</span><span></span></div>` : ''}</div></section>`;
   }
   function keysHtml(o: { keys?: string } = {}) {
     const k = (a: string) => `<kbd>${esc(a)}</kbd>`;
-    const parts = KEYS.map(([key, label]) => `<span>${k(key)} ${esc(label)}</span>`);
+    const parts: string[] = []; // (the race keys stand on the bar's own buttons: here only the keys that have no button there)
     if (o.keys === 'finish') parts.push(`<span>${k('1')}${k('2')} Finish judge</span>`);
     if (o.keys === 'launch') parts.push(`<span>${k('1')}${k('2')} Launch</span>`);
     parts.push(
@@ -146,11 +162,18 @@ const DragControlLib = (function (root: any) {
       `<span>${k('D 1')}${k('D 2')} Deslot</span>`,
       `<span>${k('U')} Undo</span>`
     );
-    return `<div class="rd-keys" aria-label="Keys">${parts.join('')}</div>`;
+    return `<div class="dr-keys" aria-label="Keys">${parts.join('')}</div>`;
+  }
+
+  // the event is over: the winner and what stood out, in place of the lane cards
+  function overHtml(vm: SF.DragOverVm) {
+    return `<section class="dr-over" aria-label="Event over"><h3>${esc(vm.title)}</h3><dl>${vm.facts
+      .map(f => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}${f.note ? `<small>${esc(f.note)}</small>` : ''}</dd></div>`)
+      .join('')}</dl></section>`;
   }
 
   // ---- the race column ----
-  const box = (title: string, body: string, btn = '') => `<section class="rd-box"><h4>${esc(title)}${btn}</h4>${body}</section>`;
+  const box = (title: string, body: string, btn = '') => `<section class="dr-box"><h4>${esc(title)}${btn}</h4>${body}</section>`;
   function columnHtml(vm: SF.DragColumnVm) {
     const kv = (rows: [string, string][]) =>
       `<div class="kv">${rows.map(([a, b]) => `<span>${esc(a)}</span><span>${esc(b)}</span>`).join('')}</div>`;
@@ -172,7 +195,7 @@ const DragControlLib = (function (root: any) {
         )
       : '';
     const cond = vm.conditions;
-    return `<div class="rd-col">${box('Pair', kv(vm.pair))}${ladder}${box('Next pairs', vm.next.length ? `<div class="np2">${np('Next pair', vm.next[0])}${np('On deck', vm.next[1])}${np('In the hole', vm.next[2])}</div>` : '<p>No more pairs in this step.</p>')}${box(
+    return `<div class="dr-col">${box('Pair', kv(vm.pair))}${ladder}${box('Next pairs', vm.next.length ? `<div class="np2">${np('Next pair', vm.next[0])}${np('On deck', vm.next[1])}${np('In the hole', vm.next[2])}</div>` : '<p>No more pairs in this step.</p>')}${box(
       'Conditions',
       `${kv([
         ['Track', cond.trackC !== null ? cond.trackC + ' °C' : '—'],
@@ -191,14 +214,14 @@ const DragControlLib = (function (root: any) {
     const tabs = vm.tabs
       .map(t => `<button type="button" class="${t.id === vm.tab ? 'on' : ''}" data-dr-tab="${esc(t.id)}">${esc(t.name)}</button>`)
       .join('');
-    const head = `<tr>${vm.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>`;
+    const head = `<tr>${vm.head.map((h, i) => `<th${vm.rows[0] && vm.rows[0][i] && vm.rows[0][i].cls === 'nm' ? ' class="nm"' : ''}>${esc(h)}</th>`).join('')}</tr>`;
     const rows = vm.rows
       .map(
         r =>
-          `<tr>${r.map(c => `<td class="${esc(c.cls || '')}"${c.lane ? ` style="--lc:${LANE_COLOR[c.lane]}"` : ''}>${esc(c.text)}</td>`).join('')}</tr>`
+          `<tr${r.some(c => c.cls === 'void') ? ' class="void"' : ''}>${r.map(c => `<td class="${esc(c.cls || '')}"${c.lane ? ` style="--lc:${LANE_COLOR[c.lane]}"` : ''}>${esc(c.text)}</td>`).join('')}</tr>`
       )
       .join('');
-    return `<section class="rd-tabs"><div class="rd-tb" role="tablist">${tabs}</div><table class="slip runs dr-runs"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="${vm.head.length}" class="muted">Nothing yet.</td></tr>`}</tbody></table></section>`;
+    return `<section class="dr-tabs"><div class="dr-tb" role="tablist">${tabs}</div><table class="slip runs dr-runs"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="${vm.head.length}" class="muted">Nothing yet.</td></tr>`}</tbody></table></section>`;
   }
 
   // ---- the pair review (Finalize) ----
@@ -212,7 +235,7 @@ const DragControlLib = (function (root: any) {
   ];
   function reviewHtml(vm: SF.DragReviewVm) {
     const lane = (l: SF.DragReviewLaneVm) =>
-      `<div class="fz-l" style="--lc:${LANE_COLOR[l.lane]}"><div class="lc-h"><span class="lt">${esc(l.label)}</span><span><b>${esc(l.name)}</b><small>${esc(l.car)}</small></span><span class="st">${l.badge ? `<span class="chipx ${esc(l.badgeCls)}">${esc(l.badge)}</span>` : ''}</span></div>${cells(l.cells)}<div class="fz-row"><span>Foul</span><select data-dr-foul="${l.lane}" class="${l.changed ? 'chg' : ''}">${FOUL_CHOICES.map(([v, t]) => `<option value="${v}"${v === l.foul ? ' selected' : ''}>${t}</option>`).join('')}</select></div><div class="fz-row"><span>Package</span><span class="mono">${esc(l.pkg || '–')}</span></div></div>`;
+      `<div class="fz-l" style="--lc:${LANE_COLOR[l.lane]}"><div class="dr-lane-h"><span class="lt">${esc(l.label)}</span><span><b>${esc(l.name)}</b><small>${esc(l.car)}</small></span><span class="st">${l.badge ? `<span class="chipx ${esc(l.badgeCls)}">${esc(l.badge)}</span>` : ''}</span></div>${cells(l.cells)}<div class="fz-row"><span>Foul</span><select data-dr-foul="${l.lane}" class="${l.changed ? 'chg' : ''}">${FOUL_CHOICES.map(([v, t]) => `<option value="${v}"${v === l.foul ? ' selected' : ''}>${t}</option>`).join('')}</select></div><div class="fz-row"><span>Package</span><span class="mono">${esc(l.pkg || '–')}</span></div></div>`;
     const win = vm.winners
       .map(
         w => `<button type="button" class="${w.on ? 'on' : ''}" data-dr-win="${esc(w.id)}" aria-pressed="${w.on}">${esc(w.text)}</button>`
@@ -232,8 +255,8 @@ const DragControlLib = (function (root: any) {
       return {
         key: 'done',
         kicker: 'Event over',
-        title: 'All pairs are run',
-        sub: o.sub || 'Save the results from Tools, or they are saved when you leave.'
+        title: o.title || 'All pairs are run',
+        sub: o.sub || ''
       };
     if (o.aborted)
       return { key: 'aborted', kicker: 'Aborted', title: 'Run stopped · nothing saved', sub: o.sub || 'Call the pair again or rerun it.' };
@@ -289,7 +312,39 @@ const DragControlLib = (function (root: any) {
     };
   }
 
-  const api = { COLOR, KEYS, LANE_COLOR, controlsOf, barHtml, barLane, laneCard, keysHtml, columnHtml, runsHtml, reviewHtml, stateOf, esc };
+  // why a run was won or lost, in words (the codes of Drag.Reason and Drag.LaneFoul)
+  const WHY: Record<string, string> = {
+    faster: 'faster',
+    holeshot: 'holeshot',
+    redLight: 'red light',
+    breakout: 'breakout',
+    deslot: 'deslot',
+    noShow: 'no-show',
+    noStart: 'no start',
+    overshoot: 'rolled through',
+    bye: 'bye run',
+    dq: 'disqualified',
+    rerun: 'rerun'
+  };
+  const why = (code: string) => WHY[code] || code;
+
+  const api = {
+    why,
+    COLOR,
+    KEYS,
+    LANE_COLOR,
+    controlsOf,
+    barHtml,
+    barLane,
+    laneCard,
+    keysHtml,
+    overHtml,
+    columnHtml,
+    runsHtml,
+    reviewHtml,
+    stateOf,
+    esc
+  };
   root.DragControl = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

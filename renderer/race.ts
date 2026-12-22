@@ -120,7 +120,7 @@ async function renderRace() {
     cpFail: false
   };
   const L = live;
-  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"></div><div class="dr-body"><div class="rdeck"><div class="dr-main"><div data-dr-part="review"></div><div class="rd-lanes" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details><div data-dr-part="col"></div></div></div></div></div>`;
+  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
   const part = (k: string) => host.querySelector(`[data-dr-part="${k}"]`) as HTMLElement | null;
   const setHtml = (el: HTMLElement | null, html: string) => {
     if (!el) return;
@@ -269,8 +269,16 @@ async function renderRace() {
 
   // ---- the actions (buttons and keys) ----
   const t = () => nowUs();
+  const over = () => L.saved || ses.state.done; // nothing left to run (also after Finish and save results halfway)
   function act(a: string, lane?: Drag.Lane, extra?: string) {
     const run = ses.run;
+    if (over() && !run) {
+      // nothing left to run: the keys go to the ways on
+      if (a === 'accept') a = L.saved ? (L.savedId ? 'results' : 'newsession') : 'save';
+      else if (a === 'next') a = 'newsession';
+      if (a === 'results' || a === 'newsession' || a === 'setup') return void leaveRace(a);
+      if (!['save', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
+    }
     L.msg = '';
     if (a === 'call') {
       if (L.saved || ses.busy()) return;
@@ -421,7 +429,7 @@ async function renderRace() {
       if (v.winner === l) badges.push({ text: 'Winner', cls: 'wnr' });
       if (v.winner === l && v.reason === 'holeshot') badges.push({ text: 'Holeshot', cls: 'hs' });
       if (v.winner && v.winner !== l) badges.push({ text: 'Runner-up', cls: 'q' });
-      if (pl && pl.fouls.length) badges.push({ text: pl.fouls[0] === 'redLight' ? 'Red light' : pl.fouls[0], cls: 'q' });
+      if (pl && pl.fouls.length) badges.push({ text: DragControl.why(pl.fouls[0]), cls: 'q' });
     }
     const car: any = e ? cars.find(c => c.id === e.carId) || {} : {}; // any: the car record
     const cls: any = e ? classes.find(c => c.id === e.classId) || {} : {}; // any: the class record
@@ -511,7 +519,7 @@ async function renderRace() {
       const el = laneIds.map(l => rs.lanes[l] && rs.lanes[l]!.elapsed).filter(ok);
       return [el.length ? (Math.max(...el) / 1e6).toFixed(4) : '0.0000', 'elapsed'];
     }
-    if ((key === 'result' || key === 'review') && v) return [v.mov ? fmt(v.mov.us) : '—', v.mov ? 'margin' : v.reason];
+    if ((key === 'result' || key === 'review') && v) return [v.mov ? fmt(v.mov.us) : '—', v.mov ? 'margin' : DragControl.why(v.reason)];
     if (key === 'red' && rs) {
       const red = laneIds.find(l => rs.lanes[l] && rs.lanes[l]!.red);
       const rt = red ? (v && v.perLane[red] ? v.perLane[red]!.rt : rs.lanes[red]!.rt) : null;
@@ -541,7 +549,7 @@ async function renderRace() {
         .join(' vs ');
       title = w ? `${w} wins` : v.reason === 'rerun' ? 'No winner · rerun' : 'No winner';
       sub = (v.mov && w ? 'By ' + fmt(v.mov.us) + ' s · ' : '') + line + (L.review ? '' : ' · Enter saves it');
-    } else if (!rs) sub = L.saved ? L.msg || 'The results are saved.' : plan ? `${vs(plan)} · press C to call them to the lanes` : '';
+    } else if (!rs) sub = over() ? '' : plan ? `${vs(plan)} · press C to call them to the lanes` : '';
     else if (rs.state === 'staged' || rs.state === 'armed')
       sub =
         ses.profileFor(plan ? plan.step : null).startBy === 'director'
@@ -559,7 +567,7 @@ async function renderRace() {
     const prestaged = rs ? laneIds.filter(l => rs.lanes[l] && rs.lanes[l]!.prestaged) : [];
     const red = rs ? laneIds.find(l => rs.lanes[l] && rs.lanes[l]!.red) || null : null;
     return DragControl.stateOf({
-      done: ses.state.done && !rs,
+      done: over() && !rs,
       aborted: L.aborted || (!!rs && rs.state === 'aborted'),
       runState: rs ? (v && rs.state !== 'review' ? 'judged' : rs.state) : null,
       prestaged,
@@ -569,7 +577,7 @@ async function renderRace() {
       tree: ses.profileFor(plan ? plan.step : null).tree,
       lanes: plan ? laneIds.filter(l => plan.lanes[l]).length : 2,
       names,
-      title: v ? title : undefined,
+      title: v ? title : over() && !ses.state.done ? 'Race finished' : undefined,
       sub,
       nextTitle: plan
         ? plan.bye
@@ -636,7 +644,7 @@ async function renderRace() {
       next: [...(plan && !snap.plan ? [plan] : []), ...ups].slice(0, 3).map(pv),
       conditions: st.conditions,
       log: snap.log.slice(0, 8).map(x => ({ at: tm(x.at), text: x.text })),
-      canUndo: ses.canUndo()
+      canUndo: !L.saved && ses.canUndo()
     };
   }
   function runsVm(): SF.DragRunsVm {
@@ -677,7 +685,7 @@ async function renderRace() {
           { text: p.a ? `${p.a.seed} · ${nm(p.a.entryId)}` : 'bye', cls: 'nm' },
           { text: p.b ? `${p.b.seed} · ${nm(p.b.entryId)}` : 'bye', cls: 'nm' },
           { text: p.done ? nm(p.winner) : '' },
-          { text: p.reason || '' }
+          { text: p.reason ? DragControl.why(p.reason) : '' }
         ])
       };
     }
@@ -713,19 +721,45 @@ async function renderRace() {
         };
         const w = x.winner ? (x.lanes.L === x.winner ? 'Left' : 'Right') : '';
         return [
-          { text: x.pairId },
+          { text: runLabel(x), cls: x.rerun ? 'void' : '' },
           ...c('L'),
           ...c('R'),
           {
             text: x.rerun
-              ? 'rerun'
+              ? 'Not counted · run again'
               : w
-                ? `${w}${x.reason !== 'faster' ? ' · ' + x.reason : ''}${ok(x.movUs) && x.reason !== 'bye' ? ' · ' + fmt(x.movUs) : ''}`
-                : x.reason
+                ? `${w}${x.reason !== 'faster' ? ' · ' + DragControl.why(x.reason) : ''}${ok(x.movUs) && x.reason !== 'bye' ? ' · ' + fmt(x.movUs) : ''}`
+                : DragControl.why(x.reason)
           }
         ];
       })
     };
+  }
+  // the pair in words ("Round 1 · pair 2"); a pair that was run again says so
+  function runLabel(x: { runId: string; pairId: string; label: string }) {
+    const all = ses.state.runs; // (newest first)
+    const again = all.slice(all.findIndex(y => y.runId === x.runId) + 1).some(y => y.pairId === x.pairId && y.rerun);
+    const short = x.label.split(' · ').slice(1).join(' · ') || x.label;
+    return short + (again ? ' · rerun' : '');
+  }
+  function overVm(): SF.DragOverVm {
+    const st = ses.state;
+    const champ = st.ladder ? DragEvents.champion(st.ladder) : null;
+    const rows = ses.standings() as any[]; // any: a standings row
+    const good = st.passes.filter(p => !p.invalid && p.result !== 'rerun');
+    const low = good.filter(p => ok(p.etUs)).sort((a, b) => a.etUs! - b.etUs!)[0];
+    const top = good.filter(p => ok(p.speedMmps)).sort((a, b) => b.speedMmps! - a.speedMmps!)[0];
+    const facts: SF.DragOverVm['facts'] = [];
+    if (champ && rows[1]) facts.push({ k: 'Runner-up', v: rows[1].driverName, note: rows[1].carName });
+    if (low) facts.push({ k: 'Low ET', v: fmt(low.etUs), note: ses.nameOf(low.entryId) });
+    if (top)
+      facts.push({ k: 'Top speed', v: U.fmtSpeed(U.speeds(top.speedMmps!, strip.scale)!.realMph) + ' mph', note: ses.nameOf(top.entryId) });
+    facts.push({
+      k: 'Passes',
+      v: String(st.passes.length),
+      note: L.saved ? (L.savedId ? 'Saved' : '') : L.saving ? 'Saving…' : 'Not saved yet'
+    });
+    return { title: champ ? `${ses.nameOf(champ)} wins the event` : st.done ? 'All pairs are run' : 'Race finished', facts };
   }
   function reviewVm(): SF.DragReviewVm | null {
     const rv = ses.review();
@@ -739,13 +773,14 @@ async function renderRace() {
       for (const l of lanes) {
         const a = (j.perLane[l] && j.perLane[l]!.fouls[0]) || '',
           b = v.perLane[l]!.fouls[0] || '';
-        if (a !== b) changes.push({ k: 'Foul', who: nm(l), text: `${a || 'none'} → ${b || 'none'}`, mv: '' });
+        if (a !== b)
+          changes.push({ k: 'Foul', who: nm(l), text: `${a ? DragControl.why(a) : 'none'} → ${b ? DragControl.why(b) : 'none'}`, mv: '' });
       }
       if (j.winner !== v.winner || j.reason !== v.reason)
         changes.push({
           k: 'Winner',
           who: v.winner ? nm(v.winner) : 'nobody',
-          text: `${j.winner ? nm(j.winner) : 'nobody'} (${j.reason}) → ${v.winner ? nm(v.winner) : 'nobody'} (${v.reason})`,
+          text: `${j.winner ? nm(j.winner) : 'nobody'} (${DragControl.why(j.reason)}) → ${v.winner ? nm(v.winner) : 'nobody'} (${DragControl.why(v.reason)})`,
           mv: ''
         });
     }
@@ -780,7 +815,7 @@ async function renderRace() {
         ...lanes.map(l => ({ id: l as string, text: `${nm(l)} · ${l === 'L' ? 'left' : 'right'}`, on: v.winner === l && !v.rerun })),
         { id: 'rerun', text: 'No winner · rerun', on: !!v.rerun }
       ],
-      reason: `Reason: ${v.reason}${v.mov ? ' · margin ' + fmt(v.mov.us) + ' s' + (v.mov.carLengths ? ' (' + v.mov.carLengths.toFixed(1) + ' car lengths)' : '') : ''}${v.notes.length ? ' · ' + v.notes.join(' ') : ''}`,
+      reason: `Reason: ${DragControl.why(v.reason)}${v.mov ? ' · margin ' + fmt(v.mov.us) + ' s' + (v.mov.carLengths ? ' (' + v.mov.carLengths.toFixed(1) + ' car lengths)' : '') : ''}${v.notes.length ? ' · ' + v.notes.join(' ') : ''}`,
       changes,
       foot: rv.changed ? 'Your changes are saved with the passes.' : 'As the beams saw it.'
     };
@@ -807,20 +842,27 @@ async function renderRace() {
     const race = [ses.state.name, snap.stepName, (planOf(snap) || { label: '' }).label.split(' · ').slice(1).join(' · '), strip.name]
       .filter(Boolean)
       .join(' · ');
+    const isOver = sNow.key === 'done';
     const bar = part('bar');
     if (bar) {
       bar.dataset.state = sNow.key;
       bar.style.setProperty('--rc', DragControl.COLOR[sNow.key] || '#8a93a0');
     }
     setHtml(
-      bar,
+      part('barin'),
       DragControl.barHtml({
         race,
         state: sNow,
         clock,
         clockNote: note,
         lanes: lanesVm,
-        controls: DragControl.controlsOf(sNow.key, { manual: !!(src && src.caps.manual), canCall: !L.saved && !ses.state.done }),
+        controls: DragControl.controlsOf(sNow.key, {
+          manual: !!(src && src.caps.manual),
+          canCall: !over(),
+          saved: L.saved,
+          saving: L.saving,
+          hasResults: !!L.savedId
+        }),
         pills,
         msg: L.msg ? esc(L.msg) : ''
       })
@@ -828,13 +870,14 @@ async function renderRace() {
     const manual = !!(src && src.caps.manual) && !!ses.run && ['called', 'prestage', 'staged', 'armed'].includes(ses.run.state);
     setHtml(
       part('lanes'),
-      lanesVm.map((l, i) => DragControl.laneCard(l, { manual, keys: src ? src.caps.keys : 'none', n: i + 1 })).join('')
+      isOver ? '' : lanesVm.map((l, i) => DragControl.laneCard(l, { manual, keys: src ? src.caps.keys : 'none', n: i + 1 })).join('')
     );
     for (const [k, v] of Object.entries(L.man)) {
       const inp = host.querySelector(`[data-dr-man="${k}"]`) as HTMLInputElement | null;
       if (inp && inp !== document.activeElement) inp.value = String(v);
     }
-    setHtml(part('keys'), DragControl.keysHtml({ keys: src ? src.caps.keys : 'none' }));
+    setHtml(part('over'), isOver ? DragControl.overHtml(overVm()) : '');
+    setHtml(part('keys'), isOver ? '' : DragControl.keysHtml({ keys: src ? src.caps.keys : 'none' }));
     setHtml(part('runs'), DragControl.runsHtml(runsVm()));
     let colHtml = DragControl.columnHtml(columnVm(snap));
     if (L.editCond) {
@@ -907,7 +950,7 @@ async function renderRace() {
       L.savedId = id;
       L.saving = false;
       const cleared = await Promise.resolve(api.clearResume ? api.clearResume() : true).catch(() => false);
-      L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'} See Database › Results.`;
+      L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
       if (api.raceAwake) api.raceAwake(false).catch(() => {});
     } catch (x) {
       L.saving = false;
@@ -916,7 +959,7 @@ async function renderRace() {
     }
     afterChange();
   }
-  async function leaveRace() {
+  async function leaveRace(to = 'home') {
     if (!L.saved && ses.state.passes.length) {
       if (!(await Dialog.confirm('Save the passes of this race before going back to Home?', { ok: 'Save and leave', cancel: 'Stay here' })))
         return;
@@ -928,8 +971,15 @@ async function renderRace() {
     } else if (!L.saved && api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
     L.leave();
     L.alive = false;
+    const savedId = L.savedId;
     state.race = null;
     state.tab = 'home';
+    if (to === 'results' && savedId) {
+      state.focusSession = savedId;
+      state.resultsSub = 'racing';
+      state.tab = 'database';
+      state.sub = 'results';
+    } else if (to === 'setup') state.tab = 'setup';
     raceHost().innerHTML = '';
     render();
   }
@@ -1027,6 +1077,7 @@ async function renderRace() {
     else if (k === 'f' || k === 'F') act('foul');
     else if (k === 'Escape') act('abort');
     else if (k === 'u' || k === 'U') act('undo');
+    else if ((k === 's' || k === 'S') && over()) act('setup');
     else if (k === 'd' || k === 'D') L.dKey = Date.now();
     else done = false;
     if (done) ev.preventDefault();

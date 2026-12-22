@@ -107,6 +107,10 @@ declare namespace SF {
     log: { at: string; text: string }[];
     canUndo: boolean;
   }
+  interface DragOverVm {
+    title: string;
+    facts: { k: string; v: string; note?: string }[];
+  }
   interface DragRunsVm {
     tab: string;
     tabs: { id: string; name: string }[];
