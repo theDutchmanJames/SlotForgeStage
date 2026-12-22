@@ -82,7 +82,7 @@ declare namespace SF {
     deslotTime?: Num;
   }
 
-  /** Slot car (slotcars) */
+  /** Car (slotcars) */
   interface Slotcar extends RecordBase {
     /** Race Class */
     raceClass?: string;
@@ -118,6 +118,8 @@ declare namespace SF {
     dialIn?: Num;
     /** Class index (seconds) */
     classIndex?: Num;
+    /** Tyre system */
+    tyreSystem?: string;
     /** Tyre sets */
     tyreSets?: unknown;
     /** Main picture */
@@ -126,9 +128,9 @@ declare namespace SF {
     extraPictures?: unknown[];
     /** Service Interval */
     serviceInterval?: Num;
-    /** Laps Driven */
+    /** Passes */
     lapsDriven?: Num;
-    /** Laps Since Last Interval */
+    /** Passes since the last service */
     lapsSinceService?: Num;
     /** Last Serviced */
     serviceDate?: string;
@@ -196,6 +198,14 @@ declare namespace SF {
     ruleProfile?: string;
     /** Classes that race */
     classes?: string[];
+    /** Ladder template */
+    ladderTemplate?: string;
+    /** Series */
+    series?: string;
+    /** Tyre system */
+    tyreSystem?: string;
+    /** Track & weather */
+    trackWeather?: string;
     /** Race screen — Main */
     layout?: string;
     /** Race screen — Second display */
@@ -350,6 +360,8 @@ declare namespace SF {
     indexEt?: Num;
     /** Dial-in rule */
     dialRule?: "" | "atIndex" | "notUnder";
+    /** Minimum weight (g) */
+    minWeight?: Num;
     /** Class icon */
     icon?: "car" | "driver" | "layers" | "none" | "racesetups";
   }
@@ -416,6 +428,30 @@ declare namespace SF {
     name?: string;
   }
 
+  /** Tyre system (tyresystems) */
+  interface TyreSystem extends RecordBase {
+    /** Name */
+    name?: string;
+  }
+
+  /** Track & weather (trackweather) */
+  interface TrackWeather extends RecordBase {
+    /** Name */
+    name?: string;
+  }
+
+  /** Series (dragseries) */
+  interface DragSeries extends RecordBase {
+    /** Name */
+    name?: string;
+  }
+
+  /** Ladder template (laddertemplates) */
+  interface LadderTemplate extends RecordBase {
+    /** Name */
+    name?: string;
+  }
+
   /** Event (dragevents) */
   interface DragEventRecord extends RecordBase {
     /** Name */
@@ -442,6 +478,10 @@ declare namespace SF {
     rowdesigns: RowDesign;
     carmakers: CarMaker;
     dragprofiles: RuleProfileRecord;
+    tyresystems: TyreSystem;
+    trackweather: TrackWeather;
+    dragseries: DragSeries;
+    laddertemplates: LadderTemplate;
     dragevents: DragEventRecord;
     sessions: Session;
     laps: Lap;

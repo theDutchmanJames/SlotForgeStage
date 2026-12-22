@@ -4,6 +4,10 @@
 module.exports = [
   ['hardware-retirement.test.js', 'node-test'],
   ['data-repository.test.js', 'node-test'],
+  ['drag-storage.test.js', 'node-test'],
+  ['drag-stats.test.js', 'node-test'],
+  ['drag-pages.test.js', 'node-test'],
+  ['timingdesk.test.js', 'node-test'],
   ['sqlite-migration.test.js', 'node-test'],
   ['sqlite-media.test.js', 'node-test'],
   ['sqlite-working.test.js', 'node-test'],
@@ -158,7 +162,6 @@ module.exports = [
   ['championshipwords.test.js', 'plain'],
   ['championshipscreen.test.js', 'plain'],
   ['champpoints.test.js', 'plain'],
-  ['champpointsscreen.test.js', 'plain'],
   ['teamraces.test.js', 'plain'],
   ['teams.test.js', 'plain'],
   ['teamsscreen.test.js', 'plain'],

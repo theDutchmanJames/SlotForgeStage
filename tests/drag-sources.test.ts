@@ -182,3 +182,27 @@ test('the registry: every drag source, the choice of source and the timing hardw
   assert.equal(Devices.get('trackmate').caps.rt, false, 'TrackMate is ET only');
   assert.equal(Devices.get('treeonly').caps.et, false, 'tree only has no ET');
 });
+
+test('the choice of timing hardware: only what can time a pass, a retired board falls back with words, and ready asks the source', () => {
+  const ids = g.Hardware.TIMING.map((t: string[]) => t[0]);
+  assert.ok(!ids.includes('mega') && !ids.includes('none'), ids.join());
+  assert.deepEqual(
+    [...ids].sort(),
+    Devices.all()
+      .map((d: { id: string }) => d.id)
+      .sort()
+  );
+  for (const id of ['virtual', 'treeonly', 'manual', 'judge']) {
+    assert.equal(Devices.ready(id), true, id);
+    assert.equal(g.Hardware.timingChosen({ timingHw: id }), id);
+    assert.equal(Devices.notice({ timingHw: id }), '');
+  }
+  for (const id of ['stage', 'trackmate', 'plugin', 'nothing']) assert.equal(Devices.ready(id), false, id);
+  g.Trackmate = { link: { connected: true } };
+  assert.equal(Devices.ready('trackmate'), true);
+  delete g.Trackmate;
+  assert.equal(Devices.chosen({ timingHw: 'mega', mgBoard: 'nano' }), 'virtual');
+  assert.match(Devices.notice({ timingHw: 'mega', mgBoard: 'nano' }), /SlotForge Nano \(lap sketch\).*SlotForge Stage sketch.*simulated/);
+  assert.match(Devices.notice({ timingHw: 'phidget' }), /^Phidget/);
+  assert.equal(Devices.notice({}), '', 'nothing chosen yet is no fault');
+});

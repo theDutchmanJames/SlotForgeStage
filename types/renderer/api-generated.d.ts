@@ -111,9 +111,11 @@ declare namespace SF {
     /** asks 'db:history-session' */
     historySession(pool: any, id: any, options: any): Promise<any>;
     /** asks 'db:car-statistics' */
-    carStatistics?(id: any): Promise<any>;
+    carStatistics(id: any): Promise<any>;
     /** asks 'db:driver-progress' */
-    driverProgress?(id: any): Promise<any>;
+    driverProgress(id: any): Promise<any>;
+    /** asks 'db:drag-passes' */
+    dragPasses(query: any): Promise<any>;
     /** asks 'db:catalogue' */
     catalogue?(entity: any, options: any): Promise<any>;
     /** asks 'db:catalogue-picture' */
@@ -228,7 +230,7 @@ declare namespace SF {
     /** sends 'live:closed' */
     liveClosed?(): void;
     /** sends 'home:changed' */
-    homeChanged(): void;
+    homeChanged?(): void;
     onLiveClosed(f: any): any;
     onSettingsChanged(f: any): any;
     onHomeChanged(f: any): any;

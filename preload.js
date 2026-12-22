@@ -215,6 +215,7 @@ contextBridge.exposeInMainWorld(
     historySession: (pool, id, options) => catalogueCall('db:history-session', pool, id, options),
     carStatistics: id => call('db:car-statistics', id),
     driverProgress: id => call('db:driver-progress', id),
+    dragPasses: query => call('db:drag-passes', query),
     catalogue: (entity, options) => catalogueCall('db:catalogue', entity, options),
     cataloguePicture: (entity, id, revision) => catalogueCall('db:catalogue-picture', entity, id, revision),
     add: (entity, item) => editorSave('add', 'db:add', entity, item),

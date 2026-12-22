@@ -12,7 +12,7 @@
 .rp-fact{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;font-size:12.5px}
 .rp-fact .k{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:2px}
 /* the editor window */
-dialog.rp-dlg{width:min(1100px,96vw);max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+html dialog.appdlg.rp-dlg{width:min(1100px,96vw);max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
 dialog.rp-dlg:not([open]){display:none}
 .rp-head{display:flex;gap:14px;align-items:flex-start;padding:18px 20px 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,#14b8a6 12%,var(--panel)),var(--panel) 55%)}
 .rp-headic{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:#14b8a6;background:color-mix(in srgb,#14b8a6 16%,var(--panel))}
@@ -23,7 +23,7 @@ dialog.rp-dlg:not([open]){display:none}
 .rp-x{flex:none}
 .rp-body{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr);overflow:hidden}
 .rp-rail{padding:14px 12px;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:4px}
-.rp-search{height:30px;margin-bottom:8px}
+.rp-search{height:30px;width:100%;box-sizing:border-box;margin-bottom:8px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
 .rp-rlabel{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:10px 4px 4px}
 .rp-ri{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:7px 8px;color:var(--ink);cursor:pointer;font:inherit}
 .rp-ri:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel))}

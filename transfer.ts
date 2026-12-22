@@ -11,6 +11,10 @@ const FORMAT = 'slotforge-stage-export',
 // the order rows are added in on import (what is used comes before what uses it)
 const ORDER = [
   'raceclasses',
+  'tyresystems',
+  'trackweather',
+  'dragseries',
+  'laddertemplates',
   'tracks',
   'slotcars',
   'drivers',
@@ -24,8 +28,10 @@ const ORDER = [
   'rowdesigns',
   'customwidgets',
   'layouts',
+  'dragprofiles',
   'racesetups',
   'championships',
+  'dragevents',
   'sessions',
   'laps'
 ];
@@ -122,6 +128,22 @@ function refsOf(entity: string, row: any) {
     field('penaltySystem', 'penaltysystems');
     field('rotation', 'rotationsetups');
     field('audioSet', 'audiosets');
+    field('ruleProfile', 'dragprofiles');
+    field('ladderTemplate', 'laddertemplates');
+    field('series', 'dragseries');
+    field('tyreSystem', 'tyresystems');
+    field('trackWeather', 'trackweather');
+    if (Array.isArray(row.classes))
+      row.classes.forEach((id: string, i: number) => {
+        if (id)
+          out.push({
+            entity: 'raceclasses',
+            get: () => row.classes[i],
+            set: (v: string) => {
+              row.classes[i] = v;
+            }
+          });
+      });
   }
   if (entity === 'audiosets')
     Object.values<any>(row.calls || {}).forEach(c =>
@@ -195,6 +217,8 @@ function refsOf(entity: string, row: any) {
         });
     });
   }
+  if (entity === 'slotcars') field('tyreSystem', 'tyresystems');
+  if (entity === 'dragseries') field('classId', 'raceclasses');
   if (entity === 'laps') {
     field('sessionId', 'sessions');
     field('trackId', 'tracks');
@@ -202,6 +226,39 @@ function refsOf(entity: string, row: any) {
     field('carId', 'slotcars');
     field('teamId', 'teams');
   } // (the laps of a team race carry the team: the results of that team are made of them)
+  // (SlotForge Stage) a drag session and its passes point to their event, an event to its racers, cars, classes, strip and rules
+  if (entity === 'sessions' || entity === 'laps') field('eventId', 'dragevents');
+  if (entity === 'laps') {
+    field('classId', 'raceclasses');
+    field('ownerId', 'drivers');
+  }
+  if (entity === 'sessions') {
+    field('profileId', 'dragprofiles');
+    (row.standings || []).forEach((r: unknown) => field2(r, 'classId', 'raceclasses'));
+  }
+  if (entity === 'dragevents') {
+    const LINKS: Record<string, string> = {
+      driverId: 'drivers',
+      ownerId: 'drivers',
+      carId: 'slotcars',
+      classId: 'raceclasses',
+      stripId: 'tracks',
+      profileId: 'dragprofiles',
+      setupId: 'racesetups',
+      seriesId: 'dragseries'
+    };
+    const walk = (node: any, depth = 0) => {
+      // any: a part of an event, as stored (walked with checks)
+      if (!node || typeof node !== 'object' || depth > 8) return;
+      if (Array.isArray(node)) return node.forEach(n => walk(n, depth + 1));
+      for (const [k, v] of Object.entries(node)) {
+        if (Object.hasOwn(LINKS, k)) {
+          if (typeof v === 'string') field2(node, k, LINKS[k]);
+        } else walk(v, depth + 1);
+      }
+    };
+    walk(row);
+  }
   return out;
 }
 
@@ -406,6 +463,7 @@ function apply(
           RaceLimit.upgrade(row);
           RaceLimit.upgradeScoring(row);
         } // (a file made before 1.62.0 may hold a Timed race: that is a Race limited by a time now; one from before 1.65.0 has heats of a time that count laps or points)
+        if (e === 'racesetups' && Array.isArray(row.classes)) row.classes = row.classes.filter(Boolean); // (a class that did not come along)
         if (e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
         if (e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // any: imported file, checked here (a driver that did not come along is not in the roster)
         if (e === 'sessions' && row.champ) {
@@ -413,6 +471,11 @@ function apply(
           if (m) row.champ.id = m;
           else delete row.champ;
         } // (a race that counted for a championship that did not come along is a normal race)
+        if (e === 'dragevents') row.sessionIds = []; // (its sessions add themselves when they come in)
+        if (e === 'sessions' && row.eventId) {
+          const ev = d.dragevents.find((x: { id: string }) => x.id === row.eventId);
+          if (ev) ev.sessionIds = [...(ev.sessionIds || []), row.id];
+        }
         if (row.custom) {
           const m: Record<string, unknown> = {};
           Object.entries<unknown>(row.custom).forEach(([k, v]) => {

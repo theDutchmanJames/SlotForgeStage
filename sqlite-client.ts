@@ -250,6 +250,9 @@ class SqliteClient {
   driverProgress(id: unknown) {
     return this.request('driverProgress', id);
   }
+  dragPasses(query: unknown) {
+    return this.request('dragPasses', query);
+  }
   catalogue(entity: string, options: unknown) {
     return this.request('catalogue', entity, options);
   }

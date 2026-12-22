@@ -458,9 +458,9 @@ const HomeStatsLib = (function (root: any) {
     out.push({
       key: 'count',
       text: [
-        plural(ctx.drivers || 0, 'driver', 'drivers'),
-        plural(ctx.cars || 0, 'slotcar', 'slotcars'),
-        plural(ctx.tracks || 0, 'track', 'tracks')
+        plural(ctx.drivers || 0, 'racer', 'racers'),
+        plural(ctx.cars || 0, 'car', 'cars'),
+        plural(ctx.tracks || 0, 'strip', 'strips')
       ].join(' · '),
       state: ''
     });

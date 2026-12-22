@@ -20,58 +20,47 @@ const HelpViewLib = (function (root: any) {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/pit\s*stops?/g, 'pitstop')
+      .replace(/hole\s*shots?/g, 'holeshot')
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   const GROUPS: [string, string, string[]][] = [
+    ['events', 'Race night', ['home', 'setups', 'types', 'events', 'ladders', 'classes', 'series', 'racingrules']],
+    ['systems', 'Rules of the race', ['ruleprofiles', 'tree', 'winner', 'dialin']],
+    ['results', 'Running and results', ['start', 'screen', 'director', 'recordbook', 'timeslip', 'statistics']],
+    ['garage', 'Strip, cars and racers', ['database', 'beamcheck', 'garage', 'teams', 'tyres', 'weather']],
+    ['hardware', 'Timing hardware', ['hardware', 'stageboard', 'lanepower', 'timingplugins', 'calculations']],
     [
-      'events',
-      'Race setups & events',
+      'widgets',
+      'Screens & widgets',
       [
-        'home',
-        'racingrules',
-        'setups',
-        'setupwords',
-        'types',
-        'distance',
-        'comparedist',
-        'heatraces',
-        'heatplan',
-        'rotation',
-        'teams',
-        'heatresults',
-        'heatfinals',
-        'totaltime'
+        'custom',
+        'layouteditor',
+        'arranging',
+        'widgetworkshop',
+        'widgetcomposer',
+        'widgetfreecanvas',
+        'widgetcomposeroptions',
+        'charteditor',
+        'widgetappearance',
+        'widgetfonts',
+        'widgetlocalfonts',
+        'widgetoptionviews',
+        'widgettext',
+        'widgetdefaults',
+        'widgetstyles',
+        'widgetformat',
+        'widgetrules',
+        'plugindisplays',
+        'live',
+        'network'
       ]
     ],
-    [
-      'systems',
-      'Race Systems',
-      ['penaltytiers', 'systemforms', 'multiclass', 'classlabels', 'classpoints', 'championships', 'championshippoints']
-    ],
-    ['widgets', 'Race screens & widgets', []],
-    ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages', 'timingplugins']],
-    ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
+    ['audio', 'Sound & look', ['audio', 'audiobooth', 'audioconditions', 'ambient', 'look']],
     [
       'settings',
-      'Database & app settings',
-      [
-        'database',
-        'garage',
-        'sqlitestorage',
-        'sqlitebackups',
-        'sqliteperformance',
-        'settingsnavigation',
-        'find',
-        'copyandorder',
-        'calculations',
-        'performance',
-        'contentpacks',
-        'transfer'
-      ]
-    ],
-    ['network', 'Screens & network', ['live', 'driverstats', 'network']]
+      'Settings & your data',
+      ['settingsnavigation', 'find', 'transfer', 'sqlitestorage', 'sqlitebackups', 'sqliteperformance', 'contentpacks', 'performance']
+    ]
   ];
   // (2.4.0, SlotForgeRestyle.md "Help Desk") every page of the app and its article: the "?" beside the page title and F1 open it, and the article has
   // "Open <page>". [page key, article, the words of the button]; the first page of an article is the one it opens.
@@ -79,24 +68,27 @@ const HelpViewLib = (function (root: any) {
     ['home', 'home', 'Open Home'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'live', 'Open the Live Race'],
-    ['database/slotcars', 'garage', 'Open Slotcars'],
-    ['database/drivers', 'garage', 'Open Drivers'],
-    ['database/tracks', 'database', 'Open Tracks'],
+    ['database/slotcars', 'garage', 'Open Cars'],
+    ['database/drivers', 'garage', 'Open Racers'],
+    ['database/tracks', 'database', 'Open Drag strips'],
+    ['database/beamcheck', 'beamcheck', 'Open Beam Check'],
     ['database/teams', 'teams', 'Open Teams'],
-    ['database/results', 'recordbook', 'Open Results and Records'],
+    ['database/results', 'recordbook', 'Open the Record Book'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
     ['setup/profiles', 'ruleprofiles', 'Open Rule Profiles'],
-    ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],
-    ['setup/rotation', 'rotation', 'Open Rotation Setups'],
-    ['setup/championships', 'championships', 'Open Championships'],
-    ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
+    ['setup/events', 'events', 'Open Events'],
+    ['setup/classes', 'classes', 'Open Classes & Index'],
+    ['setup/tyres', 'tyres', 'Open Tyre systems'],
+    ['setup/weather', 'weather', 'Open Track & weather'],
+    ['setup/series', 'series', 'Open Series'],
+    ['setup/ladders', 'ladders', 'Open Ladder templates'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
     ['custom/rows', 'custom', 'Open the Leaderboard Editor'],
     ['custom/charts', 'charteditor', 'Open the Chart Editor'],
     ['custom/widgets', 'widgetcomposer', 'Open the Widget Builder'],
-    ['custom/resultscreen', 'results', 'Open Race Results Screen'],
-    ['custom/results', 'results', 'Open Results Wall'],
+    ['custom/resultscreen', 'custom', 'Open Race Results Screen'],
+    ['custom/results', 'custom', 'Open Results Wall'],
     ['custom/audio', 'audio', 'Open Audio sets'],
     ['custom/images', 'look', 'Open Picture sets'],
     ['custom/pluginpages', 'plugindisplays', 'Open Plugin Pages & Tools'],
@@ -106,11 +98,11 @@ const HelpViewLib = (function (root: any) {
     ['settings/home', 'look', 'Open Home and club'],
     ['settings/hardware', 'hardware', 'Open Timing Hardware'],
     ['settings/director', 'director', 'Open Race Director'],
-    ['settings/sharing', 'network', 'Open Share the race'],
+    ['settings/sharing', 'network', 'Open Network'],
     ['settings/calculations', 'calculations', 'Open Calculations'],
     ['settings/transfer', 'transfer', 'Open Backups and storage'],
     ['settings/packs', 'contentpacks', 'Open Content Packs'],
-    ['settings/plugins', 'pluginrules', 'Open Plugins'],
+    ['settings/plugins', 'timingplugins', 'Open Plugins'],
     ['settings/performance', 'performance', 'Open Performance'],
     ['settings/updates', 'settingsnavigation', 'Open Updates and help']
   ];
@@ -138,7 +130,6 @@ const HelpViewLib = (function (root: any) {
   const topicOfPage = (st: SF.HelpPageState | null | undefined) => PAGE_HELP[pageKey(st)] || '';
   // Only these known destinations can navigate out of Help; articles never supply commands.
   const ROUTES = {
-    pluginrules: { tab: 'setup', setupSub: 'setups' },
     plugindisplays: { tab: 'custom', customSub: 'pluginpages' },
     layouts: { tab: 'custom', customSub: 'layouts' },
     'step-tracks': { tab: 'database', sub: 'tracks' },
@@ -152,21 +143,22 @@ const HelpViewLib = (function (root: any) {
     if (!(ROUTES as Record<string, Record<string, string>>)[id]) (ROUTES as Record<string, Record<string, string>>)[id] = routeOfKey(k);
     ROUTE_LABEL[id] = label;
   });
-  ROUTE_LABEL.pluginrules = 'Open Race Setups';
   // the groups on the Help home: an icon, a colour and what is in it
   const GROUP_LOOK: Record<string, string[]> = {
-    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, teams'],
-    systems: ['penalty', 'green', 'Penalties, classes, championships'],
-    widgets: ['screen', 'yellow', 'Layouts, leaderboard rows, charts, widgets and their looks'],
-    audio: ['say', 'purple', 'Calls, the commentary booth, sounds, themes and pictures'],
-    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards, timing plugins'],
-    results: ['star', 'orange', 'The record book, starting a race, the race screen, the Race Director'],
-    settings: ['database', 'teal', 'Drivers, cars, tracks, backups, import and export'],
-    network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
+    events: ['flag', 'blue', 'Home, race setups, kinds of session, events, ladders, series'],
+    systems: ['shield', 'green', 'Rule profiles, the tree, who wins, dial-ins'],
+    results: ['star', 'orange', 'The race window, the Race Director, records, time slips'],
+    garage: ['car', 'teal', 'Strips, beams, cars, racers, tyres and weather'],
+    hardware: ['timing', 'red', 'The SlotForge Stage board, lane power, plugins, calculators'],
+    widgets: ['screen', 'yellow', 'Layouts, widgets, the Live Race, phones and tablets'],
+    audio: ['say', 'purple', 'The voice, its calls, themes and pictures'],
+    settings: ['database', 'grey', 'App Settings, backups, import and export']
   };
   const RELATED = {
-    laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
-    hardware: ['arduino', 'slotforgemega', 'timingplugins'],
+    hardware: ['stageboard', 'beamcheck', 'lanepower'],
+    dialin: ['timeslip', 'winner', 'calculations'],
+    tyres: ['weather', 'dialin', 'garage'],
+    ruleprofiles: ['tree', 'winner', 'ladders'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
   function create(source: SF.HelpSource) {
@@ -176,7 +168,9 @@ const HelpViewLib = (function (root: any) {
     const groups = GROUPS.map(([id, title, ids]) => ({
       id,
       title,
-      ids: (id === 'widgets' ? topics.filter(t => !assigned.has(t.id)).map(t => t.id) : ids).filter((id: string) => byId.has(id))
+      ids: (id === 'widgets' ? [...ids, ...topics.filter(t => !assigned.has(t.id)).map(t => t.id)] : ids).filter((id: string) =>
+        byId.has(id)
+      )
     }));
     // (2.4.0) in each group the article of a page comes first, the articles that go deeper after it
     const lead = new Set(PAGE_LIST.map(x => x[1]));
@@ -186,7 +180,7 @@ const HelpViewLib = (function (root: any) {
       ...t,
       text: plain(t.body),
       titleKey: normal(t.title),
-      key: normal(t.title + ' ' + t.note + ' ' + t.body + (t.id.startsWith('laphighlight') ? ' flash glow' : ''))
+      key: normal(t.title + ' ' + t.note + ' ' + t.body)
     }));
     const state: SF.HelpState = {
       topic: 'help-home', // (2.4.0: the Help home; 'start-guide' is the first-race guide in full)
@@ -249,21 +243,11 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['ruleprofiles', 'timeslip', 'audio', 'stageboard'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);
       let content = `<div class="help-plain"><b>In plain words</b><p>${esc(t.note)}.</p></div><div class="help-article-body">${t.body}</div>`;
-      if (id === 'laphighlights')
-        content = `<div class="help-plain"><b>In plain words</b><p>A short inward glow shows that a lap registered. Green celebrates a personal best; purple celebrates a track record. You can change these colours.</p></div><h4>See the difference</h4><div class="help-example"><div class="help-lap-demo"><small>LAP TIME · LANE 1</small><strong>8.402</strong></div><div class="help-actions">${[
-          ['lap', 'Lap recorded'],
-          ['pb', 'Personal best'],
-          ['record', 'Track record']
-        ]
-          .map(([key, label]) => `<button class="btn" type="button" data-help-flash="${key}">${label}</button>`)
-          .join(
-            ''
-          )}</div></div><h4>Where to change it</h4><p><b>Layout Editor → Widget appearance → Race states &amp; Lap Highlights</b> sets the layout defaults. Select a widget and open the same folder to override them.</p><div class="help-actions">${route('layouts', 'Open Layouts')}</div>${more(t, 'Colours, duration and per-widget settings')}`;
       // (2.4.0) every article of a page opens it (not in the drawer opened on that page: you are there)
       if (
         (ROUTES as Record<string, Record<string, string>>)[id] &&
@@ -285,15 +269,15 @@ const HelpViewLib = (function (root: any) {
     function homeHtml() {
       const p = state.progress;
       const steps = [
-        ['step-tracks', 'Add your track', p && p.tracks, p ? plural(p.tracks, 'track') : 'Database → Tracks'],
+        ['step-tracks', 'Add your strip', p && p.tracks, p ? plural(p.tracks, 'strip') : 'Database › Drag strips'],
         [
           'step-drivers',
-          'A driver and a slotcar',
+          'A racer and a car',
           p && p.drivers && p.cars,
-          p ? `${plural(p.drivers, 'driver')} · ${plural(p.cars, 'car')}` : 'Database → Drivers, Slotcars'
+          p ? `${plural(p.drivers, 'racer')} · ${plural(p.cars, 'car')}` : 'Database › Racers, Cars'
         ],
-        ['step-setups', 'A race setup', p && p.setups, p ? plural(p.setups, 'setup') : 'Race Setup → Race Setups'],
-        ['step-race', 'Pick who drives and start', p && p.races, p && p.races ? plural(p.races, 'race') + ' run' : 'Home → Start a Race']
+        ['step-setups', 'A race setup', p && p.setups, p ? plural(p.setups, 'setup') : 'Race Setup'],
+        ['step-race', 'Start a pair', p && p.races, p && p.races ? plural(p.races, 'session') + ' run' : 'Home']
       ];
       const done = p ? steps.filter(x => x[2]).length : 0,
         nextAt = p ? steps.findIndex(x => !x[2]) : -1;
@@ -332,9 +316,6 @@ const HelpViewLib = (function (root: any) {
         .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)))
         .join('');
     }
-    function more(t: SF.HelpFolder, title: string) {
-      return `<details class="help-more" data-help-more="${t.id}"${state.articleOpened.has(t.id) ? ' open' : ''}><summary>${title}</summary><div class="help-article-body">${t.body}</div></details>`;
-    }
     function snippet(text: string, q: string) {
       const terms = String(q).toLowerCase().split(/\s+/);
       const at = Math.max(0, terms.map(w => text.toLowerCase().indexOf(w)).find(n => n >= 0) || 0),
@@ -344,7 +325,7 @@ const HelpViewLib = (function (root: any) {
     function html() {
       if (state.drawer)
         return `<section class="help-hub help-drawer-in" aria-label="Help"><header class="help-dhead"><label class="help-search help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-search maxlength="200" placeholder="Search Help" value="${esc(state.query)}" aria-controls="help-reader"></label><button type="button" class="btn ghost sm" data-help-close aria-label="Close Help">Esc</button></header><div id="help-reader" class="help-reader">${reader()}</div><footer class="help-dfoot"><span><kbd>F1</kbd> help for this page</span>${state.locked ? '' : '<button type="button" class="btn sm" data-help-full>Open in Help ↗</button>'}</footer></section>`;
-      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “heats” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
+      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first pass to your own race night.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “red light”, “dial-in” or “beams”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
     }
     function render(box: HTMLElement, options: SF.HelpRenderOptions = {}) {
       box.innerHTML = html();
@@ -359,13 +340,6 @@ const HelpViewLib = (function (root: any) {
                 if (other !== el) other.open = false;
               });
             } else state.opened.delete(el.dataset.helpGroup!);
-          };
-        });
-        box.querySelectorAll?.('[data-help-more]').forEach((el: HTMLDetailsElement) => {
-          el.ontoggle = () => {
-            if (el.isConnected === false) return;
-            if (el.open) state.articleOpened.add(el.dataset.helpMore!);
-            else state.articleOpened.delete(el.dataset.helpMore!);
           };
         });
       };
@@ -407,11 +381,6 @@ const HelpViewLib = (function (root: any) {
                 if (r) r.insertAdjacentHTML('beforeend', '<p role="alert">Could not open that page. Please try its tab.</p>');
               }
             });
-        if (b.dataset.helpFlash) {
-          const demo = box.querySelector('.help-lap-demo'),
-            L = typeof module !== 'undefined' ? require!('./laphighlights') : root.LapHighlights;
-          L?.pulse(demo, { appearance: { lapDuration: 700 } }, {}, b.dataset.helpFlash === 'lap' ? '' : b.dataset.helpFlash);
-        }
       };
       box.oninput = (e: Event) => {
         if ((e.target as HTMLInputElement)?.hasAttribute?.('data-help-search')) {

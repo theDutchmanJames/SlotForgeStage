@@ -74,6 +74,9 @@ class DataRepository {
   driverProgress(id: unknown) {
     return require('./driver-progress').jsonDriver(this.db, id);
   }
+  dragPasses(query: unknown) {
+    return require('./drag-passes').jsonPasses(this.db, query);
+  }
   catalogue(entity: string, options: unknown) {
     return require('./catalogue-read').jsonPage(this.db, entity, options);
   }

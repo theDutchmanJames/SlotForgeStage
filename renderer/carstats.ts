@@ -49,8 +49,8 @@ const CarStatsLib = (function (root: any) {
     !st.interval
       ? 'No service interval is set.'
       : st.due
-        ? `Service due: ${plural(st.since, 'lap', 'laps')} since the last service, the interval is ${plural(st.interval, 'lap', 'laps')}${st.left! < 0 ? ` (${plural(-st.left!, 'lap', 'laps')} over)` : ''}.`
-        : `${plural(st.left!, 'lap', 'laps')} to go until the next service (the interval is ${plural(st.interval, 'lap', 'laps')}).`;
+        ? `Service due: ${plural(st.since, 'pass', 'passes')} since the last service, the interval is ${plural(st.interval, 'pass', 'passes')}${st.left! < 0 ? ` (${plural(-st.left!, 'pass', 'passes')} over)` : ''}.`
+        : `${plural(st.left!, 'pass', 'passes')} to go until the next service (the interval is ${plural(st.interval, 'pass', 'passes')}).`;
   // Does a lap count for the laps since the last service? A lap of a session that was saved after the car was serviced does (a car that was never serviced counts every lap).
   // A lap without a date counts too: it is not known to be older.
   const afterService = (car: CarStatsCar, lap: Partial<SF.LapFields> | null | undefined, fallbackDate?: string): boolean => {

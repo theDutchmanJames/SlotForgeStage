@@ -44,7 +44,7 @@ const RailFormLib = (function (root: any) {
     if (!Array.isArray(names)) return '';
     const one = (n: string) =>
       `<span class="rsun">${o && o.usedIcon ? `<span class="rsunic">${ico(o, o.usedIcon)}</span>` : ''}${esc(n)}</span>`;
-    return `<div class="rsused" id="rs-used"><span class="rsrl">Used by</span>${names.length ? names.slice(0, 4).map(one).join('') + (names.length > 4 ? `<span class="muted">and ${names.length - 4} more</span>` : '') : `<span class="muted">${esc((o && o.usedNone) || 'No championship uses it yet')}</span>`}</div>`;
+    return `<div class="rsused" id="rs-used"><span class="rsrl">Used by</span>${names.length ? names.slice(0, 4).map(one).join('') + (names.length > 4 ? `<span class="muted">and ${names.length - 4} more</span>` : '') : `<span class="muted">${esc((o && o.usedNone) || 'Nothing uses it yet')}</span>`}</div>`;
   };
 
   // The whole form. o: { eyebrow (Edit race setup), tile (the picture of the kind, as HTML), name (the field of the name, as HTML), sections: [{ id, title, ask, icon, open, optional, body }],

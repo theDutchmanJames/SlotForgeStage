@@ -62,21 +62,12 @@ const GarageLib = (function (root: any) {
       g = 'gx' + (hash(key + body + number) % 1e6);
     return `<svg viewBox="0 0 220 124" aria-hidden="true" class="gx-carsvg"><defs><linearGradient id="${g}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${body}"/><stop offset="1" stop-color="${body}" stop-opacity=".72"/></linearGradient></defs><path d="M0 62h220" stroke="currentColor" stroke-opacity=".08" stroke-width="30"/><path d="M0 62h220" stroke="currentColor" stroke-opacity=".18" stroke-width="1.5" stroke-dasharray="6 8"/><rect x="52" y="30" width="18" height="12" rx="3" fill="#111"/><rect x="52" y="82" width="18" height="12" rx="3" fill="#111"/><rect x="146" y="28" width="22" height="14" rx="3" fill="#111"/><rect x="146" y="82" width="22" height="14" rx="3" fill="#111"/><path d="M34 62c0-14 10-24 30-26l60-3c22-1 40 2 58 8 8 3 12 10 12 21s-4 18-12 21c-18 6-36 9-58 8l-60-3c-20-2-30-12-30-26z" fill="url(#${g})" stroke="#000" stroke-opacity=".25"/><path d="M34 62h160" stroke="${stripe}" stroke-opacity=".85" stroke-width="7"/><path d="M96 44c8-3 26-4 38-2 6 1 9 10 9 20s-3 19-9 20c-12 2-30 1-38-2-3-5-4-11-4-18s1-13 4-18z" fill="#0d1117" fill-opacity=".82"/>${number ? `<circle cx="166" cy="62" r="13" fill="#fff"/><text x="166" y="67" text-anchor="middle" font-family="'SF Roboto Mono',Consolas,monospace" font-weight="700" font-size="${number.length > 2 ? 11 : 14}" fill="#111">${esc(number)}</text>` : ''}<rect x="26" y="50" width="6" height="24" rx="2" fill="#2a2f36"/></svg>`;
   }
-  // a track drawn as an oval with its lanes in the lane colours (up to 8) and the start line
-  function trackSvg(lanes: unknown) {
-    const n = Math.min(8, Math.max(1, Math.floor(Number(lanes)) || 1)),
-      w = 220,
-      h = 124,
-      gap = Math.min(7, 30 / n);
-    return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" class="gx-tracksvg"><rect x="24" y="18" width="${w - 48}" height="${h - 36}" rx="${(h - 36) / 2}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="${n * gap + 10}"/>${Array.from(
-      { length: n },
-      (_, k) => {
-        const o = (k - (n - 1) / 2) * gap;
-        return `<rect x="${24 - o}" y="${18 - o}" width="${w - 48 + 2 * o}" height="${h - 36 + 2 * o}" rx="${(h - 36) / 2 + o}" fill="none" stroke="${LANES[k]}" stroke-width="1.8"/>`;
-      }
-    ).join(
-      ''
-    )}<path d="M${w / 2} ${18 - (n * gap) / 2 - 4}v${n * gap + 8}" stroke="currentColor" stroke-width="2.5" stroke-dasharray="2 2"/></svg>`;
+  // a strip drawn with its lanes and beams, to scale (dragui.ts)
+  function trackSvg(rec: unknown) {
+    const D: typeof DragDataLib = typeof module !== 'undefined' ? require!('./dragdata.js') : root.DragData;
+    return UI()
+      .stripSvg(D.stripOf(rec as Record<string, unknown>), { height: 210 })
+      .replace('class="drp-strip"', 'class="drp-strip gx-tracksvg"');
   }
   // the colour of a driver: their own, else one of the lane colours made from their name; and the helmet picture that goes with it
   function driverColor(d: any) {
@@ -102,57 +93,48 @@ const GarageLib = (function (root: any) {
     });
     return best + 1;
   }
-  const RACES = new Set(['race', 'heats']);
-  // the figures of every driver, car and track from the saved sessions: races, wins, the best lap, when last raced; a track's record and who holds it
-  function statsOf(sessions: unknown) {
-    const drivers = new Map(),
-      cars = new Map(),
-      tracks = new Map(),
-      teams = new Map();
-    const row = (m: any, id: any) => {
-      // any: one of the maps of statsOf (the loop below takes them from a mixed list); any: an id of a driver, a car, a track or a team
-      if (!m.has(id)) m.set(id, { races: 0, wins: 0, best: 0, last: '', laps: 0, holder: '' });
-      return m.get(id);
+  // the figures of every racer, car, strip and team from the saved passes (drag/stats.ts). The best ET and speed of a car or racer are those on the strip it
+  // ran most: an ET of a 1/8 mile says nothing next to one of a 1/4 mile. A strip has its low ET and who ran it.
+  function statsOf(passes: unknown, teams: { id: string; drivers?: unknown }[] = []) {
+    const F: typeof DragStatsLib = typeof module !== 'undefined' ? require!('./drag/stats.js') : root.DragStats;
+    const all = (Array.isArray(passes) ? passes : []).filter(Boolean) as SF.DragPassRow[];
+    const group = (key: (p: SF.DragPassRow) => string | null | undefined) => {
+      const m = new Map<string, SF.DragPassRow[]>();
+      for (const p of all) {
+        const k = key(p);
+        if (k) (m.get(k) || m.set(k, []).get(k)!).push(p);
+      }
+      return m;
     };
-    for (const s of Array.isArray(sessions) ? sessions : []) {
-      if (!s) continue;
-      const date = String(s.date || ''),
-        win = RACES.has(s.sessionType),
-        seenD = new Set(),
-        seenC = new Set(),
-        seenT = new Set();
-      const t = s.trackId ? row(tracks, s.trackId) : null;
-      if (t) {
-        t.races++;
-        if (date > t.last) t.last = date;
-      }
-      for (const st of Array.isArray(s.standings) ? s.standings : []) {
-        if (!st) continue;
-        const best = Number(st.best) > 0 ? Number(st.best) : 0,
-          won = win && Number(st.pos) === 1 && !st.dq;
-        for (const [m, id, seen] of [
-          [drivers, st.driverId, seenD],
-          [cars, st.carId, seenC],
-          [teams, st.teamId, seenT]
-        ]) {
-          if (!id) continue;
-          const r = row(m, id);
-          if (!seen.has(id)) {
-            r.races++;
-            seen.add(id);
-            if (won) r.wins++;
-          }
-          if (best && (!r.best || best < r.best)) r.best = best;
-          if (date > r.last) r.last = date;
-          r.laps += Number(st.laps) > 0 ? Number(st.laps) : 0;
-        }
-        if (t && best && (!t.best || best < t.best)) {
-          t.best = best;
-          t.holder = String(st.driverName || st.teamName || '');
-        }
-      }
-    }
-    return { drivers, cars, tracks, teams };
+    const one = (list: SF.DragPassRow[]) => {
+      const f = F.figures(list),
+        by = new Map<string, SF.DragPassRow[]>();
+      for (const p of list.filter(F.counts)) by.set(p.trackId || '', [...(by.get(p.trackId || '') || []), p]);
+      const main = [...by.values()].sort((x, y) => y.length - x.length)[0],
+        m = main ? F.figures(main) : f;
+      return {
+        passes: f.passes,
+        events: new Set(list.map(p => p.eventId || p.sessionId)).size,
+        wins: f.wins,
+        pairs: f.pairs,
+        best: m.bestEtUs || 0,
+        speed: m.bestSpeedMmps || 0,
+        rt: f.avgRtUs,
+        red: f.redPct,
+        last: f.last,
+        holder: m.best ? String(m.best.driverId || '') : ''
+      };
+    };
+    const each = (m: Map<string, SF.DragPassRow[]>) => new Map([...m].map(([k, v]) => [k, one(v)]));
+    const drivers = group(p => p.driverId);
+    return {
+      drivers: each(drivers),
+      cars: each(group(p => p.carId)),
+      tracks: each(group(p => p.trackId)),
+      teams: new Map(
+        teams.map(t => [t.id, one((Array.isArray(t.drivers) ? t.drivers : []).flatMap((id: string) => drivers.get(id) || []))])
+      )
+    };
   }
   const short = (name: unknown) => {
     const p = String(name || '')
@@ -160,11 +142,9 @@ const GarageLib = (function (root: any) {
       .split(/\s+/);
     return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || '';
   };
-  const lap = (ms: number) => {
-    if (!(ms > 0)) return '';
-    const s = ms / 1000;
-    return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
-  };
+  const UI = (): typeof DragUILib => (typeof module !== 'undefined' ? require!('./dragui.js') : root.DragUI);
+  // an ET with the decimals of App Settings; '' without one
+  const lap = (us: number) => (us > 0 ? UI().et(us) : '');
   const day = (iso: string) => {
     const t = Date.parse(iso);
     return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
@@ -230,22 +210,21 @@ const GarageLib = (function (root: any) {
   const SORTS = {
     slotcars: [
       ['name', 'Name'],
-      ['laps', 'Most laps'],
-      ['best', 'Best lap'],
+      ['laps', 'Most passes'],
+      ['best', 'Best ET'],
       ['recent', 'Raced lately'],
       ['wins', 'Most wins']
     ],
     drivers: [
       ['name', 'Name'],
       ['wins', 'Most wins'],
-      ['races', 'Most races'],
-      ['best', 'Best lap'],
+      ['races', 'Most passes'],
+      ['light', 'Best average light'],
       ['recent', 'Raced lately']
     ],
     tracks: [
       ['name', 'Name'],
-      ['races', 'Most races'],
-      ['lanes', 'Most lanes']
+      ['races', 'Most passes']
     ],
     teams: [['name', 'Name']]
   };
@@ -258,8 +237,9 @@ const GarageLib = (function (root: any) {
       {
         laps: (i: any) => -(ctx.laps ? ctx.laps(i) : st(i).laps || 0), // any: a record of the list
         wins: (i: any) => -(st(i).wins || 0), // any: a record of the list
-        races: (i: any) => -(st(i).races || 0), // any: a record of the list
+        races: (i: any) => -(st(i).passes || 0), // any: a record of the list
         best: (i: any) => (st(i).best > 0 ? st(i).best : Infinity), // any: a record of the list
+        light: (i: any) => st(i).rt ?? Infinity, // any: a record of the list
         recent: (i: any) => -(Date.parse(st(i).last) || 0), // any: a record of the list
         lanes: (i: any) => -(Number(i.lanes) || 0) // any: a record of the list
       } as Record<string, (i: unknown) => number>
@@ -287,49 +267,54 @@ const GarageLib = (function (root: any) {
   };
   const stat = (label: string, value: unknown, cls = '') =>
     `<div><small>${label}</small><b class="${value ? cls : 'none'}">${value ? esc(value) : '—'}</b></div>`;
+  const NO_FIGURES = { passes: 0, events: 0, wins: 0, pairs: 0, best: 0, speed: 0, rt: null, red: null, last: '', holder: '' };
   // the three figures of a card, and the line over the name
   function figures(e: string, i: any, ctx: Pick<GarageCtx, 'stat' | 'laps' | 'dist' | 'title'>) {
     // any: a record of the list (a car, a driver, a track or a team), read by the fields of its kind
-    const s = ctx.stat(i) || {};
+    const s = ctx.stat(i) || NO_FIGURES;
     if (e === 'slotcars')
       return {
         eye: [i.maker || i.manufacturer || i.brand, i.scale].filter(Boolean).join(' · '),
         stats: [
-          ['Laps', count(ctx.laps(i))],
-          ['Best', lap(s.best), 'fl'],
-          ['Raced', day(s.last)]
+          ['Passes', count(ctx.laps(i))],
+          ['Best ET', lap(s.best), 'fl'],
+          [`Best ${UI().speedUnit()}`, s.speed ? UI().speed(s.speed) : '']
         ]
       };
     if (e === 'drivers') {
-      const eye = s.wins
-        ? `${s.wins} ${s.wins === 1 ? 'win' : 'wins'} · ${Math.round((100 * s.wins) / s.races)} %`
-        : s.races
-          ? 'No wins yet'
-          : 'New driver';
+      const eye = s.pairs
+        ? `${s.wins} of ${s.pairs} pairs won`
+        : s.passes
+          ? `${count(s.passes)} ${s.passes === 1 ? 'pass' : 'passes'}`
+          : 'New racer';
       return {
         eye: i.nickname ? `“${i.nickname}” · ${eye}` : eye,
         stats: [
-          ['Races', s.races ? count(s.races) : ''],
-          ['Wins', s.wins ? count(s.wins) : ''],
-          ['Best', lap(s.best), 'fl']
+          ['Avg R/T', s.rt === null || s.rt === undefined ? '' : UI().rt(s.rt)],
+          ['Red lights', s.red === null || s.red === undefined ? '' : `${Math.round(s.red)} %`],
+          ['Wins', s.wins ? count(s.wins) : '']
         ]
       };
     }
-    if (e === 'tracks')
+    if (e === 'tracks') {
+      const D: typeof DragDataLib = typeof module !== 'undefined' ? require!('./dragdata.js') : root.DragData,
+        S: typeof DragStripLib = typeof module !== 'undefined' ? require!('./drag/strip.js') : root.DragStrip,
+        strip = D.stripOf(i);
       return {
-        eye: [i.scale, i.length > 0 ? ctx.dist(i.length) : 'length not set'].filter(Boolean).join(' · '),
+        eye: [UI().scaleName(strip.scale), UI().distName(strip.timedFt), ctx.dist(S.timedMm(strip) / 1000)].join(' · '),
         stats: [
-          ['Record', lap(s.best), 'fl'],
+          ['Low ET', lap(s.best), 'fl'],
           ['By', short(s.holder), 'who'],
-          ['Races', s.races ? count(s.races) : '']
+          ['Passes', s.passes ? count(s.passes) : '']
         ]
       };
+    }
     const members = Array.isArray(i.drivers) ? i.drivers.length : 0;
     return {
-      eye: members ? `${members} ${members === 1 ? 'driver' : 'drivers'}` : 'No drivers yet',
+      eye: members ? `${members} ${members === 1 ? 'racer' : 'racers'}` : 'No racers yet',
       stats: [
-        ['Drivers', members ? String(members) : ''],
-        ['Races', s.races ? count(s.races) : ''],
+        ['Racers', members ? String(members) : ''],
+        ['Passes', s.passes ? count(s.passes) : ''],
         ['Wins', s.wins ? count(s.wins) : '']
       ]
     };
@@ -345,16 +330,16 @@ const GarageLib = (function (root: any) {
           ? ['Service due', 'due']
           : !canRace(i)
             ? [String(i.availability).trim(), 'off']
-            : !ctx.laps(i) && !(ctx.stat(i) || {}).races
-              ? ['Not raced yet', '']
+            : !ctx.laps(i) && !(ctx.stat(i) || {}).passes
+              ? ['No passes yet', '']
               : null;
       return [left, right];
     }
-    if (e === 'drivers') return [i.retired ? ['Retired', 'off'] : !(ctx.stat(i) || {}).races ? ['No races yet', ''] : null, null];
+    if (e === 'drivers') return [i.retired ? ['Retired', 'off'] : !(ctx.stat(i) || {}).passes ? ['No passes yet', ''] : null, null];
     if (e === 'tracks')
       return [
         i.lanes > 0 ? [`${i.lanes} ${Number(i.lanes) === 1 ? 'lane' : 'lanes'}`, ''] : null,
-        ctx.most && ctx.most === i.id ? ['Raced most', ''] : null
+        ctx.most && ctx.most === i.id ? ['Used most', ''] : null
       ];
     return [null, null];
   }
@@ -365,7 +350,7 @@ const GarageLib = (function (root: any) {
     // any: a record of the list, as in figures
     if (picture) return picture;
     if (e === 'slotcars') return carSvg(carColors(i, ctx.colors(i)), numberOf(i, ctx.title(i)), i.id);
-    if (e === 'tracks') return trackSvg(i.lanes);
+    if (e === 'tracks') return trackSvg(i);
     if (e === 'drivers') {
       const cs = String(i.callsign || '').trim();
       return `<div class="gx-helm"><img src="avatars/Lane${helmetOf(i)}.png" alt=""><div class="gx-cs"><b class="${cs ? '' : 'ghost'}">${esc((cs || String(i.name || '?').replace(/\s+/g, '')).slice(0, 3).toUpperCase())}</b>${i.flag ? `<span class="gx-flag"><span class="fi fi-${esc(String(i.flag).toLowerCase())}"></span>${esc(String(i.flag).toUpperCase())}</span>` : ''}</div></div>`;
@@ -385,7 +370,7 @@ const GarageLib = (function (root: any) {
   }
   // the head of the list view and a row: a tick, a small picture, the name, the figures, the extra columns, the buttons
   function rowHead(e: string, cols: { label: string }[], all: boolean) {
-    const f = figures(e, {}, { stat: () => ({}), laps: () => 0, dist: () => '', title: () => '' });
+    const f = figures(e, {}, { stat: () => undefined, laps: () => 0, dist: () => '', title: () => '' });
     return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${f.stats.map(([a]) => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
   function rowHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
@@ -401,7 +386,7 @@ const GarageLib = (function (root: any) {
         : e === 'slotcars'
           ? carSvg(carColors(i, ctx.colors(i)), numberOf(i, t), i.id + 'r')
           : e === 'tracks'
-            ? trackSvg(i.lanes)
+            ? trackSvg(i)
             : ICON.team);
     const chip = r || l;
     return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chip ? ` <i class="chip${chip[1] ? ' ' + chip[1] : ''}">${esc(chip[0])}</i>` : ''}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
@@ -414,17 +399,18 @@ const GarageLib = (function (root: any) {
     if (e === 'slotcars') {
       n(count(items.length), items.length === 1 ? 'car' : 'cars');
       const laps = items.reduce((a: number, i: any) => a + (ctx.laps(i) || 0), 0); // any: a record of the list
-      if (laps) n(count(laps), 'laps driven');
+      if (laps) n(count(laps), laps === 1 ? 'pass' : 'passes');
       const due = items.filter((i: any) => ctx.due(i)).length; // any: a record of the list
       if (due) parts.push(`<span class="due"><b>${due}</b>${due === 1 ? 'due for a service' : 'due for a service'}</span>`);
     } else if (e === 'drivers') {
-      n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
-      const raced = items.filter((i: any) => (ctx.stat(i) || {}).races).length; // any: a record of the list
+      n(count(items.length), items.length === 1 ? 'racer' : 'racers');
+      const raced = items.filter((i: any) => (ctx.stat(i) || {}).passes).length; // any: a record of the list
       if (raced) n(count(raced), 'have raced');
+      if (ctx.clubRt) parts.push(`<span>club average light<b style="margin-left:5px">${esc(ctx.clubRt)}</b></span>`);
     } else if (e === 'tracks') {
-      n(count(items.length), items.length === 1 ? 'track' : 'tracks');
+      n(count(items.length), items.length === 1 ? 'strip' : 'strips');
       const most = items.find((i: any) => i.id === ctx.most); // any: a record of the list
-      if (most) n(ctx.title(most), 'raced most');
+      if (most) n(ctx.title(most), 'used most');
     } else n(count(items.length), items.length === 1 ? 'team' : 'teams');
     return `<div class="gx-sum">${parts.join('')}</div>`;
   }
@@ -432,27 +418,22 @@ const GarageLib = (function (root: any) {
     slotcars: [
       'car',
       'No slot cars yet',
-      'Add the cars of your club: what they are, what is fitted and how they look. Their laps, best laps and services are counted from your races.',
+      'Add the cars of your club: what they are, what is fitted and how they look. Their passes, best ETs and services are counted from your passes.',
       'Add a slot car'
     ],
     drivers: [
       'driver',
-      'No drivers yet',
+      'No racers yet',
       'Add the people who race at your club, or read them all at once from a list (a CSV file from a spreadsheet: name, nickname, callsign, country).',
-      'Add a driver'
+      'Add a racer'
     ],
     tracks: [
       'track',
-      'No tracks yet',
-      'Add the track you race on: its lanes and its length. Records and races are kept per track.',
-      'Add a track'
+      'No strips yet',
+      'Add the strip you race on: its scale, the timed distance and where the beams are. Records are kept per strip.',
+      'Add a strip'
     ],
-    teams: [
-      'team',
-      'No teams yet',
-      "A team is two or more drivers who take turns in a heat race. Their laps and results add up under the team's name.",
-      'Add a team'
-    ]
+    teams: ['team', 'No teams yet', "A team is two or more racers. Their passes and wins add up under the team's name.", 'Add a team']
   };
   function emptyHtml(e: string, o: { searching?: string; filtered?: string; plural?: string } = {}) {
     if (o.searching)
@@ -477,7 +458,7 @@ const GarageLib = (function (root: any) {
         : '';
     const sorts = (SORTS as Record<string, string[][]>)[o.e] || [];
     return `<div class="gx-strip">
-<button class="btn primary" type="button" id="add">${plus}New ${esc(o.label === 'slot car' ? 'slotcar' : o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}
+<button class="btn primary" type="button" id="add">${plus}Add ${esc(o.label === 'slot car' ? 'car' : o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}
 <form class="gx-search" data-catalogue-search role="search"><label>${search}<span class="hs-vh">Find ${esc(o.plural)}</span><input name="search" type="search" maxlength="200" value="${esc(o.search || '')}" placeholder="${esc(o.placeholder || 'Find ' + o.plural)}" aria-label="Find ${esc(o.plural)}"></label></form>
 ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>')}<span>Sort</span><select data-gx-sort aria-label="Sort">${sorts.map(([k, l]: string[]) => `<option value="${k}"${k === o.sort ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
 <span class="gx-gear" role="group" aria-label="View"><button type="button" class="${o.mode === 'grid' ? 'on' : ''}" id="vgrid" aria-pressed="${o.mode === 'grid'}" title="Cards">${grid}<span class="hs-vh">Cards</span></button><button type="button" class="${o.mode === 'list' ? 'on' : ''}" id="vlist" aria-pressed="${o.mode === 'list'}" title="List">${list}<span class="hs-vh">List</span></button></span>

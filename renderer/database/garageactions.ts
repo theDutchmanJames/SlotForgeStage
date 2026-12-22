@@ -141,28 +141,28 @@ async function garageRetire(items: SF.Driver[], retired: boolean) {
 // merge a driver into another: the other keeps the name and gets every race, lap and record of this one; this one is gone
 async function garageMerge(from: SF.Driver, all: SF.Driver[]) {
   if (typeof api.mergeDrivers !== 'function') {
-    await Dialog.alert('This version of SlotForge Stage cannot merge drivers.');
+    await Dialog.alert('This version of SlotForge Stage cannot merge racers.');
     return false;
   }
   const others = all.filter((d: SF.Driver) => d.id !== from.id),
     alike = Garage.lookAlikes(from, others).map((d: SF.Driver) => d.id),
     ordered = [...others.filter((d: SF.Driver) => alike.includes(d.id)), ...others.filter((d: SF.Driver) => !alike.includes(d.id))];
   if (!ordered.length) {
-    await Dialog.alert('There is no other driver to merge with.');
+    await Dialog.alert('There is no other racer to merge with.');
     return false;
   }
   const v = await garageAsk({
-    title: `Merge ${from.name || 'this driver'}`,
-    lead: `Choose the driver to keep. ${from.name || 'This driver'}'s races, laps, records, teams and championship places move to them, and ${from.name || 'this driver'} is removed.`,
+    title: `Merge ${from.name || 'this racer'}`,
+    lead: `Choose the racer to keep. ${from.name || 'This racer'}'s events, passes, records and teams move to them, and ${from.name || 'this racer'} is removed.`,
     body: `<label class="gx-asklab">Keep<select data-into>${ordered.map((d, n) => `<option value="${esc(d.id)}">${esc(d.name || 'Unnamed')}${n < alike.length ? ' · looks the same' : ''}</option>`).join('')}</select></label><p class="muted">This can't be undone. Make a backup first if you are unsure (App Settings › Import and Export).</p>`,
-    ok: 'Merge drivers',
+    ok: 'Merge racers',
     okDanger: true,
     read: (d: HTMLDialogElement) => d.querySelector('[data-into]').value
   });
   if (!v) return false;
   const r = await api.mergeDrivers(from.id, v);
   if (r && r.unsupported) {
-    await Dialog.alert(r.reason || 'Merging drivers is not available with this database.');
+    await Dialog.alert(r.reason || 'Merging racers is not available with this database.');
     return false;
   }
   return true;
@@ -188,7 +188,7 @@ async function garageImport() {
     await Dialog.alert(
       r.skipped.length
         ? `Nothing to add: ${r.skipped.length} ${r.skipped.length === 1 ? 'line was' : 'lines were'} skipped (${[...new Set(r.skipped.map(s => s.why))].join(', ')}).`
-        : 'No drivers were found in that file. The first line can name the columns: Name, Nickname, Callsign, Country.'
+        : 'No racers were found in that file. The first line can name the columns: Name, Nickname, Callsign, Country.'
     );
     return false;
   }
@@ -200,7 +200,7 @@ async function garageImport() {
     )
     .join('');
   const ok = await garageAsk({
-    title: `Add ${r.drivers.length} ${r.drivers.length === 1 ? 'driver' : 'drivers'}`,
+    title: `Add ${r.drivers.length} ${r.drivers.length === 1 ? 'racer' : 'racers'}`,
     lead: `From ${file.name}. Columns read: ${r.columns.join(', ')}.`,
     body: `<ul class="gx-asklist">${rows}${r.drivers.length > 12 ? `<li class="muted">and ${r.drivers.length - 12} more</li>` : ''}</ul>${
       r.skipped.length
@@ -231,18 +231,21 @@ function garageContext(e: string, items: { id: string }[], stats: ReturnType<typ
   if (e === 'tracks') {
     let n = 0;
     for (const i of items) {
-      const r = (of.get(i.id) || {}).races || 0;
+      const r = (of.get(i.id) || {}).passes || 0;
       if (r > n) {
         n = r;
         most = i.id;
       }
     }
   }
+  const rts = e === 'drivers' ? [...of.values()].map(x => x.rt).filter((x): x is number => typeof x === 'number') : [];
   return {
+    stats,
     most,
+    clubRt: rts.length ? DragUI.rt(rts.reduce((a, b) => a + b, 0) / rts.length) : '',
     title: (i: SF.RecordBase) => titleOf(e, i),
     stat: (i: SF.RecordBase) => of.get(i.id),
-    laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
+    laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || of.get(i.id)?.passes || 0 : 0),
     due: (i: SF.Slotcar) => e === 'slotcars' && CarStats.status(i).due,
     archived: (i: SF.RecordBase) => !!i.archived,
     className: (i: SF.Slotcar) => {
@@ -255,7 +258,7 @@ function garageContext(e: string, items: { id: string }[], stats: ReturnType<typ
           : '';
     },
     colors: (i: SF.Slotcar) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
-    dist: (n: number) => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
+    dist: (n: number) => DragUI.len(n * 1000)
   };
 }
 // a menu that opens under its button; a click on an item calls act(name); a click elsewhere or Escape closes it
@@ -320,7 +323,7 @@ function garageCardMenu(e: string, i: SF.RecordBase): ('-' | SF.GarageMenuItem)[
   if (e === 'drivers')
     return [
       { act: 'edit', label: 'Edit' },
-      { act: 'merge', label: 'Merge with another driver…' },
+      { act: 'merge', label: 'Merge with another racer…' },
       i.retired ? { act: 'unretire', label: 'Back to racing' } : { act: 'retire', label: 'Retire' },
       '-',
       { act: 'delete', label: 'Delete…', danger: true, note: 'Retire keeps their results' }

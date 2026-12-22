@@ -91,7 +91,7 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
   const app = code('renderer/app.js'),
     view = code('renderer/hwdeskview.js'),
     rail = code('renderer/generalpage.js');
-  assert(has(app, 'return renderTimingDesk(box);'));
+  assert(has(app, 'TimingDesk.render(box)'));
   assert(!app.includes("['other', 'Other']") && !app.includes('id="hw-use"'), 'no dropdown, no Other page');
   assert(
     has(view, 'if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
@@ -104,8 +104,8 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
     )
   );
   assert(has(view, 'state.settings = await api.setSettings({ [dev.map]: r.map });'), 'the lane order is saved as the lane map');
-  assert(has(rail, "secTabs: '#hwhero',") && has(rail, "bar.className = 'sr-sectabs';"), 'the sections of an interface as tabs');
-  assert(has(rail, 'dev.diag.includes(id)'), 'Diagnostics sections only when switched on');
+  assert(!has(rail, "secTabs: '#hwhero',"), 'the Timing Desk of SlotForge Stage has its own tabs (timingdesk.ts)');
+  assert(code('renderer/index.html').includes('timingdesk.js'));
   const html = code('renderer/index.html');
   assert(html.includes('hwdesk.js') && html.includes('hwdeskview.js'));
 });

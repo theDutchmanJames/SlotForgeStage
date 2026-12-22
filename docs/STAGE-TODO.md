@@ -187,3 +187,40 @@ heats, laps, pits and pads on the race window. What the drag window guarantees i
 - Home, `landing.ts` `timingReady()`: knows only the lap devices, so it calls the virtual strip, the Stage board, tree only, typed slips and the
   judge "not connected" and asks to start anyway. Home and Race Setup still have the heat plan of the removed setup kinds.
 - A device that comes back in the middle of a race keeps the lane power it has; the next run sets it again. Check on real hardware.
+
+To resume WP1+2 (data model + race window, Drag/UI-SPEC.md):
+1. Run `npm run build`, `npm run typecheck`, `npm run lint` and `npm test`, then fix whatever fails.
+2. The race window must match Drag/docs/previews/race-control.html. User feedback on the current window:
+   - The "Event over" state is a dead end: every button is disabled. Add Show results, Back to Race Setup and New session. Check the other end and idle states (aborted, after Undo, no event) for the same problem.
+   - Lanes should be two equal columns, each with its lane tile and its desk directly underneath. Right now the blocks are scattered and a desk floats in the middle.
+   - "Saved N passes" is shown twice in the bar.
+   - The top-right corner is cluttered: mini PRE/STAGE strips, a lone "—" and a loose Tools button.
+   - The key-cap row repeats the bar buttons.
+   - The Runs table shows a rerun as a duplicate "r1s1" row. Label it as a rerun.
+3. Electron smoke test: an 8-entrant eliminations event on stagesim, with a red light and a rerun. Take screenshots at 1600×1000 and 1280×800 in the idle, staging, running, result, red light and event-over states. The smoke must close its windows when it is done.
+4. After that: WP3, WP4, then WP5.
+
+## Left after WP4 (pages)
+
+- **After an event is saved its result is final.** The race director can change a verdict or run a pair again until "Finish and save results". Changing
+  a saved event would also have to change the ladder, the records and the series points; not built.
+- **Event pages** are tabs inside the event (Program & entries, Qualifying, Eliminations / Bracket, Results, Time slips); the mockup event.html has them
+  in the left rail.
+- **Setup guide**: the test pass opens the real race window and comes back with the pill; the mockup shows the pass inside the card.
+- **Beam Check**: tree lamps, lane relays and win lights are steps after the two lanes, not three cards beside them.
+- **Both cars red**: the board gives no green for a lane that left early. With one red light the app takes the green of the other lane; with two it uses
+  its own computed green, so both reaction times are off by the time the start took to reach the board (some ms). Who left first is not affected.
+  A "tree started at" message in the protocol would solve it.
+- **Mockup speeds**: home.html and race-control.html show about 24.6 mph at 1.07 s on 1/8 mile in 1/24, which does not fit their own splits (the average
+  is already 17.4 mph and the splits give about 38 mph in the trap). The app calculates; its virtual cars run 36-40 mph.
+- **Rain delay** (Track & weather preset): Home asks "Start anyway?" while it rains. A session that is already running is not paused by it.
+- **Old lap code that no page opens any more**: renderer/database/recordbookview.ts, statisticsview.ts and results.ts (replaced by recordpage.ts,
+  statspage.ts and eventpages.ts), the lap Home in landing.ts and homecards.ts, championshipui.ts, padui's pads (adjustpad.ts), hwdeskview.ts. Take them out
+  with their tests (recordbook, clubstats, homestats, hwdesk, startcard, homecards, championship*) after the merge.
+- **Help** about widgets, charts and the Live Race names the screens as they are in this branch; check those articles after the merge with WP3.
+- **A device that was taken out** (SlotForge Mega / Nano / Uno of the lap app, serial lines): the app falls back to the virtual strip and asks at every
+  start until another source is chosen.
+- **Not tried on real hardware**: Find the beams, the pin map and the sketch were tried with the simulated board only.
+- **The board sketch in the app** is a generated copy: run `node tools/pack-stage-sketch.ts` after a change in firmware/SlotForgeStage
+  (tests/timingdesk.test.ts fails when they differ).
+- **QA smokes** must also isolate the Documents folder: automatic backups go there, not to the profile folder.

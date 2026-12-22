@@ -309,7 +309,7 @@ const SETTINGS_TABS = [
   ['home', 'Home and club', 'home'],
   ['hardware', 'Timing Hardware', 'timing'],
   ['director', 'Race Director', 'director'],
-  ['sharing', 'Share the race', 'parallel'],
+  ['sharing', 'Network', 'parallel'],
   ['calculations', 'Calculations', 'sliders'],
   ['transfer', 'Backups and storage', 'database'],
   ['packs', 'Content Packs', 'layers'],
@@ -606,6 +606,7 @@ function unusedTimingText(settings = state.settings) {
 }
 function renderHardwareArea(box: HTMLElement) {
   // (2.4.0, SlotForgeRestyle.md "Timing Desk": hwdesk.js and hwdeskview.js) the overview, the interfaces as cards, every interface under one big card
+  if (typeof TimingDesk !== 'undefined') return TimingDesk.render(box); // (SlotForge Stage: what times the passes, timingdesk.ts)
   return renderTimingDesk(box);
 }
 
@@ -696,15 +697,19 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     <div class="field" style="max-width:480px"><label for="depthlevel">Depth (how much cards, buttons, folders and widgets stand up from the page)</label>
       <select id="depthlevel">${Depth.LEVELS.map(([k, t]) => `<option value="${k}"${k === dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the Live Race pages and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
-    <div class="field" style="max-width:480px"><label for="speedunit">Speed unit in the tables (Results and Records, the PDF of a session)</label>
+    <div class="field" style="max-width:480px"><label for="speedunit">Speed unit (the trap speed on every page and in the PDF of a session)</label>
       <select id="speedunit">${Speed.UNITS.map(([k, t]) => `<option value="${k}"${k === su ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">The average speed and the scale speed of the laps, sessions, stints and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
-    <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the race report, the heat list, the standings, the racing rules, the QR code)</label>
+      <span class="muted hint">The real speed of the car in the speed trap. The scale speed beside it is that times the scale of the strip. The Speed widget in a layout has a Unit choice of its own.</span></div>
+    <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the time slips, the ladder, the standings, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
-      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF of a race can change it too.</span></div>
-    <div class="field" style="max-width:480px"><label for="distunit">Distance unit (the distance driven in the tables and on Home, and the lengths of a track)</label>
+      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are letters in a ring, the best pass is underlined.</span></div>
+    <div class="field" style="max-width:480px"><label for="etdec">Decimals of an ET</label>
+      <select id="etdec"><option value="4"${Number(S.etDecimals) === 3 ? '' : ' selected'}>4 (1.0731)</option><option value="3"${Number(S.etDecimals) === 3 ? ' selected' : ''}>3 (1.073)</option></select></div>
+    <div class="field" style="max-width:480px"><label for="lanelabels">Names of the lanes</label>
+      <select id="lanelabels"><option value="lr"${S.laneLabels === '12' ? '' : ' selected'}>L and R</option><option value="12"${S.laneLabels === '12' ? ' selected' : ''}>1 and 2</option></select></div>
+    <div class="field" style="max-width:480px"><label for="distunit">Distance unit (where the beams of a strip are, and the distance run)</label>
       <select id="distunit">${Speed.DIST_UNITS.map(([k, t]) => `<option value="${k}"${k === du ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">Feet and miles show the distance in the tables and on the At a glance card in feet (up to a mile) and miles, and you type the length of a track, its lanes and its pieces in feet and inches. Everything stays saved in metres, so you can change this at any time and nothing is lost.</span></div>`
+      <span class="muted hint">The beams of a strip are always saved in millimetres, so you can change this at any time and nothing is lost.</span></div>`
     ) +
     sf(
       'names',
@@ -843,6 +848,12 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
   $('pdfmode').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pdfMode: ev.target.value === 'mono' ? 'mono' : 'colour' });
     renderSettings();
+  };
+  $('etdec').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
+    state.settings = await api.setSettings({ etDecimals: Number(ev.target.value) });
+  };
+  $('lanelabels').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
+    state.settings = await api.setSettings({ laneLabels: ev.target.value });
   };
   $('distunit').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ distanceUnit: Speed.distUnitOf({ distanceUnit: ev.target.value }) });
@@ -1059,7 +1070,7 @@ function netAccessBody() {
 // part: 'sharing' (Share the race: sharing and the devices), 'phones' (only the bindings of Phones and tablets, drawn by the Race Director page), or all
 async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, part = 'all') {
   if (part === 'phones') return bindNetAccess(async () => {});
-  box.innerHTML = `<section data-settings-group="sharing"><h3>Share the race</h3><p class="muted">Let tablets and phones on your wifi follow the race in a browser: race timing, leaderboard, driver stats and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
+  box.innerHTML = `<section data-settings-group="sharing"><h3>Network</h3><p class="muted">Let tablets and phones on your wifi follow the race in a browser: the pair on the lanes, the results and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
     <div class="field"><label class="inline"><input id="net-on" type="checkbox" ${state.settings.netOn ? 'checked' : ''}> Share on my network</label></div>
     <div class="settings-network-fields"><div class="field"><label for="net-port">Port</label><input id="net-port" type="number" min="1" max="65535" value="${esc(state.settings.netPort || 8787)}" style="width:7em"></div></div></section>
     ${part === 'sharing' ? '' : `<section data-settings-group="access"><h3>Director access</h3>${netAccessBody()}</section>`}

@@ -61,14 +61,11 @@ const AppSettingsPage = (() => {
     director: {
       title: 'Race Director',
       icon: 'rules',
-      pills: ['Lane cards or folders', 'Adjustment values', 'Live preview'],
-      description: 'Choose the Race Director view, the amounts used by adjustment buttons, and how those buttons are arranged.',
-      help: 'Adjustment values are shared with race review. The pad preview is for looking only; it cannot change a race.',
+      pills: ['What the director does', 'Phones and tablets'],
+      description: 'What the race director does, and the page for a phone or tablet.',
+      help: 'A phone or tablet needs the password that you set here.',
       sections: [
-        ['view', 'Director view', 'Lane cards or folders', 'drivers'],
-        ['values', 'Adjustment values', 'Points, time and laps', 'settings'],
-        ['layout', 'Pad layout', 'Horizontal or vertical', 'custom'],
-        ['preview', 'Preview', 'See your adjustment pads', 'timing'],
+        ['view', 'Race Director', 'What the director does', 'drivers'],
         ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'] // (2.4.0, Settings Hub: was Director access under Connections)
       ]
     },
@@ -80,7 +77,7 @@ const AppSettingsPage = (() => {
         'Let devices on your local network watch the race. Remote race control is only available when you set a Race Director password.',
       help: 'Use the same local network on each device. The connection folder shows addresses and QR codes while sharing is on.',
       sections: [
-        ['sharing', 'Share the race', 'Enable sharing and choose a port', 'live'],
+        ['sharing', 'Network', 'Enable sharing and choose a port', 'live'],
         ['access', 'Director access', 'Password for remote controls', 'rules'],
         ['devices', 'Connect devices', 'Addresses and QR codes', 'timing']
       ]

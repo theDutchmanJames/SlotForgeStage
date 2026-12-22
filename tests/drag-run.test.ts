@@ -955,3 +955,19 @@ test('missing beams: no leave edge at all but the finish saw the car → review 
   assert.equal(v.winner, 'L', 'first to the finish all the same');
   assert.equal(v.perLane.L.rt, null);
 });
+
+test('a red light: its computed green moves with the real green of the other lane, so R/T, ET and the margin agree', () => {
+  const h = harness({ tree: 'pro' });
+  const g = h.ready();
+  h.pass('R', g.R - 15000, REF.R); // (left 15 ms before the computed green)
+  h.green('L', g.L + 2200); // (the board started its tree 2.2 ms later than the app asked)
+  h.pass('L', g.L + 41000, REF.L);
+  const L = h.lane('L'),
+    R = h.lane('R');
+  assert.equal(R.red, true);
+  assert.equal(R.greenFrom, 'computed');
+  assert.equal(R.rt, -17200, 'one tree: one green');
+  const v = h.judge();
+  assert.equal(v.winner, 'L');
+  assert.equal(v.mov.us, Math.abs(L.rt + L.et - (R.rt + R.et)));
+});

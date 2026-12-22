@@ -61,6 +61,7 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'historySession',
           'carStatistics',
           'driverProgress',
+          'dragPasses',
           'editorRead',
           'referencePage',
           'referenceDetails',

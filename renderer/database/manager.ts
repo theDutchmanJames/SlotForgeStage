@@ -90,8 +90,17 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     await CarMakers.load(true);
     CarMakers.noteCars(paged ? [] : items); // (a library shown a page at a time: no count, the form says it without one)
   }
-  // the figures of the cards: races, wins, best laps and records, from the saved races
-  const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => []))) : null;
+  // the figures of the cards: passes, best ET, speed, lights and wins, from the saved passes
+  const garagePasses = () =>
+    DragUI.read().then(
+      d => d.passes,
+      () => []
+    );
+  if (garage && e === 'tracks') state.refs.drivers = await referenceList('drivers');
+  const gx = garage ? garageContext(e, items, Garage.statsOf(await garagePasses(), e === 'teams' ? items : [])) : null;
+  if (gx && e === 'tracks')
+    for (const r of gx.stats.tracks.values())
+      r.holder = titleOf('drivers', (state.refs.drivers || []).find(d => d.id === r.holder) || { id: '' });
   if (run !== subRun) return;
   let detailRequest = 0,
     pagingBusy = false;
@@ -118,7 +127,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         ...custom.map((f: any) => ({ label: f.label, get: (i: any) => esc((i.custom || {})[f.id] ?? '') })) // any: a custom field (api.customFields); any: dynamic key (a record of any kind, read by its schema's keys)
       ];
   const viewKey = e === 'racesetups' ? 'setupView' : 'dbView'; // Race Setups remembers its own list / grid choice
-  const mode = s.card ? state.settings[viewKey] || (e === 'racesetups' ? 'grid' : 'list') : 'list'; // (1.69.0: the Race Setups page starts as cards)
+  const mode = s.card ? state.settings[viewKey] || 'grid' : 'list'; // (1.69.0: the Race Setups page starts as cards)
   // View settings (Tracks, Drivers, Slotcars): the columns of the list and the rows of the cards can be turned on and off. The list starts with every field, a card with the fields of the schema's card.
   const viewable = VIEW_ENTITIES.includes(e) && !!s.card && !s.list,
     cardKeys = s.card || [];
@@ -385,7 +394,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       label: s.label.toLowerCase(),
       plural: s.plural.toLowerCase(),
       placeholder: (
-        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a track', teams: 'Find a team' } as Record<
+        { slotcars: 'Find a car, a make or a number', drivers: 'Find a racer', tracks: 'Find a strip', teams: 'Find a team' } as Record<
           string,
           string
         >
@@ -516,7 +525,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const extra =
       s.linked === false
         ? ''
-        : `\n\nThis also deletes ${laps} saved ${laps === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+        : `\n\nThis also deletes ${laps} saved ${laps === 1 ? 'pass' : 'passes'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past events' : ''}.`;
     const retire = e === 'drivers' ? '\n\nTo keep their results, choose Retire instead.' : '';
     if (
       !(await Dialog.confirm(`Delete ${name}?${extra}${usedText(list)}${retire}\n\nThis can't be undone.`, { ok: 'Delete', danger: true }))
@@ -538,7 +547,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     if (act === 'service')
       return gxTry(async (): Promise<boolean | void> => {
         if (
-          !(await Dialog.confirm(`Mark ${titleOf(e, it)} as serviced today? Its laps since the last service start again at 0.`, {
+          !(await Dialog.confirm(`Mark ${titleOf(e, it)} as serviced today? Its passes since the last service start again at 0.`, {
             ok: 'Mark serviced'
           }))
         )
@@ -546,8 +555,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         await garageServiced(e, given || (await fullItem(it.id)));
       }, 'mark the car serviced');
     if (act === 'delete') return gxTry(() => gxDelete([it]), 'delete');
-    if (act === 'retire' || act === 'unretire') return gxTry(() => garageRetire([it], act === 'retire'), 'change the driver');
-    if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the drivers');
+    if (act === 'retire' || act === 'unretire') return gxTry(() => garageRetire([it], act === 'retire'), 'change the racer');
+    if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the racers');
   };
   manager.act = gxAct;
   const gxPage = async (act: string) => {
@@ -592,7 +601,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         'mark the cars serviced'
       );
     if (act === 'delete') return gxTry(() => done(() => gxDelete(list)), 'delete');
-    if (act === 'retire' || act === 'unretire') return gxTry(() => done(() => garageRetire(list, act === 'retire')), 'change the drivers');
+    if (act === 'retire' || act === 'unretire') return gxTry(() => done(() => garageRetire(list, act === 'retire')), 'change the racers');
   };
   box.onkeydown = !canView
     ? null
@@ -712,7 +721,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       const extra =
         s.linked === false
           ? ''
-          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'pass' : 'passes'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past events' : ''}.`;
       if (
         !(await Dialog.confirm(`Delete "${titleOf(e, it)}"?${extra}${usedText([it])}\n\nThis can't be undone.`, {
           ok: 'Delete',

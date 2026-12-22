@@ -1,6 +1,10 @@
 function openForm(e: string, item?: any, preset?: any) {
   // any: a record of any kind, read by field key; any: the values a new record starts with, read by key
   // preset: values a new item starts with (Race Setups: Start from a kind)
+  if (e === 'tracks') {
+    StripWizard.open(item);
+    return;
+  } // (SlotForge Stage: a strip has its own window, strippage.ts)
   const s = state.schema[e];
   const fields = [
     ...s.fields.map((f: SF.DbField) => ({ ...f, id: f.key, custom: false })),
@@ -552,20 +556,19 @@ function openForm(e: string, item?: any, preset?: any) {
     el.classList.toggle('due', st.due);
   };
   syncService();
-  if (e === 'slotcars' && byId('f-_mileage')) {
-    // the statistics that are worked out from the database (1.30.0 the mileage, 1.33.0 the others)
+  if (e === 'slotcars' && byId('f-_passes')) {
+    // the figures that are worked out from the saved passes
     const target = byId('f-_byTrack'),
       current = () => byId('f-_byTrack') === target;
-    const fill = (d: ReturnType<typeof CarStats.details>) => {
+    const fill = (d: CarFigures) => {
       if (!current()) return;
       const t = carStatTexts(d);
       CAR_STATS.forEach(f => {
         byId('f-' + f.key).value = (t as Record<string, string>)[f.key];
       });
       target.innerHTML = carTracksHtml(d);
-      if (serviceReset) byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
-    }; // (after Reset the distance since the service starts again at 0)
-    if (!item) fill(CarStats.details({}, [], [], []));
+    };
+    if (!item) fill({ all: DragStats.figures([]), strips: [] });
     else {
       CAR_STATS.forEach(f => {
         byId('f-' + f.key).value = 'Calculating…';
@@ -799,7 +802,7 @@ function openForm(e: string, item?: any, preset?: any) {
         input = byId('f-' + key + '-new'),
         label = input.value.trim();
       if (!label) {
-        byId('err').textContent = 'Enter a Race Class name, such as GT3 or Prototype.';
+        byId('err').textContent = 'Enter a Race Class name, such as Pro Stock or Gasser.';
         input.focus();
         return;
       }

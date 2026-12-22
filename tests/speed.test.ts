@@ -45,7 +45,7 @@ ok('measured: it does not matter which lane is the outside lane, or the spacing'
 ok('measured: a lane number outside the track is the nearest lane', S.laneLength(meas, 9) === 16.2 && S.laneLength(meas, -3) === 15.4);
 // ---- 1.22.0: the speed unit of the tables ----
 ok('the units are km/h and mph, in that order, with words for a list', JSON.stringify(S.UNITS.map((u: string[]) => u[0])) === '["kmh","mph"]' && S.UNITS.every((u: string[]) => typeof u[1] === 'string' && u[1].length > 5));
-ok('unitOf: mph only when the setting says mph; anything else (nothing, km/h, a mistake, no settings) is km/h', S.unitOf({ speedUnit: 'mph' }) === 'mph' && S.unitOf({ speedUnit: 'kmh' }) === 'kmh' && S.unitOf({}) === 'kmh' && S.unitOf(null) === 'kmh' && S.unitOf({ speedUnit: 'MPH' }) === 'kmh' && S.unitOf({ speedUnit: 5 }) === 'kmh');
+ok('unitOf: km/h only when the setting says km/h; anything else (nothing, mph, a mistake, no settings) is mph', S.unitOf({ speedUnit: 'mph' }) === 'mph' && S.unitOf({ speedUnit: 'kmh' }) === 'kmh' && S.unitOf({}) === 'mph' && S.unitOf(null) === 'mph' && S.unitOf({ speedUnit: 'KMH' }) === 'mph' && S.unitOf({ speedUnit: 5 }) === 'mph');
 ok('unitName: "mph" and "km/h" (km/h for anything else)', S.unitName('mph') === 'mph' && S.unitName('kmh') === 'km/h' && S.unitName(undefined) === 'km/h');
 ok('a speed in mph is the km/h figure times 0.621371 (100 km/h is 62.1 mph); km/h stays as it is', near(S.toUnit(100, 'mph'), 62.1371) && S.toUnit(100, 'kmh') === 100 && S.toUnit(100) === 100);
 // ---- 1.27.0: the distance unit (metres and kilometres, or feet and miles) ----

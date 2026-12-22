@@ -204,7 +204,7 @@ test('the section: Statistics under Racing in the Database, its pages, its links
     book = code('renderer/database/recordbookview.js'),
     viewer = code('renderer/database/viewer.js'),
     html = code('renderer/index.html');
-  assert.ok(has(basics, "['statistics', 'Statistics']") && has(basics, "if (state.sub === 'statistics') return renderStatistics(box);"));
+  assert.ok(has(basics, "['statistics', 'Statistics']") && has(basics, "if (state.sub === 'statistics') return StatsPage.render(box);"));
   assert.ok(html.indexOf('clubstats.js') > -1 && html.indexOf('database/statisticsview.js') < html.indexOf('"database.js"'));
   assert.ok(
     html.indexOf('database/recordbookview.js') < html.indexOf('database/statisticsview.js'),
@@ -217,7 +217,7 @@ test('the section: Statistics under Racing in the Database, its pages, its links
   assert.ok(!view.includes('Time Token'), 'no Time Token Sessions (SlotForge Stage)');
   assert.ok(has(book, "openStatistics('drivers', id, 'results')"), 'a driver in the Record Book opens their statistics');
   assert.ok(has(book, "${esc(o.backLabel || 'Record book')}"));
-  assert.ok(has(viewer, 'return openStatistics(statsKind, item.id);'));
+  assert.ok(has(viewer, 'return StatsPage.open(statsKind, item.id);'));
   assert.ok(has(code('renderer/database/manager.js'), "if (e === 'tracks' && state.focusTrack) {"));
 });
 

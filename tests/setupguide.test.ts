@@ -7,43 +7,63 @@ const test = require('node:test'),
 const WZ = require('../renderer/setupwizard.js');
 const { code, has } = require('./source.cjs');
 
-test('the steps: Lanes & sensors, then Commentary, then the test race', () => {
+test('the steps are a tree on its side: two small bulbs, five ambers, the green', () => {
   assert.deepEqual(
-    WZ.STEPS.map((s: string[]) => s[0]),
-    ['welcome', 'track', 'drivers', 'cars', 'hardware', 'sensors', 'audio', 'finish']
+    WZ.STEPS.map((s: string[]) => s[1]),
+    ['Welcome', 'Your strip', 'Racers', 'Cars', 'Timing hardware', 'Beams & tree', 'Commentary', 'Test pass']
   );
-  assert.equal(WZ.STEPS[5][1], 'Lanes & sensors');
-  assert.deepEqual(
-    WZ.PRESETS.map((p: string[]) => p[0]),
-    ['Essential', 'Club', 'Broadcast']
-  );
+  const now = WZ.gantry(5);
+  assert.equal((now.match(/wz-step w/g) || []).length, 2);
+  assert.equal((now.match(/wz-step a/g) || []).length, 5);
+  assert.equal((now.match(/wz-step g/g) || []).length, 1);
+  assert.equal((now.match(/wz-done/g) || []).length, 5, 'the finished steps stay lit');
+  assert(/wz-step a wz-now" aria-current="step"/.test(now) && !now.includes(' go"'));
+  const timed = WZ.gantry(7, true);
+  assert.equal((timed.match(/wz-done/g) || []).length, 8);
+  assert(timed.includes('drw-steps go'), 'timed: every light is green');
 });
 
-test('a guide from before the Commentary step keeps its place; the commentary choice is kept', () => {
-  assert.equal(WZ.progressOf({ setupGuide: { step: 6 } }).step, 7, 'it was at its test race: still the test race');
-  assert.equal(WZ.progressOf({ setupGuide: { step: 5 } }).step, 5);
-  assert.equal(WZ.progressOf({ setupGuide: { v: WZ.VERSION, step: 6 } }).step, 6, 'a new guide at Commentary');
-  assert.deepEqual(WZ.progressOf({ setupGuide: { v: 2, step: 6, audio: { preset: 'Broadcast', voice: 'Hazel', setId: 's1' } } }).audio, {
-    preset: 'Broadcast',
-    voice: 'Hazel',
-    setId: 's1',
-    own: '',
-    none: false
+test('the guide shows on an empty app, and keeps its place', () => {
+  assert.equal(WZ.shouldShow({}, { setups: 0 }), true);
+  assert.equal(WZ.shouldShow({}, { setups: 2 }), false);
+  assert.equal(WZ.shouldShow({ setupGuide: { step: 7 } }, { setups: 1 }), true, 'the test pass made a race setup: the guide goes on');
+  assert.equal(WZ.shouldShow({ setupGuide: 'done' }, { setups: 0 }), false);
+  assert.equal(WZ.shouldShow({ setupGuide: 'skipped' }, { setups: 0 }), false);
+  const p = WZ.progressOf({
+    setupGuide: {
+      v: 2,
+      step: 99,
+      trackId: 's1',
+      driverIds: ['a', '', 4, 'b'],
+      carIds: ['c1', '', 'c3'],
+      setupId: 'x',
+      audio: { preset: 'Loud' }
+    }
   });
-  assert.equal(WZ.progressOf({ setupGuide: { v: 2, step: 6, audio: { preset: 'Loud' } } }).audio.preset, 'Club', 'an unknown preset: Club');
-  assert.deepEqual(WZ.progressOf({ setupGuide: { v: 2, step: 3, carIds: ['c1', '', 'c3'] } }).carIds, ['c1', '', 'c3'], 'a car per lane, in place');
+  assert.equal(p.step, 7);
+  assert.deepEqual(p.driverIds, ['a', 'b']);
+  assert.deepEqual(p.carIds, ['c1', '', 'c3'], 'a car per racer, in place');
+  assert.equal(p.setupId, 'x');
+  assert.equal(p.audio.preset, 'Club', 'an unknown preset: Club');
 });
 
-test('the guide is wired: connect inside, cars from the library, the commentary set on the test race, the pill', () => {
+test('the test pass is a Test & Tune session on the strip; its racers keep their cars', () => {
+  const r = WZ.setupRecord(require('../schema.js'), 's1');
+  assert.equal(r.name, 'Test pass');
+  assert.equal(r.sessionType, 'testTune');
+  assert.equal(r.track, 's1');
+  assert.deepEqual(WZ.assignmentRows(3, ['a', 'b', 'c'], ['x', '', 'z']), [
+    { driverId: 'a', carId: 'x' },
+    { driverId: 'b', carId: '' },
+    { driverId: 'c', carId: 'z' }
+  ]);
+  assert.deepEqual(WZ.namesOf([' Eva ', '', 'eva', 'Tom']), ['Eva', 'Tom']);
+});
+
+test('the guide is wired: the pill, the board, and the lap boards are gone', () => {
   const g = code('renderer/setupwizard.js');
-  assert(has(g, 'const port = await navigator.serial.requestPort();'), 'Choose its port…');
-  assert(has(g, 'ok = await USE_PORT[hw](port);'));
-  assert(has(g, "if (on) return go(5);"), 'connected: on to the lanes');
-  assert(!g.includes('data-wzcarpick') && has(g, 'data-wzcar'), 'cars are named in the guide (no shared library)');
-  assert(has(g, "Sound.profile(Sound.defaultSet(`Commentary · ${A.preset}`), A.preset)"), 'the preset as an audio set');
-  assert(has(g, "...(au ? { audioSet: au } : {})"), 'the test race uses it');
-  assert(has(g, 'S.guideBack = { step: p.step, title: STEPS[p.step][1] };'));
   assert(has(g, '← Back to the guide'));
   assert(has(code('renderer/app.js'), 'SetupWizard.pill()'));
-  assert(has(code('renderer/styles.css'), 'grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:14px 0 0'), 'eight step lights in one row');
+  assert(has(g, 'BeamCheck.mount(') && has(g, 'TimingDesk.download()'));
+  assert(!/mgUsePort|SlotForge (Mega|Nano|Uno)/.test(g), 'the old lap firmware is not offered');
 });

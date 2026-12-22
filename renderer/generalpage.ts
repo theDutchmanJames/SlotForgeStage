@@ -6,7 +6,7 @@ const GeneralPage = (() => {
   let topic = 'look';
   const TOPICS = [
     ['look', 'Look and size', 'screen', 'How big the app is drawn, and how much it stands up from the page.'],
-    ['units', 'Units', 'gauge', 'How speeds and distances are written in the tables, on Home and in the track editor.'],
+    ['units', 'Units', 'gauge', 'How times, speeds and distances are written, and what the lanes are called.'],
     ['home', 'Home and club', 'home', 'The name of the app, the welcome on Home, the header picture and the club logo.'],
     ['pictures', 'Picture quality', 'square', 'How sharp the pictures you upload are kept, and how big that makes the database.'],
     ['performance', 'Performance', 'bolt', 'How the race screen is drawn and saved, and a report of how the computer is doing.'],
@@ -165,12 +165,22 @@ const GeneralPage = (() => {
     ]);
     // Units
     group(sections.units, 'Units', '', [
-      R('Speed', 'In the tables and the PDF of a session: e.g. 12.4 km/h or 7.7 mph', seg('speedunit', { kmh: 'km/h', mph: 'mph' }), {
+      R('Speed', 'The trap speed on every page: e.g. 25.33 mph or 40.76 km/h', seg('speedunit', { kmh: 'km/h', mph: 'mph' }), {
         hint: hintOf('speedunit')
       }),
       R(
+        'Decimals of an ET',
+        'The board times in microseconds; this is what the pages show. Results are never decided on the rounded time.',
+        seg('etdec', { 4: '4 · 1.0731', 3: '3 · 1.073' })
+      ),
+      R(
+        'Names of the lanes',
+        'Left and Right as you look from the start line to the finish',
+        seg('lanelabels', { lr: 'L and R', 12: '1 and 2' })
+      ),
+      R(
         'PDF prints',
-        'The race report, the heat list, the standings, the rules and the QR code',
+        'The time slips, the ladder, the standings, the rules and the QR code',
         seg('pdfmode', { colour: 'Colour', mono: 'Monochrome' }),
         {
           hint: hintOf('pdfmode')
@@ -178,7 +188,7 @@ const GeneralPage = (() => {
       ),
       R(
         'Distance',
-        `A lane of ${Speed.lengthText(28.45, 'm')} is ${Speed.lengthText(28.45, 'ft')}; everything stays saved in metres`,
+        'A 1/8 mile strip in 1/24 is 8.38 m or 27.50 ft; the beams stay saved in millimetres',
         seg('distunit', { m: 'm · km', ft: 'ft · mi' }),
         { hint: hintOf('distunit') }
       )
@@ -324,7 +334,7 @@ const GeneralPage = (() => {
           'One text file for a bug report; look it over before you send it',
           [get('diagmsg'), get('diagsave')].filter(Boolean)
         ),
-        R('Setup guide', 'A track, drivers, cars, the hardware, a sensor test and a 3-lap test race', get('guiderun'))
+        R('Setup guide', 'Your strip, racers, cars, the timing hardware, the beams and the tree, and a test pass', get('guiderun'))
       ]);
     }
     requestAnimationFrame(() => K.folds(page));
@@ -427,23 +437,11 @@ const GeneralPage = (() => {
 const SettingsRail = (() => {
   const PAGES = {
     theme: { lead: 'The colours of the app and of the Live Race pages.' },
-    director: { lead: 'How the Race Director looks, what its buttons do, and its page on a phone.' },
+    director: { lead: 'What the race director does, and the page for a phone.' },
     // (2.4.0, Settings Hub) the pages that were tabs or views of another page
     sharing: { lead: 'Phones, tablets and other computers that follow the race.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
     packs: { lead: 'Named collections of layouts, widgets and more, with versions.' },
-    calculations: { lead: 'The calculators for drag racing.' },
     network: { lead: 'Phones, tablets and other computers on your network.', tabs: '.connections-tabs > .tab', tabsLabel: 'Connections' },
-    // (2.4.0, "Timing Desk") the interfaces in the rail; the sections of an interface as tabs under its big card; Diagnostics only when it is switched on
-    hardware: {
-      lead: 'What counts the laps.',
-      tabs: '#hwtabs > .tab',
-      tabsLabel: 'Timing hardware',
-      secTabs: '#hwhero',
-      hide: (id: string) => {
-        const dev = typeof HwDesk !== 'undefined' && typeof state !== 'undefined' ? HwDesk.deviceOf(state.hwSub) : null;
-        return !!dev && !(state.settings && state.settings.hwDiagnostics) && dev.diag.includes(id);
-      }
-    },
     transfer: { lead: 'Your backups, items to share, and where the data is kept.' },
     plugins: { lead: 'Extra features you install yourself.' }
   };

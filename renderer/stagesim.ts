@@ -279,7 +279,7 @@ const StageSimLib = (function (root: any) {
       const rt = c.reactionMs ?? 50,
         et = c.etMs ?? 1100,
         hold = c.holdMs ?? 20,
-        frac: Record<string, number> = { start: 0.02, s60: 0.28, s330: 0.62, s660: 0.8, s1000: 0.95, trapIn: 0.97, finish: 1 };
+        frac: Record<string, number> = { start: 0.1, s60: 0.357, s330: 0.742, s660: 0.86, s1000: 0.93, trapIn: 0.956, finish: 1 };
       const leave = ln.greenAt + Math.round(rt * 1000);
       const at = (t: number, f: () => void) => S.events.push({ at: t, f });
       at(leave, () => setBeam(lane, 'stage', false, leave));

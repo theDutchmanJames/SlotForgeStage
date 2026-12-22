@@ -34,7 +34,7 @@ const SettingsOverview = (() => {
     home: 'Home and club',
     hardware: 'Timing Hardware',
     director: 'Race Director',
-    sharing: 'Share the race',
+    sharing: 'Network',
     calculations: 'Calculations',
     transfer: 'Backups and storage',
     packs: 'Content Packs',
@@ -46,12 +46,13 @@ const SettingsOverview = (() => {
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
   // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), plugins,
   // packs, version, lib: { uiScale, depth, speed, dist } (the words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
-  function tiles(S: SF.Settings | null | undefined, x: any = {}) { // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
+  function tiles(S: SF.Settings | null | undefined, x: any = {}) {
+    // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
     S = S || {};
     const t: Record<string, SF.SettingsTile> = {};
     const L = x.lib || {};
     t.display = {
-      line: [L.uiScale || '', L.depth || '', L.speed || '', L.dist || ''].filter(Boolean).join(' · ') || 'size, depth and units'
+      line: [L.uiScale || '', L.speed || '', L.dist || '', `${Number(S.etDecimals) === 3 ? 3 : 4} decimals`].filter(Boolean).join(' · ')
     };
     t.theme = { line: cap(String(S.theme || 'dark').replace(/-/g, ' ')) + (S.accent ? ' · own accent' : '') };
     t.home = {
@@ -62,14 +63,18 @@ const SettingsOverview = (() => {
     const hw = x.hw || {};
     t.hardware =
       !hw.id || hw.id === 'none'
-        ? { line: 'None: keys or simulated cars', tone: 'warn', note: 'No timing hardware chosen' }
-        : { line: hw.name + (hw.device ? ' · remembered' : ''), tone: 'ok' };
+        ? { line: 'None chosen', tone: 'warn', note: 'No timing hardware chosen' }
+        : hw.retired
+          ? { line: hw.retired, tone: 'warn', note: 'Choose other timing hardware' }
+          : hw.ready === false
+            ? { line: hw.name + ' · not connected', tone: 'warn', note: 'The timing hardware is not connected' }
+            : { line: hw.name, tone: 'ok' };
     t.director = {
-      line: `${x.cards === false ? 'Folders' : 'Lane cards'} · ${S.netPassword ? 'phones with a password' : 'this computer only'}`,
+      line: S.netPassword ? 'phones with a password' : 'this computer only',
       tone: S.netPassword ? 'ok' : ''
     };
     t.sharing = S.netOn ? { line: `On · port ${S.netPort || 8787}`, tone: 'ok' } : { line: 'Off: nothing follows the race' };
-    t.calculations = { line: 'Drag calculators (coming)' };
+    t.calculations = { line: 'Scale speed · beams · dial-in · margin' };
     const b = x.backups;
     if (b && Array.isArray(b.list)) {
       const last = b.list[0],
@@ -126,7 +131,7 @@ const SettingsOverview = (() => {
     const ico = (n: string) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
     const b = band(t);
     return `<div class="so"><div class="so-hd"><h2>App Settings</h2><p>Grouped by what you are doing. Every part says how it stands; a dot asks for a look.</p></div>
-      <div class="so-band"><span class="so-pill" style="--c:${b.ready ? '#3ecf8e' : '#f2b705'}"><i></i><b>${b.ready ? 'Ready for race night' : 'Not ready for race night'}</b>${b.ready ? ' · the timing hardware is set' : ' · choose the timing hardware'}</span>${
+      <div class="so-band"><span class="so-pill" style="--c:${b.ready ? '#3ecf8e' : '#f2b705'}"><i></i><b>${b.ready ? 'Ready for race night' : 'Not ready for race night'}</b>${b.ready ? ' · the timing hardware is set' : ' · look at the timing hardware'}</span>${
         b.look.length
           ? `<span class="so-pill" style="--c:#f2b705"><i></i><b>${plural(b.look.length, 'thing', 'things')} to look at</b> · ${h(b.look.join(' · ').toLowerCase())}</span>`
           : ''
@@ -153,12 +158,13 @@ const SettingsOverview = (() => {
     const id = typeof Hardware !== 'undefined' ? Hardware.timingChosen(S) : '';
     const hwName =
       typeof Hardware !== 'undefined' ? ((Hardware.TIMING.find(x => x[0] === id) || [])[1] || '').replace(/\s*\(.*\)$/, '') : '';
-    const level = (L: { LEVELS?: unknown[][] } | null | undefined, v: unknown) => (L ? ((L.LEVELS || []).find((x: unknown[]) => x[0] === v) || [])[1] || '' : '');
+    const level = (L: { LEVELS?: unknown[][] } | null | undefined, v: unknown) =>
+      L ? ((L.LEVELS || []).find((x: unknown[]) => x[0] === v) || [])[1] || '' : '';
     const store = api.storageStatus ? await safe(() => api.storageStatus!()) : null;
     const plugins = await safe(() => (api.pluginsList ? api.pluginsList() : null));
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
-      hw: { id, name: hwName, device: !!(S.tmDevice || S.mgDevice || S.dsPort) },
+      hw: { id, name: hwName, ...(typeof Devices !== 'undefined' ? { ready: Devices.ready(id), retired: Devices.retired(S) } : {}) },
       cards: typeof LaneCards === 'undefined' || LaneCards.on(S),
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
@@ -180,13 +186,19 @@ const SettingsOverview = (() => {
     box.innerHTML = html(tiles(S, {}));
     const ticket = ((render as typeof render & { n?: number }).n = ((render as typeof render & { n?: number }).n || 0) + 1); // (a count kept on the function: the last drawing wins)
     box.onclick = (ev: MouseEvent) => {
-      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-so-go]') : null;
+      const b =
+        (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-so-go]') : null;
       if (!b) return;
       state.settingsSub = b.dataset.soGo;
       renderSettings();
     };
     const x = await gather();
-    if (ticket !== (render as typeof render & { n?: number }).n || (typeof state !== 'undefined' && state.settingsSub !== 'overview') || box.isConnected === false) return;
+    if (
+      ticket !== (render as typeof render & { n?: number }).n ||
+      (typeof state !== 'undefined' && state.settingsSub !== 'overview') ||
+      box.isConnected === false
+    )
+      return;
     box.innerHTML = html(tiles(S, x));
   }
   return { tiles, band, html, render, GROUPS, NAME };

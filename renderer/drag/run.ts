@@ -358,8 +358,16 @@ const DragRunLib = (function (root: any) {
       const out: Drag.Command[] = [];
       const L = lanes[lane];
       if (!L || treeStart === null || !ok(us) || L.noShow || L.dq) return out;
+      const late = L.greenFrom === 'computed' && ok(L.green) ? us - L.green : 0;
       L.green = us;
       L.greenFrom = 'board';
+      // a lane that left early never gets its green on the board: its computed green moves by the same time, as both lanes are on one tree
+      // (without this a red light is off by the time the start took to reach the board)
+      if (late)
+        for (const l of LANES) {
+          const o = lanes[l];
+          if (l !== lane && o && o.greenFrom === 'computed' && ok(o.green)) o.green += late;
+        }
       settle(us, out);
       return out;
     }

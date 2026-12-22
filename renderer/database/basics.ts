@@ -3,16 +3,25 @@
 // Lists, add, edit, delete and extra fields for any kind of item. Everything is driven by schema.js,
 // so the Database tab and the Race Setup tab share this code.
 const SUBS = [
-  ['slotcars', 'Slotcars'],
-  ['drivers', 'Drivers'],
-  ['tracks', 'Tracks'],
+  ['tracks', 'Drag strips'],
+  ['beamcheck', 'Beam Check'],
+  ['slotcars', 'Cars'],
+  ['drivers', 'Racers'],
   ['teams', 'Teams'],
-  ['results', 'Results and Records'],
+  ['results', 'Record Book'],
   ['statistics', 'Statistics']
 ];
 // (2.4.0) the side list: an icon for every section, and a small heading before each group
-const SUB_ICONS = { slotcars: 'car', drivers: 'driver', tracks: 'pin', teams: 'users', results: 'star', statistics: 'gauge' };
-const SUB_GROUPS = { slotcars: 'Your club', results: 'Racing' };
+const SUB_ICONS = {
+  tracks: 'pin',
+  beamcheck: 'timing',
+  slotcars: 'car',
+  drivers: 'driver',
+  teams: 'users',
+  results: 'star',
+  statistics: 'gauge'
+};
+const SUB_GROUPS = { tracks: 'The strip', slotcars: 'Garage', results: 'Racing' };
 const XTYPES = { text: 'Text', number: 'Number', date: 'Date', list: 'Pick-list' };
 const dlg = document.getElementById('dlg');
 const byId = (id: string) => document.getElementById(id);
@@ -79,8 +88,9 @@ async function drawSub() {
     SUBS,
     state.sub,
     (id: string) => {
-      if (state.sub === id && !(id === 'statistics' && stView.id)) return;
-      if (id === 'statistics') Object.assign(stView, { id: null, tab: 'overview', from: null }); // (Statistics in the list opens its picker, also from a page)
+      if (state.sub === id && !['results', 'statistics'].includes(id)) return;
+      if (id === 'results') RecordPage.reset(); // (the list opens the page itself again, also from an opened event or racer)
+      if (id === 'statistics') StatsPage.reset();
       state.sub = id;
       drawSub();
     },
@@ -92,12 +102,23 @@ async function drawSub() {
   const box = byId('subview');
   box.onclick = null;
   box.onchange = null; // (the page that was here before left its click handlers on this element; Results and Records draws in a box inside it and would get them too)
-  if (state.sub === 'results') {
+  // how many of each: small figures behind the names
+  DragUI.read()
+    .then(d => {
+      const n: Record<string, number> = { tracks: d.strips.length, slotcars: d.cars.length, drivers: d.racers.length };
+      for (const [id, count] of Object.entries(n))
+        byId('subtabs')
+          ?.querySelector?.(`[data-id="${id}"]`)
+          ?.insertAdjacentHTML?.('beforeend', `<small class="drp-count">${count || ''}</small>`);
+    })
+    .catch(() => {});
+  if (['results', 'statistics', 'beamcheck'].includes(state.sub)) {
     manager = null;
-    await renderResults(box);
-    return;
+    subRun++; // (a list that is still loading does not draw over this page)
+    if (state.sub === 'results') return RecordPage.render(box);
+    if (state.sub === 'statistics') return StatsPage.render(box);
+    return BeamCheck.render(box);
   }
-  if (state.sub === 'statistics') return renderStatistics(box); // (2.5.5) Drivers, Cars and Tracks
   await mountManager(box, state.sub);
 }
 

@@ -38,7 +38,12 @@ test('a lap time the hardware measured itself (DS) is used as it is', () => {
 test('every timing interface reports a crossing in the same shape: lane from 0', () => {
   const link = () => {
     const fs = new Set<(e: unknown) => void>();
-    return { connected: true, on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)), emit: (e: unknown) => fs.forEach(f => f(e)), count: () => fs.size };
+    return {
+      connected: true,
+      on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)),
+      emit: (e: unknown) => fs.forEach(f => f(e)),
+      count: () => fs.size
+    };
   };
   const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, SlotMega: { link: link() } };
   const seen: (string | number)[][] = [];
@@ -86,10 +91,13 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
 test('the Home card asks what a new device is, or offers the remembered one for races', () => {
   const ask = HD.homeHtml([{ key: '1A86:7523', info: { usbVendorId: 0x1a86, usbProductId: 0x7523 }, action: 'ask', hw: null }]);
   assert.match(ask, /A USB device was plugged in: CH340 USB serial \(1A86:7523\)/);
-  ['data-detect-use="trackmate"', 'data-detect-use="mega"', 'data-detect-later', 'data-detect-ignore'].forEach(
-    x => assert(ask.includes(x), x)
+  ['data-detect-use="trackmate"', 'data-detect-use="mega"', 'data-detect-later', 'data-detect-ignore'].forEach(x =>
+    assert(ask.includes(x), x)
   );
-  assert(!ask.includes('data-detect-use="arduino"') && !ask.includes('data-detect-use="ds"'), 'the retired SlotForge box and DS Electronics are no answer');
+  assert(
+    !ask.includes('data-detect-use="arduino"') && !ask.includes('data-detect-use="ds"'),
+    'the retired SlotForge box and DS Electronics are no answer'
+  );
   const sw = HD.homeHtml([{ key: '0403:6001', info: { usbVendorId: 0x0403, usbProductId: 0x6001 }, action: 'switch', hw: 'trackmate' }]);
   assert.match(sw, /Trackmate Interface is plugged in/); // (2.4.0: "The Trackmate is here", with why it asks)
   assert(sw.includes('Use Trackmate Interface for races'));
@@ -106,7 +114,8 @@ test('the setup guide shows for a fresh install until it is finished or skipped,
     step: 4,
     trackId: 't',
     driverIds: ['a'],
-    carIds: ['c']
+    carIds: ['c'],
+    setupId: ''
   });
   assert.equal(WZ.progressOf({ setupGuide: { step: 99 } }).step, WZ.STEPS.length - 1);
 });

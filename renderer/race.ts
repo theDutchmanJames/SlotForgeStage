@@ -20,7 +20,6 @@ function dragEntrants(
   return (rows || []).map((row, i) => {
     const d: any = find(lists.drivers, row.driverId) || {}, // any: a racer record
       c: any = find(lists.cars, row.carId) || {}; // any: a car record
-    const sets = DragData.tyreSetsOf(c);
     const own: any = row.ownerId ? find(lists.drivers, row.ownerId) || {} : {}; // any: the proxy owner's record
     return {
       id: String(row.entryId || [row.driverId || 'd', row.carId || 'c', i].join(':')),
@@ -29,11 +28,11 @@ function dragEntrants(
       driverId: String(row.driverId || ''),
       carId: String(row.carId || ''),
       classId: String(row.raceClass || c.raceClass || c.classId || ''),
-      dialUs: DragData.dialOf(c),
+      dialUs: typeof row.dialUs === 'number' && row.dialUs > 0 ? row.dialUs : DragData.dialOf(c), // (typed on Home for this session, else the car's)
       indexUs: DragData.classIndexOf(c, lists.classes),
       ownerId: String(row.ownerId || ''),
       ownerName: String(own.name || ''),
-      tyreSetId: (sets.find((s: { mounted?: unknown }) => s.mounted) || sets[0] || { id: '' }).id
+      tyreSetId: (DragData.mountedSet(c) || { id: '' }).id
     };
   });
 }
@@ -58,12 +57,13 @@ async function renderRace() {
       return [] as SF.RecordBase[];
     }
   };
-  const [drivers, cars, classes, profiles, audioSets, layouts] = await Promise.all(
-    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts'].map(list)
+  const [drivers, cars, classes, profiles, audioSets, layouts, ladders] = await Promise.all(
+    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'laddertemplates'].map(list)
   );
   if (!current()) return;
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
-  const opts = DragData.setupOpts(setup);
+  const template = ladders.find(t => t.id === setup.ladderTemplate) as unknown as Record<string, unknown> | undefined;
+  const opts = { ...DragData.setupOpts(setup), ladder: DragData.ladderOf(template) };
   const profileRec = profiles.find(p => p.id === setup.ruleProfile) || null;
   const profile = DragData.profileOf(profileRec as Record<string, unknown> | null);
   const strip = DragData.stripOf(r.track as Record<string, unknown>);
@@ -100,6 +100,7 @@ async function renderRace() {
   }
   const lost = !!r.resume && !resumed;
   const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
+  if (!resumed && r.conditions) ses.setConditions(r.conditions); // (typed in on Home)
   const U = DragUnits;
   const D = profile.decimals,
     RD = profile.rtDecimals;
@@ -112,7 +113,7 @@ async function renderRace() {
     alive: true,
     raceRef: r,
     phase: 'ready',
-    started: !!resumed, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
+    started: !!resumed && !resumed.fresh, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
     ses,
     binding: null,
     source: null,
@@ -1269,11 +1270,13 @@ async function renderRace() {
     host.onclick = host.oninput = host.onchange = null;
   };
   bindSource();
-  if (resumed) {
+  if (resumed && resumed.fresh)
+    ses.state.resumed = 0; // (an event that was planned under Race Setup › Events and starts now)
+  else if (resumed) {
     ses.log(nowUs(), 'Resumed after an interruption: the pair that was on is called again.');
     L.msg = 'The race was brought back. The run that was on when it stopped is not kept: call the pair again.';
   }
-  if (opts.askConditions && !resumed) L.editCond = true;
+  if (opts.askConditions && (!resumed || (resumed.fresh && ses.state.conditions.trackC === null))) L.editCond = true;
   stopTalk(); // (a new race: nothing of the one before is still said)
   if (typeof Sound !== 'undefined' && Sound.resetCool) Sound.resetCool();
   shareStatic();
@@ -1283,6 +1286,6 @@ async function renderRace() {
       shareStatic(); // (a screen lost track: everything again)
       share();
     });
-  if (resumed) checkpoint();
+  if (resumed && !resumed.fresh) checkpoint();
   afterChange();
 }
