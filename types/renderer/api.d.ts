@@ -43,6 +43,8 @@ declare namespace SF {
     pairing?(): Promise<boolean>;
     pairError?(): string;
     directorLogin?(password: string): Promise<void>;
+    /** web only: a racer's own dial-in, no login (server.ts /api/dial) */
+    dialSend?(c: Record<string, unknown>): Promise<{ ok: boolean; why: string }>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
     list<E extends Entity>(entity: E): Promise<Records[E][]>;
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */

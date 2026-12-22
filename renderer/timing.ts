@@ -251,7 +251,18 @@ const TimingLib = (function (root: any) {
   }
 
   // The {variables} of the custom text widgets. Values are already safe to put in HTML.
-  function laneVars(S: SF.TimingFrame, c: SF.Car, t: number) {
+  // (SlotForge Stage) the drag frame of the race (dragframe.ts): S.drag; S.dragOnly in a drag race, where there are no laps to read
+  const DrgW: typeof DragWidgetsLib = typeof module !== 'undefined' ? require!('./dragwidgets.js') : root.DragWidgets;
+  const DrgF: typeof DragFrameLib = typeof module !== 'undefined' ? require!('./dragframe.js') : root.DragFrame;
+  const dragOf = (S: SF.TimingFrame): { drag?: SF.DragFrame; dragOnly?: boolean; nowUs?: number } => S as never;
+  const dragOnly = (S: SF.TimingFrame) => !!dragOf(S).dragOnly;
+  const dragLane = (c: { lane: number }): Drag.Lane => (c.lane === 1 ? 'R' : 'L');
+  function laneVars(S: SF.TimingFrame, c: SF.Car, t: number): Record<string, unknown> {
+    const D = dragOf(S);
+    const own = D.drag ? DrgF.laneVars(D.drag, dragLane(c), D.nowUs ?? D.drag.at) : null;
+    return D.dragOnly ? own! : { ...own, ...lapLaneVars(S, c, t) };
+  }
+  function lapLaneVars(S: SF.TimingFrame, c: SF.Car, t: number) {
     const E_ = S.eng,
       i = E_.cars.indexOf(c),
       row = S.rowOf(c)!,
@@ -302,7 +313,12 @@ const TimingLib = (function (root: any) {
       ...distLaneVars(S, c)
     };
   }
-  function raceVars(S: SF.TimingFrame, t: number) {
+  function raceVars(S: SF.TimingFrame, t: number): Record<string, unknown> {
+    const D = dragOf(S);
+    const own = D.drag ? DrgF.raceVars(D.drag, D.nowUs ?? D.drag.at) : null;
+    return D.dragOnly ? own! : { ...own, ...lapRaceVars(S, t) };
+  }
+  function lapRaceVars(S: SF.TimingFrame, t: number) {
     const rl = raceLaps(S),
       laps = rl.total,
       time = timeLimitOf(S.setup),
@@ -923,9 +939,10 @@ const TimingLib = (function (root: any) {
   }
   const designValueFrames = new WeakMap();
   function content(w: SF.TimingWidget, S: SF.TimingFrame) {
-    let out = widgetContent(w, S);
-    const d = Wd.def(w.type);
-    const card = cardContent(w, S, out);
+    const d = Wd.def(w.type),
+      drag = d?.group === 'Drag' || (dragOnly(S) && !!d?.lapOnly); // (SlotForge Stage: drawn from the drag frame; a lap widget has nothing to show in a drag race)
+    let out: SF.TimingContent = !drag ? widgetContent(w, S) : d.group === 'Drag' ? DrgW.content(w, S) : { html: '' };
+    const card = drag ? null : cardContent(w, S, out);
     // (a card shows its state in its own cells: the widget keeps its own colour)
     if (card !== null) out = { html: card, ...(out.button ? { button: true, disabled: out.disabled } : {}) };
     if (w.designRules?.length) {
@@ -1517,6 +1534,12 @@ const TimingLib = (function (root: any) {
 
   // Typed data for compositions: calculations remain owned by the race engine.
   function composeValues(S: SF.TimingFrame, c: SF.TimingCar | null, t: number): Record<string, any> {
+    // any: as lapValues
+    const D = dragOf(S);
+    const own = D.drag ? DrgF.values(D.drag, c ? dragLane(c) : null, D.nowUs ?? D.drag.at) : null;
+    return D.dragOnly ? own! : { ...own, ...lapValues(S, c, t) };
+  }
+  function lapValues(S: SF.TimingFrame, c: SF.TimingCar | null, t: number): Record<string, any> {
     // any: the readings (numbers, text, yes and no); widgetstudio.ts hands them to widgetcompose.ts format, whose type has no yes and no
     const C = typeof module !== 'undefined' ? require!('./widgetcompose.js') : root.WidgetCompose,
       e = S.eng;

@@ -140,6 +140,19 @@ const WidgetDesignLib = (function (root: any) {
     }
   }
   const FIELDS = [
+    // (SlotForge Stage) the values of a drag race, as the text variables name them (dragframe.ts values)
+    ['state', 'State of the strip', 'text'],
+    ['result', 'Result of the run (Winner, Runner-up or the foul)', 'text'],
+    ['status', 'Staging status', 'text'],
+    ['rt', 'Reaction time (seconds)', 'number'],
+    ['s60', '60 ft time (seconds)', 'number'],
+    ['et', 'ET (seconds)', 'number'],
+    ['mph', 'Speed (mph)', 'number'],
+    ['package', 'Package (seconds)', 'number'],
+    ['dialdelta', 'ET against the dial-in (seconds)', 'number'],
+    ['mov', 'Margin of victory (seconds)', 'number'],
+    ['seed', 'Qualifying place', 'number'],
+    ['tyres', 'Tyre life (%)', 'number'],
     ['penpoints', 'Penalty points', 'number'],
     ['position', 'Position', 'number'],
     ['laps', 'Completed laps', 'number'],
@@ -150,6 +163,8 @@ const WidgetDesignLib = (function (root: any) {
     ['driverstatus', 'Driver status', 'text'],
     ['flag', 'Race flag / state', 'text']
   ];
+  // (the lap race ones stay known, so an older widget keeps its rules; they are not offered)
+  const OFFERED = FIELDS.slice(0, 12);
   const OPS = [
     ['lt', 'Less than'],
     ['lte', 'At most'],
@@ -478,7 +493,7 @@ const WidgetDesignLib = (function (root: any) {
         r
           .map(
             (rule, i) =>
-              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, FIELDS))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)![2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
+              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, OFFERED.some(f => f[0] === rule.field) ? OFFERED : [...OFFERED, ...FIELDS.filter(f => f[0] === rule.field)]))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)![2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
                 'Value',
                 rule.field === 'inpit'
                   ? select(`data-wd-rule="${i}" data-key="value"`, rule.value, [
@@ -550,7 +565,7 @@ const WidgetDesignLib = (function (root: any) {
       for (const w of sel) {
         const r = cleanRules(w.designRules);
         if (name === 'rule-add' && r.length < 12)
-          r.push({ field: 'position', op: 'eq', value: '1', target: 'border', color: '#ffbd45', enabled: true });
+          r.push({ field: 'result', op: 'eq', value: 'Winner', target: 'border', color: '#ffbd45', enabled: true });
         if (name === 'rule-delete') r.splice(index, 1);
         const to = name === 'rule-up' ? index - 1 : name === 'rule-down' ? index + 1 : -1;
         if (to >= 0 && to < r.length) [r[index], r[to]] = [r[to], r[index]];

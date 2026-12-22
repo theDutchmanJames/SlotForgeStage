@@ -125,11 +125,9 @@ test('results show time added without a penalty system as added time, not as a p
     assert.ok(require('./source.cjs').has(src, "x.penaltyPoints != null ?") && src.includes('added time)'), f); // (compared without spaces, see source.cjs)
   }
 });
-test('a single race saves the time the race added (red-flag result time) also without a penalty system', () => {
-  const race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
-  assert.ok(/penCfg\.on\|\|rulePlan\)?\?\{penaltyPoints[^}]*\}:eng\.penMs\(x\.car\)\?\{penalty:eng\.penMs\(x\.car\)\}:\{\}/.test(race));
+test('the time the race added (red-flag result time) counts also without a penalty system', () => {
   const r = E.createRace({ type: 'race', laps: 50, entries: entries(1), redFlagSeconds: 7 }); r.start(0); r.cross(0, 5000); r.setFlag('red', 6000);
-  assert.equal(r.penMs(r.cars[0]), 7000); // (what is saved: penMs, which the review and the order use too)
+  assert.equal(r.penMs(r.cars[0]), 7000); // (penMs: what the review and the order use)
 });
 
 console.log(`ENGINE AUDIT TESTS PASSED (${groups} groups)`);

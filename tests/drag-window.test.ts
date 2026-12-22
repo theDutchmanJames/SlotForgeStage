@@ -1,0 +1,476 @@
+// The race window of SlotForge Stage (renderer/race.ts) run for real against a stand-in page and app interface: what must hold whatever the window looks
+// like. The computer stays awake during a race and is let go after it; a race that never started is not kept; an interrupted race comes back from its
+// checkpoint with its championship tag; the results are saved once and are not lost when saving fails; the second screens get the race and get all of it
+// again when they ask; the commentary never breaks the race and stops with it; the hardware is left safe; TrackMate gives an ET.
+const { test, afterEach } = require('node:test'),
+  assert = require('node:assert/strict'),
+  vm = require('node:vm'),
+  fs = require('node:fs'),
+  path = require('node:path');
+const R = path.join(__dirname, '..') + '/';
+const LiveShare = require('../renderer/liveshare.js');
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const copy = (v: unknown) => JSON.parse(JSON.stringify(v));
+
+const pages: { live(): any }[] = []; // any: the race window (live)
+// a page with the race window's scripts; over: other settings, records or app calls
+function page(over: { settings?: Record<string, unknown>; store?: Record<string, unknown[]>; api?: Record<string, unknown> } = {}) {
+  const log: [name: string, ...args: any[]][] = []; // any: what the app interface was given
+  const cbs: { resync: (() => void)[] } = { resync: [] };
+  const store: Record<string, unknown[]> = {
+    drivers: [
+      { id: 'd1', name: 'Jeroen' },
+      { id: 'd2', name: 'Sanne' }
+    ],
+    slotcars: [
+      { id: 'c1', name: 'Pro Stock 1' },
+      { id: 'c2', name: 'Pro Stock 2' }
+    ],
+    audiosets: [{ id: 'a1', name: 'Club', calls: {} }],
+    ...over.store
+  };
+  const note =
+    (name: string, answer?: unknown) =>
+    (...a: unknown[]) => {
+      a.forEach(v => typeof v !== 'function' && structuredClone(v)); // (Electron refuses what cannot be cloned)
+      log.push([name, ...a.map(v => (typeof v === 'function' ? v : copy(v ?? null)))]);
+      return answer;
+    };
+  const api: Record<string, unknown> = {
+    list: async (e: string) => copy(store[e] || []),
+    setSettings: async (p: object) => {
+      log.push(['setSettings', copy(p)]);
+      return { ...ctx.state.settings, ...p };
+    },
+    raceAwake: note('awake', Promise.resolve(true)),
+    saveResume: note('saveResume', Promise.resolve(true)),
+    clearResume: note('clearResume', Promise.resolve(true)),
+    saveSession: note('saveSession', Promise.resolve('s1')),
+    rescueResults: note('rescue', Promise.resolve({ saved: true, path: 'C:/rescued.json' })),
+    liveStatic: note('static'),
+    livePush: note('push'),
+    liveClosed: note('closed'),
+    onLiveResync: (f: () => void) => {
+      cbs.resync.push(f);
+      return () => cbs.resync.splice(cbs.resync.indexOf(f), 1);
+    },
+    ...over.api
+  };
+  const parts: Record<string, any> = {}; // any: a stand-in element
+  const el = () => ({ innerHTML: '', dataset: {}, style: { setProperty() {} }, contains: () => false });
+  const host = {
+    innerHTML: '',
+    isConnected: true,
+    querySelector: (s: string) => {
+      const m = /data-dr-part="(\w+)"/.exec(s);
+      return m ? (parts[m[1]] ||= el()) : null;
+    },
+    querySelectorAll: () => []
+  };
+  const keys = new Set<(ev: unknown) => void>();
+  const document = {
+    getElementById: () => host,
+    querySelector: () => null,
+    activeElement: null,
+    addEventListener: (_t: string, f: (ev: unknown) => void) => keys.add(f),
+    removeEventListener: (_t: string, f: (ev: unknown) => void) => keys.delete(f)
+  };
+  const ctx: any = vm.createContext({
+    // any: the page's globals
+    console: { ...console, error: () => log.push(['error']) },
+    document,
+    api,
+    performance,
+    crypto: globalThis.crypto,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    structuredClone,
+    view: host,
+    render: () => log.push(['render']),
+    esc: String,
+    Dialog: {
+      alert: note('alert', Promise.resolve()),
+      confirm: note('confirm', Promise.resolve(true))
+    },
+    Sound: { say: note('say'), stop: note('stopTalk'), resetCool: note('resetCool') },
+    state: { tab: 'race', race: null, settings: { timingHw: 'manual', ...over.settings } }
+  });
+  ctx.window = ctx;
+  for (const f of require('./renderer-scripts.cjs').expand(['audiocalls.js', 'hardware.js', 'race.js']))
+    if (f !== 'dialogs.js') vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+  const live = () => vm.runInContext('live', ctx);
+  const names = (n: string) => log.filter(x => x[0] === n);
+  const p = { ctx, log, names, live, cbs, parts, keys, host };
+  pages.push(p);
+  return p;
+}
+type Page = ReturnType<typeof page>;
+const strip = { id: 't1', name: 'Clubhouse Strip', scale: '1:24', timedFt: 660, lanes: 2 };
+const champ = { id: 'ch1', name: 'Club Cup', round: 1, roundId: 'r1', session: 1, sessionId: 'a1' };
+const race = (extra: object = {}) => ({
+  setup: { id: 'x1', name: 'Club Night', sessionType: 'match', bestOf: 1, track: 't1', audioSet: 'a1', askConditions: 'no' },
+  track: strip,
+  rows: [
+    { driverId: 'd1', carId: 'c1' },
+    { driverId: 'd2', carId: 'c2' }
+  ],
+  ...extra
+});
+async function open(p: Page, r: object = race()) {
+  p.ctx.state.race = r;
+  p.ctx.state.tab = 'race';
+  await vm.runInContext('renderRace()', p.ctx);
+  assert.ok(p.live() && p.live().alive, 'the race window is open');
+  return p.live();
+}
+// one pair on typed slips, up to its verdict
+function runPair(p: Page) {
+  const L = p.live();
+  L.act('call');
+  Object.assign(L.man, { 'L:rt': '0.050', 'L:et': '1.0874', 'R:rt': '0.071', 'R:et': '1.1012' });
+  L.act('arm');
+  assert.ok(L.ses.judge(), 'the pair is judged');
+}
+const close = (p: Page) => {
+  p.live().leave();
+  p.live().alive = false;
+};
+// (a check that fails leaves its race open: its timers would keep the test running for ever)
+afterEach(() => pages.splice(0).forEach(p => p.live() && p.live().alive && (p.live().leave(), (p.live().alive = false))));
+
+test('a race that never started is not kept: no checkpoint, the computer may sleep, leaving its tab closes it', async () => {
+  const p = page();
+  const L = await open(p);
+  assert.equal(L.phase, 'ready');
+  assert.equal(vm.runInContext('raceActive()', p.ctx), false);
+  await wait(20);
+  assert.equal(p.names('saveResume').length, 0, 'Home must not offer a race that never started');
+  assert.equal(p.names('awake').length, 0);
+  L.act('call');
+  assert.equal(L.phase, 'running');
+  assert.equal(vm.runInContext('raceActive()', p.ctx), true);
+  assert.equal(p.names('saveResume').length, 1, 'the first pair is kept');
+  close(p);
+});
+
+test('the computer stays awake from the first pair until the results are saved, or the race is left', async () => {
+  const p = page();
+  const L = await open(p);
+  L.act('call');
+  assert.deepEqual(
+    p.names('awake').map(x => x[1]),
+    [true]
+  );
+  L.act('abort');
+  assert.equal(L.phase, 'between');
+  assert.equal(p.names('awake').length, 1, 'still awake between two runs');
+  runPair(p);
+  L.act('accept');
+  await wait(30);
+  assert.equal(L.saved, true);
+  assert.deepEqual(
+    p.names('awake').map(x => x[1]),
+    [true, false],
+    'saved: it may sleep again'
+  );
+  close(p);
+  const q = page();
+  (await open(q)).act('call');
+  close(q);
+  assert.deepEqual(
+    q.names('awake').map(x => x[1]),
+    [true, false],
+    'left in the middle of a run: it may sleep again'
+  );
+  assert.equal(q.keys.size, 0, 'the race keys are gone');
+});
+
+test('an interrupted race comes back from its checkpoint: the passes, the pair that was on, the championship tag, one storage id', async () => {
+  const p = page();
+  const L = await open(p, race({ champ, setup: { ...race().setup, bestOf: 3 } }));
+  runPair(p);
+  L.act('accept');
+  L.act('call'); // (a pair is on when the app stops)
+  await wait(20);
+  const snaps = p.names('saveResume');
+  const snap = snaps[snaps.length - 1][1];
+  assert.deepEqual(snap.race.champ, champ);
+  assert.equal(snap.race.setup.name, 'Club Night');
+  close(p);
+  // the app starts again; Home gives the race back with its snapshot (landing.ts, resumego)
+  const q = page();
+  const M = await open(q, { setup: snap.race.setup, track: snap.race.track, rows: snap.race.rows, champ: snap.race.champ, resume: snap });
+  assert.equal(M.phase, 'between', 'it waits for the director');
+  assert.equal(vm.runInContext('raceActive()', q.ctx), true, 'and it is kept behind another tab');
+  assert.equal(M.ses.state.passes.length, 2);
+  assert.ok(M.ses.state.current, 'the pair that was on is called again');
+  await wait(20);
+  assert.deepEqual(q.names('saveResume')[0][1].race.champ, champ);
+  runPair(q);
+  M.act('accept');
+  if (!M.ses.state.done) {
+    runPair(q);
+    M.act('accept');
+  }
+  await wait(30);
+  const saved = q.names('saveSession');
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0][1].champ, champ);
+  assert.equal(saved[0][1].saveKey, snap.race.drag.storageRunId, 'the same storage id: main never keeps the race twice');
+  assert.equal(saved[0][1].resumed, 1);
+  close(q);
+});
+
+test('a recovery that cannot be read is a new race: the director is told, and nothing is written before the first pair', async () => {
+  for (const drag of [undefined, { storageRunId: 'old', state: { passes: 5 } }]) {
+    const p = page();
+    const L = await open(p, race({ resume: { v: 1, race: { drag } } }));
+    assert.equal(L.phase, 'ready');
+    assert.match(L.msg, /could not be brought back/);
+    await wait(20);
+    assert.equal(p.names('saveResume').length, 0);
+    runPair(p);
+    L.act('accept');
+    await wait(30);
+    assert.equal(L.saved, true);
+    assert.notEqual(p.names('saveSession')[0][1].saveKey, 'old');
+    close(p);
+  }
+});
+
+test('the results are saved once; the recovery goes, and the next race has no championship tag', async () => {
+  const p = page({ settings: { champTag: { champId: 'ch1' } } });
+  const L = await open(p, race({ champ }));
+  runPair(p);
+  L.act('foul'); // (Change…)
+  assert.ok(L.review && p.parts.review.innerHTML, 'the director judges the pair');
+  L.act('accept');
+  assert.ok(
+    !L.review && !p.parts.review.innerHTML && p.parts.lanes.innerHTML + p.parts.over.innerHTML,
+    'the review closes, and the page is not left empty'
+  );
+  L.finish(); // (pressed again while it is being saved)
+  await wait(30);
+  L.act('save');
+  L.finish();
+  await wait(10);
+  const saved = p.names('saveSession');
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][2].length, 2, 'a pass per lane');
+  assert.equal(saved[0][1].kind, 'drag');
+  assert.equal(p.names('clearResume').length, 1);
+  assert.equal(p.ctx.state.settings.champTag, null);
+  assert.equal(L.phase, 'finished');
+  close(p);
+});
+
+test('saving that fails loses nothing: the race stays, the results go to a file, and another try saves the same race', async () => {
+  let fail = true;
+  const p = page({
+    api: {
+      saveSession: async (s: unknown, l: unknown) => {
+        p.log.push(['saveSession', copy(s), copy(l)]);
+        if (fail) throw Error('the disk is full');
+        return 's1';
+      }
+    }
+  });
+  const L = await open(p);
+  runPair(p);
+  L.act('accept');
+  await wait(30);
+  assert.equal(L.saved, false);
+  assert.ok(L.msg.includes('the disk is full') && L.msg.includes('Nothing is lost'), L.msg);
+  assert.equal(p.names('clearResume').length, 0, 'the recovery stays');
+  assert.equal(vm.runInContext('raceActive()', p.ctx), true);
+  assert.deepEqual(
+    p.names('awake').map(x => x[1]),
+    [true],
+    'the computer stays awake while the results wait'
+  );
+  assert.ok(p.parts.barin.innerHTML.includes('data-dr="rescue"'), 'Save to a file is offered');
+  L.act('rescue');
+  await wait(10);
+  const file = p.names('rescue');
+  assert.equal(file.length, 1);
+  assert.ok(Array.isArray(file[0][1].standings) && file[0][2].length === 2);
+  assert.ok(L.msg.includes('C:/rescued.json'));
+  fail = false;
+  L.act('save');
+  await wait(30);
+  assert.equal(L.saved, true);
+  const saved = p.names('saveSession');
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0][1].saveKey, saved[1][1].saveKey);
+  assert.equal(p.names('clearResume').length, 1);
+  close(p);
+});
+
+test('leaving on purpose before a pass was run clears the recovery; the second screen is told', async () => {
+  const p = page();
+  const L = await open(p);
+  L.act('call');
+  L.act('home');
+  await wait(20);
+  assert.equal(p.ctx.state.race, null);
+  assert.equal(p.ctx.state.tab, 'home');
+  assert.equal(p.names('clearResume').length, 1);
+  assert.equal(p.names('closed').length, 1);
+  assert.equal(L.alive, false);
+});
+
+test('the second screens get the race: numbered messages that fit, the phase for the main process, everything again on request', async () => {
+  const p = page();
+  const L = await open(p);
+  await wait(150);
+  L.act('call');
+  await wait(200);
+  assert.equal(p.names('static').length, 1);
+  const raceId = p.names('static')[0][1].raceId;
+  const take = (from: number) => {
+    let dyn: any = null; // any: the state main keeps (main.ts live:push)
+    for (const [, d] of p.names('push').slice(from)) {
+      const r = LiveShare.applyDynamic(dyn, d);
+      assert.ok(r.ok, 'the message fits');
+      dyn = r.state;
+    }
+    return dyn;
+  };
+  const dyn = take(0);
+  assert.equal(dyn.raceId, raceId);
+  assert.equal(dyn.phase, 'running', 'main waits with backups, updates and settings while this says a race is on');
+  assert.ok(dyn.drag.runId && dyn.drag.lane.L.name && dyn.drag.lane.R.name, 'the pair and the run');
+  assert.ok(dyn.book && Array.isArray(dyn.book.slips), 'the time slips');
+  const sent = p.names('push').length;
+  p.cbs.resync.forEach(f => f());
+  await wait(150);
+  assert.equal(p.names('static').length, 2);
+  assert.equal(take(sent).raceId, p.names('static')[1][1].raceId);
+  // parked behind another tab it still publishes, but does not paint
+  p.ctx.state.tab = 'home';
+  p.parts.barin.innerHTML = 'parked';
+  const before = p.names('push').length;
+  L.act('abort');
+  await wait(150);
+  assert.ok(p.names('push').length > before);
+  assert.equal(p.parts.barin.innerHTML, 'parked');
+  p.ctx.state.tab = 'race';
+  L.repaintNow();
+  assert.notEqual(p.parts.barin.innerHTML, 'parked');
+  close(p);
+  const n = p.names('push').length;
+  await wait(120);
+  assert.equal(p.names('push').length, n, 'nothing after the race was left');
+  assert.equal(p.cbs.resync.length, 0);
+});
+
+test('the commentary: a new race silences the old one, leaving stops it, and a voice that fails never breaks the race', async () => {
+  const p = page();
+  p.ctx.Sound.say = () => {
+    p.log.push(['say']);
+    throw Error('no voice');
+  };
+  const L = await open(p);
+  assert.equal(p.names('stopTalk').length, 1);
+  assert.equal(p.names('resetCool').length, 1);
+  runPair(p);
+  L.act('accept');
+  await wait(30);
+  assert.ok(p.names('say').length > 0, 'it was asked to speak');
+  assert.equal(L.saved, true, 'and the race went on to its results');
+  const n = p.names('stopTalk').length;
+  close(p);
+  assert.equal(p.names('stopTalk').length, n + 1);
+});
+
+test('the hardware is left safe: the tree stopped, the lane power off, the source let go, also when the source fails', async () => {
+  const p = page({ settings: { timingHw: 'rig' } });
+  const sent: any[] = []; // any: run commands
+  let off = 0,
+    broken = false;
+  p.ctx.Devices.register({
+    id: 'rig',
+    name: 'Rig',
+    note: '',
+    caps: { tree: 'board', beams: true, rt: true, et: true, keys: 'none', manual: false, autoStage: true },
+    connected: () => true,
+    bind: () => ({
+      send: (c: unknown) => {
+        sent.push(copy(c));
+        if (broken) throw Error('the port is gone');
+      },
+      off: () => off++,
+      status: () => ({ text: 'Rig', tone: 'on' })
+    })
+  });
+  const L = await open(p);
+  L.act('call');
+  L.act('arm');
+  assert.ok(
+    sent.some(c => c.cmd === 'tree'),
+    'the tree was started'
+  );
+  broken = true;
+  sent.length = 0;
+  close(p);
+  assert.ok(sent.some(c => c.cmd === 'treeAbort'));
+  assert.deepEqual(
+    sent
+      .filter(c => c.cmd === 'power')
+      .map(c => [c.lane, c.on])
+      .slice(-2),
+    [
+      ['L', false],
+      ['R', false]
+    ]
+  );
+  assert.equal(off, 1);
+});
+
+test('a device that drops out in the middle of a race: said at once, the race goes on, and it may connect itself again', async () => {
+  const p = page({ settings: { timingHw: 'trackmate' } });
+  const link = { connected: true, onSensor: () => () => {} };
+  p.ctx.Trackmate = { link };
+  const L = await open(p);
+  L.act('call');
+  await wait(80);
+  assert.equal(L.linkFault, '');
+  link.connected = false;
+  await wait(80);
+  assert.equal(L.linkFault, 'trackmate', 'app.ts lets hwdetect connect exactly this device again during the race');
+  assert.match(L.msg, /lost its connection/);
+  assert.equal(L.alive, true);
+  assert.ok(L.ses.plan, 'the pair is still there');
+  link.connected = true;
+  await wait(80);
+  assert.equal(L.linkFault, '');
+  assert.match(L.msg, /connected again/);
+  close(p);
+});
+
+test('TrackMate: its lane sensors are the finish beams, the ET runs from the green', async () => {
+  const p = page({
+    settings: { timingHw: 'trackmate' },
+    store: { dragprofiles: [{ id: 'p1', name: 'Pro', tree: 'pro', startBy: 'director' }] }
+  });
+  let sensor: (s: { lane: number; on: boolean; at: number }) => void = () => {};
+  p.ctx.Trackmate = { link: { connected: true, onSensor: (f: typeof sensor) => ((sensor = f), () => {}) } };
+  const L = await open(p, race({ setup: { ...race().setup, ruleProfile: 'p1' } }));
+  L.act('call');
+  L.act('arm');
+  for (let i = 0; i < 100 && L.ses.run.state !== 'running'; i++) await wait(20);
+  assert.equal(L.ses.run.state, 'running');
+  const greens = L.ses.run.result().lanes;
+  const at = (lane: 'L' | 'R', et: number) => (greens[lane].green + et * 1000) / 1000;
+  sensor({ lane: 0, on: true, at: at('L', 1100) });
+  sensor({ lane: 1, on: true, at: at('R', 1180) });
+  L.ses.finishCommands();
+  const v = L.ses.judge();
+  assert.ok(v, 'the run is judged, state ' + L.ses.run.state);
+  assert.equal(v.perLane.L.et, 1100000);
+  assert.equal(v.perLane.R.et, 1180000);
+  assert.equal(v.winner, 'L');
+  close(p);
+});

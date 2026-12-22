@@ -5,8 +5,9 @@ const LayoutCheckLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): Widgets is read from it and LayoutCheck is set on it
   'use strict';
   const W = () => (typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets);
-  const LANE = () => W().TEXT_LANE_VARS.map((v: string[]) => v[0]),
-    RACE = () => W().TEXT_RACE_VARS.map((v: string[]) => v[0]);
+  const words = (key: string): any => W()[key].map((v: string[]) => v[0]); // any: the untyped words of the widget module, compared as text below
+  const LANE = (): any => words('DRAG_LANE_VARS').concat(words('TEXT_LANE_VARS')),
+    RACE = (): any => words('DRAG_RACE_VARS').concat(words('TEXT_RACE_VARS'));
   // the same thing for a lane and for the whole race
   const SAME = {
     lapsleft: 'lapstogo',

@@ -1,55 +1,68 @@
-// (2.4.0, SlotForgeRestyle.md "Try It") the Layout Editor tried with a sample race: a bar above the canvas plays a race through the app's own engine
-// (WidgetPreview.play) at a moment (the lights, racing, yellow, red, a pit stop, finished) with 2 to 8 cars, at 1x or 4x; nothing is saved by it. Also the
+// (2.4.0, SlotForgeRestyle.md "Try It"; SlotForge Stage) the Layout Editor tried with a sample run: a bar above the canvas plays a pair through the
+// app's own drag session (dragsample.ts, WidgetPreview.play) from the call to the result, or shows it at a moment (prestage, staged, the tree, green,
+// the finish, a red light, a breakout, a rerun), with a Full or a Pro tree, at 1x or a quarter of the speed; nothing is saved by it. Also the
 // race setups that use the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
 const LayoutTry = (() => {
   const esc = (s: unknown) =>
-    String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const ico = (n: string, size = 14) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
-  const MOMENTS = [
-    ['lights', 'Lights'],
-    ['racing', 'Racing'],
-    ['yellow', 'Yellow'],
-    ['red', 'Red'],
-    ['pit', 'Pit stop'],
-    ['finished', 'Finished']
-  ];
-  const STILL = new Set(['red', 'finished']); // (the race stands still: the clock does not go on)
-  // the lanes a layout shows: one more than its highest lane widget, 2 to 8
-  const lanesOf = (d: SF.WidgetLayout) => {
-    const per = (d.widgets || []).filter((w: SF.Widget) => typeof Widgets !== 'undefined' && Widgets.def(w.type)?.perLane);
-    return Math.max(2, Math.min(8, per.length ? Math.max(...per.map((w: SF.Widget) => (Number(w.lane) || 0) + 1)) : 4));
-  };
-  // ---- the sample race ----
+  const Sample: typeof DragSampleLib = typeof module !== 'undefined' ? require!('./dragsample.js') : DragSample;
+  const MOMENTS = Sample.MOMENTS;
+  const STILL = new Set(['finish', 'red', 'breakout', 'rerun']); // (the run is over: the result stands still)
+  // the lanes a layout shows: a drag strip has two
+  const lanesOf = (_d: SF.WidgetLayout) => 2;
+  const STEP = 100; // (ms between two frames: the ambers of a Full tree are half a second apart)
+  // ---- the sample run ----
   function start(ed: SF.LayoutEditing, o: Partial<SF.LayoutTryPlay> = {}) {
-    ed.play = { t: 0, moment: 'lights', lanes: lanesOf(ed.draft), speed: 1, running: true, ...(ed.play || {}), ...o };
-    if (o.fresh) Object.assign(ed.play, { t: 0, moment: 'lights', running: true });
+    ed.play = { t: 0, moment: 'called', lanes: 2, speed: 1, tree: 'full', running: true, ...(ed.play || {}), ...o };
+    if (o.fresh) Object.assign(ed.play, { t: 0, moment: 'called', running: true });
     compute(ed);
   }
   function compute(ed: SF.LayoutEditing) {
     if (!ed.play || typeof WidgetPreview === 'undefined' || !WidgetPreview.play) return;
-    const r = WidgetPreview.play({ lanes: ed.play.lanes, t: ed.play.t, moment: ed.play.moment });
-    Object.assign(ed.play, { shared: r.shared, lap: r.lap, clock: r.clock });
+    const r = WidgetPreview.play({ drag: true, t: ed.play.t, moment: ed.play.moment, tree: ed.play.tree, layout: ed.draft });
+    Object.assign(ed.play, { shared: r.shared, lap: r.lap, clock: r.clock, left: r.left });
   }
   // the shared state the widgets of the canvas read (null: the still sample of before)
   const shared = (ed: SF.LayoutEditing | null) => (ed && ed.play ? ed.play.shared || null : null);
-  // a widget of a lane the sample race does not have is shown faded, as the race leaves it out
+  // a widget of a lane the strip does not have is shown faded, as the race leaves it out
   const off = (ed: SF.LayoutEditing | null, w: SF.Widget) =>
     !!(ed && ed.play && typeof Widgets !== 'undefined' && Widgets.def(w.type)?.perLane && (Number(w.lane) || 0) >= ed.play.lanes);
+  // the moment button that is lit: the one chosen, or while the run plays the one it has come to
+  const NOW: Record<string, string> = {
+    called: 'called',
+    prestage: 'prestage',
+    staged: 'staged',
+    tree: 'tree',
+    running: 'green',
+    result: 'finish'
+  };
+  const lit = (p: SF.LayoutTryPlay) => {
+    if (['red', 'breakout', 'rerun'].includes(p.moment)) return p.moment;
+    const f = p.shared as { drag?: SF.DragFrame } | undefined;
+    return (f && f.drag && NOW[f.drag.state]) || p.moment;
+  };
   function barHtml(ed: SF.LayoutEditing) {
     const p = ed.play;
     if (!p)
-      return `<button type="button" class="lt-play" data-lt="start">${ico('lights')}<span>Try it</span></button><span class="lt-hint">Play a sample race on the canvas: the lights, laps, a yellow flag, a pit stop, the finish. Nothing is saved.</span>`;
+      return `<button type="button" class="lt-play" data-lt="start">${ico('lights')}<span>Try it</span></button><span class="lt-hint">Play a sample run on the canvas: the pair is called, stages, the tree, the pass, the result. Nothing is saved.</span>`;
     const seg = (key: string, list: (string | number)[][], on: string | number) =>
       `<span class="lt-seg" role="group">${list.map(([v, t]) => `<button type="button" data-lt-${key}="${v}" aria-pressed="${String(v) === String(on)}"${String(v) === String(on) ? ' class="on"' : ''}>${esc(t)}</button>`).join('')}</span>`;
-    return `<button type="button" class="lt-play${p.running ? ' on' : ''}" data-lt="${p.running ? 'pause' : 'resume'}">${p.running ? '❚❚ Pause' : '▶ Play'}</button><span class="lt-k">Sample race · ${p.lanes} cars</span><span class="lt-clock" aria-live="off">${p.moment === 'lights' ? 'LIGHTS' : 'LAP ' + esc(p.lap)} · ${esc(p.clock)}</span><span class="lt-sep"></span>${seg('moment', MOMENTS, p.moment)}<span class="lt-sep"></span><span class="lt-k">Lanes</span>${seg(
-      'lanes',
-      [2, 4, 6, 8].map(n => [n, n]),
-      p.lanes
+    return `<button type="button" class="lt-play${p.running ? ' on' : ''}" data-lt="${p.running ? 'pause' : 'resume'}">${p.running ? '\u275a\u275a Pause' : '\u25b6 Play'}</button><span class="lt-clock" aria-live="off">${esc(p.clock)}</span><span class="lt-sep"></span>${seg('moment', MOMENTS, lit(p))}<span class="lt-sep"></span><span class="lt-k">Tree</span>${seg(
+      'tree',
+      [
+        ['full', 'Full'],
+        ['pro', 'Pro']
+      ],
+      p.tree || 'full'
     )}${seg(
       'speed',
       [
-        [1, '1×'],
-        [4, '4×']
+        [1, '1\u00d7'],
+        [0.25, '\u00bc\u00d7']
       ],
       p.speed
     )}<button type="button" class="btn sm ghost lt-stop" data-lt="stop">Stop</button>`;
@@ -138,15 +151,18 @@ const LayoutTry = (() => {
       // (the buttons but Try it are drawn only while the sample race plays: ed.play is there)
       if (d.lt === 'start') start(ed, { fresh: true });
       if (d.lt === 'pause') ed.play!.running = false;
-      if (d.lt === 'resume') ed.play!.running = true;
+      if (d.lt === 'resume') {
+        // (from a result: the run that led to it plays, from the start of its tree)
+        if ((ed.play!.left ?? 1) <= 0) ed.play!.t = ['called', 'prestage', 'staged', 'tree', 'green'].includes(ed.play!.moment) ? 0 : -5000;
+        ed.play!.running = true;
+      }
       if (d.lt === 'stop') ed.play = null;
       if (d.ltMoment) {
         ed.play!.moment = d.ltMoment;
-        if (d.ltMoment === 'lights') ed.play!.t = 0;
-        else if (ed.play!.t < 30000) ed.play!.t = 30000; // (a few laps in, so there is something to see)
+        ed.play!.t = 0;
         ed.play!.running = !STILL.has(d.ltMoment);
       }
-      if (d.ltLanes) ed.play!.lanes = Number(d.ltLanes);
+      if (d.ltTree) ed.play!.tree = d.ltTree;
       if (d.ltSpeed) ed.play!.speed = Number(d.ltSpeed);
       redraw();
     };
@@ -159,16 +175,13 @@ const LayoutTry = (() => {
       }
       const p = ed.play;
       if (!p || !p.running || document.hidden) return;
-      p.t += 500 * p.speed;
-      if (p.moment === 'lights' && p.t >= 4000) {
-        p.moment = 'racing'; // (the lights go out: the race is on)
-        p.t = 0;
-      }
-      if (p.t > 45 * 60000) p.t = 30000; // (a long try starts again)
+      p.t += STEP * p.speed;
+      if ((p.left ?? 0) < -6000) Object.assign(p, { t: 0, moment: ['red', 'breakout', 'rerun'].includes(p.moment) ? p.moment : 'called' }); // (the result has been up long enough: again from the call)
+      if (['red', 'breakout', 'rerun'].includes(p.moment) && p.t > 0) p.running = false; // (at the result it stops)
       compute(ed);
       paint();
       paintFrame(ed);
-    }, 500);
+    }, STEP);
     if (ed.play) redraw();
   }
 
@@ -239,7 +252,8 @@ const LayoutTry = (() => {
         list.length
           ? list
               .map(
-                u => `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></button>`
+                u =>
+                  `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></button>`
               )
               .join('')
           : '<p>No race setup uses this layout. Choose it in a race setup, under Timing Page/Race Screen.</p>'

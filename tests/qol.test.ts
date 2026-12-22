@@ -6,16 +6,12 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('A1: the computer stays awake while a race is on, and is let go when the race is left', () => {
-  const main = code('main.js'),
-    race = code('renderer/race.js');
+  const main = code('main.js');
   assert(has(main, "awakeId = powerSaveBlocker.start('prevent-display-sleep');"));
   assert(has(main, 'if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);'));
   assert(has(main, "wc.on('render-process-gone', off);") && has(main, "wc.on('did-start-navigation', nav);"), 'a reload or a crash of the window lets go too');
   assert(has(code('preload.js'), "raceAwake: on => call('race:awake', !!on),"));
-  // (SlotForge Stage: the drag race window, renderer/race.ts)
-  assert(has(race, "if (typeof api.raceAwake === 'function') api.raceAwake(true).catch(() => {});"), 'the race keeps the computer awake');
-  const leave = race.slice(race.indexOf('L.leave = () => {'));
-  assert(leave.slice(0, leave.indexOf('\n  };')).includes('raceAwake(false)'), 'leaving the race lets the computer sleep again');
+  // (when the race window asks for it, and lets go: drag-window.test.ts runs it)
 });
 
 test('A2: a lap counted by hand that is taken back: the next lap is timed from the crossing before (the engine)', () => {
@@ -65,8 +61,7 @@ test('A3: Undo DNF in the review classifies the car by its laps again, and can b
 test('A4–A6: the race in the phone header, a quick reconnect, Saving the results…', () => {
   const view = code('renderer/liveview.js'),
     web = code('renderer/webapi.js');
-  assert(has(view, 'function controlTitle(d) {'));
-  assert(has(view, "isControl(page) ? controlTitle(d) : V.stat().title,"));
+  assert(has(view, '<span class="lv-st-t">${esc(V.stat().title)}</span>'), 'the race and its phase');
   assert(has(web, 'liveReconnect: () => reconnectNow(true),'));
   assert(has(web, "window.addEventListener('online', () => {"));
   assert(has(view, 'el.onclick = () => api.liveReconnect();'));

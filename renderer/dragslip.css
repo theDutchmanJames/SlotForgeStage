@@ -1,0 +1,580 @@
+/* SlotForge Stage: the time slip card on the screen and the share panel (docs/previews/time-slip.html). The receipt, the picture and the A4 page
+   have their styles in dragslipui.ts (PRINT), because the export windows get them inside the page. */
+.dsl-ts {
+  --l1: #2f9fc5;
+  --l2: #76a747;
+  --best: #b57aff;
+  --red: #ff6b6b;
+  --warn: #f2b705;
+  --gold: #f0c419;
+}
+html[data-theme='light'] .dsl-ts {
+  --best: #7c3aed;
+  --red: #c0262d;
+  --warn: #8a6400;
+  --gold: #8a6400;
+}
+.dsl-dlg {
+  --l1: #2f9fc5;
+  --l2: #76a747;
+  --best: #b57aff;
+  --red: #ff6b6b;
+  --warn: #f2b705;
+  --gold: #f0c419;
+}
+html[data-theme='light'] .dsl-dlg {
+  --best: #7c3aed;
+  --red: #c0262d;
+  --warn: #8a6400;
+  --gold: #8a6400;
+}
+.dsl-L {
+  --c: var(--l1);
+}
+.dsl-R {
+  --c: var(--l2);
+}
+i[data-di] {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-style: normal;
+}
+i[data-di] svg {
+  width: 100%;
+  height: 100%;
+}
+.dsl-eyebrow {
+  font:
+    700 11px 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dsl-lnt {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--c);
+  color: #fff;
+  font:
+    italic 700 18px/1 'SF Barlow Condensed',
+    'Bahnschrift',
+    sans-serif;
+}
+.dsl-wl {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font:
+    700 10px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+.dsl-wl i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a414c, #1a1e24 70%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+[data-theme='light'] .dsl-wl i {
+  background: radial-gradient(circle at 40% 35%, #e4e1da, #bdb9b0 75%);
+}
+.dsl-wl.dsl-on {
+  color: var(--ink);
+}
+.dsl-wl.dsl-on i {
+  background: radial-gradient(circle at 40% 35%, #fff, #dcecff 45%, #8fb8f0 82%);
+  box-shadow:
+    0 0 0 2px #6f9ad6,
+    0 0 16px rgba(170, 205, 255, 0.75);
+}
+.dsl-bdg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font:
+    700 11.5px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dsl-bdg i[data-di] {
+  width: 13px;
+  height: 13px;
+}
+.dsl-bdg.dsl-hole {
+  background: var(--ink);
+  color: var(--bg);
+}
+.dsl-bdg.dsl-red {
+  background: #e5484d;
+  color: #fff;
+}
+.dsl-bdg.dsl-bo {
+  background: color-mix(in srgb, #f2b705 20%, var(--panel));
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #f2b705 70%, transparent);
+}
+.dsl-bdg.dsl-dnf {
+  background: transparent;
+  color: var(--red);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #e5484d 70%, transparent);
+}
+.dsl-bdg.dsl-bye {
+  background: color-mix(in srgb, var(--ink) 9%, var(--panel));
+  color: var(--muted);
+}
+.dsl-bdg.dsl-rec {
+  background: color-mix(in srgb, #d4a400 22%, var(--panel));
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #d4a400 70%, transparent);
+}
+[data-theme='light'] .dsl-bdg.dsl-rec {
+  color: #8a6400;
+}
+.dsl-ts {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.dsl-hd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.dsl-hd > div {
+  min-width: 0;
+  flex: 1;
+}
+.dsl-hd h3 {
+  margin: 1px 0 0;
+  font:
+    italic 700 22px/1.05 'SF Barlow Condensed',
+    'Bahnschrift',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.dsl-hd .dsl-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-hd .dsl-tm {
+  flex: none;
+  text-align: right;
+  font:
+    500 13px 'SF Roboto Mono',
+    Consolas,
+    monospace;
+  color: var(--muted);
+}
+.dsl-hd .dsl-tm b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.dsl-lanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.dsl-lane {
+  position: relative;
+  min-width: 0;
+  padding: 12px 16px 12px;
+  border-top: 3px solid var(--c);
+}
+.dsl-lane + .dsl-lane {
+  border-left: 1px solid var(--line);
+}
+.dsl-lane.dsl-win {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 11%, var(--panel)), var(--panel) 55%);
+}
+.dsl-lane.dsl-lost .dsl-rows dd {
+  color: color-mix(in srgb, var(--ink) 62%, var(--panel));
+}
+.dsl-who {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.dsl-who b {
+  display: block;
+  font:
+    italic 700 22px/1.05 'SF Barlow Condensed',
+    'Bahnschrift',
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-who small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-who small .dsl-mono {
+  color: var(--ink);
+}
+.dsl-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 24px;
+  margin: 9px 0 2px;
+}
+.dsl-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 6px 0 0;
+}
+.dsl-rows dt,
+.dsl-rows dd {
+  margin: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.dsl-rows dt {
+  font:
+    600 11px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  align-self: center;
+}
+.dsl-rows dd {
+  text-align: right;
+  font:
+    500 19px/1.2 'SF Roboto Mono',
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.dsl-rows dd small {
+  display: block;
+  font:
+    400 11px 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.dsl-rows .dsl-big {
+  font-size: 30px;
+  font-weight: 600;
+}
+.dsl-rows dt.dsl-big {
+  font-size: 11px;
+}
+.dsl-rows :is(dt, dd):nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+.dsl-rows .dsl-neg {
+  color: var(--red) !important;
+}
+.dsl-rows .dsl-bo {
+  color: var(--warn) !important;
+}
+.dsl-rows .dsl-bst {
+  color: var(--best) !important;
+}
+.dsl-rows .dsl-na {
+  color: color-mix(in srgb, var(--muted) 70%, transparent) !important;
+}
+.dsl-rows dd .dsl-na {
+  font:
+    400 13px 'Segoe UI',
+    sans-serif;
+}
+.dsl-rows dd .dsl-why {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font:
+    700 10px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.1em;
+  vertical-align: 4px;
+}
+.dsl-rows dd .dsl-why.dsl-p {
+  background: color-mix(in srgb, var(--best) 20%, var(--panel));
+  color: var(--best);
+}
+.dsl-rows dd .dsl-why.dsl-r {
+  background: #e5484d;
+  color: #fff;
+}
+.dsl-rows dd .dsl-why.dsl-a {
+  background: color-mix(in srgb, #f2b705 22%, var(--panel));
+  color: var(--warn);
+}
+.dsl-bye {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  min-height: 240px;
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  border-top-color: color-mix(in srgb, var(--c) 40%, var(--line));
+}
+.dsl-bye b {
+  font:
+    italic 700 24px 'SF Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.dsl-ft {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 4%, var(--panel));
+}
+.dsl-mov small {
+  display: block;
+  font:
+    700 10.5px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dsl-mov b {
+  font:
+    600 26px/1.1 'SF Roboto Mono',
+    Consolas,
+    monospace;
+}
+.dsl-mov b em {
+  font: 400 13px 'Segoe UI';
+  color: var(--muted);
+  font-style: normal;
+  margin-left: 3px;
+}
+.dsl-mov b.dsl-w {
+  font:
+    italic 700 25px/1.1 'SF Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.dsl-mov span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dsl-say {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.dsl-say b {
+  font-weight: 600;
+}
+.dsl-acts {
+  display: flex;
+  gap: 6px;
+}
+.dsl-cond {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.dsl-cond span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dsl-cond i[data-di] {
+  width: 13px;
+  height: 13px;
+}
+.dsl-cond .dsl-mono {
+  color: var(--ink);
+}
+@container (max-width:600px) {
+  .dsl-rows dd {
+    font-size: 16px;
+  }
+  .dsl-rows .dsl-big {
+    font-size: 24px;
+  }
+  .dsl-who b {
+    font-size: 19px;
+  }
+  .dsl-lane {
+    padding: 10px 12px;
+  }
+  .dsl-ft {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .dsl-acts {
+    display: none;
+  }
+}
+@container (max-width:420px) {
+  .dsl-lanes {
+    grid-template-columns: 1fr;
+  }
+  .dsl-lane + .dsl-lane {
+    border-left: 0;
+  }
+}
+.dsl-ft {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.dsl-acts .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  height: 32px;
+  padding: 0 12px;
+}
+.dsl-lnt {
+  color: #0d1216;
+}
+.dsl-dlg {
+  width: min(720px, 94vw);
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  overflow: hidden;
+}
+.dsl-dlg[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+.dsl-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+.dsl-dlg > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.dsl-dlg h4 {
+  margin: 0;
+  font:
+    italic 700 22px 'SF Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.dsl-dlg p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.dsl-kinds {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px 18px 8px;
+}
+.dsl-kinds button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 12.5px 'Segoe UI';
+  cursor: pointer;
+}
+.dsl-kinds small {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+}
+.dsl-kinds i[data-di] {
+  width: 22px;
+  height: 22px;
+}
+.dsl-kinds .dsl-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.dsl-opt {
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.dsl-opt .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+.dsl-view {
+  grid-row: 4;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 18px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+.dsl-dlg > footer {
+  grid-row: 5;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+.dsl-dlg > footer span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.dsl-a4p {
+  width: 794px;
+  max-width: none;
+  zoom: 0.8;
+}

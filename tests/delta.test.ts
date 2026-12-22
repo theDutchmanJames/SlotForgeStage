@@ -219,7 +219,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
 // ---- in the widget list and the layout editor ----
 {
   const dl = Wd.REGISTRY.filter((d: SF.WidgetKind) => d.group === 'Delta Timers');
-  ok('82 widgets in the register (SlotForge Stage: without the widgets of the removed race systems: fuel, tyres, weather, damage, failures, Balance of Power, swaps and stints, tokens, pace and strategy), with the 9 Delta Timers and Race Laps', Wd.REGISTRY.length === 82 && dl.length === 9 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 82 && Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'racelaps') && !Wd.REGISTRY.some((d: SF.WidgetKind) => ['fuel', 'bop', 'tyre', 'damage', 'tokenclock', 'swaptimer', 'pace'].includes(d.type)));
+  ok('108 widgets in the register (SlotForge Stage: with the 26 of the Drag group, without the widgets of the removed race systems: fuel, tyres, weather, damage, failures, Balance of Power, swaps and stints, tokens, pace and strategy), with the 9 Delta Timers and Race Laps', Wd.REGISTRY.length === 108 && dl.length === 9 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 108 && Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'racelaps') && !Wd.REGISTRY.some((d: SF.WidgetKind) => ['fuel', 'bop', 'tyre', 'damage', 'tokenclock', 'swaptimer', 'pace'].includes(d.type)));
   ok('the Delta Timers folder holds the seven per-lane times and the two records, in this order (Lap to Lap Delta right after Lap Time Delta)', dl.map((d: SF.WidgetKind) => d.label).join() === 'Lap Time Delta,Lap to Lap Delta,Average Lap Delta,Median Lap Delta,Best Lap Delta,Personal Best Delta,Pitstop Time Delta,Session Record Delta,Track Record Delta');
   ok('the last laps widget has no Delta version (it is a list of times)', !Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'dlastlap') && !Object.keys(D.KINDS).includes('dlastlap'));
   ok('every Delta Timer is a lane widget, wide enough for the time and the badge, with a sample and its own title', dl.every((d: DeltaTestKind) => d.perLane && d.w >= 280 && d.h === 60 && String(Wd.sampleOf(d, 0, { opt: {} })).includes('dlt-badge') && /delta$/i.test(d.title)));
@@ -533,9 +533,9 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
       ok('...and then the memory saves most of the measures (a measure is only needed for a new shape, after a resize, or at the regular check)', b.measured < b.looks * 0.5, JSON.stringify(b)); }
   }
 
-  const canvas = src('canvas.js'), editor = src('editor.js'), live = src('liveview.js'), css = src('styles.css');
+  const canvas = src('canvas.js'), editor = src('editor.js'), css = src('styles.css');
   ok('delta fitting is an explicit shared adapter with resize lifecycle', require('../renderer/widgets').def('dbestlap').layout==='delta' && src('widgetview.js').includes('D.fitQuick') && canvas.includes('n.observer.observe(n.el)'));
-  ok('editor and live use the same adapter; standalone leaderboard retains delta fitting', editor.includes('WidgetView.fit(') && canvas.includes('view().fit(') && live.includes("Delta.fit($('lv-board'))"));
+  ok('editor and live use the same adapter', editor.includes('WidgetView.fit(') && canvas.includes('view().fit('));
   ok('the fit puts the text in no wrapping and keeps the badge itself as it was: the stylesheet still says nowrap, and the markup has no new parts', /\.dlt-badge\{[^}]*white-space:nowrap/.test(css) && D.wrap('<b>1</b>', { ms: -45 }, { direction: 'column' }).includes('<span class="dlt-badge dlt-fast"') && !/dlt-fit|data-fit/.test(D.wrap('<b>1</b>', { ms: -45 }, { direction: 'column' })));
 }
 

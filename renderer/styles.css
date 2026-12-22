@@ -232,9 +232,6 @@ details .fields{margin:10px 0}
 .lw.btnw .lw-val{width:100%;height:100%;font:inherit;background:transparent;color:inherit;border:0;cursor:pointer}
 .lw.btnw .lw-val:disabled{opacity:.4;cursor:not-allowed}
 .avimg{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.rt-title{margin:0 0 8px}
-.rt-tools{margin-top:12px}
-.rt-tools .btn{padding:4px 12px}
 
 .rules{width:100%;min-height:60vh;resize:vertical;font:inherit;line-height:1.5;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
 .btn.stopbtn{margin-left:auto}
@@ -608,40 +605,10 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 .lv-tile:disabled{opacity:.5;cursor:default}
 .lv-empty,.lv-rules{max-width:900px;font-size:18px}
 .lv-rules h1,.lv-rules h2,.lv-rules h3{margin:.6em 0 .3em}.lv-rules ul,.lv-rules ol{padding-left:1.4em}
-.lv-board{font-size:clamp(14px,2.4vw,38px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
-.lv-opts{margin-bottom:12px}
 .lv-optgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 20px;margin-top:10px}
-.lv-lanes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.lv-lanes .btn[aria-pressed="true"]{background:#00c2c7;border-color:#00c2c7;color:#000}
-.lv-who{display:flex;align-items:center;gap:16px;margin-bottom:14px}
-.lv-who .avframe{width:72px;height:72px;flex:none}
-.lv-who .av{display:inline-flex;width:72px;height:72px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;font-size:32px}
-.lv-who > :last-child:not(div){width:160px;height:90px;border-radius:8px}
-.lv-big{font-size:28px;font-weight:700}
 .lv-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.lv-stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
-.lv-stat strong{font-size:26px;font-variant-numeric:tabular-nums}
-.lv-laps{font-size:18px}
-.lv-dgrid{display:grid;grid-auto-rows:minmax(72px,auto);gap:8px;margin-bottom:14px;max-width:1000px} /* the grid of the Driver stats page (1.36.0): each cell in its own cells (grid-column and grid-row are set on the cell) */
-.lv-dg{min-width:0;justify-content:space-between;overflow:hidden}
-.lv-dg.big strong{font-size:clamp(44px,14vw,72px);line-height:1}
-.lv-dg.small strong{font-size:20px}
-.lv-dg .lv-laps{font-size:18px;overflow-wrap:anywhere}
-.lv-dg strong{overflow-wrap:anywhere}
-.lv-dg.list{justify-content:flex-start}
-.lv-dg .flagsvg{width:auto;height:56px;max-width:100%}
-.lv-dg .slsvg{width:100%;max-width:240px;height:auto}
-.lv-dg strong svg,.lv-dg strong img{max-height:64px}
-.lv-dgmap{grid-auto-rows:46px}
-.lv-dgc{min-width:0;padding:0 6px;border-style:dashed;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lv-dgc.sel{border:2px solid var(--accent);font-weight:600}
-.lv-dgc.empty{opacity:.75}
+ /* the grid of the Driver stats page (1.36.0): each cell in its own cells (grid-column and grid-row are set on the cell) */
 .ro #add,.ro #extra,.ro [data-edit],.ro [data-del],.ro [data-delsession],.ro [data-delrec]{display:none !important}
-.lv-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-.lv-ctl .btn{padding:12px 20px;font-size:17px}
-.lv-ctl .btn[aria-pressed="true"]{background:#ffd400;border-color:#ffd400;color:#000}
-.lv-ctl #dir-red[aria-pressed="true"]{background:#d62828;border-color:#d62828;color:#fff}
-.lv-log{padding-left:20px}
 .ptrow{display:grid;grid-template-columns:2fr 1.4fr .8fr .8fr 1fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
 .ptrow.pthead{font-size:12px}
 .ptrow.prrow{grid-template-columns:1.2fr 1fr 1fr 1.25fr auto;max-width:900px}
@@ -686,9 +653,8 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 .rrows[data-fill=rows] > .rrow:not(.rrow-head){flex:1 1 0;aspect-ratio:auto!important}
 .rrows[data-fill=gaps] > .rrow:not(.rrow-head) + .rrow{margin-top:auto!important}
 
-.lv-grid{display:grid;gap:16px;align-items:stretch} /* the boards of the Leaderboard page (1.11.0): each in its own cells (grid-column and grid-row are set on the board) */
-.lv-grid .lv-board{min-width:0;container-type:inline-size}
-.lv-grid .lv-board > table{font-size:clamp(13px,2.4cqw,38px)} /* the classic table grows with the width of its own board, not with the screen */
+ /* the boards of the Leaderboard page (1.11.0): each in its own cells (grid-column and grid-row are set on the board) */
+ /* the classic table grows with the width of its own board, not with the screen */
 .lv-gridtool{margin-top:10px}
 .lv-gridtool .lbl{font-size:13px;color:var(--muted)}
 .lv-gridpick{display:grid;grid-template-columns:repeat(6,28px);gap:4px}
@@ -746,7 +712,6 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .colorrow{display:flex;align-items:center;gap:12px;font-size:14px}
 .colorrow input[type=color]{width:48px;height:34px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer;flex:none}
 .calls{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;border-color:#ffd400}.callitem{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
-.lv-calls{list-style:none;padding:0;margin:0}.lv-calls li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.lv-calls .btn{padding:10px 16px;font-size:16px}
 /* Audio Settings: the folders (and the help) look like the groups of the Add track and Race Setup forms: an accent bar and a tinted header. The calls inside are told apart by lines, not boxes. */
 /* Results and Records, Race Setups: folders of the same look. The tables sit in the folder without a box of their own; the sessions are rows with a line between them. */
 .dbfolder>.wrap,.dbfolder>.cards{margin:12px 14px}
@@ -809,23 +774,8 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 
 /* Time tokens: the settings page and the lane controls on the race screen */
 /* Time Tokens settings, board 12 (1.80.0). Same page frame as the other Race Systems. */
-#tk-form .error[hidden],#tk-form #tk-retry[hidden]{display:none}
-#tk-form .rsready{white-space:normal}
-#tk-form .rsfoot .btn{white-space:normal}
-@media(max-width:860px){#tk-form .rsrail{overflow:visible;flex-wrap:wrap}#tk-form .rsri{flex:1 1 0;min-width:0;align-items:flex-start;padding:8px}#tk-form .rsri .rsic,#tk-form .rsri .rsdot{display:none}#tk-form .rsrt b{font-size:13px}#tk-form .rsrt small{display:block;font-size:11.5px}}
-@media(max-width:560px){#tk-form .rsfoot{gap:9px}}
-.tkset{margin-bottom:12px}
-.tkset .tkbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
-.tkcolors{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0}
-.tkcolors input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--line);background:none}
-.tkchips{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
-.tkchip{display:flex;flex-direction:column;align-items:center;min-width:120px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .tkchip-t{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
 .tkchip-l{font-size:12px;opacity:.85}
-.tkhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
-.tkgrow{flex:1}
-.tktable td{vertical-align:middle}
-.tktable .tkbtns{display:flex;flex-wrap:wrap;gap:6px}
 /* Balance of Power, board 11 (1.79.0). The frame uses the existing white/grey BoP accent. */
 #bop-form .fgrid>.full{grid-column:1 / -1;min-width:0}
 #bop-form .fu-cards.fu-c3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -843,12 +793,6 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .dmtable .actions{white-space:normal}
 @media (max-width:700px){.entable thead,.dmtable thead{display:none}.entable tr,.dmtable tr{display:block;border-bottom:0;padding:2px 0}.entable td,.dmtable td{display:block;border-bottom:0;padding:4px 12px}}
 
-.tktable .tkminus{margin-top:6px}
-.tktable select{min-width:150px}
-.tkclock{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;display:inline-block;min-width:92px}
-.tkstate{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line)}
-@media (max-width:700px){.tktable thead{display:none}.tktable tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}.tktable td{display:block;border-bottom:0;padding:4px 12px}}
-
 /* 0.85.0: the Live Race pages that control the race (Race Director, Tokens) look a little special: a tinted tile with a Control badge, and a tinted header */
 .lv-tile.special{position:relative;border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
 .lv-tile.special:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel))}
@@ -856,58 +800,9 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .lv-tile .lv-badge{position:absolute;top:14px;right:14px}
 .lv-head.special{padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 
-/* the folders of the Race Director page (1.11.1): the look of the Help folders, each with a colour of its own (--fc; without one, the accent) */
-.dirfolder{--fc:var(--accent);border-left-color:var(--fc)}
-.dbfolder.dirfolder>summary{background:color-mix(in srgb,var(--fc) 16%,var(--panel))}
-.dbfolder.dirfolder>summary::before{border-color:var(--fc)}
-.dbfolder.dirfolder>summary:focus-visible{outline-color:var(--fc)}
-.dirfolder .df-body{padding:8px 16px 12px}
-.dirfolder .df-body>:first-child{margin-top:0}
-.dirfolder .bophead>strong{display:none} /* the folder has the name already; the live line next to it stays */
-.dir-yellow{--fc:#f2b705}
-.dir-white{--fc:#ffffff}
-[data-theme="light"] .dir-white,[data-theme="ocean"] .dir-white{--fc:#7d8590} /* white would not show on a white page */
-.dir-red{--fc:#e5484d}
-.dir-blue{--fc:#4c9aff}
-.dir-brown{--fc:#a8693a}
-.dir-plain{--fc:var(--muted)} /* the Adjust folder: the colours of the theme, not the accent */
-.dbfolder.dirfolder.dir-plain>summary{background:var(--panel)}
-/* The Race tab (1.15.0): the same folders as the Race Director page (Track actions green, Time tokens teal, then Penalties, Balance of Power, Damage, Weather, Endurance), and the lane buttons as cards */
-.dir-green{--fc:#2fb86a}
-.dir-teal{--fc:#1fb5ad}
-.dir-purple{--fc:#9b4dff} /* Tyre Change: the colour of the Supersoft tyre */
-.dir-lime{--fc:#a6d23c} /* Push and Save (1.54.0) */
-.rt-folders{margin-top:12px}
-.dirfolder .tkhead>strong{display:none} /* (the folder has the name already) */
-.trk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.trk-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.trk-card[hidden]{display:none}
-.trk-head{display:flex;align-items:center;gap:8px;min-width:0}
-.trk-lane{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--fc);color:#08170e;font-weight:800;font-size:14px}
-.trk-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.trk-sub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-.trk-btn{--tc:#2fb86a;--ic:none;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 8px;font-weight:700;font-size:15px;line-height:1.1;border-radius:9px;border:2px solid var(--tc);
-  color:color-mix(in srgb,var(--tc) 60%,var(--ink));background:color-mix(in srgb,var(--tc) 16%,var(--panel));cursor:pointer;transition:filter .12s,transform .06s,box-shadow .12s}
-.trk-btn::before{content:'';flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-.trk-btn::after{content:attr(data-key);font-size:11px;font-weight:600;opacity:.8;letter-spacing:.02em}
-.trk-btn:not(:disabled):hover{filter:brightness(1.1)}
-.trk-btn:not(:disabled):active{transform:translateY(1px) scale(.99)}
-.trk-btn:disabled{opacity:.38;cursor:not-allowed}
-.trk-hint{margin:0 0 8px;font-size:13px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .linkbtn:hover{color:var(--ink)}
 .linkbtn:focus-visible{outline:2px solid #4c9aff;outline-offset:2px;border-radius:3px}
-.trk-btn:focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
-.trk-lap{--tc:#2fb86a;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13.5' r='8'/%3E%3Cpath d='M12 13.5V8.5M9.5 2.5h5M12 2.5v3M18.5 6.5l1.5-1.5'/%3E%3C/svg%3E");min-height:58px;font-size:19px;background:var(--tc);color:#06200f}
-.trk-lap::before{width:22px;height:22px}
-.trk-lap::after{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid currentColor;border-radius:5px;padding:1px 6px}
-.trk-sub .trk-btn{flex-direction:column;gap:3px;min-height:60px;padding:6px 4px}
-.trk-pit{--tc:#f08a24;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E")}
-.trk-call{--tc:#f2c500;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 11 18-5v12L3 14v-3z'/%3E%3Cpath d='M11.6 16.8a3 3 0 1 1-5.8-1.6'/%3E%3C/svg%3E")}
-.trk-pit[aria-pressed="true"],.trk-call[data-active="true"]{background:var(--tc);color:#1c1204;box-shadow:0 0 0 3px color-mix(in srgb,var(--tc) 45%,transparent)}
-.trk-call[data-active="true"]{animation:trkpulse 1.1s ease-in-out infinite}
-@keyframes trkpulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--tc) 20%,transparent)}}
-@media (prefers-reduced-motion:reduce){.trk-call[data-active="true"]{animation:none}.trk-btn{transition:none}}
 
 /* 0.86.0: the picture grid of a Start lights set (Customization > Picture sets) */
 .lgrid th{text-align:left;white-space:nowrap}
@@ -1296,12 +1191,6 @@ dialog:has(.vcard){width:min(640px,96vw)}
 
 /* the heat list: the heat that is racing (or is next) is marked, finished heats are quieter */
 .hl td,.hl th{vertical-align:top}
-.hl .hl-done{opacity:.85}
-.hl .hl-later{color:var(--muted)}
-.hl .hl-current td,.hl .hl-next td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.hl .hl-current td:first-child,.hl .hl-next td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
-.hl-tag{display:inline-block;font-size:.72em;font-weight:600;letter-spacing:.03em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:0 .5em;margin-left:.3em;white-space:nowrap}
-.hl .hl-current .hl-tag{border-color:var(--accent);color:var(--accent-text,var(--accent))}
 /* the Heat List widget on the timing page and the phone page */
 .lw-val:has(.hlw){align-items:stretch;justify-content:flex-start;overflow:hidden}
 .hlw{border-collapse:collapse;width:100%;font-size:.8em;font-weight:500}
@@ -1339,22 +1228,10 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .pad-btn:disabled{opacity:.38;cursor:not-allowed}
 .pad-val{align-self:center;text-align:center;font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums}
 .pad-other{width:100%;min-width:0;box-sizing:border-box;align-self:center;text-align:center;font:inherit;padding:6px 2px}
-.adj-lanes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
-.adj-lane{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:6.5em;min-height:56px;justify-content:center}
-.adj-lane small{font-size:.8em;opacity:.85}
-.adj-lane[aria-pressed="true"]{background:var(--accent-fill,var(--accent));border-color:var(--accent-fill,var(--accent));color:var(--on-accent)}
-.adj-who{font-weight:700;margin:6px 0}
-.adj-line,.adj-layout{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
-.adj-layout .btn[aria-pressed="true"]{background:var(--accent-fill,var(--accent));border-color:var(--accent-fill,var(--accent));color:var(--on-accent)}
 .rv-pads{display:flex;flex-wrap:wrap;gap:10px}
 .rv-pads .pad{margin:6px 0;flex:0 1 auto}
 .rv-champ{color:#3fb950;font-weight:700}
 [data-theme="light"] .rv-champ,[data-theme="ocean"] .rv-champ{color:#1f7a2e}
-/* The same look for the other add and deduct buttons of the Race Director page (1.12.0): penalty points and special penalties in the yellow folder, damage in the red one.
-   The plus button has the colour of the folder, the minus button a darker and less coloured version (the values come from adjustpad.js). */
-.dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:#111418;border-color:transparent;font-weight:700}
-.dir-yellow .btn[data-cmd="penalty"][data-n="-1"]{background:#a58521;color:#111418;border-color:transparent;font-weight:700}
-.dir-yellow .btn[data-cmd="penalty"]:disabled,.dir-yellow .btn[data-cmd="assign"]:disabled{opacity:.38}
 
 /* ---- 1.17.0: the Home tab ---- */
 .hm-band{position:relative;overflow:hidden;border-radius:12px;margin:0 0 16px;padding:20px 24px 22px;border:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 30%,var(--panel)) 0%,var(--panel) 62%)}
@@ -1564,10 +1441,7 @@ dialog:has(.vcard){width:min(640px,96vw)}
 
 /* The Available Tyres widget (1.41.0): how many sets of every tyre are left */
 
-
 /* Tyre stints on the Results page (1.42.0): a bar for every set of tyres, on one scale for all the cars */
-@media (max-width:640px){ /* a phone: the name and the figures on the first line, the bars under them on the whole width */
-          }
 
 /* Push and Save (1.54.0): the pace badge (PUSH, NORMAL, SAVE), the folder of the Race Director, the Pace meter widget and its cells */
 .pssub{display:block;color:var(--muted);font-size:.85em;margin-top:2px;font-weight:400}
@@ -1706,106 +1580,6 @@ p.chlead{margin:0 0 10px;font-size:15px}
    Only the live pages (.lw.live), never the Layout Editor or a row design inside a widget; App Settings > General > Performance switches it off (html[data-layers="off"]). */
 html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 
-/* The lane cards (1.72.0): the Race Director as one card for each lane (lanecards.js). Mouse sizes (36px); on a narrow screen (a phone: the box is narrower than 760px) one lane at a time, with 44px controls. All colours come from the theme, the colours of the pads from adjustpad.js. */
-.lc{container:lc / inline-size;display:flex;flex-direction:column;gap:12px;--lc-h:36px}
-.lc button:disabled{opacity:.38;cursor:not-allowed}
-.lc button:focus-visible,.lc input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.lc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;min-height:52px;padding:8px 14px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));border:1px solid var(--line);border-radius:10px}
-.lc-title{font-size:16px}
-.dirfolder .lc-title{display:none} /* the folder has the name already */
-.lc-last{font-size:12px;min-width:0}
-.lc-sp{flex:1}
-.lc-undo{height:32px;padding:0 14px;font-weight:600}
-.lc-seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;height:32px}
-.lc-main{position:relative;display:grid;gap:12px;align-items:start;grid-template-columns:var(--lc-cols)}
-.lc[data-log="docked"] .lc-main{--lc-cols:minmax(0,calc(var(--n) * 460px + (var(--n) - 1) * 12px)) minmax(240px,1fr)}
-.lc[data-log="drawer"] .lc-main{--lc-cols:minmax(0,1fr)}
-.lc-cards{display:grid;gap:12px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
-.lc-card{position:relative;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:10px}
-.lc-card[hidden]{display:none}
-.lc-card[data-kind="amber"]{border-top-color:#f2b705}
-.lc-card[data-kind="red"]{border-top-color:#e5484d}
-.lc-card[data-pop="true"]{z-index:7}
-.lc-head{display:flex;align-items:center;gap:10px;min-height:36px}
-.lc-num{flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;background:color-mix(in srgb,var(--ink) 14%,var(--panel))}
-.lc-who{font-size:17px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-car{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:24px}
-.lc-chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;border:1px solid transparent}
-.lc-chip-ok{background:rgba(62,207,142,.16);border-color:rgba(62,207,142,.45)}
-.lc-chip-amber{background:rgba(242,183,5,.2);border-color:rgba(242,183,5,.55)}
-.lc-chip-red{background:rgba(229,72,77,.2);border-color:rgba(229,72,77,.55)}
-.lc-pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
-.lc-pad{position:relative;min-width:0}
-.lc-pad[hidden]{display:none}
-.lc-padl{font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:4px;color:var(--pc,var(--muted))}
-[data-theme="light"] .lc-padl,[data-theme="ocean"] .lc-padl{color:color-mix(in srgb,var(--pc,var(--muted)) 62%,#000)}
-.lc-padrow{display:flex;align-items:center;gap:4px}
-.lc-pm,.lc-pp,.lc-val{height:var(--lc-h);box-sizing:border-box;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
-.lc-pm,.lc-pp{flex:none;width:var(--lc-h);padding:0;border:1px solid transparent;font-size:20px;line-height:1}
-.lc-pp{background:var(--pc);color:var(--pt)}
-.lc-pm{background:var(--mc);color:var(--mt)}
-.lc-pm:not(:disabled):hover,.lc-pp:not(:disabled):hover{filter:brightness(1.12)}
-.lc-val{flex:1;min-width:0;padding:0 4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.lc-val[aria-expanded="true"]{border-color:var(--ink)}
-.lc-acts{position:relative;display:flex;gap:8px}
-.lc-acts[hidden]{display:none}
-.lc-act{flex:1;min-width:0;height:var(--lc-h);border:1px solid var(--line);border-bottom:3px solid var(--bc,var(--line));border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.lc-act[hidden]{display:none}
-.lc-act-pen{--bc:#f2b705}
-.lc-act[aria-expanded="true"]{border-color:var(--ink);border-bottom-color:var(--bc)}
-/* the pop-ups: the amounts of a pad, the named penalties, the damage incidents, the failures */
-.lc-pop{position:absolute;z-index:8;top:calc(100% + 6px);left:0;box-sizing:border-box;width:292px;max-width:calc(100cqw - 24px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--muted);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
-.lc-pop[hidden]{display:none}
-.lc-pad:nth-child(even) .lc-pop{left:auto;right:0}
-.lc-acts-pop{left:0;right:0;width:auto;max-width:none}
-.lc-pophead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px}
-.lc-popnow{font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
-.lc-popnote{margin:0;font-size:12px}
-.lc-popnote:empty{display:none}
-.lc-poprow,.lc-poplist{display:flex;gap:6px;align-items:center}
-.lc-poplist{flex-wrap:wrap}
-.lc-pb{flex:1 1 0;width:auto;min-width:0;height:var(--lc-h);padding:0 8px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
-.lc-poplist .lc-pb{flex:1 1 auto}
-.lc-pb.lc-pm,.lc-pb.lc-pp{width:auto;font-size:15px}
-.lc-other{flex:1;min-width:0;height:var(--lc-h);box-sizing:border-box;padding:0 10px;border:1px solid var(--muted);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:600}
-.lc-popother .lc-pb{flex:none}
-.lc-give{width:56px}
-.lc-take{width:84px}
-.lc-penb{background:#f2b705;color:#111418}
-/* the log: next to the cards with 1 or 2 lanes, a drawer with more */
-.lc-log{box-sizing:border-box;min-width:0;padding:14px;background:color-mix(in srgb,var(--ink) 4%,var(--bg));border:1px solid var(--line);border-top:4px solid var(--muted);border-radius:10px}
-.lc-loghead{display:flex;align-items:center;justify-content:space-between;min-height:28px;margin-bottom:6px}
-.lc-loghead .lc-padl{margin:0;color:var(--muted)}
-.lc .lc-loglist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px}
-.lc-loglist li{padding:5px 8px;border-radius:6px}
-.lc-loglist li:first-child{background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.lc[data-log="docked"] .lc-logbtn{display:none}
-.lc[data-log="drawer"] .lc-log{display:none;position:absolute;top:0;right:0;z-index:6;width:min(360px,100%);box-shadow:0 10px 28px rgba(0,0,0,.45);background:var(--panel)}
-.lc[data-log="drawer"][data-logopen="true"] .lc-log{display:block}
-.lc-strip{display:none;gap:8px}
-.lc-stripb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:48px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
-.lc-stripb[hidden]{display:none}
-.lc-stripb[aria-pressed="true"]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
-.lc-stripw{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.lc-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#3ecf8e}
-.lc-dot[data-kind="amber"]{background:#f2b705}
-.lc-dot[data-kind="red"]{background:#e5484d}
-/* a narrow box (a phone): the lane that is picked, 44px controls, the log under it, Undo stays in reach at the bottom */
-@container lc (max-width:759px){
-  .lc-bar,.lc-strip,.lc-main{--lc-h:44px} /* (a container query can not style the container itself, so the size is set on its parts) */
-  .lc-strip{display:flex;order:1}
-  .lc[data-n="1"] .lc-strip{display:none}
-  .lc-main{order:2}
-  .lc-bar{order:3;position:sticky;bottom:8px;z-index:5;background:var(--panel)}
-  .lc .lc-title{display:none}
-  .lc[data-log] .lc-main{--lc-cols:minmax(0,1fr)}
-  .lc-cards{grid-template-columns:minmax(0,1fr)}
-  .lc-card:not([data-sel="true"]){display:none}
-    .lc[data-log] .lc-logbtn{display:none}
-  .lc[data-log] .lc-log,.lc[data-log][data-logopen] .lc-log{display:block;position:static;width:auto;box-shadow:none;background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
-  .lc-seg,.lc-undo{height:40px}
-}
 .padview .btn[aria-pressed="true"]{background:var(--accent-fill,var(--accent));border-color:var(--accent-fill,var(--accent));color:var(--on-accent)}
 
 /* ---- the form of a tyre wear system (1.75.0): the tyre table with its ready-made systems and the grip curve, the table of the weather, the sets, in the colour of the system (purple). Design: docs/ui-reference/race-systems. ---- */
@@ -1984,26 +1758,23 @@ html{--depth:.35;--d:var(--depth);--k:1;--hl:255,255,255;--sh:0,0,0;--lipa:.5}
 [data-theme="light"],[data-theme="ocean"],[data-tone="light"]{--k:.6;--sh:29,34,41;--lipa:.18}
 .lw{--d:calc(var(--depth)*var(--wf,1))}
 /* standing up: cards, folders, bars, dialogs, tiles and the widgets of a layout (a cell of a row design, in a leaderboard, stays flat) */
-.card,.bar,.ed-bar,.ed-pal,.ed-side,.gcard,.viewbar,.fgroup,.audgroup,.dbfolder,.audhelp,.lv-tile,.lv-board,.lv-stat,.tkchip,.helpwelcome,dialog,.lw:not(.rcell):not(.flat):not(.btnw){
+.card,.bar,.ed-bar,.ed-pal,.ed-side,.gcard,.viewbar,.fgroup,.audgroup,.dbfolder,.audhelp,.lv-tile,.helpwelcome,dialog,.lw:not(.rcell):not(.flat):not(.btnw){
   box-shadow:inset 0 1px 0 rgba(var(--hl),calc(.16*var(--d))),inset 0 12px 14px -10px rgba(var(--hl),calc(.10*var(--d))),inset 0 -12px 14px -10px rgba(var(--sh),calc(.16*var(--d)*var(--k))),
     0 calc(4px*var(--d)) 0 rgba(var(--sh),var(--lipa)),0 calc(3px + 10px*var(--d)) calc(6px + 16px*var(--d)) -4px rgba(var(--sh),calc(.6*var(--d)*var(--k)))}
 /* shallow buttons */
 .btn:not(:disabled),.roplan,.sstab:not([aria-selected="true"]),.ssbig:not([aria-selected="true"]){
   box-shadow:inset 0 1px 0 rgba(var(--hl),calc(.20*var(--d))),inset 0 7px 8px -6px rgba(var(--hl),calc(.10*var(--d))),inset 0 -2px 0 rgba(var(--sh),calc(.20*var(--d)*var(--k))),
     0 calc(2px*var(--d)) 0 rgba(var(--sh),var(--lipa)),0 calc(2px + 4px*var(--d)) calc(3px + 5px*var(--d)) -2px rgba(var(--sh),calc(.5*var(--d)*var(--k)))}
-/* the big buttons: the lane buttons of the race screen (Lap, Pit, Call), and a button widget in a layout */
-.trk-btn:not(:disabled),.lw.btnw{
+/* the big buttons: a button widget in a layout */
+.lw.btnw{
   box-shadow:inset 0 1px 0 rgba(var(--hl),calc(.26*var(--d))),inset 0 8px 10px -8px rgba(var(--hl),calc(.16*var(--d))),inset 0 -2px 0 rgba(var(--sh),calc(.22*var(--d)*var(--k))),
     0 calc(3px*var(--d)) 0 rgba(var(--sh),var(--lipa)),0 calc(3px + 6px*var(--d)) calc(4px + 8px*var(--d)) -2px rgba(var(--sh),calc(.55*var(--d)*var(--k)))}
 /* pressed in: being pressed, or switched on */
 .btn:not(:disabled):active,.btn[aria-pressed="true"]:not(:disabled),.lw.btnw:active{transform:translateY(calc(2px*var(--d)));
   box-shadow:inset 0 calc(2px + 2px*var(--d)) calc(4px + 4px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k)))}
-.trk-btn:not(:disabled):active{transform:translateY(max(1px,calc(3px*var(--d)))) scale(.99);box-shadow:inset 0 calc(2px + 2px*var(--d)) calc(4px + 4px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k)))}
-.trk-btn[aria-pressed="true"],.trk-btn[data-active="true"]{transform:translateY(calc(3px*var(--d)));
-  box-shadow:inset 0 calc(2px + 2px*var(--d)) calc(4px + 4px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k))),0 0 0 3px color-mix(in srgb,var(--tc) 45%,transparent)}
-/* pressed in: the canvas of the race screen, the lane cards, the tiles of Home, the entry fields */
+/* pressed in: the canvas of the race screen, the tiles of Home, the entry fields */
 .canvas.live{box-shadow:0 0 0 1px var(--line),inset 0 calc(2px + 3px*var(--d)) calc(6px + 8px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k))),inset 0 -1px 0 rgba(var(--hl),calc(.06*var(--d)))}
-.trk-card,.hm-tile,.hm-ctile{box-shadow:inset 0 calc(2px + 3px*var(--d)) calc(6px + 8px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k))),inset 0 -1px 0 rgba(var(--hl),calc(.06*var(--d)))}
+.hm-tile,.hm-ctile{box-shadow:inset 0 calc(2px + 3px*var(--d)) calc(6px + 8px*var(--d)) rgba(var(--sh),calc(.5*var(--d)*var(--k))),inset 0 -1px 0 rgba(var(--hl),calc(.06*var(--d)))}
 input[type=text],input[type=number],input[type=date],input:not([type]),textarea,select{box-shadow:inset 0 1px 2px rgba(var(--sh),calc(.35*var(--d)*var(--k)))}
 header{box-shadow:0 calc(1px + 3px*var(--d)) calc(4px + 8px*var(--d)) -3px rgba(var(--sh),calc(.55*var(--d)*var(--k)))}
 
@@ -2219,10 +1990,6 @@ dialog.st-dialog{width:min(640px,94vw)}
 .dp-chart .dp-avg{stroke:var(--muted);stroke-dasharray:4 3}
 .dp-chart .dp-dot{fill:var(--accent)}
 /* the Race Director on a phone (2.3.0): the race controls in an even grid that stays at the top while the lane cards scroll under it */
-@media (max-width:560px){
-  #lv-dir>.lv-ctl{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 0;margin-bottom:12px;background:var(--bg)}
-  #lv-dir>.lv-ctl .btn{padding:14px 6px;font-size:16px;min-height:52px;justify-content:center;text-align:center}
-}
 /* Race Setup: choose the systems a club uses (editor.js) */
 .sstools{display:flex;gap:6px;align-items:center;margin-left:auto}
 .btn.ssmini{padding:4px 10px;font-size:.85em}
@@ -4258,8 +4025,6 @@ html dialog.appdlg>.row.appdlg-buttons{flex-direction:row;justify-content:flex-e
 .lv-airfact small{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .lv-airfact b{font-size:15px;white-space:nowrap}
 .lv-airfact b.mono{font:600 20px 'SF Roboto Mono',Consolas,monospace}
-.lv-airlead b{display:flex;align-items:center;gap:8px}
-.lv-airlead b i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--c);color:#111418;font:italic 700 15px 'SF Barlow Condensed','Bahnschrift',sans-serif}
 .lv-group{display:flex;flex-direction:column;gap:12px}
 .lv-gh{display:flex;align-items:baseline;gap:12px;margin:0;font:italic 700 19px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.02em}
 .lv-gh small{font:400 12.5px "Segoe UI",system-ui,sans-serif;text-transform:none;letter-spacing:0;color:var(--muted)}
@@ -4336,170 +4101,7 @@ html body.app-shell>header.mb-t6>#tabs .mb-find{padding:0 8px}
 html body.app-shell>header.mb-t7>#tabs .mb-grp>.tab.hasico{font-size:0;gap:0;padding:0 9px}
 html body.app-shell>header.mb-t7>#tabs .mb-grp>.tab.hasico .tabico{width:18px;height:18px}
 html body.app-shell>header.mb-t7>#tabs .mb-right>.tab.onair{font-size:0;gap:0;padding:0 10px}
-/* ==== Lane Desk (2.4.0, SlotForgeRestyle.md "Lane Desk"): the race screen under the widgets. A card per lane (its buttons, tyres, fuel, pace, weather and the Race Director's pads),
-   a race column (Race Director, weather, tyre rule, systems, log), the tables as tabs. The Race Director box (#lcpanel) keeps its own clicks; display:contents lets its parts sit in the grid. ==== */
-html #raceactive .rt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-html #raceactive .rt-tools>label{display:inline-flex;align-items:center;gap:7px;font-size:13px}
-html #raceactive .rt-tools>#tmstatus{font-size:12.5px}
-html #raceactive .rt-tools>#msg{flex:1;min-width:0;font-size:12.5px}
-html #raceactive .rt-tools>.btn:not(.stopbtn):not(#back){background:transparent;border:1px solid var(--line)}
-html #raceactive .rt-tools>.stopbtn{border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));font-weight:600}
-html .rt-folders.rd-on{margin-top:12px}
-html .rt-folders.rd-on>.trk-hint{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font-size:13px}
-html .rdeck{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:repeat(7,auto) 1fr;column-gap:12px;row-gap:0;align-items:start}
-html .rdeck>:is(#lcpanel,#dir-cards),html .rdeck .lc,html .rdeck .lc-main{display:contents}
-html .rdeck>:is(#lcpanel,#dir-cards)[hidden]{display:none}
-html .rdeck .lc-strip{display:none}
-html .rdeck .lc-cards,html .rdeck>#trackgrid{grid-column:1;grid-row:1 / -1;align-self:start}
-html .rdeck .lc-bar,html .rdeck .rd-box,html .rdeck .lc-log{grid-column:2;margin:0 0 10px;min-width:0}
-html .rdeck .lc-bar{order:1}
-html .rdeck .rd-calls{order:2}
-html .rdeck .lc-log{order:6}
-/* the lanes: 1 wide card, 2-3 in a row, 4 as 2 x 2, 5-6 in three, 7-8 in four */
-html .rdeck .lc-cards{display:grid;gap:10px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
-html .rdeck[data-n="1"] .lc-cards{grid-template-columns:minmax(0,620px)}
-html .rdeck[data-n="4"] .lc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-html .rdeck:is([data-n="5"],[data-n="6"]) .lc-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
-html .rdeck:is([data-n="7"],[data-n="8"]) .lc-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
-html .rdeck>#trackgrid{display:grid;gap:10px;grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr))}
-html .rdeck>#trackgrid[hidden]{display:none}
-/* the lane card */
-html .rdeck .lc-card{--c:var(--muted);gap:9px;padding:11px 12px 12px;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;background:var(--panel)}
-html .rdeck .lc-card[data-kind]{border-top-color:var(--c)}
-html .rdeck .lc-head{min-height:28px;gap:9px}
-html .rdeck .lc-num{width:26px;height:26px;border-radius:7px;background:var(--c);color:#0f1216;font:700 15px/1 "Barlow Condensed","Segoe UI",sans-serif}
-html .rdeck .lc-who{font-size:15px}
-html .rdeck .lc-car{font-size:12px}
-html .rdeck .lc-chips{min-height:0}
-html .rdeck .lc-chips:empty{display:none}
-html .rdeck .lc-chip{font-size:11.5px;padding:2px 9px}
-/* the Lap / Pit / Call buttons in the card: Lap big in the lane's colour, Pit and Call quiet until they are on */
-html .rdeck .lc-card .trk-card{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;padding:0;border:0;background:none;box-shadow:none}
-html .rdeck .lc-card .trk-head{display:none}
-html .rdeck .lc-card .trk-sub{display:contents}
-html .rdeck .lc-card .trk-btn{min-height:50px;border-width:1px;border-radius:8px}
-html .rdeck .lc-card .trk-lap{--tc:var(--c);font-size:17px;color:var(--ink);background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:color-mix(in srgb,var(--c) 60%,var(--line))}
-html .rdeck .lc-card .trk-sub .trk-btn{flex-direction:column;gap:2px;min-height:50px;padding:4px;font-size:13px;color:var(--ink);background:var(--bg);border-color:var(--line)}
-html .rdeck .lc-card .trk-sub .trk-btn::before{width:16px;height:16px;color:var(--tc)}
-html .rdeck .lc-card .trk-sub .trk-btn::after{font-size:10px}
-html .rdeck .lc-card .trk-pit[aria-pressed="true"],html .rdeck .lc-card .trk-call[data-active="true"]{background:var(--tc);border-color:var(--tc);color:#1c1204}
-html .rdeck .lc-card .trk-pit[aria-pressed="true"]::before,html .rdeck .lc-card .trk-call[data-active="true"]::before{color:inherit}
-/* the facts of the lane: tyres, fuel, pace, weather */
-/* the Race Director's pads: quiet buttons, the name of a pad in its colour */
-html .rdeck .lc-pads{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-html .rdeck .lc-pad{padding:5px 6px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-html .rdeck .lc-padl{margin:0 0 4px;text-align:center;font-size:9.5px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html .rdeck .lc-padrow{gap:3px}
-html .rdeck .lc-padrow>.lc-pm,html .rdeck .lc-padrow>.lc-pp{height:26px;width:26px;font-size:16px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--ink)}
-html .rdeck .lc-padrow>.lc-val{height:26px;border:0;background:transparent;font:600 14px "Roboto Mono",Consolas,monospace}
-html .rdeck .lc-acts{gap:6px;flex-wrap:wrap}
-html .rdeck .lc-act{flex:1 1 0;height:28px;font-size:12px;font-weight:500;border-bottom-width:2px}
-/* (2026-12 design review) Adjust opens the race time and lap correctors: a quiet button, not a full action */
-html .lc-act.lc-act-adj{flex:0 0 auto;padding:0 12px;background:none;border-bottom-width:1px;color:var(--muted)}
-html .lc-act.lc-act-adj[aria-expanded="true"]{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
-/* 5 lanes and more: compact cards */
-html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-pads{grid-template-columns:repeat(2,minmax(0,1fr))}
-html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-card .trk-btn{min-height:42px}
-html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-car{display:none}
-/* the race column */
-html .rdeck .lc-bar{flex-wrap:wrap;gap:8px;min-height:0;padding:10px 12px;background:var(--panel);border-radius:10px}
-html .rdeck .lc-bar .lc-title{display:block;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html .rdeck .lc-bar .lc-sp{flex:1}
-html .rdeck .lc-bar .lc-last{order:9;flex-basis:100%}
-html .rdeck .lc-bar .lc-last:empty{display:none}
-html .rdeck .lc-bar .lc-undo{height:28px;padding:0 12px;font-size:12.5px}
-html .rdeck .lc-logbtn{display:none}
-html .rdeck .rd-box{box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-html .rdeck .rd-box[hidden]{display:none}
-html .rdeck .rd-bh{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
-html .rdeck .rd-bh>b{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html .rdeck .lc-log{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-html .rdeck .lc[data-log] .lc-log{display:block;position:static;width:auto;box-shadow:none}
-html .rdeck .lc-loghead{min-height:0;margin-bottom:6px}
-html .rdeck .lc-loghead .lc-padl{font-size:10.5px;letter-spacing:.14em;text-align:left}
-html .rdeck .lc .lc-loglist{max-height:260px;overflow:auto;font-size:12.5px}
-/* the tabs under the desk: the tables at a width you can read */
-html .rd-tabs{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
-html .rd-tabs[hidden]{display:none}
-html .rd-tabbar{display:flex;flex-wrap:wrap;gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
-html .rd-tab{padding:8px 14px;border:0;border-radius:7px 7px 0 0;background:transparent;color:var(--muted);font:500 13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
-html .rd-tab[hidden]{display:none}
-html .rd-tab:hover{color:var(--ink)}
-html .rd-tab[aria-selected="true"]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
-html .rd-tab:focus-visible{outline:2px solid #4c9aff;outline-offset:-2px}
-html .rd-panes>.rd-pane{margin:0;border:0;border-radius:0;background:none;box-shadow:none}
-html .rd-panes>.rd-pane.rd-off,html .rd-panes>.rd-pane[hidden]{display:none}
-html .rd-panes>.rd-pane>summary{display:none}
-html .rd-panes>.rd-pane>.df-body{padding:12px 14px 14px}
-html .rd-panes table{width:auto;min-width:min(100%,720px);max-width:100%}
-html .rd-panes :is(th,td){padding:7px 12px}
-/* the keys, as key caps (the sentence stays for screen readers) */
-html .rd-keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bg) 45%,var(--panel));font-size:12px;color:var(--muted)}
-html .rd-keys>span{display:inline-flex;align-items:center;gap:5px}
-html .rd-keys kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg);font:600 11px "Roboto Mono",Consolas,monospace;color:var(--ink)}
-html .rd-keyline{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* a smaller window: the race column under the lanes, in two columns; a phone-wide window: one column */
-@media (max-width:1280px){
-  html .rdeck{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;column-gap:10px}
-  html .rdeck .lc-cards,html .rdeck>#trackgrid{grid-column:1 / -1;grid-row:auto;margin-bottom:10px}
-  html .rdeck .lc-bar,html .rdeck .rd-box,html .rdeck .lc-log{grid-column:auto}
-  html .rdeck:is([data-n="3"],[data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-cards{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
-}
-@media (max-width:760px){
-  html .rdeck{grid-template-columns:minmax(0,1fr)}
-  html .rdeck .lc-cards{grid-template-columns:minmax(0,1fr) !important}
-  html .rdeck .lc-pads{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-html .rt-folders.rd-on>.dirfolder.rd-gone{display:none}
-html .rd-panes .df-body>p,html .rd-panes .bophead{max-width:120ch}
-/* ==== Race Sheet (2.4.0, SlotForgeRestyle.md "Race Sheet"): the tables of the race (Tyres, Weather, Push and Save, Pit stops, Endurance, Resources) in the Lane Desk's tabs
-   and on the Race Director page: small grey capitals over the columns, quiet rows, numbers in Roboto Mono, notes as a grey line, the correction as one compact box ==== */
-html .rd-sheet .wrap{overflow-x:auto}
-html .rd-sheet table.fields{width:100%;max-width:1100px;min-width:0;border-collapse:collapse;font-size:12.5px;background:none}
-html .rd-sheet table.fields th{padding:6px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:nowrap}
-html .rd-sheet table.fields td{padding:7px 10px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none;font-size:12.5px;vertical-align:middle}
-html .rd-sheet table.fields tbody tr:last-child td{border-bottom:0}
-html .rd-sheet table.fields tbody tr:hover td{background:color-mix(in srgb,var(--ink) 3%,transparent)}
-html .rd-sheet table.fields tbody td:first-child>strong{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font:700 13px/1 "Barlow Condensed","Segoe UI",sans-serif}
-html .rd-sheet :is([data-ps="last"],[data-ps="ref"],[data-ps="tmult"],[data-ps="fmult"],[data-ty="life"],[data-ty="left"],[data-ty="effect"],[data-wx="hinder"]),
-html .rd-sheet .pslaps td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(5),:nth-child(6)){font:500 12px "Roboto Mono",Consolas,monospace}
-html .rd-sheet .pssub{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-weight:400}
-html .rd-sheet table.fields select{height:28px;padding:0 6px;font-size:12px}
-/* the notes: one grey line with a rule at the left, not a blue box */
-html .rd-sheet p:is(.tyhint,.hint){margin:0 0 10px}
-html .rd-sheet .bophead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:0 0 10px}
-html .rd-sheet .bophead>[data-wx="info"]{font-size:13px;color:var(--ink)}
 /* Correct the tyres now: one compact box */
-/* Push and Save: lap by lap */
-html .rd-sheet .psbylap{margin-top:14px}
-html .rd-sheet .psbylap>label{display:inline-flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12.5px;color:var(--muted)}
-html .rd-sheet .psbylap select{height:28px;font-size:12px}
-html .rd-sheet .psbylap table.fields{max-width:820px}
-html .rd-sheet>.rd-pane>.df-body>p.hint:last-child{margin:12px 0 0;font-size:11.5px}
-/* the tabs: a ring only when they are used with the keys */
-html .rd-tab:focus-visible{outline:0}
-html .rd-tabbar.rd-kbd .rd-tab:focus-visible{outline:2px solid #4c9aff;outline-offset:-2px}
-/* the Control Strip of the race: the race and its clock first, the status as a pill with a light, Simulated cars as a switch */
-html #raceactive .rt-tools.rd-strip{gap:8px 10px;padding:8px 10px}
-html .rd-strip>.rd-race{display:flex;flex-direction:column;min-width:0;max-width:340px;line-height:1.15;margin-right:4px}
-html .rd-strip>.rd-race>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:italic 700 18px/1.05 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html .rd-strip>.rd-race>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--muted)}
-html .rd-strip>.rd-clock{padding:0 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);font:600 20px "Roboto Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
-html .rd-strip>#tmstatus{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink);white-space:nowrap}
-html .rd-strip>#tmstatus::before{content:'';width:7px;height:7px;border-radius:50%;background:#3ecf8e}
-html .rd-strip>#tmstatus[data-state="off"]{color:var(--muted)}
-html .rd-strip>#tmstatus[data-state="off"]::before{background:var(--muted)}
-html .rd-strip>#tmstatus:is([data-state="warn"],.hwwarn){border-color:color-mix(in srgb,#e5484d 55%,var(--line));color:#ff8a8e}
-html .rd-strip>#tmstatus:is([data-state="warn"],.hwwarn)::before{background:#e5484d}
-html .rd-strip>label{gap:8px;font-size:12.5px;color:var(--ink)}
-html .rd-strip #sim{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:30px;height:18px;margin:0;border-radius:9px;background:var(--line);cursor:pointer;transition:background .12s}
-html .rd-strip #sim::after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .12s}
-html .rd-strip #sim:checked{background:var(--accent-fill,var(--accent))}
-html .rd-strip #sim:checked::after{left:14px}
-html .rd-strip #sim:disabled{opacity:.45;cursor:not-allowed}
-html .rd-strip #sim:focus-visible{outline:2px solid #4c9aff;outline-offset:2px}
-html .rd-strip>#msg:empty{flex:1}
-html .rd-strip>.btn{min-height:30px;font-size:12.5px}
 /* ==== Scrutineering (2.4.0, SlotForgeRestyle.md "Scrutineering"): Finalize race results after the race. The head as a Page Note with its two actions,
    a card per driver (gold top stripe for the winner), numbers in Roboto Mono, the laps as a slim scrolling list with small buttons, the Adjust pads quiet ==== */
 html .race-finish .rfinish-head{align-items:center;margin:8px 0 14px}
@@ -4552,28 +4154,7 @@ html .race-finish .rv-pads .pad-val{font:600 12.5px "Roboto Mono",Consolas,monos
 html .race-finish .rv-pads .pad-other{height:28px;padding:0 4px;font-size:12px}
 html .race-finish .rfinish-pending{font-size:12.5px;border-left:3px solid #f2b705;border-radius:0 8px 8px 0}
 html .race-finish .rfinish-foot{margin-top:12px}
-/* the Lane Desk on the Race Director page of Live Race (also phones): the race buttons as the Control Strip, the Call button of a lane in its card, the open calls in the race column */
-html #lv-dir>.lv-ctl.rd-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-html #lv-dir>.lv-ctl.rd-strip>[data-cmd="stop"]{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));font-weight:600}
-html #lv-dir>.lv-ctl.rd-strip>.btn[aria-pressed="true"][data-cmd="yellow"]{background:#f2b705;color:#1c1504}
-html #lv-dir>.lv-ctl.rd-strip>.btn[aria-pressed="true"][data-cmd="red"]{background:#e5484d;color:#fff}
-html #lv-dir.rd-on>:is(.card,.dirfolder).rd-gone,html .rt-folders.rd-on>.dirfolder.rd-gone{display:none}
-html .rdeck .rd-callrow{display:flex}
-html .rdeck .rd-callrow>.btn{flex:1;min-height:40px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600}
-html .rdeck .rd-calls .lv-calls{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:12.5px}
-html .rdeck .rd-calls .lv-calls li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-html .rdeck .rd-calls .lv-calls li>span{flex:1 1 100%}
-html .rdeck .rd-calls .lv-calls .btn{min-height:26px;padding:0 9px;font-size:12px}
-html .rdeck .rd-calls .lv-calls li.muted{font-size:12px}
 /* a phone: the lane cards keep their own view (the lane picked in the strip, Undo at the bottom); the race column and the tabs under them */
-@media (max-width:760px){
-  html .rdeck>:is(#lcpanel,#dir-cards){display:block;grid-column:1 / -1;margin-bottom:10px}
-  html .rdeck .lc{display:flex}
-  html .rdeck .lc-main{display:grid}
-  html .rdeck .lc-strip{display:flex}
-  html .rdeck .lc[data-n="1"] .lc-strip{display:none}
-  html .rdeck .lc-bar,html .rdeck .lc-log{margin:0}
-}
 /* ==== Scrutineering 2 (2.4.0): Finalize race results as a classification of slim rows (a tiny lap chart in each) and a lap explorer for one driver:
    a chart of every lap, the figures, filters, stints, several laps marked at once. Lap kinds have one colour each, in the charts and in the list. ==== */
 html .race-finish{max-width:1480px}
@@ -4938,24 +4519,6 @@ html .rr-notes>p{margin:0;padding:2px 0 2px 10px;border-left:2px solid color-mix
 /* ==== Heat Board (2.4.0, SlotForgeRestyle.md "Heat Board"): a heat race under the race screen. Next up (the heat the race waits for, with Start), the heat
    list as heat cards in a grid (the table stays for screen readers and the tests: its rows are the cards), the overall result as a Race Sheet, the lanes
    of a final as tiles in the lane colours ==== */
-html #raceactive>.hn{display:grid;grid-template-columns:minmax(180px,auto) minmax(0,1fr) auto;align-items:center;gap:10px 18px;margin:12px 0 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-left:4px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
-html #raceactive>.hn[hidden]{display:none}
-html .hn-head{display:flex;flex-direction:column;gap:2px}
-html .hn-k{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text,var(--accent))}
-html .hn-head>b{font:italic 700 24px/1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html .hn-head>b small{font:600 12px "Segoe UI",system-ui,sans-serif;font-style:normal;text-transform:none;color:var(--muted)}
-html .hn-lanes{display:flex;flex-wrap:wrap;gap:6px}
-html .hn-lane{--c:var(--muted);display:inline-flex;align-items:center;gap:7px;padding:3px 11px 3px 3px;border:1px solid var(--line);border-radius:16px;background:var(--panel);font-size:13px;font-weight:600}
-html .hn-lane.seat{border-radius:10px;padding:4px 12px 4px 4px;align-items:center}
-html .hn-seat{display:flex;flex-direction:column;line-height:1.15}
-html .hn-seat>small{font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.04em}
-html .hn-seat>b{font:italic 700 17px/1.1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html .hn-lane.seat>i{width:26px;height:26px;font-size:15px;border-radius:6px}
-html .hn-lane>i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#0f1216;font:700 12px/1 "Barlow Condensed","Segoe UI",sans-serif;font-style:normal}
-html .hn-go{display:flex;align-items:center;gap:10px;justify-content:flex-end}
-html .hn-go .btn.primary{min-height:36px;padding:0 16px;font-size:13.5px}
-html .hn-go kbd{display:inline-grid;place-items:center;height:20px;padding:0 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg);font:600 11px "Roboto Mono",Consolas,monospace;color:var(--ink)}
-@media (max-width:900px){html #raceactive>.hn{grid-template-columns:1fr}html .hn-go{justify-content:flex-start}}
 /* the heat list: a card for every heat */
 html #heatlistcard{margin-top:12px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
 html #heatlistcard>summary{padding:11px 14px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);cursor:pointer}
@@ -4967,30 +4530,15 @@ html #heatlist table.hl{display:block;width:100%;border:0;background:none}
 html #heatlist table.hl>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 html #heatlist table.hl>tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
 html #heatlist table.hl tr{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
-html #heatlist table.hl tr.hl-current,html #heatlist table.hl tr.hl-next{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:inset 0 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
-html #heatlist table.hl tr.hl-later{opacity:.85}
 html #heatlist table.hl td{display:block;padding:0;border:0;background:none;font-size:12.5px}
 html #heatlist table.hl td:empty{display:none}
 html #heatlist table.hl td:first-child{display:flex;align-items:baseline;gap:8px;font:italic 700 18px/1.1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
 html #heatlist table.hl td:first-child .muted{font:600 11.5px "Segoe UI",system-ui,sans-serif;font-style:normal;text-transform:none}
-html #heatlist .hl-tag{margin-left:auto;padding:2px 8px;border-radius:10px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font:600 10px "Segoe UI",system-ui,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-html #heatlist tr.hl-current .hl-tag{background:var(--accent-fill,var(--accent));color:#fff}
-html #heatlist tr.hl-next .hl-tag{background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--accent-text,var(--accent))}
-html #heatlist tr.hl-done .hl-tag{background:color-mix(in srgb,#3ecf8e 18%,var(--panel));color:#3ecf8e}
 html #heatlist table.hl td:nth-child(2){display:flex;flex-direction:column;gap:3px}
-html #heatlist .hl-lane{--c:var(--muted);display:flex;align-items:center;gap:8px;font-size:12.5px}
-html #heatlist .hl-lane::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
 html #heatlist table.hl td:nth-child(3):not(:empty)::before{content:'Winner  ';font-weight:400;color:var(--muted)}
 html #heatlist table.hl td:nth-child(3){font-weight:600;padding-top:6px;border-top:1px solid var(--line)}
 html #heatlist table.hl td:nth-child(n+4){font:500 11.5px "Roboto Mono",Consolas,monospace;color:var(--muted)}
 /* the overall result: a Race Sheet in a box, the first three places in their colours */
-html #raceactive>h4{margin:16px 0 6px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html #raceactive>#overallnote{margin:0 0 8px;font-size:12.5px;color:var(--muted)}
-html #raceactive>.wrap:has(#overall){border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-x:auto}
-html #raceactive table:has(#overall){width:100%;border-collapse:collapse;font-size:12.5px;background:none}
-html #raceactive table:has(#overall) th{padding:7px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:nowrap}
-html #raceactive table:has(#overall) td{padding:7px 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none}
-html #raceactive table:has(#overall) tr:last-child td{border-bottom:0}
 html #overall td.num{font-family:"Roboto Mono",Consolas,monospace}
 html #overall td:first-child{width:36px;font:700 14px "Barlow Condensed","Segoe UI",sans-serif}
 html #overall tr:nth-child(-n+3) td:first-child{color:var(--pc,#c4ccd8)}
@@ -4999,16 +4547,6 @@ html #overall tr:nth-child(2){--pc:#c4ccd8}
 html #overall tr:nth-child(3){--pc:#c9824f}
 html #overall tr:nth-child(-n+3) td:nth-child(2){font-weight:600}
 /* choosing the lanes of a final, and the drivers of the teams */
-html #finalpick,html #teampick{margin-top:12px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-left:4px solid var(--accent);border-radius:10px;background:var(--panel)}
-html #finalpick>strong,html #teampick>strong{display:block;font:italic 700 20px/1.1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html #finalpick .hint2,html #teampick .hint2{margin:4px 0 8px;font-size:12.5px;color:var(--muted)}
-html #finalpick .fp-lanes{display:flex;flex-wrap:wrap;gap:8px}
-html #finalpick .fp-lane{--c:var(--muted);min-height:52px;min-width:130px;padding:0 14px;border:1px solid color-mix(in srgb,var(--c) 55%,var(--line));border-left:5px solid var(--c);border-radius:9px;background:color-mix(in srgb,var(--c) 12%,var(--panel));font-weight:600;justify-content:flex-start}
-html #finalpick .fp-lane:disabled{opacity:1;background:var(--bg);color:var(--muted)}
-html #finalpick .fp-lane[data-fp="taken"]{color:var(--ink)}
-html #teampick label{display:inline-flex;align-items:center;gap:8px;font-size:13px}
-html #teampick select{height:32px;min-width:200px}
-html .hn-go>.muted{font-size:12px}
 html #heatlist table.hl td{box-shadow:none !important}
 html #heatlist table.hl td:nth-child(5):not(:empty)::before{content:'Laps  ';font-family:"Segoe UI",system-ui,sans-serif}
 /* ==== Title Fight (2.4.0, SlotForgeRestyle.md "Title Fight"): Database › Results and Records › Championships. One bar of choices, the season as a band (the
@@ -5190,18 +4728,6 @@ html .dp-chips+.dp-change{position:absolute;width:1px;height:1px;overflow:hidden
    buttons that add time as a grid, the ones that take it off smaller, Undo / End / Clear in the foot. The edge of the card is the state ==== */
 /* the clock and its state */
 /* the buttons: add time as a grid, take it off smaller, the rest in the foot */
-/* the penalties beside the time tokens (and in the folders when the Lane Desk is off): a Race Sheet, the log as quiet lines */
-html .rt-folders #penpanel>.wrap{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-x:auto}
-html .rt-folders #penpanel table.fields{width:100%;border:0;border-collapse:collapse;background:none;font-size:12.5px}
-html .rt-folders #penpanel table.fields th{padding:7px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:nowrap}
-html .rt-folders #penpanel table.fields td{padding:6px 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none}
-html .rt-folders #penpanel table.fields tr:last-child td{border-bottom:0}
-html .rt-folders #penpanel td:first-child{width:34px;font:700 15px "Barlow Condensed","Segoe UI",sans-serif}
-html .rt-folders #penpanel td.num{font-family:"Roboto Mono",Consolas,monospace}
-html .rt-folders #penpanel td.actions{text-align:right;white-space:nowrap}
-html .rt-folders #penpanel td.actions .btn{min-height:28px;padding:0 10px;font-size:12px}
-html #racehost .rt-folders #penpanel>h3{margin:14px 0 6px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html .rt-folders #penpanel>.lv-log{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted)}
 /* ==== Live Pages (2.4.0, SlotForgeRestyle.md "Live Pages"): the pages of Live Race that follow the race, on a second screen, a tablet or a phone. One Page
    Bar on top (back, the page over the race, the phase as a pill), Customize as a button with its settings in boxes, the classic leaderboard as a Race Sheet
    in the lane colours, Driver stats as a head card and tiles, the rules as a page to read, and an empty page as a card ==== */
@@ -5228,46 +4754,6 @@ html .lv-st-ph:is([data-phase="finished"],[data-phase="review"]){color:var(--ink
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .lv-st-ph[data-phase="running"]{color:#17804f}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .lv-st-ph:is([data-phase="paused"],[data-phase="between"]){color:#9a5b00}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .lv-st-ph[data-phase="countdown"]{color:#b4232a}
-/* Customize: a button; what it opens in boxes */
-html details.lv-opts{margin:0 0 12px}
-html details.lv-opts>summary{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;list-style:none;user-select:none}
-html details.lv-opts>summary::-webkit-details-marker{display:none}
-html details.lv-opts>summary::before{content:'';width:12px;height:10px;background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat,linear-gradient(currentColor 0 0) 0 4px/100% 2px no-repeat,linear-gradient(currentColor 0 0) 0 8px/100% 2px no-repeat;opacity:.8}
-html details.lv-opts>summary::after{content:'';width:6px;height:6px;margin-left:2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px)}
-html details.lv-opts[open]>summary{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
-html details.lv-opts[open]>summary::after{transform:rotate(225deg) translateY(-2px)}
-html details.lv-opts[open]>:not(summary){margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-html details.lv-opts[open]>#lv-dgpanel>:first-child{margin-top:0}
-/* the classic leaderboard: a Race Sheet, the lane colour on the left of every row, the leader lit */
-html .lv-board.classic{padding:0;overflow:hidden}
-html .lv-board.classic table.lb{font-size:max(15px,.8em);font-weight:500}
-html .lv-board.classic table.lb th{padding:.55em .7em;border-bottom:1px solid var(--line);font:600 max(10px,.42em) "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;white-space:nowrap}
-html .lv-board.classic table.lb th:is(.lb-pos,.lb-laps,.lb-best,.lb-last,.lb-current,.lb-gap){text-align:right}
-html .lv-board.classic table.lb td{padding:.38em .7em;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-html .lv-board.classic table.lb tbody tr:last-child td{border-bottom:0}
-html .lv-board.classic table.lb tr[data-lap-lane] td.lb-pos{box-shadow:inset .22em 0 0 var(--c,transparent);font:700 1.05em "Barlow Condensed","Segoe UI",sans-serif}
-html .lv-board.classic table.lb tbody tr:first-child:not([style*="background"]){background:color-mix(in srgb,#d4a400 10%,transparent)}
-html .lv-board.classic table.lb :is(td.lb-best,td.lb-last,td.lb-current,td.lb-gap,td.lb-laps){font-family:"Roboto Mono",Consolas,monospace;font-size:.9em}
-html .lv-board.classic table.lb td.lb-gap{color:var(--muted)}
-html .lv-board.classic table.lb td.lb-name{font-weight:600}
-/* Driver stats: the drivers as pills in their lane colour, the driver as a head card, the numbers as tiles */
-html .lv-lanes{gap:6px;margin:0 0 12px}
-html .lv-lanes .btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px 0 4px;border-radius:18px;font-size:13px;font-weight:600}
-html .lv-lanes .btn>i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c,var(--muted));color:#0f1216;font:700 14px/1 "Barlow Condensed","Segoe UI",sans-serif;font-style:normal}
-html .lv-lanes .btn[aria-pressed="true"]{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 22%,var(--panel));color:var(--ink)}
-html .lv-dstats>.lv-who{gap:14px;margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-html .lv-dstats .lv-big{display:flex;align-items:center;gap:10px;font:italic 700 30px/1.05 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
-html .lv-wholane{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
-html .lv-wholane::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c)}
-html .lv-dgrid{gap:8px}
-html .lv-dg.lv-stat{gap:6px;padding:12px 14px;border-radius:12px}
-html .lv-dg.lv-stat>span{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
-html .lv-dg.lv-stat>span.muted{color:var(--muted)}
-html .lv-dg.lv-stat>strong{font:700 30px/1.05 "Barlow Condensed","Segoe UI",sans-serif}
-html .lv-dg.lv-stat.small>strong{font-size:22px}
-html .lv-dg.lv-stat.big>strong{font-size:clamp(54px,14vw,88px);line-height:.95}
-html .lv-dg.lv-stat>strong:empty::before{content:'–';color:var(--muted)}
-html .lv-dg.lv-stat .lv-laps{font:500 14px "Roboto Mono",Consolas,monospace}
 /* the rules: a page to read */
 html .lv-body>.lv-rules{max-width:820px;margin:0 auto;padding:22px 26px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:16px;line-height:1.6}
 html .lv-body>.lv-rules:has(>.muted:only-child){text-align:center;font-size:15px}
@@ -5278,17 +4764,8 @@ html .lv-empty{max-width:560px;margin:32px auto;padding:26px 24px;border:1px das
   html .lv-head #lv-back{padding:0 10px}
   html .lv-title{font-size:18px}
   html .lv-head #lv-full{padding:0 10px}
-  html .lv-lanes{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
-  html .lv-lanes .btn{flex:none}
-  html .lv-dstats .lv-big{font-size:24px}
   html .lv-body>.lv-rules{padding:16px 16px;font-size:15px}
 }
-html .lv-dg.lv-stat .lv-laps>.ll{font-size:15px}
-html .lv-dstats>.lv-who{max-width:1000px;box-sizing:border-box}
-@media (max-width:700px){html .lv-lanes{scrollbar-width:none}html .lv-lanes::-webkit-scrollbar{display:none}}
-html details.lv-opts[open]>.lv-optset{margin-top:10px}
-html details.lv-opts .lv-optset>legend{float:left;width:100%;margin:0 0 10px;padding:0;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-html details.lv-opts .lv-optset>legend+*{clear:both}
 @media (max-width:700px){html .lv-head:has(#lv-back) #lv-full{width:34px;padding:0;font-size:0;justify-content:center}html .lv-head:has(#lv-back) #lv-full::before{content:'\2922';font-size:17px;line-height:1}}
 /* ==== Plugin Desk (2.4.0, SlotForgeRestyle.md "Plugin Desk"): the open page or tool of Customization › Plugin Pages & Tools. A head (Page or Tool, the name,
    what it does, the plugin as a status pill), the inputs in a box, the output in a box with the figures as tiles ==== */
@@ -5325,8 +4802,6 @@ html .pd-page-output .pd-line svg{max-height:96px;padding:6px 0;border-radius:6p
 html .pd-page-output .pd-line polyline{stroke-width:2.2;stroke:var(--accent)}
 html .pd-page-output .pd-text{font-size:14px;line-height:1.45}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .pd-runtime:is([data-state="running"],[data-state="active"],[data-state="on"]){color:#17804f}
-
-
 
 /* ==== Performance Gauges (2.4.0, SlotForgeRestyle.md "Performance Gauges"): the Performance line under the race tools, as small gauges in a row: what it
    measures, the figure in mono, a word under it, and a colour for how healthy it is (the words of the line stay for a screen reader) ==== */
@@ -5368,25 +4843,6 @@ html .rr-empty{display:flex;flex-direction:column;align-items:center;gap:8px;max
 html .rr-empty>h3{margin:6px 0 0;font:italic 700 22px/1.1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase}
 html .rr-empty>p{max-width:60ch;margin:0;font-size:13.5px;line-height:1.5}
 html .rr-emptyico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--muted)}
-/* ==== Race folders (2.4.0, SlotForgeRestyle.md "Lane Desk"): the race screen with the Lane Desk off (App Settings › Race Director › folders). The folders
-   as cards in the look of the rest: a thin edge and a pale tint of their colour, the title in Barlow, the tables of the systems as a Race Sheet, the lap,
-   pit and call buttons tinted instead of solid, the pads a size smaller ==== */
-html .rt-folders:not(.rd-on){display:flex;flex-direction:column;gap:10px}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder{margin:0;border:1px solid var(--line);border-left:3px solid var(--fc);border-radius:12px;background:var(--panel);overflow:hidden}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder>summary{padding:10px 14px 10px 36px;background:color-mix(in srgb,var(--fc) 7%,var(--panel))}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder[open]>summary{border-bottom:1px solid var(--line)}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder>summary strong{font:italic 700 17px/1.1 "Barlow Condensed","Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.2px}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder>summary .muted{font-size:12px}
-html .rt-folders:not(.rd-on)>.dbfolder.dirfolder>.df-body{padding:12px 14px 14px}
-/* the lap, pit and call buttons: tinted in their colour */
-html .rt-folders:not(.rd-on) .trk-card{border-radius:10px}
-html .rt-folders:not(.rd-on) .trk-btn.trk-lap{background:color-mix(in srgb,#3ecf8e 20%,var(--panel));border:1px solid color-mix(in srgb,#3ecf8e 55%,var(--line));color:var(--ink)}
-html .rt-folders:not(.rd-on) .trk-btn.trk-pit{background:color-mix(in srgb,#f08a24 14%,var(--panel));border:1px solid color-mix(in srgb,#f08a24 50%,var(--line))}
-html .rt-folders:not(.rd-on) .trk-btn.trk-call{background:color-mix(in srgb,#f5c211 12%,var(--panel));border:1px solid color-mix(in srgb,#f5c211 50%,var(--line))}
-html .rt-folders:not(.rd-on) .trk-btn:active{transform:translateY(1px)}
-/* the pads of Adjust: a size smaller */
-html .rt-folders:not(.rd-on) .adjpanel .pad-btn{min-height:32px}
-html .rt-folders:not(.rd-on) .adjpanel .pad{border-radius:10px}
 /* the tables of the systems (Balance of Power, weather, tyres, damage, failures): a Race Sheet */
 /* ==== Update window (2.4.0): the update check of every SlotForge app (update-ui.js, update-window.css as Circuit has them, see
    docs/update-check-handoff.md). The few SlotForge Restyle basics it sits on that Timing names differently: the focus and success colours, the
@@ -5620,12 +5076,9 @@ html .ro-tvfoot b.ch{color:var(--ro-cht)}
 html .ro-tvfoot b.later{color:var(--muted)}
 html .ro-tvfoot .n{color:var(--muted)}
 html .ro-tvfoot .r{margin-left:auto;color:var(--muted)}
-html .lv-body.ro-tvbody{padding:0;overflow:hidden}
 
-/* ---- 2.4.0 Race Control (SlotForgeRestyle.md): the race window while a race is on (racecontrol.js). A bar that stays on top with a stripe in the colour
-   of the flag, the state in words, the clock, the controls (whatever the layout has), the timing status and Tools; the call that waits as a decision;
-   the order as a timing tower; the race screen as a monitor (Hide, S, M, L). --rc is the colour of the state. ---- */
-html #raceactive.rc-on>.rt-title{display:none}
+/* ---- 2.4.0 Race Control (SlotForgeRestyle.md): the race window while a race is on (dragcontrol.ts). A bar that stays on top with a stripe in the colour
+   of the flag, the state in words, the clock, the controls (whatever the layout has), the timing status and Tools. --rc is the colour of the state. ---- */
 html .rc-bar{--rc:#8a93a0;position:sticky;top:61px;z-index:30;margin:-20px -20px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
 html .rc-bar .rc-flag{height:6px;background:var(--rc)}
 html .rc-bar .rc-in{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:20px;padding:12px 20px;background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,var(--panel)),var(--panel) 45%)}
@@ -5651,32 +5104,17 @@ html .rc-bar .rc-ctl{display:flex;gap:8px;align-items:center}
 html .rc-bar .rc-ctl .btn{height:44px;min-width:88px;display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1.1;font-weight:600}
 html .rc-bar .rc-ctl .btn kbd{font:600 10px 'SF Roboto Mono',Consolas,monospace;color:var(--muted);border:0;padding:0;background:none;box-shadow:none}
 html .rc-bar .rc-ctl .btn.primary kbd{color:color-mix(in srgb,var(--on-accent) 75%,transparent)}
-html .rc-bar .rc-ctl .btn.rc-yellow{border-color:color-mix(in srgb,#f5c518 60%,var(--line));color:#f5c518}
-html .rc-bar .rc-ctl .btn.rc-yellow.on{background:#f5c518;border-color:#f5c518;color:#1d1600}
-html .rc-bar .rc-ctl .btn.rc-yellow.on kbd{color:#5a4a00}
 html .rc-bar .rc-ctl .btn.rc-redf{border-color:color-mix(in srgb,#e5484d 60%,var(--line));color:#ff6b6b}
 html .rc-bar .rc-ctl .btn.rc-redf.on{background:#e5484d;border-color:#e5484d;color:#fff}
 html .rc-bar .rc-ctl .btn.rc-redf.on kbd{color:#ffd9da}
-html .rc-bar .rc-ctl .btn.rc-stop,html .rc-bar .rc-ctl .btn.rc-quiet{background:none;border-color:transparent;min-width:64px}
+html .rc-bar .rc-ctl .btn.rc-stop{background:none;border-color:transparent;min-width:64px}
 html .rc-bar .rc-ctl .btn.rc-stop{color:var(--accent-text,var(--accent))}
 /* (2026-12 design review) Stop has its own place after a divider: the flags stay together, the button that ends the heat is apart */
 html .rc-bar .rc-ctl .btn.rc-stop{position:relative;margin-left:13px}
 html .rc-bar .rc-ctl .btn.rc-stop::before{content:'';position:absolute;left:-11px;top:4px;bottom:4px;width:1px;background:var(--line)}
-/* 2.7.1: Finish practice (a free practice has no limit): a calm green, not the red of Stop */
-html .rc-bar .rc-ctl .btn.rc-finish{border-color:color-mix(in srgb,#34c77b 55%,var(--line));color:color-mix(in srgb,#34c77b 75%,var(--ink));background:color-mix(in srgb,#34c77b 10%,transparent);margin-left:13px}
 /* the timing hardware as a pill with a light, like Simulated and Saved */
-html .rc-bar .rc-more>#tmstatus{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--ink);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-html .rc-bar .rc-more>#tmstatus:empty{display:none}
-html .rc-bar .rc-more>#tmstatus::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#3ecf8e}
-html .rc-bar .rc-more>#tmstatus[data-state="off"]{color:var(--muted)}
-html .rc-bar .rc-more>#tmstatus[data-state="off"]::before{background:var(--muted)}
-html .rc-bar .rc-more>#tmstatus:is([data-state="warn"],.hwwarn){border-color:color-mix(in srgb,#e5484d 55%,var(--line));color:var(--accent-text,#ff8a8e)}
-html .rc-bar .rc-more>#tmstatus:is([data-state="warn"],.hwwarn)::before{background:#e5484d}
 html .rc-bar .rc-ctl .btn:disabled{opacity:.4}
-html:is([data-theme="light"],[data-theme="ocean"]) .rc-bar .rc-ctl .btn.rc-yellow:not(.on){color:#8a6400}
 html:is([data-theme="light"],[data-theme="ocean"]) .rc-bar .rc-ctl .btn.rc-redf:not(.on){color:#c42b2b}
-html .rc-bar .rc-more{display:flex;gap:8px;align-items:center}
-html .rc-bar .rc-pills{display:contents}
 html .rc-bar .rc-pill{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;color:var(--muted);white-space:nowrap}
 html .rc-bar .rc-pill i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 html .rc-bar .rc-pill.sim{border-color:#f2b705;color:#f2b705}
@@ -5686,92 +5124,23 @@ html .rc-bar .rc-tools>summary{list-style:none;cursor:pointer;height:34px;displa
 html .rc-bar .rc-tools>summary::-webkit-details-marker{display:none}
 html .rc-bar .rc-tools>summary::after{content:'▾';margin-left:6px;font-size:11px;color:var(--muted)}
 html .rc-bar .rc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:260px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 18px 40px rgba(0,0,0,.35)}
-html .rc-bar .rc-menu .rt-tools{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0;padding:0;border:0;background:none;box-shadow:none;position:static}
-html .rc-bar .rc-menu .rt-tools>*{margin:0}
-html .rc-bar .rc-menu .rt-tools .btn{justify-content:flex-start;width:100%}
-html .rc-bar .rc-menu :is(.rd-race,.rd-clock,#stopbtn,#tmstatus){display:none!important}
+html .rc-bar .rc-menu :is(#stopbtn,#tmstatus){display:none!important}
 html .rc-bar .rc-menu label{display:flex;align-items:center;gap:8px;padding:6px 4px}
-/* the call that waits */
-html #calls.rc-calls{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:0;border:0;background:none;box-shadow:none}
-html #calls.rc-calls[hidden]{display:none}
-html .rc-call{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 20px;align-items:center;padding:16px 20px;border-radius:14px;border:1px solid color-mix(in srgb,#f5c518 55%,var(--line));border-left:6px solid #f5c518;background:color-mix(in srgb,#f5c518 9%,var(--panel))}
-html .rc-cl-lane{width:62px;height:62px;border-radius:14px;display:grid;place-items:center;background:var(--c);color:#111;font:italic 700 40px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}
-html .rc-call h3{margin:0;font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;color:var(--ink)}
-html .rc-call p{margin:4px 0 0;color:var(--muted);font-size:13px}
-html .rc-cl-t{font:500 13px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
-html .rc-cl-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-html .rc-cl-acts .btn{height:38px}
-html .rc-cl-acts .btn.rc-redb{color:#ff6b6b;border-color:color-mix(in srgb,#e5484d 50%,var(--line))}
-html .rc-cl-acts input{height:38px;flex:1 1 240px;min-width:200px}
-/* the order and the race screen */
-html .rc-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:0 0 14px;align-items:start}
-html .rc-row[data-size="s"]{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-html .rc-row[data-size="l"]{grid-template-columns:minmax(0,1fr)}
-html .rc-row[data-size="l"] .rc-mon{order:-1}
-html .rc-row[data-size="hide"]{grid-template-columns:minmax(0,1fr) auto}
-html .rc-order,html .rc-mon{border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0;overflow:hidden}
-html .rc-oh,html .rc-mh{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border-bottom:1px solid var(--line)}
-html .rc-oh b,html .rc-mh b{font:italic 700 16px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .rc-oh small,html .rc-mh small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html .rc-mh .rc-live{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#ff6b6b}
-html .rc-mh .rc-live i{width:8px;height:8px;border-radius:50%;background:#e5484d}
-html .rc-mh .rc-seg{margin-left:auto;display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px}
-html .rc-mh .rc-seg button{padding:3px 10px;border:0;border-radius:6px;background:none;font-size:12px;color:var(--muted);cursor:pointer}
-html .rc-mh .rc-seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
-html .rc-mh .rc-fs{height:28px}
-html .rc-mon .rc-mb{padding:8px}
-html .rc-mon .rc-mb .rt-stage{margin:0}
 /* (2026-12 design review) S and M: the race screen at a full width, shrunk as one picture (race.ts rcFit) */
-html .rc-mon[data-fit] .rc-mb{overflow:hidden}
-html .rc-mon[data-fit] .rc-mb .rt-stage{transform-origin:0 0}
-html .rc-mon[data-fit] .rc-mb .canvas.live{width:100%!important}
-html .rc-mon[data-size="hide"] .rc-mb{display:none}
-html .rc-mon[data-size="hide"] :is(.rc-live,small){display:none}
-html .rc-tw{display:flex;flex-direction:column;gap:4px;padding:10px}
-html .rc-tr{display:grid;grid-template-columns:34px 5px minmax(84px,1fr) fit-content(300px) 50px 64px 64px 84px;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
-html .rc-p{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;background:color-mix(in srgb,var(--ink) 9%,var(--panel))}
-html .rc-p.p1{background:#d4a400;color:#1d1600}
-html .rc-p.p2{background:#c4ccd8;color:#15181d}
-html .rc-p.p3{background:#c07a3e;color:#1c0e02}
-html .rc-strp{width:5px;height:30px;border-radius:3px;background:var(--c,var(--muted))}
-html .rc-n{min-width:0}
-html .rc-n b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html .rc-n small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html .rc-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0} /* (several labels go under each other: the name keeps its room) */
-html .rc-chip{padding:2px 8px;white-space:nowrap;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-html .rc-chip.call{background:#f5c518;color:#1d1600}
-html .rc-chip.pit{background:color-mix(in srgb,#f08a24 22%,transparent);color:#f5a04a}
-html .rc-chip:is(.dq,.out){background:color-mix(in srgb,#ff6b6b 18%,transparent);color:#ff6b6b}
-html .rc-v{text-align:right;font:500 15px 'SF Roboto Mono',Consolas,monospace}
-html .rc-v small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-family:'SF Inter',sans-serif}
-html .rc-v.fl{color:#c79bff}
-html .rc-g{justify-self:end;padding:2px 8px;border-radius:999px;font:600 12px 'SF Roboto Mono',Consolas,monospace;background:color-mix(in srgb,#ff6b6b 16%,transparent);color:#ff6b6b;white-space:nowrap}
-html .rc-g.lead{background:none;color:var(--muted)}
-html .rc-empty{padding:16px}
-html:is([data-theme="light"],[data-theme="ocean"]) :is(.rc-v.fl){color:#7a3fd1}
 @media (max-width:1180px){
   html .rc-bar .rc-in{grid-template-columns:minmax(0,1fr) auto;row-gap:10px}
   html .rc-bar .rc-ctl{grid-column:1/-1}
-  html .rc-row,html .rc-row[data-size]{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-width:700px){html .rc-tr{grid-template-columns:30px 5px minmax(0,1fr) 46px 64px auto}html .rc-tr>:nth-child(4),html .rc-tr>:nth-child(7){display:none}}
 html .rc-bar .rc-in{grid-template-columns:minmax(280px,1fr) auto auto auto}
 html .rc-bar #tmstatus{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html .rc-mh .rc-live,html .rc-mh b{white-space:nowrap}
-html .rc-mh small{flex:1 1 auto;min-width:0}
 html #racehost>p.muted:has(~ #raceactive.rc-on:not([hidden])){display:none}
 @media (max-width:1320px){
   html .rc-bar .rc-in{grid-template-columns:minmax(0,1fr) auto auto;row-gap:10px}
   html .rc-bar .rc-ctl{grid-column:1/-1;grid-row:2}
 }
 html .rc-bar .rc-words{flex:1 1 auto}
-html #calls.rc-calls{width:100%;max-width:none;margin-left:0;margin-right:0}
 /* (the monitor is small: a cell that is crowded at this size still shows its value, without the editor's "Enlarge widget" hint) */
-html .rc-mon .lw.wf-crowded>.lw-val{visibility:visible}
-html .rc-mon .lw.wf-crowded::before{display:none}
-html .rc-bar .rc-menu .rt-tools .btn{text-align:left}
 html .rc-bar .rc-menu label{justify-content:flex-start}
-html #calls.rc-calls{align-items:stretch}
 
 /* ---- 2.4.0 Status Lights (SlotForgeRestyle.md): the three lights of the main menu as one button (Timing · Next race · Sharing), red to fix, amber to
    know, green ready, grey off; its drop-down holds the check before the start, the timing and the sharing (racecheck.js, mainbar.js). ---- */
@@ -6498,7 +5867,6 @@ html .rf-mv.dn{color:#e5484d}
 html .rfinish-foot.rf-heatfoot{align-items:center;justify-content:flex-start}
 html .rf-after{color:var(--muted);font-size:12px}
 html .rf-grow{flex:1}
-html #heatlist .hl-tag.hl-again,html .hl-tag.hl-again{background:color-mix(in srgb,var(--rv-amber) 16%,var(--panel));color:var(--rv-amber-text);border-color:color-mix(in srgb,var(--rv-amber) 45%,transparent)}
 html .ro-tag{display:inline-flex;align-items:center;height:18px;padding:0 7px;margin-left:6px;border-radius:999px;font:600 10px 'SF Roboto Mono',Consolas,monospace;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--rv-amber-text);background:color-mix(in srgb,var(--rv-amber) 14%,transparent);border:1px solid color-mix(in srgb,var(--rv-amber) 45%,transparent);vertical-align:middle}
 html :is(.ro-checked,.ro-aside){--f:max(15px,calc(30*var(--ro-u)));overflow:auto;display:grid;align-content:start;gap:calc(14*var(--ro-u));padding:calc(24*var(--ro-u)) calc(30*var(--ro-u));border-left:calc(8*var(--ro-u)) solid var(--rv-amber);border-radius:calc(14*var(--ro-u));background:color-mix(in srgb,var(--rv-amber) 7%,var(--panel));font-size:var(--f);color:var(--muted)}
 html .ro-checked .k{font-weight:700;color:var(--rv-amber-text)}
@@ -7149,27 +6517,6 @@ html body.app-shell>header>#tabs .mb-lights.mb-lights-one{padding:0;background:n
 .solo-bar .solo-msg{color:var(--c);font-weight:600}
 .insp-lanes>button.insp-follow{width:auto;padding:0 9px;font:600 12px "Segoe UI",system-ui,sans-serif}
 .solo-cars .solo-all td{border-top:1px solid var(--line)}
-/* (2.5.2) Retire car: the ⋯ menu of a lane card, DNF and Undo; a retired car's card is dimmed */
-.trk-ret{margin-left:auto;display:inline-flex;align-items:center;gap:6px;position:relative;flex:none}
-.trk-ret[hidden],.trk-ret>[hidden]{display:none}
-.trk-more{min-height:0;padding:1px 9px;font-weight:700;letter-spacing:1px;color:var(--muted);line-height:1.4}
-.trk-undo{min-height:0;padding:2px 10px;font-size:12.5px}
-.trk-dnf{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent-text,var(--accent));border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
-.trk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:250px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.trk-mi{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:8px 10px;background:none;color:var(--ink);font:inherit;cursor:pointer}
-.trk-mi b{display:block;font-weight:600;color:var(--accent-text,var(--accent))}
-.trk-mi small{display:block;color:var(--muted);font-size:11.5px}
-.trk-mi:hover,.trk-mi:focus-visible{background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
-.trk-card.trk-out .trk-btn,.lc-card.trk-out .trk-btn{opacity:.45}
-html .rdeck .lc-head .trk-ret{margin-left:auto}
-/* (2.5.2) Race Control: the recovery pill (saved for recovery: green, late: amber, failed: red) and Reconnect when the timing hardware was lost */
-html .rc-bar .rc-cp{background:none;font:inherit;font-size:12.5px;cursor:pointer}
-html .rc-bar .rc-cp.ok i{background:#2fbf71}
-html .rc-bar .rc-cp.warn{border-color:#f2b33d;color:#f2b33d}
-html .rc-bar .rc-cp.warn i{background:#f2b33d}
-html .rc-bar .rc-cp.bad{border-color:var(--accent);color:var(--accent-text,var(--accent));background:color-mix(in srgb,var(--accent) 14%,transparent)}
-html .rc-bar .rc-cp.bad i{background:var(--accent)}
-html .rc-bar .rc-fix{height:30px;padding:0 14px;white-space:nowrap}
 /* (2.5.2) Live Race pages: the Live / Reconnecting pill, a command that is on its way or done, and the answer when the race did not take it */
 .lv-link{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--muted)}
 .lv-link[hidden]{display:none}

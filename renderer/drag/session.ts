@@ -234,6 +234,9 @@ const DragSessionLib = (function (root: any) {
     const num = (v: unknown, d: number, min: number) => Math.max(min, Math.floor(Number(v) || d));
     if (o.state) {
       st = clone(o.state);
+      // (a file that was cut off or changed by hand: refused here, the race window then starts a new race and says so)
+      if (![st.steps, st.lanes, st.entrants, st.passes, st.runs, st.log].every(Array.isArray) || !st.qual || !st.tt || !st.proxy)
+        throw Error('The saved race can not be read.');
       st.resumed = (st.resumed || 0) + 1;
     } else {
       const lanes = o.lanes && o.lanes.length ? o.lanes.filter(l => LANES.includes(l)) : LANES.slice();
@@ -297,7 +300,10 @@ const DragSessionLib = (function (root: any) {
       const p = clone(baseProfile);
       if (stepId === 'bracket') p.handicap = 'dial';
       else if (stepId === 'index') p.handicap = 'index';
-      else if (stepId === 'qualifying' || stepId === 'proxy') p.handicap = 'none';
+      else if (stepId === 'qualifying' || stepId === 'proxy') {
+        p.handicap = 'none';
+        p.breakout = false; // (nobody races against a dial-in here: a quick pass is a good pass)
+      }
       return p;
     }
     function twoLanes() {

@@ -25,10 +25,8 @@ test('R5: the notes of the title fight are text, never markup', () => {
 
 test('R6: the second screen goes back to its page when the next heat starts', () => {
   const c = lv();
-  assert(has(c, "if (followedFrom !== null && page === 'results' && ['countdown', 'running'].includes(d.phase)) {"));
-  assert(
-    has(c, "const from = followedFrom !== null ? followedFrom : page; go('results'); followedFrom = from === 'results' ? null : from;")
-  );
+  // (SlotForge Stage: back to the race screen when the race window takes its result screen away; played in live.test.ts)
+  assert(has(c, "if (!up && page === 'results' && followedFrom !== null) { go(followedFrom);"));
   assert(has(c, 'page = p; followedFrom = null;'), 'a page that is picked by hand is kept');
 });
 

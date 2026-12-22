@@ -7,7 +7,8 @@ const W = Wd.U, H = 562;
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 
 // registry
-ok('82 widgets in the register (SlotForge Stage: the widgets of the removed race systems are gone)', Wd.REGISTRY.length === 82 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 82);
+ok('108 widgets in the register (SlotForge Stage: the 26 of the Drag group, and the 82 from before; the lap ones are not offered)', Wd.REGISTRY.length === 108 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 108);
+ok('the widgets the Layout Editor offers: Drag first, and nothing that counts laps', (() => { const on = Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden && !d.lapOnly); return on[0].group === 'Drag' && on.filter((d: SF.WidgetKind) => d.group === 'Drag').length === 26 && !on.some((d: SF.WidgetKind) => /\blap|sector|pitstop|heat\b/i.test(d.label)) && !on.some((d: SF.WidgetKind) => ['Position and Progress', 'Lap Times and Records', 'Sectors', 'Delta Timers', 'Multi-Class'].includes(d.group)); })());
 ok('every widget has sample content', Wd.REGISTRY.every((d: SF.WidgetKind) => ['gap','logo','lanecolor','carpicture','teampicture','imagelane','imagerace'].includes(d.type) ? true : String(Wd.sampleOf(d, 0)).length > 0));
 ok('lane widgets are marked per lane', Wd.def('bestlap').perLane && !Wd.def('clock').perLane && !Wd.def('start').perLane);
 ok('lap time retains its value hold; colours belong to shared Lap Highlights', Wd.def('laptime').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'holdSeconds');
@@ -234,7 +235,8 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   sg = Wd.scaleGroup([box(900, 500, 100, 50), box(950, 530, 50, 33)], { x: 900, y: 500, w: 100, h: 50 }, { x: 900, y: 500, w: 300, h: 300 }, true, W, H);
   ok('...grown past the page the widgets stop at the page', sg.every((q: WidgetsTestRect) => q.x + q.w <= W && q.y + q.h <= H));
 }
-ok('widget names and folders as chosen (13 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
+ok('widget names and folders as chosen (14 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
+  Drag: ['Christmas Tree', 'Staging Lights', 'Reaction Time', 'Scoreboard', 'Running ET', 'Run Bar', 'Split Time', 'Win Light', 'Margin of Victory', 'Pair Card', 'Racer Plate', 'Strip View', 'Dial-in', 'Round Counter', 'Next Pair', 'Ladder', 'Bump Spot', 'Qualifying Order', 'Run History', 'Pass Chart', 'Run Feed', 'Foul Banner', 'Low ET Banner', 'Tyre Life', 'Track & Weather', 'Time Slip'],
   'All-in-One': ['Lane Card', 'Timing Bar', 'Driver Dashboard', 'Race Overview', 'Head to Head', 'Sector Bar', 'Best Sectors', 'Sector Tower'],
   Race: ['Race Clock', 'Race Lap Counter', 'Start Lights', 'Race Flag', 'Race Info', 'Race Control Banner', 'Fastest Lap Banner', 'Leaderboard', 'Heat List', 'Next Heat', 'Logo'],
   Driver: ['Driver Name', 'Driver Nickname', 'Driver Callsign', 'Driver Avatar', 'Driver Flag', 'Lane Colour'],
@@ -253,11 +255,11 @@ ok('1.42.1: the 16 widgets with a new name show the title they showed before (so
   const want = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', carname: 'Slotcar', lap: 'Lap', laptime: 'Lap time', lastlap: 'Last lap', recordlap: 'Record lap time', dlaptime: 'Laptime delta', racelaps: 'Race laps', start: 'Start', pause: 'Pause / Resume', stop: 'Stop', yellow: 'Yellow flag', red: 'Red flag' };
   return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as Record<string, string>)[t]) && Object.keys(want).length === 16;
 })());
-ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 82 widgets', (() => {
+ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 108 widgets', (() => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
   const order = (src.match(/const GROUP_ORDER = \[([^\]]*)\]/) || [, ''])[1].split(',').map((x: string) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
   const groups = [...new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.group))];
-  return Wd.REGISTRY.length === 82 && groups.every(g => order.includes(g)) && order.join() === 'All-in-One,Race,Driver,Slotcar,Team,Position and Progress,Multi-Class,Lap Times and Records,Sectors,Delta Timers,Charts,Plugins,Custom,Controls'
+  return Wd.REGISTRY.length === 108 && groups.every(g => order.includes(g)) && order.join() === 'Drag,All-in-One,Race,Driver,Slotcar,Team,Position and Progress,Multi-Class,Lap Times and Records,Sectors,Delta Timers,Charts,Plugins,Custom,Controls'
     && groups.join() === order.filter((g: string) => groups.includes(g)).join();
 })());
 // groups
@@ -392,8 +394,8 @@ ok('...while a normal colour is still used', Wd.leaderHtml([{ pos: 1, name: 'A',
   ok('five to eight lanes, or none known, keep the rows of before', rows.id === 'default' && six.id === 'default' && Wd.defaultLayout(8).id === 'default' && !rows.widgetTheme);
   ok('the built-in lane layouts sit on the page, no widget on another', [two, four].every(L => inside(L) && apart(L)));
   ok('the lanes of a track: a number, or an older list', Wd.trackLanes({ lanes: 4 }) === 4 && Wd.trackLanes({ lanes: [{}, {}] }) === 2 && Wd.trackLanes({ laneCount: 3 }) === 3 && Wd.trackLanes(null) === 0);
-  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.ts'), 'utf8');
-  ok('a race setup without a layout takes the built-in one for the lanes of the track', /\|\| Widgets\.defaultLayout\(lanes\);/.test(race));
+  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'dragscreen.ts'), 'utf8');
+  ok('a race setup without a layout takes the ready-made drag layout of the step that runs', /find\(o\.setup\.layout\) \|\| own\(DragLayouts\.forStep\(stepNow\(\)\)\)/.test(race));
 }
 
 console.log(fails ? fails + ' WIDGET TESTS FAILED' : 'ALL WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

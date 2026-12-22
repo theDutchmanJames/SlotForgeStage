@@ -19,6 +19,7 @@ const WidgetsLib = (function (root: any) {
   const Re = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // the one way a time is written
   const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance; // Distance Racing: the distance widgets (the options, the words)
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
+  const Drg: typeof DragWidgetsLib = typeof module !== 'undefined' ? require!('./dragwidgets.js') : root.DragWidgets; // (SlotForge Stage) the Drag widgets
   const T = (type: string, label: string, group: string, o: any) => ({
     // any: a kind's own fields (its option list is a loose literal)
     type,
@@ -158,8 +159,12 @@ const WidgetsLib = (function (root: any) {
     ['trackrecordby', 'Track record driver'],
     ['yellowtarget', 'Yellow flag target lap time (empty when there is none)']
   ];
-  const TEXT_LANE_DEFAULT = '{position}. {name}  {best}',
-    TEXT_RACE_DEFAULT = '{timeleft} left';
+  // (SlotForge Stage) the words of a drag race are the ones that are offered; the lap words above stay known, so an older layout still opens
+  const DfV: typeof DragFrameLib = typeof module !== 'undefined' ? require!('./dragframe.js') : root.DragFrame;
+  const DRAG_LANE_VARS = DfV.LANE_VARS,
+    DRAG_RACE_VARS = DfV.RACE_VARS;
+  const TEXT_LANE_DEFAULT = '{name}  {et}',
+    TEXT_RACE_DEFAULT = '{round}  {pair}';
   const fillText = (text: string, vars: Record<string, unknown>) =>
     esc(String(text ?? '')).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? '') : m));
   const textOpts = (vars: string[][], dflt: string) => [
@@ -1653,13 +1658,13 @@ const WidgetsLib = (function (root: any) {
       perLane: true,
       w: 300,
       noTitle: true,
-      options: textOpts(TEXT_LANE_VARS, TEXT_LANE_DEFAULT)
+      options: textOpts(DRAG_LANE_VARS, TEXT_LANE_DEFAULT)
     }),
     T('textrace', 'Custom text (race)', 'Custom', {
       hidden: true,
       w: 300,
       noTitle: true,
-      options: textOpts(TEXT_RACE_VARS, TEXT_RACE_DEFAULT)
+      options: textOpts(DRAG_RACE_VARS, TEXT_RACE_DEFAULT)
     }),
     T('imagelane', 'Custom image (per lane)', 'Custom', { hidden: true, perLane: true, w: 150, h: 150, noTitle: true }),
     T('imagerace', 'Custom image (race)', 'Custom', { hidden: true, w: 150, h: 150, noTitle: true }),
@@ -1694,12 +1699,31 @@ const WidgetsLib = (function (root: any) {
       })
     )
   );
+  // (SlotForge Stage) the Drag widgets come first; they write their own header, so a lane chip and a badge can stand beside the title
+  REGISTRY.unshift(
+    ...Drg.KINDS.map(k =>
+      T(k.type, k.label, 'Drag', {
+        title: k.title,
+        perLane: !!k.lane,
+        w: k.w,
+        h: k.h,
+        textSize: 12,
+        options: k.options,
+        layoutOnly: true,
+        ownTitle: true
+      })
+    )
+  );
   REGISTRY.splice(
     REGISTRY.findIndex(d => d.group === 'Custom'),
     0,
     T('pluginlane', 'Plugin lane widget', 'Plugins', { perLane: true, layoutOnly: true, w: 240, h: 160, textSize: 28, noTitle: true }),
     T('pluginrace', 'Plugin race widget', 'Plugins', { layoutOnly: true, w: 400, h: 220, textSize: 28, noTitle: true })
   );
+  // (SlotForge Stage) what only a lap race has: kept so an older layout still opens, but not offered and empty in a drag race. It goes with the lap engine.
+  const DRAG_TOO = new Set(['Drag', 'Driver', 'Team', 'Plugins', 'Custom']),
+    DRAG_TYPES = new Set(['carpicture', 'makelogo', 'carname', 'logo']);
+  for (const d of REGISTRY) d.lapOnly = !DRAG_TOO.has(d.group) && !DRAG_TYPES.has(d.type);
   // (2.4.0 review, speed) looked up in a map, built again whenever the list grows; the live page asks this for every widget on every frame
   const DEF_MAP = new Map();
   let defLen = -1;
@@ -1990,7 +2014,8 @@ const WidgetsLib = (function (root: any) {
       'makelogo',
       'teampicture',
       'imagelane',
-      'imagerace'
+      'imagerace',
+      ...Drg.TYPES
     ],
     chart: ['racechart'],
     flow: ['heatlist', 'nextheat', 'sessionrecord', 'trackrecord', 'classname']
@@ -2089,7 +2114,7 @@ const WidgetsLib = (function (root: any) {
     (titleAlignOf(w) === 'left' ? '' : titleAlignOf(w) === 'center' ? ' ta-c' : ' ta-r') +
     (valueAlignOf(w) === 'center' ? '' : valueAlignOf(w) === 'left' ? ' va-l' : ' va-r');
   const titleOf = (w: SF.Widget) => (w.title && w.title.trim()) || def(w.type).title || def(w.type).label;
-  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).button;
+  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).button && !def(w.type).ownTitle;
   // dir: 'vertical' | 'horizontal' | 'both'; count lanes give count - 1 evenly spaced lines
   function guidesFor(count: number, dir: string, W: number, H: number) {
     const at = (len: number, i: number) => Math.round(((len * i) / count) * 100) / 100,
@@ -2299,6 +2324,8 @@ const WidgetsLib = (function (root: any) {
     fillText,
     TEXT_LANE_VARS,
     TEXT_RACE_VARS,
+    DRAG_LANE_VARS,
+    DRAG_RACE_VARS,
     TEXT_LANE_DEFAULT,
     TEXT_RACE_DEFAULT,
     U,

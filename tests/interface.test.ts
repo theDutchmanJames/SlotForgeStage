@@ -170,7 +170,7 @@ test('the phone side: the code goes from the address before anything else, and t
       web.indexOf("if (!location.hash) location.hash = '#live'")
   );
   assert(lv.includes('await api.pairing();') && lv.includes('page = api.startPage();'));
-  assert(css.includes('#lv-dir>.lv-ctl{position:sticky'), 'on a phone the race controls stay at the top');
+  assert(/\.dph-ctl \{\s*position: sticky;/.test(fs.readFileSync(path.join(R, 'dragphone.css'), 'utf8')), 'on a phone the race controls stay in sight');
 });
 
 // ---- Race Setup: the systems a club uses ----

@@ -116,8 +116,8 @@ const WidgetStudio = (() => {
     if (!ui.multi.includes(ui.selected)) ui.multi = [ui.selected];
     const n = selected.node,
       meta = C.catalog(scope),
-      components = C.components(scope);
-    const opts = meta.map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
+      components = C.components(scope).filter((x: SF.WidgetKind) => !x.lapOnly || x.type === n.component);
+    const opts = meta.filter(v => !v.lap || v.key === n.key).map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
     const vselect = (key: unknown, attr = 'data-cw="key"') => choice(attr, opts, key);
     const field = (key: string, label: string, type = 'text', hint = '') =>
       control(label, `<input data-cw="${key}" type="${type}" value="${E(n[key] ?? '')}"${type === 'number' ? ' step="any"' : ''}>`, hint);
@@ -136,7 +136,8 @@ const WidgetStudio = (() => {
               [0, '0'],
               [1, '1'],
               [2, '2'],
-              [3, '3']
+              [3, '3'],
+              [4, '4']
             ],
             n.decimals ?? ''
           )

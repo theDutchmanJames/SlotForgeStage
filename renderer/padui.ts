@@ -6,7 +6,7 @@ function renderPadSettings(box: any) {
   const S = state.settings || {},
     lay = AdjustPad.layoutOf(S),
     $ = (id: string) => document.getElementById(id),
-    cards = typeof LaneCards === 'undefined' || LaneCards.on(S);
+    cards = S.directorView !== 'folders';
   const field = (
     g: (typeof AdjustPad.GROUPS)[number]
   ) => `<div class="field" style="max-width:520px"><label for="pad-${g.id}">${esc(g.title)} <span class="muted">(${esc(g.note)})</span></label>

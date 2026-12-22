@@ -543,46 +543,6 @@ declare namespace SF {
     end?: (changed: boolean) => void;
   }
 }
-// Race Control, the bar of the race window (racecontrol.ts)
-declare namespace SF {
-  /** what the race knows that the bar says in words: the phase, the flag, the calls that wait (racecontrol.ts stateOf, race.ts) */
-  interface RaceControlInput {
-    phase: string;
-    flag?: string;
-    restarting?: boolean;
-    calls?: { lane: number; name?: string; at?: string }[];
-    lapLine?: string;
-    picking?: boolean;
-    /** (2.7.1) a Qualy Shootout: the break is between rounds */
-    rounds?: boolean;
-    /** (2.10.3) the race wants the track power on (Track power during Red: on), so a red flag does not say it is off */
-    powerOn?: boolean;
-  }
-  /** a track call that waits for a decision, as the bar shows it (racecontrol.ts callsHtml, from race.ts) */
-  interface RaceControlCall {
-    id: string | number;
-    lane: number;
-    name?: string;
-    color?: string;
-    at?: string;
-    lap?: number;
-    waited?: string;
-    dq?: boolean;
-  }
-  /** a row of the timing tower (racecontrol.ts towerHtml, from race.ts) */
-  interface RaceControlRow {
-    pos: number | string;
-    name?: string;
-    car?: string;
-    lane: number;
-    color?: string;
-    laps?: number | string;
-    last?: number | null;
-    best?: number | null;
-    gap?: string;
-    chips?: { text: string; kind?: string }[];
-  }
-}
 // A driver's progress (driverprogress.ts), from the main process (driver-progress.js)
 declare namespace SF {
   /** one month of a driver on a track: the laps, the best, the average and the consistency (driver-progress.js) */

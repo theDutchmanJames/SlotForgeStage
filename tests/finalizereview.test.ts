@@ -122,5 +122,5 @@ test('Race Over and the break: the result checked, a race run again, the tags on
 test('the changes in the Results and the Race Report; the phone cannot delete (the lap race window that made them is gone in SlotForge Stage)', () => {
   assert(has(code('renderer/database/results.js'), "Changed before saving · director's final check"));
   assert(has(code('renderer/report.js'), 'ST.checkedText(session)'));
-  assert(has(code('renderer/liveview.js'), 'local: false'));
+  assert(!has(code('renderer/dragphone.js'), "data-dph-op=\"delete"));
 });

@@ -595,6 +595,10 @@ declare namespace SF {
     /** (set for every kind when the registry loads) */
     layout?: string;
     layoutOnly?: boolean;
+    /** (SlotForge Stage) only a lap race has it: kept for older layouts, not offered */
+    lapOnly?: boolean;
+    /** (SlotForge Stage) the widget writes its own title */
+    ownTitle?: boolean;
     noTitle?: boolean;
     optsLabel?: string;
     title?: string;

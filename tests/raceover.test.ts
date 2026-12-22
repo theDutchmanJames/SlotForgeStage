@@ -244,18 +244,7 @@ test('the break between two heats: the next heat big with its line-up and Start,
   assert.match(pick, /Choose the lanes for Final A first\./);
 });
 
-test('race.js shows the screens: Race over when the results are saved (the points of a championship awarded at once), the break, Delete goes Home', () => {
-  const race = code('renderer/race.js');
-  assert(
-    has(race, '<section id="raceover" class="ro-host"') && has(race, '<section id="racebreak" class="ro-host"'),
-    'a place for each screen'
-  );
-  assert(has(race, "if (typeof RaceOver !== 'undefined') roStart(session, savedId, laps)"), 'Race over after the results are saved');
-  assert(has(race, "ChampPts.awardPatches(D.sessions, s, 'award', new Date().toISOString())"), 'the points awarded at once');
-  assert(has(race, "roBreak(true);\n          roShow('break');"), 'the break when a heat is done and another follows');
-  assert(has(race, "if (live.phase !== 'between') roShow('');"), 'the break screen goes when the next heat starts');
-  assert(has(race, "state.homeMsg = ui('msg').textContent;"), 'Delete all data: Home says what happened');
-  assert(!has(race, 'champPanelsFor([cp])'), 'no points panel under the frozen race page any more');
+test('Home shows what happened to a race, and the screens after a race are loaded after the race report', () => {
   assert(code('renderer/landing.js').includes('hm-msg'), 'Home shows the message');
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   assert(
@@ -304,24 +293,17 @@ test('the second screen: the same screens without buttons on one 16:9 screen, th
   );
 });
 
-test('the race window sends the screen with the live messages; the Live Race window draws it, unless Race Results keeps the Results Wall', () => {
+test('the screen after a race goes with the live messages; the Live Race window draws it, unless Race Results keeps the Results Wall', () => {
   const RV = require('../renderer/resultsview.js');
   assert.equal(RV.clean(undefined).after, 'broadcast', 'a new Results Wall: the broadcast');
   assert.equal(RV.clean({ summary: ['laps'] }).after, 'mine', 'a Results Wall saved before 2.4.0 stays');
   assert.equal(RV.clean({ after: 'broadcast', summary: ['laps'] }).after, 'broadcast');
   assert.equal(RV.clean(RV.clean({ after: 'mine' })).after, 'mine');
-  const race = code('renderer/race.js'),
-    view = code('renderer/liveview.js'),
+  const view = code('renderer/liveview.js'),
     share = code('renderer/liveshare.js');
-  assert(has(race, 'after: live.afterTv || null,') && has(share, 'after: c.after || null,'), 'with the live messages');
-  assert(has(race, "RaceOver.tvHtml('over',") && has(race, "RaceOver.tvHtml('break',"), 'Race over and the break');
-  assert(
-    has(race, "if (live.afterTv && !['between', 'review', 'finished'].includes(live.phase)) live.afterTv = null;"),
-    'gone when the next heat starts'
-  );
-  assert(has(view, 'if (afterOn(d)) return drawAfter(body, d);'), 'the Live Race window draws it on Race results');
-  assert(has(view, "(d.phase === 'between' && afterOn(d))"), 'and goes there in a break, as after a race');
-  assert(has(view, 'z = Math.max(0.15, Math.min(w / 1920, h / 1080))'), 'the whole screen is always seen');
+  assert(has(share, 'after: c.after || null,'), 'with the live messages');
+  // (SlotForge Stage: the second screen draws the result screens of a drag race, dragresult.ts; live.test.ts)
+  assert(has(view, "if (page === 'results') return drawResults(body);"));
   assert(code('renderer/editor.js').includes('data-results-after="1"'), 'the choice in Customization › Race Results');
 });
 
@@ -337,7 +319,6 @@ test('2026-12: the look of the screens after a race: the race layout theme by de
   assert.match(RO.overHtml({ f }), /^<div class="ro-screen">/);
   assert.match(RO.tvHtml('over', { f, look: 'nightrace' }), /class="ro-screen rot rot-nightrace"/);
   assert.doesNotMatch(RO.overHtml({ f, look: 'x" onload="y' }), /onload/);
-  assert.ok(code('renderer/race.js').includes('RaceOver.lookOf(state.settings.resultsLook'), 'the race page uses the setting');
   assert.ok(code('renderer/editor.js').includes("'resultscreen', 'Race Results Screen'"), 'Customization › Race Results Screen');
   assert.ok(fs.readFileSync(path.join(__dirname, '../renderer/index.html'), 'utf8').includes('raceoverthemes.css'));
 });

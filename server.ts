@@ -36,6 +36,7 @@ const READABLE = [
 ];
 // what the Race Director page may send to the race
 const COMMANDS = [
+  'drag',
   'start',
   'pause',
   'stop',
@@ -77,6 +78,35 @@ function padCommand(c: any) {
     c.amount !== 0 &&
     Math.abs(c.amount) <= 100000
   );
+}
+// The commands of the Race Director page of a drag race (renderer/dragscreen.ts refuse() checks after this that they still fit the race): the
+// operation, and only the fields that belong to it, each of the right kind. A dial-in is a whole number of microseconds, 0.05 to 60 s, or null (none).
+const DRAG_FOULS = ['redLight', 'breakout', 'deslot', 'noShow', 'dq', ''];
+const LANE_ID = (v: unknown) => v === 'L' || v === 'R',
+  RUN_ID = (v: unknown) => v === undefined || (typeof v === 'string' && /^[\w:.-]{0,80}$/.test(v)),
+  ENTRY_ID = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 200,
+  DIAL_US = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 50000 && v <= 60000000;
+const DRAG_OPS: Record<string, Record<string, (v: unknown) => boolean>> = {
+  call: {},
+  next: {},
+  undo: {},
+  arm: { run: RUN_ID },
+  abort: { run: RUN_ID },
+  accept: { run: RUN_ID },
+  rerun: { run: RUN_ID },
+  foul: { run: RUN_ID, lane: LANE_ID, foul: v => typeof v === 'string' && DRAG_FOULS.includes(v) },
+  bye: { run: RUN_ID, lane: LANE_ID },
+  dial: { entryId: ENTRY_ID, us: v => v === null || DIAL_US(v) }
+};
+// what a racer's phone may send without a login: its own dial-in, nothing else. The race window takes it only while the event lets racers send
+// theirs and the pair is not called (dragscreen.ts refuseDial); the same is checked here on the live race, so a phone gets a clear answer at once.
+function cleanDial(c: any) {
+  // any: wire data
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  if (!ENTRY_ID(c.entryId) || !DIAL_US(c.us)) return null;
+  if (typeof c.raceId !== 'string' || !/^[0-9a-z]{1,40}$/.test(c.raceId)) return null;
+  if (typeof c.cid !== 'string' || !/^[0-9a-z]{4,24}$/.test(c.cid)) return null;
+  return { type: 'dial', entryId: c.entryId, us: c.us, raceId: c.raceId, cid: c.cid };
 }
 // The corrections of the review (renderer/review.js apply): only the known ones, each with only its own fields, all of the right kind.
 // A car, a lap and a penalty (k) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
@@ -129,6 +159,16 @@ function cleanCommand(c: any) {
   // (audit 2026-11) the race the phone saw: the race window does nothing with a command meant for an earlier heat
   if (typeof c.raceId === 'string' && /^[0-9a-z]{1,40}$/.test(c.raceId)) out.raceId = c.raceId;
   if (typeof c.cid === 'string' && /^[0-9a-z]{4,24}$/.test(c.cid)) out.cid = c.cid; // (2.5.2: the phone's id of the command, for its answer)
+  if (c.type === 'drag') {
+    if (!KEY(c.op) || !own(DRAG_OPS, c.op)) return null;
+    out.op = c.op;
+    for (const f of Object.keys(DRAG_OPS[c.op])) {
+      const v = own(c, f) ? c[f] : undefined;
+      if (!DRAG_OPS[c.op][f](v)) return null;
+      if (v !== undefined) out[f] = v;
+    }
+    return out;
+  }
   if (c.type === 'review') {
     if (!KEY(c.op) || !own(REVIEW_OPS, c.op)) return null;
     out.op = c.op;
@@ -258,6 +298,7 @@ function createServer(o: SF.NetServerOptions) {
       trusted.add(addr);
     },
     allUntil = (addr: string) => (loopback(addr) || trusted.has(addr) ? 0 : AUTH.all.until);
+  const dials = new Map<string, number[]>(); // the moments a device sent a dial-in
   const MAX_PER_ADDR = o.maxPerAddress ?? 8;
   const send = (res: import('node:http').ServerResponse, code: number, body: unknown, type = 'application/json') => {
     res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -371,7 +412,7 @@ function createServer(o: SF.NetServerOptions) {
         if (what === 'director') return send(res, 200, { passwordSet: !!password() });
         return send(res, 404, { error: 'not found' });
       }
-      if (req.method === 'POST' && (p === '/api/auth' || p === '/api/command' || p === '/api/pair')) {
+      if (req.method === 'POST' && (p === '/api/auth' || p === '/api/command' || p === '/api/pair' || p === '/api/dial')) {
         if (!jsonPost(req)) return send(res, 415, { error: 'Send JSON' });
         if (!sameOrigin(req)) return send(res, 403, { error: 'Open this page by the address of the timing computer' });
       }
@@ -442,6 +483,33 @@ function createServer(o: SF.NetServerOptions) {
         });
         AUTH.chain = turn.catch(() => {}).finally(() => AUTH.waiting--);
         return await turn;
+      }
+      if (req.method === 'POST' && p === '/api/dial') {
+        // a racer sends the own dial-in: no login, so only when the race that is on asks for it, for one of its racers, and a few times a minute
+        const addr = String(req.socket.remoteAddress || ''),
+          now = Date.now(),
+          tries = (dials.get(addr) || []).filter(t => now - t < 60e3);
+        if (tries.length >= 12) {
+          res.setHeader('Retry-After', '60');
+          return send(res, 429, { error: 'Too many dial-ins from this phone. Wait a minute.' });
+        }
+        tries.push(now);
+        dials.delete(addr);
+        dials.set(addr, tries);
+        if (dials.size > 500) dials.delete(dials.keys().next().value!);
+        const cmd = cleanDial(await body(req));
+        if (!cmd) return send(res, 400, { error: 'That dial-in is not a time.' });
+        const live: any = o.getLive() || {}, // any: the live race as the race window sent it, read with checks
+          d = live.dyn,
+          rows = d && d.drag && d.drag.dials && d.drag.dials.open ? d.drag.dials.rows : null;
+        if (!d || d.raceId !== cmd.raceId || !Array.isArray(rows))
+          return send(res, 403, { error: 'This event does not take dial-ins from phones.' });
+        const row = rows.find((x: any) => x && x.id === cmd.entryId); // any: a row of the live race
+        if (!row) return send(res, 404, { error: 'That racer is not in this event.' });
+        if (row.locked) return send(res, 409, { error: 'The pair is called: the dial-in is locked.' });
+        if (work.closing) return send(res, 503, { error: 'SlotForge Stage is closing', code: 'APP_CLOSING' });
+        await o.onCommand(cmd);
+        return send(res, 200, { ok: true });
       }
       if (req.method === 'POST' && p === '/api/command') {
         const b: any = await body(req), // any: parsed JSON, checked below
@@ -543,6 +611,7 @@ module.exports = {
   localHost,
   publicList,
   cleanCommand,
+  cleanDial,
   padCommand
 };
 export type { createServer }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

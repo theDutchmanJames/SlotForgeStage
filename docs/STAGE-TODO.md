@@ -162,18 +162,43 @@ sensors and the oXigen placeholder.
   the rest of the Timing-specific QA tools.
 - **Timing hardware chosen before** as `ds`, `parallel` or `serlines` now reads as "None" (`Hardware.timingChosen`).
 
-## PAUSED 2026-12-22: resume here
+## Left after removing the lap race window (WP5a)
 
-The build was paused for an app update. Checkpoint commit 9632915 ("WIP: WP1+2 ...") holds the work in progress, which is **unverified**: not yet built, typechecked, linted or tested.
+Removed: `renderer/racecontrol.ts` (the lap bar; `dragcontrol.ts` replaced it, the `.rc-` classes it shares stay), `renderer/linkrace.ts` (a timing
+plugin in a lap race; `dragsources.ts` replaced it), the CSS of the lane buttons, tokens, heat list, final picks and next-heat box, and the tests of
+heats, laps, pits and pads on the race window. What the drag window guarantees is in `tests/drag-window.test.ts`.
 
-To resume WP1+2 (data model + race window, Drag/UI-SPEC.md):
-1. Run `npm run build`, `npm run typecheck`, `npm run lint` and `npm test`, then fix whatever fails.
-2. The race window must match Drag/docs/previews/race-control.html. User feedback on the current window:
-   - The "Event over" state is a dead end: every button is disabled. Add Show results, Back to Race Setup and New session. Check the other end and idle states (aborted, after Undo, no event) for the same problem.
-   - Lanes should be two equal columns, each with its lane tile and its desk directly underneath. Right now the blocks are scattered and a desk floats in the middle.
-   - "Saved N passes" is shown twice in the bar.
-   - The top-right corner is cluttered: mini PRE/STAGE strips, a lone "—" and a loose Tools button.
-   - The key-cap row repeats the bar buttons.
-   - The Runs table shows a rerun as a duplicate "r1s1" row. Label it as a rerun.
-3. Electron smoke test: an 8-entrant eliminations event on stagesim, with a red light and a rerun. Take screenshots at 1600×1000 and 1280×800 in the idle, staging, running, result, red light and event-over states. The smoke must close its windows when it is done.
-4. After that: WP3, WP4, then WP5.
+**Modules of the lap race window that other files still use**
+- `racedeck.ts`, `lanecards.ts`, `adjustui.ts`, `penaltyui.ts`, `dirfolder.ts`, `drivergrid.ts`: removed with their CSS and tests (WP3; the Race
+  Director page is `dragphone.ts` now).
+- `adjustpad.ts`: `review.ts`, `padui.ts`, `database.ts`, `landing.ts`.
+- `review.ts`, `raceover.ts`, `racereport.ts`, `laphighlights.ts`: Results, Customization and the Live Race pages.
+- `racelimit.ts` (Home, main side), `season.ts` (main side; its script tag in `index.html` has no reader any more), `racecheck.ts` (main menu).
+- `megarace.ts` (the SlotForge Mega in a lap race): only its tests run it. SlotForge Mega, Nano and Uno can still be chosen under Timing Hardware
+  but have no drag source, so a race can not use them. Decide: a drag source for them (then this file goes), or take them off that page.
+
+**Open in the drag window**
+- `live.strip` (the race in the main menu while another tab is open) is not filled.
+- Home, `landing.ts` `timingReady()`: knows only the lap devices, so it calls the virtual strip, the Stage board, tree only, typed slips and the
+  judge "not connected" and asks to start anyway. Home and Race Setup still have the heat plan of the removed setup kinds.
+- A device that comes back in the middle of a race keeps the lane power it has; the next run sets it again. Check on real hardware.
+
+## Left after the displays (WP3)
+
+The frame (`dragframe.ts`), the Drag widgets (`dragwidgets.ts`), the six layouts (`draglayouts.ts`), the slip and the PDF (`dragslipui.ts`), the
+result screens (`dragresult.ts`), the one publisher and the commands (`dragscreen.ts`) and the phone pages (`dragphone.ts`) are in. Open:
+
+- **A racer's dial-in has no login.** Any phone on the network can send one for any racer until the pair is called (only when the event takes
+  dial-ins; at most 12 a minute from one address; the race director sees every change in the log). A PIN per racer would close it.
+- **Slip on a phone:** a phone browser can show a slip but not save its picture or print it (that needs the app).
+- **Phones do not say** how many minutes until your pair, and give no dial-in advice. No honest figure is there for it yet.
+- **Swap lanes** is not a Race Director command: the session has no method for it.
+- **Championship points** are not awarded by the drag window, so the result screens show none.
+- **Lap widgets** are hidden (`lapOnly`), not deleted: some 60 tests and saved layouts still use them, and the lap engine draws them. They go with
+  the engine.
+- **App Settings › Race Director** (`padui.ts`: pads, lane cards or folders) sets things no drag page reads. The Help topic "Lane cards" and the
+  Help names of the Live Race tiles still describe the lap pages. Both for WP4.
+- **Customization › Race Results Screen** (`resultsview.ts`) does not steer the drag result screens, except the look.
+- `livegrid.ts` is only there for the Home grid (`homegrid.ts`); its `.lv-grid…` CSS in `styles.css` can go with the Leaderboard page settings.
+- Comments in `types/renderer/r2.d.ts`, `r6`, `r7`, `state.d.ts` still name the removed modules.
+- `tests/live.test.ts` still shares a lap race to test the wire format of the lap sender (`LiveShare.sender`). It goes with the engine.

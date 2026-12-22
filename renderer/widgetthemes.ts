@@ -128,8 +128,11 @@ const WidgetThemesLib = (function (root: any) {
       }
     }
   };
+  // (a Drag widget marks its lane itself, with a chip and an edge: it is a panel of the theme, not a row of a lane)
   const laneOf = (w: SF.Widget) =>
-    Number.isInteger(w.lane) && (w.lane as number) >= 0 && (w.lane as number) < 8 ? (w.lane as number) : null;
+    !root.DragWidgets?.TYPES?.has(w.type) && Number.isInteger(w.lane) && (w.lane as number) >= 0 && (w.lane as number) < 8
+      ? (w.lane as number)
+      : null;
   // the tokens of a themed widget, null for Classic
   function tokens(w: SF.Widget, l: SF.WidgetLayout | null | undefined): (Tokens & { page: string }) | null {
     const t = TOKENS[of(w, l)];
@@ -451,7 +454,7 @@ const WidgetThemesLib = (function (root: any) {
     l: SF.WidgetLayout | null | undefined
   ): { data: { wtK?: string; wtLane?: string; wtOwn?: string; wtFill?: string }; lane: string } {
     if (!of(w, l) && !borrows(w, l)) return { data: {}, lane: '' };
-    const lane = Number.isInteger(w.lane) && (w.lane as number) >= 0 && (w.lane as number) < 8 ? (w.lane as number) : null;
+    const lane = laneOf(w);
     const colour = lane === null ? '' : root.Frame?.laneColour?.(w, l) || '';
     return {
       data: {

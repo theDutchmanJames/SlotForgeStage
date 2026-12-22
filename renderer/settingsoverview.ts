@@ -159,7 +159,7 @@ const SettingsOverview = (() => {
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
       hw: { id, name: hwName, device: !!(S.tmDevice || S.mgDevice || S.dsPort) },
-      cards: typeof LaneCards === 'undefined' || LaneCards.on(S),
+      cards: S.directorView !== 'folders',
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
       storage: store ? (store.backend === 'sqlite' ? 'SQLite' : 'JSON') : '',

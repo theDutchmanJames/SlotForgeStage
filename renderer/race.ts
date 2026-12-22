@@ -58,8 +58,8 @@ async function renderRace() {
       return [] as SF.RecordBase[];
     }
   };
-  const [drivers, cars, classes, profiles, audioSets] = await Promise.all(
-    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets'].map(list)
+  const [drivers, cars, classes, profiles, audioSets, layouts, imageSets, teams] = await Promise.all(
+    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'imagesets', 'teams'].map(list)
   );
   if (!current()) return;
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
@@ -69,8 +69,7 @@ async function renderRace() {
   const strip = DragData.stripOf(r.track as Record<string, unknown>);
   const laneIds = DragData.laneIds(r.track as Record<string, unknown>);
   const audioSet = audioSets.find(a => a.id === setup.audioSet) || null;
-  const resumed = r.resume && r.resume.race && r.resume.race.drag ? r.resume.race.drag : null;
-  const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
+  let resumed = r.resume && r.resume.race && r.resume.race.drag ? r.resume.race.drag : null;
   const entrants = dragEntrants((r.rows || []) as unknown as Record<string, unknown>[], { drivers, cars, classes });
   if (!resumed && !entrants.length) {
     await Dialog.alert('Add the racers of this race on Home first.');
@@ -78,17 +77,29 @@ async function renderRace() {
     state.tab = 'home';
     return render();
   }
-  const ses = DragSession.create({
-    kind: opts.kind,
-    steps: opts.programSteps,
-    opts,
-    profile,
-    strip,
-    entrants,
-    lanes: laneIds,
-    name: String(setup.name || DragData.KINDS.find((k: { id: string }) => k.id === opts.kind)?.name || 'Drag race'),
-    state: resumed ? resumed.state : null
-  });
+  const sessionOf = (state: any /* any: the saved state (checkpoint JSON) */) =>
+    DragSession.create({
+      kind: opts.kind,
+      steps: opts.programSteps,
+      opts,
+      profile,
+      strip,
+      entrants,
+      lanes: laneIds,
+      name: String(setup.name || DragData.KINDS.find((k: { id: string }) => k.id === opts.kind)?.name || 'Drag race'),
+      state
+    });
+  let ses: ReturnType<typeof sessionOf>;
+  try {
+    ses = sessionOf(resumed ? resumed.state : null);
+  } catch (x) {
+    if (!resumed) throw x;
+    console.error(x); // (a recovery that cannot be read: a new race, and the director is told)
+    resumed = null;
+    ses = sessionOf(null);
+  }
+  const lost = !!r.resume && !resumed;
+  const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
   const U = DragUnits;
   const D = profile.decimals,
     RD = profile.rtDecimals;
@@ -100,7 +111,9 @@ async function renderRace() {
   live = {
     alive: true,
     raceRef: r,
-    phase: 'between',
+    phase: 'ready',
+    greeted: !!resumed, // ('Before the start' is said once)
+    started: !!resumed, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
     ses,
     binding: null,
     source: null,
@@ -113,14 +126,16 @@ async function renderRace() {
     timer: null,
     saved: false,
     saving: false,
-    msg: '',
+    msg: lost ? 'The race that was interrupted could not be brought back. This is a new race.' : '',
     dKey: 0,
     editCond: false,
     lastJudged: null,
-    cpFail: false
+    cpFail: false,
+    awake: false,
+    linkFault: ''
   };
   const L = live;
-  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
+  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div data-dr-part="big" class="drs-big" hidden></div><div data-dr-part="screen"></div><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
   const part = (k: string) => host.querySelector(`[data-dr-part="${k}"]`) as HTMLElement | null;
   const setHtml = (el: HTMLElement | null, html: string) => {
     if (!el) return;
@@ -140,8 +155,39 @@ async function renderRace() {
     const et = e.dialUs ? e.dialUs / 1000 : mine.length ? mine[mine.length - 1].etUs! / 1000 : 1100 + ((e.seed || 1) % 8) * 9;
     return { etMs: et, rtMs: 45 + (e.seed || 1) * 2, redChance: 0.03 };
   };
+  // the hardware is left safe: the tree stopped, the lane power off
+  function unbindSource() {
+    if (!L.binding) return;
+    const at = nowUs();
+    dispatch([{ cmd: 'treeAbort', at }, ...laneIds.map((lane): Drag.Command => ({ cmd: 'power', lane, on: false, at }))]);
+    try {
+      L.binding.off();
+    } catch {
+      /* the source is gone */
+    }
+    L.binding = null;
+  }
+  // a device that drops out in the middle of a race is said at once; app.ts connects it again when it is plugged back in (linkFault, hwdetect.ts)
+  let linked = false;
+  function watchSource() {
+    const src = L.source;
+    if (!src) return;
+    const on = src.connected();
+    if (on === linked) return;
+    linked = on;
+    if (!on) {
+      L.linkFault = src.id;
+      L.msg = `${src.name} lost its connection. Nothing is lost: plug it in again, or pick another timing source under Tools.`;
+    } else if (L.linkFault) {
+      L.linkFault = '';
+      L.msg = `${src.name} is connected again.`;
+    }
+    paint();
+  }
   function bindSource() {
-    if (L.binding) L.binding.off();
+    unbindSource();
+    linked = false;
+    L.linkFault = '';
     const id = Devices.chosen(state.settings);
     const src = Devices.get(id);
     L.source = src;
@@ -203,6 +249,16 @@ async function renderRace() {
       /* a voice problem never stops the race */
     }
   }
+  // the ambient sounds of the audio set (engines, the crowd) at a moment of the run; they have their own channel beside the voice
+  function ambient(events: string[]) {
+    if (!audioSet || typeof Sound === 'undefined' || !Sound.ambientFor) return;
+    for (const e of events)
+      try {
+        Sound.ambientFor(audioSet as unknown as SF.AudioSet, e, {} as SF.SoundVars, null, null);
+      } catch {
+        /* a sound problem never stops the race */
+      }
+  }
   function stopTalk() {
     try {
       if (typeof Sound !== 'undefined' && Sound.stop) Sound.stop();
@@ -219,18 +275,42 @@ async function renderRace() {
       if (Object.keys(pend).length) ses.setChange({ fouls: { ...pend } });
       L.pending = {};
       if (run.state === 'review' || Object.keys(pend).length) L.review = true;
+      ambient(DragCalls.verdictAmbients(ses.judge()));
       DragCalls.verdictCalls(ses.judge(), namesOf(ses.plan)).forEach(c => say(c.call, c.vars));
     }
     if (run && run.state === 'review') L.review = true;
     const snap = run ? run.snapshot(nowUs()) : null;
     if (snap) {
       if (DragCalls.quiet(snap) && !DragCalls.quiet(L.prevRun)) stopTalk();
+      const amb = DragCalls.ambients(L.prevRun, snap);
+      // (before the first pair: the call of the audio set, with its own ambient sounds)
+      if (amb.includes('prerace') && !L.greeted) {
+        L.greeted = true;
+        say('prerace', { track: strip.name || '' });
+        ambient(amb.filter(e => e !== 'prerace'));
+      } else ambient(amb);
       DragCalls.observe(L.prevRun, snap).forEach(c => say(c.call, c.vars));
     }
     L.prevRun = snap;
-    L.phase = L.saved ? 'finished' : ses.state.done ? 'review' : run && !['judged', 'aborted'].includes(run.state) ? 'running' : 'between';
+    L.phase = L.saved
+      ? 'finished'
+      : ses.state.done
+        ? 'review'
+        : run && !['judged', 'aborted'].includes(run.state)
+          ? 'running'
+          : L.started
+            ? 'between'
+            : 'ready';
+    stayAwake();
     schedule();
     paint();
+    if (L.screen) L.screen.publish();
+  }
+  // no sleep while the race is on: from the first pair until it is saved or left (also while the results are saved, or wait for another try)
+  function stayAwake(on = ['running', 'between', 'review'].includes(L.phase) || L.saving) {
+    if (typeof api.raceAwake !== 'function' || L.awake === on) return;
+    L.awake = on;
+    Promise.resolve(api.raceAwake(on)).catch(() => {});
   }
 
   // ---- the checkpoint (Home offers it after a crash) ----
@@ -238,6 +318,7 @@ async function renderRace() {
     cpAgain = false;
   async function checkpoint(): Promise<void> {
     if (!api.saveResume || L.saved) return;
+    L.started = true;
     if (cpBusy) {
       cpAgain = true;
       return;
@@ -276,8 +357,14 @@ async function renderRace() {
       // nothing left to run: the keys go to the ways on
       if (a === 'accept') a = L.saved ? (L.savedId ? 'results' : 'newsession') : 'save';
       else if (a === 'next') a = 'newsession';
+      // (Show results: the result screen of the event, as large as the window; the event in the database is under Tools)
+      if (a === 'results' && L.screen && L.screen.shown) {
+        L.screen.set('over');
+        return L.screen.full(true);
+      }
+      if (a === 'dbresults') a = 'results';
       if (a === 'results' || a === 'newsession' || a === 'setup') return void leaveRace(a);
-      if (!['save', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
+      if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
     L.msg = '';
     if (a === 'call') {
@@ -334,8 +421,13 @@ async function renderRace() {
       checkpoint();
     } else if (a === 'accept') {
       if (!run || (!ses.done() && run.state !== 'review')) return;
+      const runId = run.result().id;
       const res = ses.accept(t());
       if (res.ok) {
+        L.rescue = null; // (what was written to a file is no longer all there is)
+        if (L.screen && res.passes.some(p => !p.rerun)) L.screen.accepted(runId);
+        ambient(DragCalls.noteAmbients(res.notes));
+        if (ses.state.done) ambient(['finalwinner']);
         DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id)).forEach(c => say(c.call, c.vars));
         L.review = false;
         L.lastJudged = null;
@@ -346,6 +438,7 @@ async function renderRace() {
       if (!run) return;
       const res = ses.rerun(t());
       if (res.ok) {
+        L.rescue = null;
         L.review = false;
         L.aborted = false;
         L.lastJudged = null;
@@ -370,6 +463,7 @@ async function renderRace() {
         L.review = true;
       } else if (f === 'deslot' && ['tree', 'running'].includes(run.state)) dispatch(ses.deslot(lane, t()));
       else if (f === 'noShow' && !['tree', 'running'].includes(run.state)) dispatch(ses.dq(lane, 'no-show', t()));
+      else if (f === 'dq') dispatch(ses.dq(lane, 'race director', t()));
       else {
         L.pending[lane] = f;
         L.msg = `${f === 'redLight' ? 'Red light' : f === 'breakout' ? 'Breakout' : f === 'noShow' ? 'No-show' : 'Deslot'} for ${ses.nameOf(ses.plan.lanes[lane])}: applied when the run is judged.`;
@@ -386,6 +480,7 @@ async function renderRace() {
       if (L.binding && L.binding.press) L.binding.press(lane, t());
     } else if (a === 'undo') {
       if (ses.undo(t())) {
+        L.rescue = null;
         L.review = false;
         L.aborted = false;
         checkpoint();
@@ -399,6 +494,9 @@ async function renderRace() {
       }
     } else if (a === 'save') {
       finishAll();
+      return;
+    } else if (a === 'rescue') {
+      rescue();
       return;
     } else if (a === 'home') {
       leaveRace();
@@ -827,10 +925,37 @@ async function renderRace() {
       .map((d: SF.DragSourceDef) => `<option value="${esc(d.id)}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`)
       .join('');
     const busy = ses.busy();
-    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button><button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
+    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button>${L.rescue ? '<button type="button" class="btn" data-dr="rescue">Save results to a file…</button>' : ''}${L.savedId ? '<button type="button" class="btn" data-dr="dbresults">Open the event in the Database</button>' : ''}<button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
   }
+  // the drag frame: what the race screen, the second screen, the phones and the result screens are drawn from
+  const club = String((state.settings && state.settings.appName) || '');
+  const frame = () => {
+    const rec = L.screen ? L.screen.record() : { us: null, name: '' };
+    return DragFrame.make(ses, {
+      labels,
+      now: nowUs(),
+      source: L.source ? L.source.name : '',
+      review: L.review && !!ses.judge(),
+      aborted: L.aborted,
+      done: over(),
+      recordUs: rec.us,
+      recordName: rec.name,
+      drivers: drivers as unknown as Record<string, unknown>[],
+      cars: cars as unknown as Record<string, unknown>[],
+      classes: classes as unknown as Record<string, unknown>[],
+      teams: teams as unknown as Record<string, unknown>[],
+      club
+    });
+  };
+  L.frame = frame;
   function paint() {
-    if (!L.alive || !host.isConnected) return;
+    if (!L.alive || !host.isConnected || state.tab !== 'race') return; // (parked behind another tab: app.ts paints it again when it is shown)
+    if (L.screen)
+      try {
+        L.screen.paint();
+      } catch (x) {
+        console.error(x); // (the race screen never stops the race)
+      }
     const snap = ses.snapshot(nowUs());
     const sNow = stateNow(snap);
     const [clock, note] = clockOf(snap, sNow.key);
@@ -861,6 +986,7 @@ async function renderRace() {
           canCall: !over(),
           saved: L.saved,
           saving: L.saving,
+          rescue: !!L.rescue,
           hasResults: !!L.savedId
         }),
         pills,
@@ -876,7 +1002,7 @@ async function renderRace() {
       const inp = host.querySelector(`[data-dr-man="${k}"]`) as HTMLInputElement | null;
       if (inp && inp !== document.activeElement) inp.value = String(v);
     }
-    setHtml(part('over'), isOver ? DragControl.overHtml(overVm()) : '');
+    setHtml(part('over'), isOver && !(L.screen && L.screen.shown) ? DragControl.overHtml(overVm()) : '');
     setHtml(part('keys'), isOver ? '' : DragControl.keysHtml({ keys: src ? src.caps.keys : 'none' }));
     setHtml(part('runs'), DragControl.runsHtml(runsVm()));
     let colHtml = DragControl.columnHtml(columnVm(snap));
@@ -949,18 +1075,51 @@ async function renderRace() {
       L.saved = true;
       L.savedId = id;
       L.saving = false;
+      L.rescue = null;
       const cleared = await Promise.resolve(api.clearResume ? api.clearResume() : true).catch(() => false);
       L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
-      if (api.raceAwake) api.raceAwake(false).catch(() => {});
+      // (the next race is a normal race until a session of the championship is loaded again)
+      if (r.champ && state.settings && state.settings.champTag)
+        try {
+          state.settings = (await api.setSettings({ champTag: null })) || state.settings;
+        } catch {
+          /* the card on Home stays as it was */
+        }
     } catch (x) {
       L.saving = false;
       L.rescue = { session, passes };
-      L.msg = 'Could not save the results: ' + (x as Error).message + ' Nothing is lost: the race stays here; try Finish and save again.';
+      L.msg =
+        'Could not save the results: ' +
+        (x as Error).message +
+        ' Nothing is lost: the race stays here; try Finish and save again, or save them to a file.';
     }
     afterChange();
   }
+  // the results that could not be saved, as an export file that Import reads back
+  async function rescue() {
+    const d = L.rescue;
+    if (!d || !api.rescueResults) return;
+    let res: any; // any: the answer of the main process
+    try {
+      res = await api.rescueResults(d.session, d.passes, d.session.setupName);
+    } catch (x) {
+      res = { saved: false, error: (x as Error).message };
+    }
+    if (res && res.saved) d.file = res.path;
+    L.msg =
+      res && res.saved
+        ? `Saved to ${res.path}. Import it later in App Settings, Import and Export; saving can still be tried again here.`
+        : `The file could not be written either: ${(res && res.error) || 'no answer'}.`;
+    afterChange();
+  }
   async function leaveRace(to = 'home') {
-    if (!L.saved && ses.state.passes.length) {
+    if (!L.saved && L.rescue && L.rescue.file) {
+      // (in a file: the way out when saving keeps failing; the checkpoint stays, so Home offers the race again)
+      if (
+        !(await Dialog.confirm('Leave the race? Its results are in the file, not in the database.', { ok: 'Leave', cancel: 'Stay here' }))
+      )
+        return;
+    } else if (!L.saved && ses.state.passes.length) {
       if (!(await Dialog.confirm('Save the passes of this race before going back to Home?', { ok: 'Save and leave', cancel: 'Stay here' })))
         return;
       await finishAll();
@@ -968,9 +1127,11 @@ async function renderRace() {
     } else if (!L.saved && ses.busy()) {
       if (!(await Dialog.confirm('Stop the run and leave the race? The run that is on is not saved.', { ok: 'Leave', danger: true })))
         return;
+      if (api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {}); // (left on purpose: Home does not offer it again)
     } else if (!L.saved && api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
     L.leave();
     L.alive = false;
+    if (api.liveClosed) api.liveClosed(); // (the second screen goes back to Home)
     const savedId = L.savedId;
     state.race = null;
     state.tab = 'home';
@@ -1034,10 +1195,8 @@ async function renderRace() {
     }
     if (i.dataset.drDial !== undefined) {
       const v = Number(String(i.value).replace(',', '.'));
-      ses.setDial(i.dataset.drDial, String(i.value).trim() && Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null);
       i.blur();
-      checkpoint();
-      return afterChange();
+      return setDial(i.dataset.drDial, String(i.value).trim() && Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null);
     }
     if (i.dataset.drSrc !== undefined) {
       if (ses.busy()) return;
@@ -1084,29 +1243,61 @@ async function renderRace() {
   };
   document.addEventListener('keydown', key);
   const ticker = setInterval(() => {
-    if (L.alive && ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
+    watchSource();
+    if (!L.alive) return;
+    if (ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
+    if (L.screen) L.screen.publish(); // (it only sends what changed, and a sign of life once a second)
   }, 50);
   L.leave = () => {
+    if (L.screen) L.screen.leave();
     clearInterval(ticker);
     clearTimeout(L.timer);
     document.removeEventListener('keydown', key);
-    if (L.binding) {
+    stayAwake(false);
+    stopTalk();
+    if (ses.busy())
       try {
-        if (ses.busy()) dispatch(ses.abort(nowUs(), 'left the race'));
-        L.binding.off();
-      } catch {
-        /* the source is gone */
+        dispatch(ses.abort(nowUs(), 'left the race'));
+      } catch (x) {
+        console.error(x);
       }
-    }
+    unbindSource();
     host.onclick = host.oninput = host.onchange = null;
   };
+  // a dial-in from the lane card, the Race Director page or a racer's phone
+  function setDial(id: string, us: number | null, from = '') {
+    ses.setDial(id, us);
+    if (from) ses.log(nowUs(), `Dial-in of ${ses.nameOf(id)}: ${us === null ? 'none' : fmt(us)} (${from}).`);
+    checkpoint();
+    afterChange();
+  }
   bindSource();
+  L.screen = DragScreen.create({
+    el: part('screen')!,
+    big: part('big')!,
+    ses,
+    raceId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), // (a new one for every window, so a message of the race before never fits)
+    L,
+    frame,
+    setup,
+    layouts: layouts as unknown as SF.Layout[],
+    imageSets,
+    teams: teams as unknown as SF.Team[],
+    cars: cars as unknown as Record<string, unknown>[],
+    drivers: drivers as unknown as Record<string, unknown>[],
+    classes: classes as unknown as Record<string, unknown>[],
+    labels,
+    act,
+    dial: setDial,
+    changed: () => afterChange()
+  });
   if (resumed) {
     ses.log(nowUs(), 'Resumed after an interruption: the pair that was on is called again.');
     L.msg = 'The race was brought back. The run that was on when it stopped is not kept: call the pair again.';
   }
   if (opts.askConditions && !resumed) L.editCond = true;
-  if (typeof api.raceAwake === 'function') api.raceAwake(true).catch(() => {});
-  checkpoint();
+  stopTalk(); // (a new race: nothing of the one before is still said)
+  if (typeof Sound !== 'undefined' && Sound.resetCool) Sound.resetCool();
+  if (resumed) checkpoint();
   afterChange();
 }

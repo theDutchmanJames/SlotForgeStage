@@ -358,6 +358,9 @@ const DragRunLib = (function (root: any) {
       const out: Drag.Command[] = [];
       const L = lanes[lane];
       if (!L || treeStart === null || !ok(us) || L.noShow || L.dq) return out;
+      // (a lane that left on red never lights its green, so the board does not report it: it moves with the lane that did, both lanes run on one clock)
+      const off = ok(L.green) && L.greenFrom !== 'board' ? us - L.green : 0;
+      for (const l of present()) if (l !== lane && lanes[l]!.greenFrom !== 'board' && ok(lanes[l]!.green)) lanes[l]!.green! += off;
       L.green = us;
       L.greenFrom = 'board';
       settle(us, out);
@@ -838,7 +841,14 @@ const DragRunLib = (function (root: any) {
         rt: d.rt,
         et: d.et,
         elapsed: d.leave !== null && !L.finished && !L.done ? Math.max(0, t - d.leave) : d.et,
-        bulbs: T.bulbs(schedule, l, rel, { prestaged: L.prestaged, staged: L.staged, deep: L.deep, red }, profile),
+        // (the staging bulbs go out when the car leaves the beams; a red light with redShowsStaging keeps them lit)
+        bulbs: T.bulbs(
+          schedule,
+          l,
+          rel,
+          { prestaged: L.prestaged && (d.leave === null || red), staged: L.staged && (d.leave === null || red), deep: L.deep, red },
+          profile
+        ),
         powered: L.powered,
         warnings: [...L.warnings],
         problems: [...L.problems]

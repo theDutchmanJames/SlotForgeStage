@@ -39,7 +39,7 @@ const DragControlLib = (function (root: any) {
   // (when nothing is left to run the race keys make way for where to go next: the bar never stands there without a way on)
   function controlsOf(
     key: string,
-    o: { manual?: boolean; canCall?: boolean; saved?: boolean; saving?: boolean; hasResults?: boolean } = {}
+    o: { manual?: boolean; canCall?: boolean; saved?: boolean; saving?: boolean; rescue?: boolean; hasResults?: boolean } = {}
   ): Ctl[] {
     if (key === 'done') {
       const c = (act: string, label: string, k: string, cls = '', disabled = false): Ctl => ({ act, label, key: k, cls, disabled });
@@ -49,7 +49,10 @@ const DragControlLib = (function (root: any) {
           ? o.hasResults
             ? [c('results', 'Show results', 'Enter', 'primary')]
             : []
-          : [c('save', o.saving ? 'Saving…' : 'Save results', 'Enter', 'primary', off)]),
+          : [
+              c('save', o.saving ? 'Saving…' : 'Save results', 'Enter', 'primary', off),
+              ...(o.rescue ? [c('rescue', 'Save to a file…', '', '', off)] : [])
+            ]),
         c('newsession', 'New session', 'N', o.saved && !o.hasResults ? 'primary' : '', off),
         c('setup', 'Race Setup', 'S', '', off)
       ];
@@ -109,7 +112,7 @@ const DragControlLib = (function (root: any) {
     const ctl = vm.controls
       .map(
         x =>
-          `<button type="button" class="btn ${esc(x.cls)}" data-dr="${esc(x.act)}"${x.disabled ? ' disabled' : ''}><span>${esc(x.label)}</span><kbd>${esc(x.key)}</kbd></button>`
+          `<button type="button" class="btn ${esc(x.cls)}" data-dr="${esc(x.act)}"${x.disabled ? ' disabled' : ''}><span>${esc(x.label)}</span>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button>`
       )
       .join('');
     return `<div class="rc-flag${vm.state.key === 'result' ? ' chq' : ''}" aria-hidden="true"></div><div class="rc-in dr-in"><div class="rc-state"><span class="rc-dot" aria-hidden="true"></span><div class="rc-words"><div class="rc-race">${esc(vm.race)}</div><div role="status" aria-live="polite"><div class="rc-k">${esc(vm.state.kicker)}</div><div class="rc-t">${esc(vm.state.title)}</div>${vm.state.sub ? `<div class="rc-s">${esc(vm.state.sub)}</div>` : ''}</div>${vm.msg ? `<div class="rc-msg">${vm.msg}</div>` : ''}</div></div>${vm.state.key === 'done' ? '<span></span><span></span>' : `<div class="rc-lanes">${vm.lanes.map(barLane).join('')}</div><div class="rc-clock"><b>${esc(vm.clock)}</b><small>${esc(vm.clockNote || '')}</small></div>`}<div class="rc-ctl dr-ctl" role="group" aria-label="Race controls">${ctl}<span class="dr-pills">${vm.pills}</span></div></div>`;

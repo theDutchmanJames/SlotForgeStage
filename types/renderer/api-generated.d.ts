@@ -10,7 +10,7 @@ declare namespace SF {
     /** asks 'plugins:ruleCatalog' */
     pluginRuleCatalog(): Promise<any>;
     /** asks 'plugins:rulePrepare' */
-    pluginRulePrepare?(id: any, saved: any): Promise<any>;
+    pluginRulePrepare(id: any, saved: any): Promise<any>;
     /** asks 'plugins:displayRender' */
     pluginDisplayRender?(snapshot: any, requests: any): Promise<any>;
     /** asks 'plugins:displayTool' */
@@ -95,11 +95,11 @@ declare namespace SF {
     /** asks 'db:home-sessions' */
     homeSessions?(options: any): Promise<any>;
     /** asks 'db:race-season' */
-    raceSeason?(options: any): Promise<any>;
+    raceSeason(options: any): Promise<any>;
     /** asks 'db:race-charts' */
-    raceCharts?(ids: any): Promise<any>;
+    raceCharts(ids: any): Promise<any>;
     /** asks 'db:race-inputs' */
-    raceInputs?(options: any): Promise<any>;
+    raceInputs(options: any): Promise<any>;
     /** asks 'db:editor-read' */
     editorRead?(kind: any, entity: any, value: any): Promise<any>;
     /** asks 'db:reference-page' */
@@ -235,7 +235,7 @@ declare namespace SF {
     /** asks 'live:fullscreen' */
     liveFullscreen(on: any): Promise<any>;
     /** asks 'win:fullscreen' */
-    windowFullscreen?(on: any): Promise<any>;
+    windowFullscreen(on: any): Promise<any>;
     /** asks 'live:open' */
     liveOpen(): Promise<any>;
     /** asks 'net:status' */
