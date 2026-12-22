@@ -57,8 +57,8 @@ async function renderRace() {
       return [] as SF.RecordBase[];
     }
   };
-  const [drivers, cars, classes, profiles, audioSets, layouts, ladders] = await Promise.all(
-    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'laddertemplates'].map(list)
+  const [drivers, cars, classes, profiles, audioSets, layouts, imageSets, teams, ladders] = await Promise.all(
+    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'imagesets', 'teams', 'laddertemplates'].map(list)
   );
   if (!current()) return;
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
@@ -113,6 +113,7 @@ async function renderRace() {
     alive: true,
     raceRef: r,
     phase: 'ready',
+    greeted: !!resumed && !resumed.fresh, // ('Before the start' is said once)
     started: !!resumed && !resumed.fresh, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
     ses,
     binding: null,
@@ -132,12 +133,10 @@ async function renderRace() {
     lastJudged: null,
     cpFail: false,
     awake: false,
-    raceId: '',
-    offResync: null,
     linkFault: ''
   };
   const L = live;
-  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
+  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div data-dr-part="big" class="drs-big" hidden></div><div data-dr-part="screen"></div><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
   const part = (k: string) => host.querySelector(`[data-dr-part="${k}"]`) as HTMLElement | null;
   const setHtml = (el: HTMLElement | null, html: string) => {
     if (!el) return;
@@ -251,6 +250,16 @@ async function renderRace() {
       /* a voice problem never stops the race */
     }
   }
+  // the ambient sounds of the audio set (engines, the crowd) at a moment of the run; they have their own channel beside the voice
+  function ambient(events: string[]) {
+    if (!audioSet || typeof Sound === 'undefined' || !Sound.ambientFor) return;
+    for (const e of events)
+      try {
+        Sound.ambientFor(audioSet as unknown as SF.AudioSet, e, {} as SF.SoundVars, null, null);
+      } catch {
+        /* a sound problem never stops the race */
+      }
+  }
   function stopTalk() {
     try {
       if (typeof Sound !== 'undefined' && Sound.stop) Sound.stop();
@@ -267,12 +276,20 @@ async function renderRace() {
       if (Object.keys(pend).length) ses.setChange({ fouls: { ...pend } });
       L.pending = {};
       if (run.state === 'review' || Object.keys(pend).length) L.review = true;
+      ambient(DragCalls.verdictAmbients(ses.judge()));
       DragCalls.verdictCalls(ses.judge(), namesOf(ses.plan)).forEach(c => say(c.call, c.vars));
     }
     if (run && run.state === 'review') L.review = true;
     const snap = run ? run.snapshot(nowUs()) : null;
     if (snap) {
       if (DragCalls.quiet(snap) && !DragCalls.quiet(L.prevRun)) stopTalk();
+      const amb = DragCalls.ambients(L.prevRun, snap);
+      // (before the first pair: the call of the audio set, with its own ambient sounds)
+      if (amb.includes('prerace') && !L.greeted) {
+        L.greeted = true;
+        say('prerace', { track: strip.name || '' });
+        ambient(amb.filter(e => e !== 'prerace'));
+      } else ambient(amb);
       DragCalls.observe(L.prevRun, snap).forEach(c => say(c.call, c.vars));
     }
     L.prevRun = snap;
@@ -288,69 +305,13 @@ async function renderRace() {
     stayAwake();
     schedule();
     paint();
-    share();
+    if (L.screen) L.screen.publish();
   }
   // no sleep while the race is on: from the first pair until it is saved or left (also while the results are saved, or wait for another try)
   function stayAwake(on = ['running', 'between', 'review'].includes(L.phase) || L.saving) {
     if (typeof api.raceAwake !== 'function' || L.awake === on) return;
     L.awake = on;
     Promise.resolve(api.raceAwake(on)).catch(() => {});
-  }
-
-  // ---- the second screens, the phones and the main process (which waits with backups and updates while a race is on) ----
-  // Static: what stays the same (the strip, the setup, its layout). Push: the phase and the whole session snapshot (drag), numbered as LiveShare expects
-  // it (liveshare.ts applyDynamic), sent when something changed (at most about ten times a second) and once a second so the clocks stay right.
-  let shareSeq = 0,
-    shareKey = '',
-    shareAt = -Infinity,
-    shareTimer: ReturnType<typeof setTimeout> | null = null;
-  function shareStatic() {
-    L.raceId = String(Date.now()) + Math.random().toString(36).slice(2, 6);
-    shareKey = '';
-    shareAt = -Infinity;
-    if (!api.liveStatic) return;
-    const layout = layouts.find(x => x.id === setup.layout2) || layouts.find(x => x.id === setup.layout);
-    api.liveStatic({
-      raceId: L.raceId,
-      title: [ses.state.name, strip.name].filter(Boolean).join(' · '),
-      cfg: { type: 'race', entries: [] },
-      setup,
-      layout: layout || { id: '', name: '', ratioW: 16, ratioH: 9, widgets: [] },
-      track: r.track,
-      lanes: laneIds.length,
-      base: { personal: [], track: null, trackName: '' },
-      drag: { name: ses.state.name, kind: opts.kind, lanes: laneIds, labels, strip: ses.strip, profile: ses.profile, entrants }
-    });
-  }
-  function share() {
-    if (!api.livePush || !L.alive) return;
-    const t = performance.now();
-    if (t - shareAt < 80) {
-      shareTimer ??= setTimeout(() => {
-        shareTimer = null;
-        share();
-      }, 90);
-      return;
-    }
-    const body = {
-      raceId: L.raceId,
-      phase: L.phase,
-      notice: L.msg,
-      drag: ses.snapshot(nowUs()),
-      cars: [],
-      events: [],
-      flash: [],
-      bestBy: []
-    };
-    const key = JSON.stringify(body);
-    if (key === shareKey && t - shareAt < 1000) return;
-    shareKey = key;
-    shareAt = t;
-    try {
-      api.livePush({ ...body, seq: ++shareSeq, sentNow: t });
-    } catch (x) {
-      console.error(x); // (a second screen never stops the race)
-    }
   }
 
   // ---- the checkpoint (Home offers it after a crash) ----
@@ -397,6 +358,12 @@ async function renderRace() {
       // nothing left to run: the keys go to the ways on
       if (a === 'accept') a = L.saved ? (L.savedId ? 'results' : 'newsession') : 'save';
       else if (a === 'next') a = 'newsession';
+      // (Show results: the result screen of the event, as large as the window; the event in the database is under Tools)
+      if (a === 'results' && L.screen && L.screen.shown) {
+        L.screen.set('over');
+        return L.screen.full(true);
+      }
+      if (a === 'dbresults') a = 'results';
       if (a === 'results' || a === 'newsession' || a === 'setup') return void leaveRace(a);
       if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
@@ -455,9 +422,13 @@ async function renderRace() {
       checkpoint();
     } else if (a === 'accept') {
       if (!run || (!ses.done() && run.state !== 'review')) return;
+      const runId = run.result().id;
       const res = ses.accept(t());
       if (res.ok) {
         L.rescue = null; // (what was written to a file is no longer all there is)
+        if (L.screen && res.passes.some(p => !p.rerun)) L.screen.accepted(runId);
+        ambient(DragCalls.noteAmbients(res.notes));
+        if (ses.state.done) ambient(['finalwinner']);
         DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id)).forEach(c => say(c.call, c.vars));
         L.review = false;
         L.lastJudged = null;
@@ -493,6 +464,7 @@ async function renderRace() {
         L.review = true;
       } else if (f === 'deslot' && ['tree', 'running'].includes(run.state)) dispatch(ses.deslot(lane, t()));
       else if (f === 'noShow' && !['tree', 'running'].includes(run.state)) dispatch(ses.dq(lane, 'no-show', t()));
+      else if (f === 'dq') dispatch(ses.dq(lane, 'race director', t()));
       else {
         L.pending[lane] = f;
         L.msg = `${f === 'redLight' ? 'Red light' : f === 'breakout' ? 'Breakout' : f === 'noShow' ? 'No-show' : 'Deslot'} for ${ses.nameOf(ses.plan.lanes[lane])}: applied when the run is judged.`;
@@ -954,10 +926,37 @@ async function renderRace() {
       .map((d: SF.DragSourceDef) => `<option value="${esc(d.id)}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`)
       .join('');
     const busy = ses.busy();
-    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button>${L.rescue ? '<button type="button" class="btn" data-dr="rescue">Save results to a file…</button>' : ''}<button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
+    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button>${L.rescue ? '<button type="button" class="btn" data-dr="rescue">Save results to a file…</button>' : ''}${L.savedId ? '<button type="button" class="btn" data-dr="dbresults">Open the event in the Database</button>' : ''}<button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
   }
+  // the drag frame: what the race screen, the second screen, the phones and the result screens are drawn from
+  const club = String((state.settings && state.settings.appName) || '');
+  const frame = () => {
+    const rec = L.screen ? L.screen.record() : { us: null, name: '' };
+    return DragFrame.make(ses, {
+      labels,
+      now: nowUs(),
+      source: L.source ? L.source.name : '',
+      review: L.review && !!ses.judge(),
+      aborted: L.aborted,
+      done: over(),
+      recordUs: rec.us,
+      recordName: rec.name,
+      drivers: drivers as unknown as Record<string, unknown>[],
+      cars: cars as unknown as Record<string, unknown>[],
+      classes: classes as unknown as Record<string, unknown>[],
+      teams: teams as unknown as Record<string, unknown>[],
+      club
+    });
+  };
+  L.frame = frame;
   function paint() {
     if (!L.alive || !host.isConnected || state.tab !== 'race') return; // (parked behind another tab: app.ts paints it again when it is shown)
+    if (L.screen)
+      try {
+        L.screen.paint();
+      } catch (x) {
+        console.error(x); // (the race screen never stops the race)
+      }
     const snap = ses.snapshot(nowUs());
     const sNow = stateNow(snap);
     const [clock, note] = clockOf(snap, sNow.key);
@@ -1004,7 +1003,7 @@ async function renderRace() {
       const inp = host.querySelector(`[data-dr-man="${k}"]`) as HTMLInputElement | null;
       if (inp && inp !== document.activeElement) inp.value = String(v);
     }
-    setHtml(part('over'), isOver ? DragControl.overHtml(overVm()) : '');
+    setHtml(part('over'), isOver && !(L.screen && L.screen.shown) ? DragControl.overHtml(overVm()) : '');
     setHtml(part('keys'), isOver ? '' : DragControl.keysHtml({ keys: src ? src.caps.keys : 'none' }));
     setHtml(part('runs'), DragControl.runsHtml(runsVm()));
     let colHtml = DragControl.columnHtml(columnVm(snap));
@@ -1197,10 +1196,8 @@ async function renderRace() {
     }
     if (i.dataset.drDial !== undefined) {
       const v = Number(String(i.value).replace(',', '.'));
-      ses.setDial(i.dataset.drDial, String(i.value).trim() && Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null);
       i.blur();
-      checkpoint();
-      return afterChange();
+      return setDial(i.dataset.drDial, String(i.value).trim() && Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null);
     }
     if (i.dataset.drSrc !== undefined) {
       if (ses.busy()) return;
@@ -1248,16 +1245,15 @@ async function renderRace() {
   document.addEventListener('keydown', key);
   const ticker = setInterval(() => {
     watchSource();
-    if (L.alive && ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
-    share();
+    if (!L.alive) return;
+    if (ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
+    if (L.screen) L.screen.publish(); // (it only sends what changed, and a sign of life once a second)
   }, 50);
   L.leave = () => {
+    if (L.screen) L.screen.leave();
     clearInterval(ticker);
     clearTimeout(L.timer);
     document.removeEventListener('keydown', key);
-    if (shareTimer) clearTimeout(shareTimer);
-    if (L.offResync) L.offResync();
-    L.offResync = null;
     stayAwake(false);
     stopTalk();
     if (ses.busy())
@@ -1269,7 +1265,33 @@ async function renderRace() {
     unbindSource();
     host.onclick = host.oninput = host.onchange = null;
   };
+  // a dial-in from the lane card, the Race Director page or a racer's phone
+  function setDial(id: string, us: number | null, from = '') {
+    ses.setDial(id, us);
+    if (from) ses.log(nowUs(), `Dial-in of ${ses.nameOf(id)}: ${us === null ? 'none' : fmt(us)} (${from}).`);
+    checkpoint();
+    afterChange();
+  }
   bindSource();
+  L.screen = DragScreen.create({
+    el: part('screen')!,
+    big: part('big')!,
+    ses,
+    raceId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), // (a new one for every window, so a message of the race before never fits)
+    L,
+    frame,
+    setup,
+    layouts: layouts as unknown as SF.Layout[],
+    imageSets,
+    teams: teams as unknown as SF.Team[],
+    cars: cars as unknown as Record<string, unknown>[],
+    drivers: drivers as unknown as Record<string, unknown>[],
+    classes: classes as unknown as Record<string, unknown>[],
+    labels,
+    act,
+    dial: setDial,
+    changed: () => afterChange()
+  });
   if (resumed && resumed.fresh)
     ses.state.resumed = 0; // (an event that was planned under Race Setup › Events and starts now)
   else if (resumed) {
@@ -1279,13 +1301,6 @@ async function renderRace() {
   if (opts.askConditions && (!resumed || (resumed.fresh && ses.state.conditions.trackC === null))) L.editCond = true;
   stopTalk(); // (a new race: nothing of the one before is still said)
   if (typeof Sound !== 'undefined' && Sound.resetCool) Sound.resetCool();
-  shareStatic();
-  if (api.onLiveResync)
-    L.offResync = api.onLiveResync(() => {
-      if (!L.alive) return;
-      shareStatic(); // (a screen lost track: everything again)
-      share();
-    });
   if (resumed && !resumed.fresh) checkpoint();
   afterChange();
 }

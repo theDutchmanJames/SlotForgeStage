@@ -289,6 +289,7 @@ const LiveShare = (() => {
   function applyDynamic(state: any, d: any) {
     // any: the state built so far from wire data; any: wire data
     if (!d || typeof d !== 'object' || !Array.isArray(d.cars)) return { ok: false, state };
+    if (d.drag) return applyDrag(state, d);
     const mine = !!state && state.raceId === d.raceId && Number.isFinite(state.seq);
     if (mine && Number.isFinite(d.seq) && d.seq <= state.seq) return { ok: true, state, stale: true };
     const base = mine && Number.isFinite(d.seq) && d.seq === state.seq + 1 && state.cars.length === d.cars.length ? state : null; // lists that start after the first entry only fit on the state they were made for
@@ -320,6 +321,57 @@ const LiveShare = (() => {
     return { ok: true, state: { ...d, events, cars, after } };
   }
 
+  // ---- the drag race (SlotForge Stage) ----
+  // The frame (dragframe.ts) goes out whole when something in it changed, and once a second to keep the clocks right. The book of slips grows, so it
+  // only goes along when it changed: a message without it names the version it belongs to, and a receiver that has another one asks for everything.
+  function dragSender(opts: { heartbeat?: number } = {}) {
+    const heartbeat = opts.heartbeat ?? 1000;
+    let seq = 0,
+      lastKey: string | null = null,
+      lastAt = -Infinity,
+      sentVer = -1;
+    return {
+      reset() {
+        lastKey = null;
+        sentVer = -1;
+      },
+      pack(c: SF.DragLiveInput, nowMs: number) {
+        const { at: _at, tree, ...rest } = c.frame,
+          { shotClockLeftUs: _left, ...tree2 } = tree; // (these two move by themselves)
+        const key = JSON.stringify([rest, tree2, c.phase, c.bookVer, c.rows, c.show, c.over, c.canUndo, c.notice, c.acks]);
+        if (key === lastKey && nowMs - lastAt < heartbeat) return null;
+        const whole = lastKey === null || c.bookVer !== sentVer;
+        lastKey = key;
+        lastAt = nowMs;
+        sentVer = c.bookVer;
+        return {
+          raceId: c.raceId,
+          seq: ++seq,
+          sentNow: c.frame.at / 1000,
+          phase: c.phase,
+          cars: [],
+          drag: c.frame,
+          bookVer: c.bookVer,
+          ...(whole ? { book: c.book } : {}),
+          rows: c.rows,
+          show: c.show,
+          over: c.over,
+          canUndo: c.canUndo,
+          notice: c.notice,
+          acks: c.acks
+        };
+      }
+    };
+  }
+  function applyDrag(state: any, d: any) {
+    // any: the state built so far and a message, wire data
+    const mine = !!state && !!state.drag && state.raceId === d.raceId;
+    if (mine && Number.isFinite(d.seq) && Number.isFinite(state.seq) && d.seq <= state.seq) return { ok: true, state, stale: true };
+    if (d.book) return { ok: true, state: d };
+    if (!mine || state.bookVer !== d.bookVer || !state.book) return { ok: false, state };
+    return { ok: true, state: { ...d, book: state.book } };
+  }
+
   // A viewer keeps one of these per window. feed() takes what arrives, shared(now) gives the object to draw from.
   function viewer() {
     let stat: any = null, // any: the static part, wire data
@@ -338,6 +390,10 @@ const LiveShare = (() => {
         stat = s;
         dyn = null;
         need = false;
+        if (s.drag) {
+          eng = null; // (a drag race has no lap engine: the pages draw from the frame)
+          return;
+        }
         eng = RaceEngine.createRace({ ...s.cfg, entries: s.cfg.entries.map((e: object) => ({ ...e })) });
         personal = new Map(s.base.personal);
       },
@@ -358,6 +414,7 @@ const LiveShare = (() => {
         need = false;
         dyn = r.state;
         offset = localNow - dyn.sentNow; // the race window's clock is not ours: remember the difference
+        if (dyn.drag) return true;
         ENG.forEach(k => {
           eng[k] = dyn[k];
         });
@@ -377,6 +434,7 @@ const LiveShare = (() => {
         const d = dyn,
           t = v.clock(localNow),
           flash = new Map();
+        if (d.drag) return DragFrame.shared(d.drag, { ...stat, nowUs: Math.round(t * 1000) });
         d.flash.forEach(([i, at, time, kind, index]: [number, number, number, string, number]) => {
           if (eng.cars[i]) flash.set(eng.cars[i], { at, time, kind, index });
         });
@@ -420,6 +478,6 @@ const LiveShare = (() => {
       .filter(t => t && t.id && text.includes(t.id))
       .map(t => ({ id: t.id, name: t.name || '', picture: t.picture || '' }));
   };
-  return { teamsUsed, makeShared, packStatic, packDynamic, sender, applyDynamic, cap, shown, viewer };
+  return { teamsUsed, makeShared, packStatic, packDynamic, sender, dragSender, applyDynamic, cap, shown, viewer };
 })();
 if (typeof module !== 'undefined') module.exports = LiveShare;

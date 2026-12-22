@@ -28,7 +28,7 @@ test('the second screen: Home first, Race timing on a new race, Home again when 
   assert(has(V, "if (second && page === 'home') return go('timing');"));
   assert(has(V, 'api.onLiveClosed(() => {') && has(V, "go('home');"));
   assert(has(V, 'if (second && api.onHomeChanged) offs.push(api.onHomeChanged(homeAgain));'));
-  assert(has(V, "setClean((page === 'timing' && live() && !timingResults) || page === 'home');"), 'the header hides until the mouse moves');
+  assert(has(V, "setClean((['timing', 'results'].includes(page) && !!dragNow()) || page === 'home');"), 'the header hides until the mouse moves');
   assert(has(V, '<button class="btn" id="lv-pages">Live Race pages</button>'));
 });
 

@@ -163,6 +163,9 @@ const WidgetPreviewLib = (function (root: any) {
         return { bg: lc.bg || '', color: lc.text || '' };
       }
     };
+    // (SlotForge Stage) the drag race of the sample: a pair of the quarter-final at its result, or the moment the widget asks for
+    const Dr = dep('dragsample', 'DragSample');
+    if (!S.drag && Dr) S.drag = Dr.frame(w.previewMoment || (w.type === 'drfoul' ? 'red' : 'finish'), '', Dr.kindOf(layout));
     // A layout preview of a chosen track shows its own number of lanes
     if (
       w.type === 'racechart' &&
@@ -197,6 +200,21 @@ const WidgetPreviewLib = (function (root: any) {
   }
   // (2.4.0, "Try It") the sample race at a moment: the shared state the widgets read, and a line for the bar (lap and clock)
   function play(o: SF.PreviewPlay = {}) {
+    if (o.drag) {
+      const Dr = dep('dragsample', 'DragSample'),
+        r = Dr.play({ moment: o.moment, t: Number(o.t) || 0, tree: o.tree, kind: Dr.kindOf(o.layout) });
+      return {
+        shared: dep('dragframe', 'DragFrame').shared(r.frame, {
+          nowUs: r.now,
+          layout: o.layout || { widgets: [] },
+          pics: {},
+          trackName: 'Clubhouse Strip'
+        }),
+        lap: 0,
+        clock: r.state[r.frame.state] || '',
+        left: (r.marks.end - r.now) / 1000
+      };
+    }
     const S = context('play', o),
       lead = Math.max(0, ...S.eng.cars.map((c: SF.Car) => c.laps.length)),
       sec = Math.floor((Number(o.t) || 0) / 1000);

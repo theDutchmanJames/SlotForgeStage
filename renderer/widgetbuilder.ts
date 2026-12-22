@@ -9,7 +9,7 @@ const wbKinds = [
   ['imagerace', 'Image, race']
 ];
 const wbIsImage = (t: unknown) => t === 'imagelane' || t === 'imagerace';
-const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
+const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.DRAG_RACE_VARS : Widgets.DRAG_LANE_VARS);
 const wbNew = () => ({
   name: '',
   type: 'textlane',

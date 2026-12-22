@@ -490,6 +490,10 @@ declare namespace SF {
     t?: unknown;
     /** 'lights', 'racing', 'yellow', 'red', 'pit' or 'finished' */
     moment?: string;
+    /** (SlotForge Stage) the sample drag race of dragsample.ts: its moment, the tree and the layout it is for */
+    drag?: boolean;
+    tree?: string;
+    layout?: any; // any: a layout as the editor has it (its widgets' kinds are read)
   }
   /** what a widget preview is drawn with (widgetpreview.ts state): a scenario, the moving race, the layout, and the assets the preview gives */
   interface PreviewOptions {

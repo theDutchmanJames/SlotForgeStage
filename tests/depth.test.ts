@@ -37,7 +37,7 @@ ok('a widget has a depth of its own: the page\'s depth times how solid it is (--
 // the surfaces, buttons, keys and what is pressed in
 const surf = rules.find(r => r.sel.startsWith('.card,')), btn = rules.find(r => r.sel.startsWith('.btn:not(:disabled),')), key = rules.find(r => r.sel === '.lw.btnw');
 const sels = (r: { sel: string } | undefined) => (r ? split(r.sel, ',') : []);
-ok('cards, bars, folders, dialogs, tiles and the widgets of a layout stand up', ['.card', '.bar', '.ed-bar', '.ed-pal', '.ed-side', '.gcard', '.viewbar', '.fgroup', '.audgroup', '.dbfolder', '.audhelp', '.lv-tile', '.lv-board', '.lv-stat', '.helpwelcome', 'dialog'].every(s => sels(surf).includes(s)));
+ok('cards, bars, folders, dialogs, tiles and the widgets of a layout stand up', ['.card', '.bar', '.ed-bar', '.ed-pal', '.ed-side', '.gcard', '.viewbar', '.fgroup', '.audgroup', '.dbfolder', '.audhelp', '.lv-tile', '.helpwelcome', 'dialog'].every(s => sels(surf).includes(s)));
 ok('...a widget only when it is not a cell of a row design, not a flat one (the row designs of the editor), and not a button widget (those are keys)', sels(surf).includes('.lw:not(.rcell):not(.flat):not(.btnw)'));
 ok('buttons are shallow: .btn (when it can be used), plan cards, and the sub-tab buttons that are not the open one', ['.btn:not(:disabled)', '.roplan', '.sstab:not([aria-selected="true"])', '.ssbig:not([aria-selected="true"])'].every(s => sels(btn).includes(s)));
 ok('the button widgets of a layout are the big, key-like ones', !!key);

@@ -302,9 +302,8 @@ test('the screen after a race goes with the live messages; the Live Race window 
   const view = code('renderer/liveview.js'),
     share = code('renderer/liveshare.js');
   assert(has(share, 'after: c.after || null,'), 'with the live messages');
-  assert(has(view, 'if (afterOn(d)) return drawAfter(body, d);'), 'the Live Race window draws it on Race results');
-  assert(has(view, "(d.phase === 'between' && afterOn(d))"), 'and goes there in a break, as after a race');
-  assert(has(view, 'z = Math.max(0.15, Math.min(w / 1920, h / 1080))'), 'the whole screen is always seen');
+  // (SlotForge Stage: the second screen draws the result screens of a drag race, dragresult.ts; live.test.ts)
+  assert(has(view, "if (page === 'results') return drawResults(body);"));
   assert(code('renderer/editor.js').includes('data-results-after="1"'), 'the choice in Customization › Race Results');
 });
 

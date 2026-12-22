@@ -31,8 +31,25 @@ const NEEDS: Record<string, string[]> = {
     'stagelink.js',
     'stagesim.js',
     'devices.js',
-    'dragsources.js'
-  ]
+    'dragsources.js',
+    'dragframe.js',
+    'dragslipui.js',
+    'dragresult.js',
+    'picmemo.js',
+    'delta.js',
+    'boardorder.js',
+    'engine.js',
+    'distance.js',
+    'allinone.js',
+    'widgets.js',
+    'dragwidgets.js',
+    'draglayouts.js',
+    'liveshare.js',
+    'dragscreen.js'
+  ],
+  // the Drag widgets, and the pages of a drag race
+  'widgets.js': ['drag/units.js', 'drag/tree.js', 'dragframe.js', 'dragwidgets.js'],
+  'liveview.js': ['drag/units.js', 'drag/tree.js', 'dragframe.js', 'dragslipui.js', 'dragresult.js', 'dragphone.js']
 };
 // a needed script goes in front of the first named script that index.html loads after it (at the end when there is none)
 const withNeeds = (list: string[]) => {

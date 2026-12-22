@@ -7,7 +7,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'prerace',
       group: 'Start',
-      label: 'Before the start: said when Start is pressed (the start lights wait until it is finished)',
+      label: 'Before the start: said when the first pair of the race is called',
       vars: ['heat', 'heats', 'final', 'track'],
       lines: ['Drivers, get ready. The race is about to start!']
     },
@@ -305,7 +305,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambpass',
       section: 'On the track',
-      label: 'A car crosses the line (a lap is set)',
+      label: 'A car crosses the finish line',
       on: ['lapdone'],
       vars: ['driver'],
       opts: ['who'],
@@ -314,7 +314,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambprerace',
       section: 'The start',
-      label: 'Start is pressed, before the lights (engines revving, the crowd)',
+      label: 'A pair is called (engines revving, the crowd)',
       on: ['prerace'],
       vars: []
     },
@@ -325,24 +325,24 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       on: ['countdown5', 'countdown4', 'countdown3', 'countdown2', 'countdown1'],
       vars: []
     },
-    { id: 'amblightsout', section: 'The start', label: 'Lights out, the race starts (engines roar)', on: ['lightsout'], vars: [] },
+    { id: 'amblightsout', section: 'The start', label: 'The tree goes green (engines roar)', on: ['lightsout'], vars: [] },
     { id: 'ambyellow', section: 'Flags', label: 'Yellow flag (a caution horn)', on: ['yellowflag'], vars: [] },
-    { id: 'ambred', section: 'Flags', label: 'Red flag (a siren)', on: ['redflag'], vars: [] },
+    { id: 'ambred', section: 'Flags', label: 'A run is aborted (a siren)', on: ['redflag'], vars: [] },
     { id: 'ambgreen', section: 'Flags', label: 'Green flag (a short horn)', on: ['greenflag'], vars: [] },
     { id: 'amblastlap', section: 'Race moments', label: 'The leader starts the last lap (the bell)', on: ['lastlap'], vars: ['driver'] },
     {
       id: 'ambfinish',
       section: 'Race moments',
-      label: 'The race, a heat or a final is finished (the finish horn, the crowd)',
+      label: 'A run is over (the finish horn, the crowd)',
       on: ['finished', 'heatend', 'finalend'],
       vars: []
     },
-    { id: 'ambwinner', section: 'Race moments', label: 'The winner (a fanfare)', on: ['winner'], vars: ['driver'] },
+    { id: 'ambwinner', section: 'Race moments', label: 'The winner of a pair (a fanfare)', on: ['winner'], vars: ['driver'] },
     { id: 'ambpodium', section: 'Race moments', label: 'The second and third place (applause)', on: ['podium'], vars: ['driver'] },
     {
       id: 'ambconfirmed',
       section: 'Race moments',
-      label: 'Confirmed winner after results are saved (podium sting)',
+      label: 'The winner of the event (podium sting)',
       on: ['finalwinner'],
       vars: ['driver']
     },
@@ -357,7 +357,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambfastest',
       section: 'The crowd',
-      label: 'Fastest lap of the race, or a new track record (applause)',
+      label: 'A new No. 1 qualifier or a new record (applause)',
       on: ['fastestlap', 'trackrecord'],
       vars: ['driver'],
       cool: true
@@ -373,7 +373,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambpenalty',
       section: 'Trouble',
-      label: 'A penalty is given (a short buzzer)',
+      label: 'A red light, a breakout or a deslot (a short buzzer)',
       on: ['penalty', 'specialpenalty'],
       vars: ['driver'],
       cool: true
@@ -388,8 +388,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambparaddock',
       section: 'Background sounds',
-      label:
-        'The paddock, before the start and between heats: from the pre-race call, or the end of a heat, until the lights go out (a murmuring crowd)',
+      label: 'The paddock: from the call of a pair until both cars are staged (a murmuring crowd)',
       on: ['prerace', 'heatend', 'finalend'],
       stop: ['lightsout'],
       vars: [],
@@ -399,7 +398,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambcrowd',
       section: 'Background sounds',
-      label: 'The crowd during the race: from lights out until the race, heat or final is finished (a murmuring crowd)',
+      label: 'The crowd during a run: from the green until the run is over (a murmuring crowd)',
       on: ['lightsout'],
       stop: ['finished', 'heatend', 'finalend'],
       vars: [],

@@ -846,7 +846,14 @@ const DragRunLib = (function (root: any) {
         rt: d.rt,
         et: d.et,
         elapsed: d.leave !== null && !L.finished && !L.done ? Math.max(0, t - d.leave) : d.et,
-        bulbs: T.bulbs(schedule, l, rel, { prestaged: L.prestaged, staged: L.staged, deep: L.deep, red }, profile),
+        // (the staging bulbs go out when the car leaves the beams; a red light with redShowsStaging keeps them lit)
+        bulbs: T.bulbs(
+          schedule,
+          l,
+          rel,
+          { prestaged: L.prestaged && (d.leave === null || red), staged: L.staged && (d.leave === null || red), deep: L.deep, red },
+          profile
+        ),
         powered: L.powered,
         warnings: [...L.warnings],
         problems: [...L.problems]

@@ -217,6 +217,15 @@
         return false;
       }
     },
+    // a racer's own dial-in (no login): the server and the race window both check that the event takes it and the pair is not called yet
+    dialSend: async (c: unknown) => {
+      try {
+        await postJson('/api/dial', c);
+        return { ok: true, why: '' };
+      } catch (e) {
+        return { ok: false, why: (e as Error).message || 'no answer' };
+      }
+    },
     onCommand: () => () => {},
     add: no,
     update: no,

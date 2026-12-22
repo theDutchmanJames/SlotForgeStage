@@ -35,11 +35,9 @@ ok('the pictures are for the eye only: the buttons say their name in text, the p
 ok('a label with a character that needs escaping cannot break the page (the text goes through esc)', !/<script/.test(h));
 
 // the colours: the same as the folders of the race screen, once in the code and once in the style sheet
-const tone = { pen: ['penalties', 'yellow'] };
 const strip = (css.match(/\.setupstrip,\.setuppage,\.setupform(?:,\.help-hub)?\{([^}]*)\}/) || [, ''])[1], light = (css.match(/\[data-theme="light"\] :is\(\.setupstrip,\.setuppage,\.setupform\)[^\{]*\{([^}]*)\}/) || [, ''])[1]; // (the strip, the page and the windows that open from it share the colours: 1.47.2)
 const varOf = (block: string, k: string) => ((block.match(new RegExp('--c-' + k + ':(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
-const folder = (t: string) => ((css.match(new RegExp('\\.dir-' + t + '\\{--fc:(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
-ok('Penalty yellow: the colour of the folder of that name on the race screen', ['pen'].every(k => varOf(strip, k) === folder((tone as Record<string, string[]>)[k][1]) && folder((tone as Record<string, string[]>)[k][1])));
+ok('Penalty yellow: the colour of the penalty pad', varOf(strip, 'pen') === '#f2b705');
 ok('Rotation is brown (Dutch chose it; it has no folder)', varOf(strip, 'rot') === '#c4803f');
 ok('the light themes (Light and Ocean) have a darker colour for all four, so they read on a white page', ['rot', 'pen', 'ch', 'mc'].every(k => /^#[0-9a-f]{6}$/.test(varOf(light, k)) && varOf(light, k) !== varOf(strip, k)));
 const lum = (hx: string) => { const [r, g, bl] = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };

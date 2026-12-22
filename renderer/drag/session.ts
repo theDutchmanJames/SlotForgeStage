@@ -309,7 +309,10 @@ const DragSessionLib = (function (root: any) {
       const p = clone(baseProfile);
       if (stepId === 'bracket') p.handicap = 'dial';
       else if (stepId === 'index') p.handicap = 'index';
-      else if (stepId === 'qualifying' || stepId === 'proxy') p.handicap = 'none';
+      else if (stepId === 'qualifying' || stepId === 'proxy') {
+        p.handicap = 'none';
+        p.breakout = false; // (nobody races against a dial-in here: a quick pass is a good pass)
+      }
       return p;
     }
     function twoLanes() {

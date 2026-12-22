@@ -25,10 +25,9 @@ test('the startup window: the checkered strip, the little drag tree (prestage an
   assert.match(css, /BarlowCondensed-BoldItalic\.ttf/);
 });
 
-test('Results and Records: a note in the record tables wraps; an empty page is a card; the race folders with the Lane Desk off', () => {
+test('Results and Records: a note in the record tables wraps; an empty page is a card', () => {
   const css = read('styles.css'),
     res = fs.readFileSync(path.join(R, 'database', 'results.js'), 'utf8');
   assert.ok(css.includes('td.actions{white-space:normal;min-width:84px;max-width:150px}'));
   assert.match(res, /card\(\s*'flag',\s*'No races yet',\s*'No results yet\./);
-  assert.ok(css.includes('html .rt-folders:not(.rd-on)>.dbfolder.dirfolder{margin:0;border:1px solid var(--line);border-left:3px solid var(--fc)'));
 });

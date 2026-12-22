@@ -45,7 +45,7 @@ test('Home asks for its other lists at the same time as the main ones', () => {
 
 test('the second screen builds its Results page again only when it changed, and paints once per tick', () => {
   const V = code('renderer/liveview.js');
-  assert.ok(has(V, 'if (body._rvHtml !== html || !body.firstChild || body._rvNode !== body.firstChild) {'));
+  assert.ok(has(V, "if (el._drr === html && body.querySelector('.drr-tvfit')) return;"));
   assert.ok(has(V, 'performance.now() - lastPaint >= 90'));
 });
 

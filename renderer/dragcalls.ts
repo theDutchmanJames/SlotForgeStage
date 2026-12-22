@@ -163,7 +163,14 @@ const DragCallsLib = (function (root: any) {
   };
 
   type Call = { call: string; vars: Record<string, string> };
-  type LaneSnap = { entry?: { name?: string }; prestaged?: boolean; staged?: boolean; red?: boolean; rt?: number | null };
+  type LaneSnap = {
+    entry?: { name?: string };
+    prestaged?: boolean;
+    staged?: boolean;
+    red?: boolean;
+    finished?: boolean;
+    rt?: number | null;
+  };
   type RunSnap = { state: string; treeStart?: number | null; lanes: Partial<Record<Drag.Lane, LaneSnap>> } | null;
   const LANES: Drag.Lane[] = ['L', 'R'];
   const laneWord = (l: Drag.Lane) => (l === 'L' ? 'left' : 'right');
@@ -191,6 +198,29 @@ const DragCallsLib = (function (root: any) {
       }
     return out;
   }
+  // the moments of a run for the ambient sounds of the audio set, by the event names Announcer.AMBIENT listens to: the pair is called (prerace), the
+  // tree goes green (lightsout), a car crosses the finish line (lapdone), the run is stopped (redflag). verdictAmbients(): the run is judged.
+  function ambients(prev: RunSnap, cur: RunSnap): string[] {
+    if (!cur) return [];
+    const was = prev ? prev.state : '',
+      out: string[] = [];
+    if (cur.state === 'aborted') return ['tree', 'running'].includes(was) ? ['redflag', 'finished'] : [];
+    if (['', 'judged', 'aborted'].includes(was) && ['called', 'prestage', 'staged'].includes(cur.state)) out.push('prerace');
+    if (cur.state === 'running' && was === 'tree') out.push('lightsout');
+    for (const l of LANES)
+      if (cur.lanes[l] && cur.lanes[l]!.finished && prev && prev.lanes[l] && !prev.lanes[l]!.finished) out.push('lapdone');
+    return out;
+  }
+  function verdictAmbients(v: Drag.Verdict | null): string[] {
+    if (!v) return [];
+    const fouls = LANES.flatMap(l => (v.perLane[l] ? v.perLane[l]!.fouls : []));
+    return [
+      'finished',
+      ...(fouls.includes('dq') ? ['disqualified'] : fouls.some(f => ['redLight', 'breakout', 'deslot'].includes(f)) ? ['penalty'] : []),
+      ...(v.winner && !v.rerun ? ['winner'] : [])
+    ];
+  }
+  const noteAmbients = (notes: { kind: string }[]): string[] => (notes.some(n => n.kind === 'newNo1') ? ['fastestlap'] : []);
   // is this the quiet part (every lane staged, the tree not over yet)?
   function quiet(cur: RunSnap) {
     if (!cur) return false;
@@ -253,7 +283,23 @@ const DragCallsLib = (function (root: any) {
     return out;
   }
 
-  const api = { CALLS, VARS, SAMPLE, register, observe, quiet, verdictCalls, noteCalls, speakRt, speakEt, speakSpeed, speakMargin };
+  const api = {
+    CALLS,
+    VARS,
+    SAMPLE,
+    register,
+    observe,
+    quiet,
+    ambients,
+    verdictAmbients,
+    noteAmbients,
+    verdictCalls,
+    noteCalls,
+    speakRt,
+    speakEt,
+    speakSpeed,
+    speakMargin
+  };
   root.DragCalls = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

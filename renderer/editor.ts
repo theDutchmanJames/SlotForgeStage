@@ -1245,33 +1245,18 @@ async function renderLayoutList(box: any) {
         )
       )
       .join('') +
-    card(
-      'builtin:default2',
-      'Default layout, two lanes',
-      'Used when a race setup has none, on a track of two lanes',
-      '16:9',
-      Widgets.laneLayout(2).widgets.length,
-      '<button class="btn" data-copylanes="2">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default4',
-      'Default layout, four lanes',
-      'Used when a race setup has none, on a track of three or four lanes',
-      '16:9',
-      Widgets.laneLayout(4).widgets.length,
-      '<button class="btn" data-copylanes="4">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default',
-      'Default layout',
-      'Used when a race setup has none, on a track of five to eight lanes',
-      '16:9',
-      Widgets.defaultLayout().widgets.length,
-      '<button class="btn" id="copydef">Copy to edit</button>',
-      true
-    ) +
+    // (SlotForge Stage) the six ready-made race screens
+    DragLayouts.LIST.map(l =>
+      card(
+        'builtin:' + l.id,
+        l.name,
+        l.note,
+        '16:9',
+        DragLayouts.make(l.id).widgets.length,
+        `<button class="btn" data-copydrag="${l.id}" data-play="1" title="Open a copy and play a sample run">Try it</button> <button class="btn" data-copydrag="${l.id}">Copy to edit</button>`,
+        true
+      )
+    ).join('') +
     '</div>';
   // the sketches: the widgets of each layout as boxes on its page
   const sketch = (el: HTMLElement | null, l: any) => {
@@ -1293,9 +1278,7 @@ async function renderLayoutList(box: any) {
       .join('')}</svg>`;
   };
   if (typeof document !== 'undefined' && box.querySelector) {
-    sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
-    sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
-    sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
+    DragLayouts.LIST.forEach(l => sketch(box.querySelector(`[data-sketch="builtin:${l.id}"]`), DragLayouts.make(l.id)));
     if (api.getRecord)
       layouts.forEach((l: SF.LayoutListItem) =>
         Promise.resolve(api.getRecord!('layouts', l.id))
@@ -1327,27 +1310,9 @@ async function renderLayoutList(box: any) {
     const b = (ev.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [] }, null);
-    if (b.dataset.copylanes) {
-      const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
-      return open(
-        {
-          name: b.dataset.copylanes === '2' ? 'My two-lane layout' : 'My four-lane layout',
-          ratioW: d.ratioW,
-          ratioH: d.ratioH,
-          widgets: d.widgets,
-          guides: { v: [], h: [] },
-          laneColors: [],
-          widgetTheme: d.widgetTheme
-        },
-        null
-      );
-    }
-    if (b.id === 'copydef') {
-      const d = Widgets.defaultLayout();
-      return open(
-        { name: 'My layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
-        null
-      );
+    if (b.dataset.copydrag) {
+      const d = DragLayouts.make(b.dataset.copydrag);
+      return open({ ...d, name: 'My ' + d.name.charAt(0).toLowerCase() + d.name.slice(1) }, null, b.dataset.play === '1');
     }
     let l = layouts.find((x: SF.LayoutListItem) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del || b.dataset.try));
     if (!l) return;
@@ -4115,8 +4080,9 @@ function renderEditor() {
   }
   const preset = PRESETS.find(p => p[1] === d.ratioW && p[2] === d.ratioH);
   const row = d.kind === 'row',
-    REG = (row ? Widgets.REGISTRY.filter(x => x.perLane && !x.layoutOnly) : Widgets.REGISTRY).filter(x => !x.hidden); // the custom text kinds are made in the Widget Builder, not added from here
+    REG = (row ? Widgets.REGISTRY.filter(x => x.perLane && !x.layoutOnly) : Widgets.REGISTRY).filter(x => !x.hidden && !x.lapOnly); // the custom text kinds are made in the Widget Builder, not added from here
   const GROUP_ORDER = [
+    'Drag',
     'All-in-One',
     'Race',
     'Driver',
@@ -4137,7 +4103,7 @@ function renderEditor() {
   );
   const savedWidgets = (ed.customWidgets || []).filter((r: { type: string }) => !row || /lane$/.test(r.type));
   // the widget list: each group is a folder that can be opened and closed (it stays as you left it)
-  state.palOpen = state.palOpen || new Set();
+  state.palOpen = state.palOpen || new Set(['Drag']); // (the Drag folder is open to begin with: layouts.html)
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
   const folder = (name: string, buttons: string) =>
     `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen!.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;

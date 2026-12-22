@@ -61,8 +61,7 @@ test('A3: Undo DNF in the review classifies the car by its laps again, and can b
 test('A4–A6: the race in the phone header, a quick reconnect, Saving the results…', () => {
   const view = code('renderer/liveview.js'),
     web = code('renderer/webapi.js');
-  assert(has(view, 'function controlTitle(d) {'));
-  assert(has(view, "isControl(page) ? controlTitle(d) : V.stat().title,"));
+  assert(has(view, '<span class="lv-st-t">${esc(V.stat().title)}</span>'), 'the race and its phase');
   assert(has(web, 'liveReconnect: () => reconnectNow(true),'));
   assert(has(web, "window.addEventListener('online', () => {"));
   assert(has(view, 'el.onclick = () => api.liveReconnect();'));

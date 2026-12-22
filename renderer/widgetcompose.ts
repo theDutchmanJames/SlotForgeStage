@@ -96,17 +96,69 @@ const WidgetComposeLib = (function (root: any) {
         : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
           ? 'Race progress'
           : 'Position & timing';
+  const DRAG_NUMERIC: Record<string, string> = {
+    seed: '',
+    dial: 's',
+    rt: 's',
+    s60: 's',
+    s330: 's',
+    s660: 's',
+    s1000: 's',
+    et: 's',
+    mph: 'mph',
+    kmh: 'km/h',
+    scalemph: 'mph',
+    package: 's',
+    dialdelta: 's',
+    bestet: 's',
+    lastet: 's',
+    avget: 's',
+    avgrt: 's',
+    wins: '',
+    passes: '',
+    tyres: '%',
+    shotclock: 's',
+    mov: 's',
+    movlen: '',
+    lowet: 's',
+    topspeed: 'mph',
+    bestrt: 's',
+    bump: 's',
+    trackc: '\u00b0C',
+    airc: '\u00b0C',
+    humidity: '%'
+  };
+  const DRAG_GROUP = (k: string) =>
+    /^(name|nickname|callsign|team|car|class|lane|tyres)$/.test(k)
+      ? 'Driver & car'
+      : /^(event|step|round|pair|state|shotclock|next|ondeck|strip|rules|tree|trackc|airc|humidity|prep)$/.test(k)
+        ? 'Race progress'
+        : 'Position & timing';
   function catalog(scope = 'lane') {
     const W = widgets(),
-      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS];
+      lap = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS],
+      drag = [...(scope === 'lane' ? W.DRAG_LANE_VARS : []), ...W.DRAG_RACE_VARS],
+      own = new Set(drag.map(x => x[0]));
     return [
-      ...rows.map(([key, label]) => ({
+      // (SlotForge Stage) the values of a drag race first; the lap race ones after them (lap: known, so an older widget opens, but not offered)
+      ...drag.map(([key, label]) => ({
         key,
         label,
-        group: group(key),
-        type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-        unit: (NUMERIC as Record<string, string>)[key] || ''
+        group: DRAG_GROUP(key),
+        type: Object.hasOwn(DRAG_NUMERIC, key) ? 'number' : 'text',
+        unit: DRAG_NUMERIC[key] || '',
+        lap: false
       })),
+      ...lap
+        .filter(([key]) => !own.has(key))
+        .map(([key, label]) => ({
+          key,
+          label,
+          group: group(key),
+          type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
+          unit: (NUMERIC as Record<string, string>)[key] || '',
+          lap: true
+        })),
       ...(scope === 'lane'
         ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
             key,
@@ -114,7 +166,8 @@ const WidgetComposeLib = (function (root: any) {
             group,
             type,
             unit,
-            sample
+            sample,
+            lap: true
           }))
         : [])
     ];
@@ -155,7 +208,7 @@ const WidgetComposeLib = (function (root: any) {
         wrap: n.wrap !== false,
         min: num(n.min, 0, -1000000, 1000000),
         max: num(n.max, 100, -1000000, 1000000),
-        decimals: n.decimals === '' || n.decimals == null ? null : num(n.decimals, 1, 0, 3) | 0,
+        decimals: n.decimals === '' || n.decimals == null ? null : num(n.decimals, 1, 0, 4) | 0,
         unit: n.unit !== false,
         icon: Object.hasOwn(ICONS, n.icon) ? n.icon : 'flag',
         image: /^data:image\/(png|jpeg|webp|gif);base64,/i.test(n.image || '') ? n.image : '',
@@ -263,6 +316,17 @@ const WidgetComposeLib = (function (root: any) {
           : r.conditions.every((c: SF.ComposeCondition) => test(c, values)))
     );
   }
+  // (SlotForge Stage) an ET, split or margin has 4 decimals, a reaction time 3, a real speed 2
+  const dragDigits = (key: string, unit: string) =>
+    /^(rt|avgrt|bestrt)$/.test(key)
+      ? 3
+      : key === 'shotclock' || key === 'movlen'
+        ? 1
+        : unit === 's'
+          ? 4
+          : /^(mph|kmh|topspeed)$/.test(key)
+            ? 2
+            : 0;
   function format(
     key: string,
     v: string | number | null | undefined,
@@ -274,7 +338,7 @@ const WidgetComposeLib = (function (root: any) {
     if (typeof v !== 'number') return String(v);
     const def = meta?.find(x => x.key === key),
       unit = def?.unit || '',
-      digits = n.decimals ?? (unit === 's' ? 3 : unit === '×' ? 2 : unit === 'L' ? 1 : 0);
+      digits = n.decimals ?? (def && !def.lap ? dragDigits(key, String(unit)) : unit === 's' ? 3 : unit === '×' ? 2 : unit === 'L' ? 1 : 0);
     return v.toFixed(digits) + (n.unit === false || !unit ? '' : unit === '%' ? '%' : ' ' + unit);
   }
   function render(raw: unknown, values: any = {}, o: SF.ComposeRenderOptions = {}) {
@@ -356,16 +420,16 @@ const WidgetComposeLib = (function (root: any) {
     if (kind === 'timing')
       children = [
         b('row', {
-          children: [val('laptime', 'Current lap'), val('gap', 'Gap to leader'), val('best', 'Best lap')]
+          children: [val('rt', 'Reaction'), val('s60', '60 ft'), val('et', 'ET'), val('mph', 'Speed')]
         })
       ];
     else if (kind === 'race')
       children = [
-        val('session', 'Race'),
+        val('round', 'Round'),
         b('row', {
-          children: [val('clock', 'Elapsed'), val('timeleft', 'Remaining')]
+          children: [val('pair', 'Pair'), val('mov', 'Margin of victory')]
         }),
-        val('flag', 'Flag', 'support')
+        val('state', 'State', 'support')
       ];
     else if (kind === 'blank') children = [b('text', { text: 'Your widget', role: 'support' })];
     else
@@ -380,7 +444,7 @@ const WidgetComposeLib = (function (root: any) {
           ]
         }),
         b('row', {
-          children: [val('position', 'Position'), val('laps', 'Laps'), val('best', 'Best lap')]
+          children: [val('seed', 'Qualified'), val('bestet', 'Best ET'), val('avgrt', 'Average RT')]
         })
       ];
     return clean({ root: b('column', { children }) });
@@ -401,22 +465,22 @@ const WidgetComposeLib = (function (root: any) {
         ? []
         : kind === 'timing'
           ? [
-              value('current', 'laptime', 'CURRENT', { x: 0, y: 10, w: 32, h: 80 }),
-              value('best', 'best', 'BEST LAP', { x: 34, y: 10, w: 32, h: 80 }),
-              value('last', 'last', 'LAST LAP', { x: 68, y: 10, w: 32, h: 80 })
+              value('current', 'rt', 'REACTION', { x: 0, y: 10, w: 32, h: 80 }),
+              value('best', 'et', 'ET', { x: 34, y: 10, w: 32, h: 80 }),
+              value('last', 'mph', 'MPH', { x: 68, y: 10, w: 32, h: 80 })
             ]
           : kind === 'race'
             ? [
-                value('clock', 'clock', 'RACE CLOCK', { x: 5, y: 5, w: 60, h: 55 }),
-                value('leader', 'leader', 'LEADER', { x: 5, y: 65, w: 90, h: 30 }),
-                value('left', 'timeleft', 'TIME LEFT', { x: 70, y: 5, w: 25, h: 55 })
+                value('round', 'round', 'ROUND', { x: 5, y: 5, w: 60, h: 55 }),
+                value('pair', 'pair', 'PAIR', { x: 5, y: 65, w: 90, h: 30 }),
+                value('mov', 'mov', 'MOV', { x: 70, y: 5, w: 25, h: 55 })
               ]
             : [
                 value('name', 'name', '', { x: 5, y: 4, w: 65, h: 26 }),
-                value('position', 'position', 'POSITION', { x: 75, y: 4, w: 20, h: 40 }),
+                value('seed', 'seed', 'QUALIFIED', { x: 75, y: 4, w: 20, h: 40 }),
                 value('car', 'car', '', { x: 5, y: 32, w: 65, h: 16 }, 'support'),
-                value('laps', 'laps', 'LAPS', { x: 5, y: 55, w: 35, h: 40 }),
-                value('best', 'best', 'BEST LAP', { x: 45, y: 55, w: 50, h: 40 })
+                value('rt', 'rt', 'REACTION', { x: 5, y: 55, w: 35, h: 40 }),
+                value('et', 'et', 'ET', { x: 45, y: 55, w: 50, h: 40 })
               ];
     return clean({ root: { id: 'canvas', kind: 'free', frame: full, children } });
   }

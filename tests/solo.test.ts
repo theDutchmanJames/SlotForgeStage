@@ -96,7 +96,6 @@ test('Home, the second screen and the results are wired', () => {
   assert(has(home, 'data-solo-lane="${l}"'), 'the lane it starts on');
   assert(has(home, '...(solo ? { soloLane: soloStart } : {}),'));
   assert(has(code('renderer/liveshare.js'), 'follow: Number.isInteger(c.follow) ? c.follow : null,'));
-  assert(has(code('renderer/liveview.js'), 'if (!nodes || fresh || follow !== followBuilt) {'));
   assert(has(code('renderer/editor.js'), 'data-lanebtn="follow"'));
   assert(has(code('renderer/database/results.js'), "'<h4>By lane and car</h4>' + Solo.tableHtml(s.soloTable"));
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');

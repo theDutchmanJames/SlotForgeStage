@@ -969,5 +969,6 @@ test('a red light: its computed green moves with the real green of the other lan
   assert.equal(R.rt, -17200, 'one tree: one green');
   const v = h.judge();
   assert.equal(v.winner, 'L');
-  assert.equal(v.mov.us, Math.abs(L.rt + L.et - (R.rt + R.et)));
+  assert.equal(L.rt, 38800);
+  assert.equal(v.mov, null, 'the winner crossed the line second: no margin');
 });

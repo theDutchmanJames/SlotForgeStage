@@ -114,8 +114,8 @@ ok(
     A.look('champ').plus === '#3fb950'
 );
 ok(
-  'the colours follow the folders of the Race Director page (yellow and red)',
-  R('renderer/styles.css').includes('.dir-yellow{--fc:#f2b705}') && A.look('points').plus === '#f2b705'
+  'the points pad is yellow',
+  A.look('points').plus === '#f2b705'
 );
 ok(
   'the minus button is the same colour, darker and less coloured than the plus button (in every group)',
@@ -418,7 +418,6 @@ ok(
 const css = R('renderer/styles.css'),
   idx = R('renderer/index.html'),
   app = R('renderer/app.js'),
-  live = R('renderer/liveview.js'),
   rv = R('renderer/review.js');
 ok(
   'the style sheet has the pads: grid, plus and minus colours from the variables, a visible focus, a switched off look',
@@ -437,20 +436,6 @@ ok(
   /\.rv-champ\{color:#3fb950/.test(css) && /\[data-theme="light"\] \.rv-champ[^{]*\{color:#1f7a2e\}/.test(css)
 );
 ok(
-  'the special penalties of the Director page have the look of the penalty pad: yellow, with the darker and greyer minus (the colours are the ones of the pads)',
-  (() => {
-    const m = (c: string) => A.minusOf(c).toLowerCase(),
-      t = (c: string) => A.textOn(c);
-    return (
-      css.includes(
-        `.dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:${t('#f2b705')}`
-      ) &&
-      css.includes(`.dir-yellow .btn[data-cmd="penalty"][data-n="-1"]{background:${m('#f2b705')};color:${t(m('#f2b705'))}`) &&
-      !css.includes('data-dm=')
-    );
-  })()
-);
-ok(
   'the page loads the pads before the review, and the settings page',
   idx.indexOf('adjustpad.js') > 0 &&
     idx.indexOf('adjustpad.js') < idx.indexOf('src="review.js"') &&
@@ -466,7 +451,6 @@ ok(
   'the review draws pads instead of fields (no typed fields with Add and Deduct any more)',
   rv.includes('AdjustPad.padsHtml') && !rv.includes('data-rva') && !rv.includes('>Deduct<')
 );
-ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'Adjust'") && live.includes('AdjustPad.history()'));
 {
   const sch = require('../schema.js'),
     db = R('renderer/database.js'),
@@ -481,11 +465,6 @@ ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'A
   ok(
     'App Settings keeps all four configurable adjustment pads',
     A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,time,laps,champ' && padui.includes('AdjustPad')
-  );
-  ok(
-    'the remote director uses App Settings for pad values',
-    live.includes('const padSettings = () => state.settings') &&
-      live.includes('settings: padSettings()')
   );
   ok(
     '...the form tidies legacy pad lists and App Settings explains existing setup overrides',

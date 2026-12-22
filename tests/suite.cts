@@ -147,11 +147,7 @@ module.exports = [
   ['storageaudit.test.js', 'plain'],
   ['web.test.js', 'plain'],
   ['adjustpad.test.js', 'plain'],
-  ['adjustui.test.js', 'plain'],
-  ['lanecards.test.js', 'plain'],
-  ['penaltyui.test.js', 'plain'],
   ['livegrid.test.js', 'plain'],
-  ['drivergrid.test.js', 'plain'],
   ['live.test.js', 'plain'],
   ['rotation.test.js', 'plain'],
   ['rotationwords.test.js', 'plain'],
@@ -166,7 +162,6 @@ module.exports = [
   ['teams.test.js', 'plain'],
   ['teamsscreen.test.js', 'plain'],
   ['audit240.test.js', 'node-test'],
-  ['racedeck.test.js', 'node-test'],
   ['finishdesk.test.js', 'node-test'],
   ['racereport.test.js', 'node-test'],
   ['raceover.test.js', 'node-test'],
@@ -257,6 +252,8 @@ module.exports = [
   ['drag-sources.test.js', 'node-test'],
   ['drag-control.test.js', 'node-test'],
   ['drag-window.test.js', 'node-test'],
+  ['drag-displays.test.js', 'node-test'],
+  ['drag-remote.test.js', 'node-test'],
   ['dragdata.test.js', 'node-test'],
   ['ruleprofiles.test.js', 'node-test']
 ];

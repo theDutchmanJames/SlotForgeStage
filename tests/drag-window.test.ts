@@ -341,7 +341,8 @@ test('the second screens get the race: numbered messages that fit, the phase for
   const dyn = take(0);
   assert.equal(dyn.raceId, raceId);
   assert.equal(dyn.phase, 'running', 'main waits with backups, updates and settings while this says a race is on');
-  assert.ok(dyn.drag.plan && dyn.drag.run, 'the pair and the run');
+  assert.ok(dyn.drag.runId && dyn.drag.lane.L.name && dyn.drag.lane.R.name, 'the pair and the run');
+  assert.ok(dyn.book && Array.isArray(dyn.book.slips), 'the time slips');
   const sent = p.names('push').length;
   p.cbs.resync.forEach(f => f());
   await wait(150);

@@ -189,7 +189,8 @@ const DragJudgeLib = (function (root: any) {
     notes.push('Dead heat: the pair runs again.');
     return out(null, 'rerun');
   }
-  // the margin of victory: the difference of the finish-line crossing times (null without two finishes)
+  // the margin of victory: the difference of the finish-line crossing times (null without two finishes, and when the winner by a foul or by the ET
+  // crossed the line second: it did not win by a distance)
   function margin(
     per: Partial<Record<Drag.Lane, Drag.LaneVerdict>>,
     winner: Drag.Lane | null,
@@ -198,6 +199,7 @@ const DragJudgeLib = (function (root: any) {
     const L = per.L,
       R = per.R;
     if (!L || !R || !ok(L.finishAt) || !ok(R.finishAt)) return null;
+    if (winner && per[winner]!.finishAt! > per[other(winner)]!.finishAt!) return null;
     const us = Math.abs(L.finishAt - R.finishAt);
     const trailing = winner ? per[other(winner)]! : L.finishAt > R.finishAt ? L : R;
     const len = strip && strip.carLengthMm > 0 ? strip.carLengthMm : null;

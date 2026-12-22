@@ -179,7 +179,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
   assert.equal(S.cleanCommand({ type: 'start', raceId: '<x>' }).raceId, undefined, 'only a plain race id is passed on');
   const view = code('renderer/liveview.js');
   assert(has(view, 'if (held.length < 200) held.push(d);'), 'messages during a resync are kept');
-  assert(has(view, "if ((V.stat() ? V.stat().raceId : '') !== asked) {") && has(view, 'Not sent: the race changed while you decided'), 'the Stop question is about one heat (follow-up audit: and says so)');
+  assert(has(view, 'const out = { ...cmd, ...(raceId ? { raceId } : {}), cid };') && has(code('renderer/dragphone.js'), "if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye'].includes(D.dphOp)) cmd.run = f.runId;"), 'a command is about one race and one run (the race window refuses it for another: drag-remote.test.ts)');
   const web = code('renderer/webapi.js');
   assert(has(web, 'retryT = setTimeout(stream, retryMs);'), 'a closed stream is made again');
   assert(has(code('main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');

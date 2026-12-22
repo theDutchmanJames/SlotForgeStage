@@ -837,6 +837,9 @@ declare namespace SF {
     shared?: unknown;
     lap?: number;
     clock?: string;
+    /** (SlotForge Stage) the tree of the sample run ('full' or 'pro'), and the time left to its result, ms */
+    tree?: string;
+    left?: number;
     fresh?: boolean;
   }
   /** (merged) what Layout Try keeps on the layout being edited (layouttry.ts): the sample race, its timer, and how a warning selects a widget */

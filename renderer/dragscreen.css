@@ -1,0 +1,306 @@
+/* SlotForge Stage: the race screen monitor and the time slip above the lane desk of the race window (docs/previews/race-control.html §1), and the
+   result screen when the event is over. */
+.drs-row {
+  --l1: #2f9fc5;
+  --l2: #76a747;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(300px, 4fr);
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.drs-row.drs-sz-s {
+  grid-template-columns: minmax(0, 4fr) minmax(300px, 5fr);
+}
+.drs-row.drs-sz-l {
+  grid-template-columns: minmax(0, 1fr);
+}
+.drs-row.drs-sz-hide .drs-b {
+  display: none;
+}
+.drs-mon,
+.drs-slip {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.drs-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.drs-row.drs-sz-hide .drs-mon .drs-h {
+  border-bottom: 0;
+}
+.drs-h > b {
+  font:
+    italic 700 16px 'SF Barlow Condensed',
+    'Bahnschrift',
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.drs-h > small {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drs-on {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff6b6b;
+  white-space: nowrap;
+}
+html[data-theme='light'] .drs-on {
+  color: #c42b2b;
+}
+.drs-on i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+.drs-back {
+  margin-left: auto;
+}
+.drs-h .btn {
+  min-height: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.drs-seg {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.drs-seg button {
+  border: 0;
+  margin: 0;
+  height: 28px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--muted);
+  font:
+    600 12px 'Segoe UI',
+    sans-serif;
+  cursor: pointer;
+}
+.drs-seg button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ink) 14%, var(--panel));
+  color: var(--ink);
+}
+.drs-h .drs-full {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 0;
+  padding: 0;
+}
+:is(.drs-row, .drs-fullview) i[data-di],
+.drs-big i[data-di] {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-style: normal;
+}
+:is(.drs-row, .drs-fullview) i[data-di] svg,
+.drs-big i[data-di] svg {
+  width: 100%;
+  height: 100%;
+}
+.drs-b {
+  padding: 8px;
+}
+.drs-b .canvas.live {
+  border-radius: 6px;
+}
+.drs-res {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.drs-big {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+/* (the event is over: the whole result screen fits under the bar) */
+.drs-big > .drs-res {
+  width: min(100%, calc((100vh - 300px) * 16 / 9));
+  min-width: min(100%, 900px);
+  margin: 0 auto;
+  border-radius: 0;
+}
+.drs-t {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.drs-t :is(th, td) {
+  padding: 0 14px;
+  height: 34px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.drs-t th {
+  font:
+    600 11.5px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.drs-t td {
+  font:
+    600 15px 'SF Roboto Mono',
+    Consolas,
+    monospace;
+}
+.drs-t :is(td, th):first-child {
+  text-align: left;
+  font:
+    400 13px 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.drs-t td small {
+  font:
+    400 11.5px 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.drs-t .drs-L {
+  --c: var(--l1);
+}
+.drs-t .drs-R {
+  --c: var(--l2);
+}
+.drs-t td.drs-lead {
+  box-shadow: inset 0 -2px 0 var(--c);
+}
+.drs-t td.drs-best {
+  color: #b57aff;
+}
+html[data-theme='light'] .drs-t td.drs-best {
+  color: #7c3aed;
+}
+.drs-neg {
+  color: var(--accent-text, #ff6b6b);
+}
+.drs-lt {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 7px;
+  border-radius: 5px;
+  background: var(--c);
+  color: #0d1216;
+  font:
+    italic 700 14px/1 'SF Barlow Condensed',
+    'Bahnschrift',
+    sans-serif;
+}
+.drs-tot td {
+  border-bottom: 0;
+}
+.drs-tot td:nth-child(n + 2) {
+  font-size: 13.5px;
+}
+.drs-win {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: #dcecff;
+  color: #17304f;
+  font:
+    800 11px 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 8px rgba(170, 205, 255, 0.5);
+}
+.drs-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+.drs-chip {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--panel));
+  font-size: 12px;
+}
+.drs-acts {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.drs-acts .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.drs-none {
+  margin: 0;
+  padding: 22px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.drs-fullview {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+.drs-fullview .drs-b {
+  width: min(100vw, calc(100vh * 16 / 9));
+  padding: 0;
+}
+.drs-close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  z-index: 5;
+  opacity: 0;
+}
+.drs-fullview:hover .drs-close,
+.drs-close:focus-visible {
+  opacity: 1;
+}
+/* the win word of the bar: white-blue like the win light */
+html .dr-window :is(.rc-ln .win, .chipx.wnr) {
+  background: #dcecff;
+  color: #17304f;
+}
+@media (max-width: 1100px) {
+  .drs-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
