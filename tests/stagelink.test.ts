@@ -237,3 +237,91 @@ test('the link: events with the board time and the PC time, beams, the dump, the
   feed('HELLO SFSTAGE 1.0.0 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom\n');
   assert.deepEqual(sent, ['?\n', '!\n'], 'sent (once) the moment it is heard');
 });
+
+test('the due green per lane, from the options as the board gets them; the longest command fits the board line', () => {
+  const o = { mode: 'full', amberMs: 412.5, offsetUs: { L: 0, R: 312500 } };
+  assert.equal(K.greenDueUs(o, 'L'), 1239000, 'the board gets whole milliseconds: 413');
+  assert.equal(K.greenDueUs(o, 'R'), 1551500);
+  assert.equal(K.greenDueUs({ mode: 'pro', proDelayMs: 400, offsetUs: { L: null, R: 7 } }, 'L'), null);
+  assert.equal(K.greenDueUs({ mode: 'pro', proDelayMs: 400, offsetUs: { L: null, R: 7 } }, 'R'), 400007);
+  const long = K.C.tree({
+    mode: 'full',
+    amberMs: 9e9,
+    proDelayMs: 9e9,
+    offsetUs: { L: 9e9, R: 9e9 },
+    ambersStayLit: true,
+    leave: 'start',
+    launch: ['L', 'R'],
+    powerAtGreen: ['L', 'R']
+  });
+  assert.ok(long.length - 1 <= 63, String(long.length));
+});
+
+test('a restart in the middle of a connection: what would switch something on is not sent afterwards, by HELLO, by a tick that went back, or by silence', () => {
+  let now = 10000;
+  const link = K.createLink({ now: () => now }),
+    sent: string[] = [],
+    ev: any[] = []; // any: link events
+  link.on((e: any) => ev.push(e)); // any: as above
+  link.setSender((b: Uint8Array) => sent.push(str(b).trim()));
+  link.setGuard(true);
+  link.setConnected(true);
+  const feed = (s: string) => link.feed(bytes(s));
+  // asked while the board boots after the port opened: it goes
+  link.send(K.C.power('L', true));
+  now += 1500;
+  feed('HELLO SFSTAGE 1.0.1 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom\n');
+  assert.deepEqual(sent, ['P L 1']);
+  const ask = () => {
+    sent.length = ev.length = 0;
+    now += 1000; // (silent for a second)
+    link.send(K.C.power('L', true));
+    link.send(K.C.launch('R', true));
+    link.send(K.C.tree({}));
+    link.send(K.C.power('R', false));
+    link.send(K.C.keepalive());
+    assert.deepEqual(sent, []);
+  };
+  const safe = () => {
+    assert.deepEqual(sent, ['P R 0', '!'], 'only what is safe');
+    assert.equal(ev.filter(e => e.type === 'notSent').length, 3);
+  };
+  feed('T 9000000\n');
+  ask();
+  feed('HELLO SFSTAGE 1.0'); // (half a line decides nothing, also not for a command that comes now)
+  link.send(K.C.power('L', true));
+  assert.deepEqual(sent, []);
+  feed('.1 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom\n');
+  safe();
+  feed('T 250000\n');
+  assert.equal(ev.filter(e => e.type === 'restart').length, 1);
+  feed('T 9000000\n');
+  ask();
+  feed('SFSTAGE 1.0.1 1 mega\nBEAM L stage c\nT 250000\n'); // (the start of the HELLO got lost)
+  safe();
+  // the board was only slow: everything goes, in order
+  ask();
+  feed('T 1500000\n');
+  assert.equal(sent.length, 5);
+  assert.equal(ev.filter(e => e.type === 'restart' || e.type === 'notSent').length, 0);
+  // gone for longer than a boot takes
+  sent.length = ev.length = 0;
+  now += 5000;
+  link.send(K.C.power('L', true));
+  link.send(K.C.keepalive());
+  assert.deepEqual(sent, ['!']);
+  assert.equal(ev[0].type, 'notSent');
+});
+
+test('the clock: a board that restarted within seconds of its start is noticed too', () => {
+  const c = K.createClock();
+  c.tick(250000, 1250);
+  c.tick(500000, 1500);
+  c.tick(250000, 2750);
+  assert.equal(c.offset(), 2500);
+});
+
+test('board times past 2^32 us (71.6 minutes) stay exact', () => {
+  assert.deepEqual(K.parseLine('TS 4294967295'), { type: 'treeStart', us: 4294967295 });
+  assert.equal(K.parseLine('RL L 4296467297').us - 4294967295, 1500002);
+});

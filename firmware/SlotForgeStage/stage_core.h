@@ -21,7 +21,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFSTAGE_FW_VERSION "1.0.0"
+#define SFSTAGE_FW_VERSION "1.0.1"
 #define SFSTAGE_PROTO_VERSION 1
 
 namespace sfs {
@@ -343,7 +343,7 @@ class Core {
   void onByte(char c);                                   // a byte from the serial port
   void onEdge(uint8_t pin, uint8_t level, uint64_t us);  // an edge an interrupt timestamped (ignored unless the pin is captured)
   void poll();                                           // every loop
-  void captureLost() { capLost = true; }                 // the interrupt buffer ran over
+  void captureLost() { capLost = resync = true; }        // the interrupt buffer ran over
 
   // ---- read-only views (the host test) ----
   const Config& config() const { return C; }
@@ -396,7 +396,7 @@ class Core {
   uint8_t srLast[SR_MAX];
   Test tests[NTESTS];
   // the rest
-  bool safe, kaSeen, finder, capLost, outLost, cfgEmpty, wantHello, dirty, qValid;
+  bool safe, kaSeen, finder, capLost, resync, outLost, cfgEmpty, wantHello, dirty, qValid;
   uint8_t qPower, qLaunch, qWin, qTest;
   char qTree;
   bool qSafe;
@@ -659,9 +659,11 @@ inline void Core::confirm(uint8_t i, uint64_t t) {
   }
 }
 
-// the car of a lane left at time t: before its green, a red light (only the red bulb of that lane burns, and its green never comes)
+// the car of a lane left at time t: before its green, a red light (only the red bulb of that lane burns, and its green never comes). Also when the
+// tree is done: a leave in the last moment before the green (the glitch time, and the SFS_SPIN_US the loop waits for the step) is only known when the
+// green is already lit; the green, the launch relay and the power at green then go off again.
 inline void Core::leaveCheck(uint8_t lane, uint64_t t) {
-  if (tstate != 'r' || !running(lane) || red[lane] || t < t0 || t >= greenAt[lane]) return;
+  if (tstate == 'i' || !running(lane) || red[lane] || t < t0 || t >= greenAt[lane]) return;
   uint8_t bit = (uint8_t)(1 << lane);
   red[lane] = true;
   greenNow[lane] = false;
@@ -725,6 +727,7 @@ inline void Core::treeStop() {
 inline void Core::enterSafe() {
   safe = true;
   wantPower = 0;
+  pcBulb[0] = pcBulb[1] = 0;  // (a green the app lit goes out too)
   endTests();
   if (tstate == 'r') emitAt(SFS_F("TA"), hw->nowUs());
   treeStop();  // (a green already lit goes out too: only the reds burn)
@@ -881,6 +884,7 @@ inline void Core::emitQ() {
   uint8_t ln = (uint8_t)(((outOnBits >> OUT_LAUNCH) & 1) | (((outOnBits >> (NROLES + OUT_LAUNCH)) & 1) << 1));
   uint8_t tst = anyTest() ? 1 : 0;
   if (qValid && pw == qPower && ln == qLaunch && win == qWin && tstate == qTree && safe == qSafe && tst == qTest) return;
+  if (queueFree() < 24) return;  // (no room: the state is sent as soon as there is, never dropped and forgotten)
   LineBuf b;
   b.str(SFS_F("Q "));
   b.mask(pw);
@@ -956,6 +960,12 @@ inline void Core::tick(uint64_t now) {
 inline void Core::poll() {
   uint64_t now = hw->nowUs();
   uint32_t now32 = (uint32_t)now;
+  // edges were lost: a captured beam whose level the core has wrong would stay wrong until its next edges, so the pins are read again
+  if (resync) {
+    resync = false;
+    for (uint8_t i = 0; i < NIN; i++)
+      if (ist[i] & I_CAPT) inputLevel(i, hw->readPin(C.pin[i]) ? 1 : 0, now);
+  }
   // the beams (captured ones come in through onEdge)
   for (uint8_t i = 0; i < NIN; i++) {
     uint8_t p = C.pin[i];
@@ -1006,7 +1016,7 @@ inline void Core::poll() {
   }
   if (dirty) refresh();
   // what the PC hears
-  if (wantHello) {
+  if (wantHello && queueFree() >= sizeof(LineBuf::b)) {
     wantHello = false;
     emitHello();
     beamAt = 0;
@@ -1102,6 +1112,7 @@ inline void Core::command(uint64_t now) {
   } else if (eqF(c, SFS_F("DUMP"))) {
     dumpAt = 0;
   } else if (eqF(c, SFS_F("SAVE"))) {
+    if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }  // (an EEPROM write stops the loop for up to half a second)
     C.magic = CFG_MAGIC;
     C.version = CFG_VERSION;
     C.check = configCheck(C);

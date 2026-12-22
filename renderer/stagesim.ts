@@ -143,7 +143,8 @@ const StageSimLib = (function (root: any) {
     }
     function leaveCheck(lane: Lane, t: number) {
       const ln = S.lane[lane];
-      if (S.tree.state !== 'r' || !running(lane) || ln.red || t < S.tree.t0 || t >= ln.greenAt) return;
+      // (also when the tree is done: a leave in the last moment before the green is only known after the glitch time, when the green is already lit)
+      if (S.tree.state === 'i' || !running(lane) || ln.red || t < S.tree.t0 || t >= ln.greenAt) return;
       ln.red = true;
       S.launchOn[lane] = false;
       if (S.tree.power.includes(lane)) S.wantPower[lane] = false;
@@ -332,6 +333,7 @@ const StageSimLib = (function (root: any) {
     function enterSafe(now: number) {
       S.safe = true;
       S.wantPower = { L: false, R: false };
+      S.pcBulb = { L: {}, R: {} };
       S.tests = [];
       if (S.tree.state === 'r') send(`TA ${now}`);
       treeStop();
@@ -450,6 +452,7 @@ const StageSimLib = (function (root: any) {
           dump();
           break;
         case 'SAVE':
+          if (S.tree.state === 'r') return err('refused: tree running');
           S.saved = copy(C());
           send('I saved');
           break;

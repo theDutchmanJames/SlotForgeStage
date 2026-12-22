@@ -637,6 +637,32 @@ test('courtesy staging: warn, warnThenDq', () => {
   assert.deepEqual(h3.lane('L').warnings, [], 'the other car was prestaged: courteous');
 });
 
+test('stage limit: a car that was staged longer than the limit and rolls out for a moment gets the whole limit again', () => {
+  const h = harness({ stageLimitMs: 2000 });
+  h.call(0);
+  h.open(0);
+  h.stage('L', 100000);
+  h.ev('L', 'stage', 'clear', 10000000);
+  h.tick(10000001);
+  assert.equal(h.lane('L').dq, false);
+  assert.equal(h.run.next(), 12000000);
+  h.ev('L', 'stage', 'block', 10500000);
+  h.tick(20000000);
+  assert.equal(h.lane('L').dq, false);
+  h.ev('L', 'stage', 'clear', 21000000);
+  h.tick(23000000);
+  assert.equal(h.lane('L').dqWhy, 'stageLimit');
+  // a car that rolls out during a repair pause has the whole limit from the end of the pause, not more
+  const p = harness({ stageLimitMs: 2000 });
+  p.call(0);
+  p.open(0);
+  p.stage('L', 100000);
+  p.run.pause(5000000);
+  p.ev('L', 'stage', 'clear', 8000000);
+  p.run.resume(9000000);
+  assert.equal(p.run.next(), 11000000);
+});
+
 test('power: always / atStage / atGreen, relay launch, cutAfterFinishMs', () => {
   const a = harness({});
   a.call(0);
@@ -649,10 +675,17 @@ test('power: always / atStage / atGreen, relay launch, cutAfterFinishMs', () => 
   );
   const s = harness({ powerOn: 'atStage' });
   s.call(0);
-  assert.equal(s.find('power').length, 0);
+  assert.deepEqual(
+    s.find('power').map(c => [c.lane, c.on]),
+    [
+      ['L', false],
+      ['R', false]
+    ],
+    'off until staging opens, whatever the run before left on'
+  );
   s.open(5000);
   assert.deepEqual(
-    s.find('power').map(c => [c.lane, c.on, c.at]),
+    s.find('power', c => c.on === true).map(c => [c.lane, c.on, c.at]),
     [
       ['L', true, 5000],
       ['R', true, 5000]
@@ -660,11 +693,18 @@ test('power: always / atStage / atGreen, relay launch, cutAfterFinishMs', () => 
   );
   const g = harness({ powerOn: 'atGreen', tree: 'pro' });
   const greens = g.ready();
-  assert.equal(g.find('power').length, 0);
+  assert.deepEqual(
+    g.find('power').map(c => [c.lane, c.on, c.at]),
+    [
+      ['L', false, 0],
+      ['R', false, 0]
+    ],
+    'off at the call: the run before left it on (no cut after the finish)'
+  );
   assert.equal(g.run.next(), greens.L);
   g.tick(greens.L);
   assert.deepEqual(
-    g.find('power').map(c => [c.lane, c.on, c.at]),
+    g.find('power', c => c.on === true).map(c => [c.lane, c.on, c.at]),
     [
       ['L', true, greens.L],
       ['R', true, greens.R]
@@ -673,7 +713,23 @@ test('power: always / atStage / atGreen, relay launch, cutAfterFinishMs', () => 
   const relay = harness({ launch: 'relay', tree: 'pro' });
   relay.ready();
   assert.equal(relay.find('tree')[0].relay, true);
-  assert.equal(relay.find('power').length, 0, 'relay launch: no power before green');
+  assert.equal(relay.find('power', c => c.on === true).length, 0, 'relay launch: no power before green');
+  // a bye: the empty lane does not stay live either; staging that opens at the call does not make the relay click off and on
+  const bye = harness({}, { pair: { L: { id: 'jeroen', name: 'Jeroen Bakker' } } });
+  bye.call(0);
+  assert.deepEqual(
+    bye.find('power').map(c => [c.lane, c.on]),
+    [
+      ['R', false],
+      ['L', true]
+    ]
+  );
+  const auto = harness({ powerOn: 'atStage', startBy: 'auto' });
+  auto.call(0);
+  assert.deepEqual(
+    auto.find('power').map(c => c.on),
+    [true, true]
+  );
   const cut = harness({ cutAfterFinishMs: 1000, tree: 'pro' });
   const gc = cut.ready();
   cut.pass('L', gc.L + 43000, REF.L);
@@ -750,6 +806,31 @@ test('board green: treeGreen replaces the computed green and re-checks the red l
   assert.equal(h2.lane('L').red, false);
   h2.green('L', g2.L + 2000);
   assert.equal(h2.lane('L').red, true);
+});
+
+test('the due green of every lane, told at the tree start: ahead of time it changes no state; both red get exact reaction times', () => {
+  const h = harness({ tree: 'pro' });
+  const g = h.ready();
+  h.green('L', g.L + 5000); // (the board started its tree 5 ms after the app asked)
+  h.green('R', g.R + 5000);
+  assert.equal(h.run.state, 'tree', 'due is not lit');
+  assert.equal(h.run.snapshot(g.L + 4000).lanes.L.bulbs.green, false, 'the screen follows the board');
+  assert.equal(h.run.snapshot(g.L + 5000).lanes.L.bulbs.green, true);
+  h.pass('L', g.L - 10000, REF.L);
+  h.pass('R', g.R + 2000, REF.R); // (after the app's own green, but before the board's)
+  assert.equal(h.lane('L').rt, -15000);
+  assert.equal(h.lane('R').rt, -3000);
+  assert.ok(h.lane('L').red && h.lane('R').red);
+  // no red: the run goes 'running' at the board's green
+  const h2 = harness({ tree: 'pro' });
+  const g2 = h2.ready();
+  h2.green('L', g2.L + 5000);
+  h2.green('R', g2.R + 5000);
+  assert.equal(h2.run.next(), g2.L + 5000);
+  h2.tick(g2.L + 4999);
+  assert.equal(h2.run.state, 'tree');
+  h2.tick(g2.L + 5000);
+  assert.equal(h2.run.state, 'running');
 });
 
 test('events out of order give the same result as in order', () => {

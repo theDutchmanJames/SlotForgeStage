@@ -235,7 +235,7 @@ static void suite() {
   // ---- HELLO, an empty store, the state ----
   {
     boot();
-    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.0.0 1 %s lanes=2 pins=%d q=32 res=%d store=%s", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
+    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.0.1 1 %s lanes=2 pins=%d q=32 res=%d store=%s", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
     check("reset: HELLO SFSTAGE with the board and its capabilities first", g_nlines >= 1 && !strcmp(g_lines[0], want), join());
     check("reset: an empty store says so", has("I config empty"), join());
     poll();
@@ -623,6 +623,101 @@ static void suite() {
     send("TREE CLEAR");
   }
 
+  // ---- both lanes red: TS is all the app has to time them, on a tree that runs across the 32-bit wrap of micros() ----
+  {
+    boot(false, 4294000000ULL);
+    layout();
+    beam(0, 1, true);
+    beam(1, 1, true);
+    runMs(5);
+    uint64_t t0 = g_now;
+    take();
+    send("TREE full 500 400 0 250000 0 s LR LR");
+    check("both red: TS gives the start of the tree", !strcmp(first("TS "), at("TS", t0)), join());
+    runTo(t0 + 1400000);
+    uint64_t tl = g_now;
+    beam(0, 1, false);
+    runTo(t0 + 1700000);
+    uint64_t tr = g_now;
+    beam(1, 1, false);
+    runTo(t0 + 2500000);
+    check("both red across 2^32 us: RL per lane with the full time, no G at all", tr > 0xFFFFFFFFULL && has(at("RL L", tl)) && has(at("RL R", tr)) && count("G ") == 0, join());
+    check("both red: tree done, both reds, no launch relay, no power", g_core.treeState() == 'd' && bulbsAre(0, "0000001") && bulbsAre(1, "0000001") && !outLevel(0, 9) && !outLevel(1, 9) &&
+          !outLevel(0, 8) && !outLevel(1, 8), join());
+    send("TREE CLEAR");
+  }
+  {
+    // (the wrap between the launch relay's start and its end)
+    boot(false, 4294967296ULL - 500000);
+    layout();
+    send("O launchmax 1000");
+    send("LAUNCH L 1");
+    runMs(900);
+    check("launchmax across 2^32 us: still on at 0.9 s", outLevel(0, 9) == 1);
+    runMs(200);
+    check("...off after 1 s", outLevel(0, 9) == 0);
+    ClockExt c = {0, 0};
+    uint64_t a = c.extend(0xFFFFFFF0UL), b = c.extend(0x10UL);
+    check("the 64-bit clock over a wrap of micros(), and an edge from before it", b - a == 0x20 && extendFrom(b, 0xFFFFFFF8UL) == a + 8);
+  }
+
+  // ---- a leave in the last moment before a green both lanes share ----
+  {
+    boot();
+    layout();
+    beam(0, 1, true);
+    beam(1, 1, true);
+    runTo(1000000);
+    uint64_t t0 = g_now;
+    send("TREE pro 500 400 0 0 0 s LR LR");
+    runTo(t0 + 398400);
+    take();
+    // the car leaves 1 ms before the green, while the loop waits for the step: the edge is handed over after the green
+    uint64_t tl = t0 + 399000;
+    runTo(t0 + 400000);
+    check("the tree is done, both green", g_core.treeState() == 'd' && count("G ") == 2 && outLevel(0, 9) == 1, join());
+    g_in[inPin(0, 1)] = 1;
+    g_core.onEdge(inPin(0, 1), 1, tl);
+    runMs(1);
+    check("a leave just before the green, seen after it, is a red light", has(at("RL L", tl)) && bulbsAre(0, "0000001"), join());
+    check("...its launch relay and power go off again, the other lane runs on", !outLevel(0, 9) && !outLevel(0, 8) && outLevel(1, 9) && outLevel(1, 8) && bulbsAre(1, "0100010"), bulbStr(1));
+    take();
+    beam(1, 1, false);
+    runMs(1);
+    check("a leave after the green stays none", count("RL ") == 0, join());
+    send("TREE CLEAR");
+  }
+
+  // ---- lost edges, a full queue ----
+  {
+    boot();
+    layout();
+    beam(0, 1, true);
+    runMs(5);
+    take();
+    g_in[inPin(0, 1)] = 1;  // (the clear did not fit in the capture buffer)
+    runMs(50);
+    check("a lost edge: the beam still reads blocked", g_core.beamBlocked(0, 1) && count("X ") == 0, join());
+    g_core.captureLost();
+    runMs(1);
+    check("after lost edges the pins are read again", !g_core.beamBlocked(0, 1) && has("E capture buffer full: edges lost") && count("X L stage c") == 1, join());
+    // nothing goes out for a while: the state and HELLO are kept until there is room
+    runMs(300);
+    g_txFree = 0;
+    for (int i = 0; i < 600; i++) send("!");  // (more than the queue of any board holds)
+    send("P L 1");
+    send("?");
+    take();
+    g_txFree = 63;
+    runMs(5);
+    check("a full queue: the Q line and HELLO come when there is room", has("Q L 0 0 i 0 0") && count("HELLO ") == 1 && count("BEAM ") == 9, join());
+    send("TREE pro 500 400 0 0 0");
+    take();
+    send("SAVE");
+    check("SAVE is refused while the tree runs (an EEPROM write stops the loop)", has("E refused: tree running") && !has("I saved"), join());
+    send("TREE ABORT");
+  }
+
   // ---- TREE: bad parameters, refusals ----
   {
     boot();
@@ -811,6 +906,18 @@ static void suite() {
     check("O safe 0: never safe", !g_core.isSafe() && count("S ") == 0, join());
     beam(0, 1, false);
     beam(1, 1, false);
+  }
+
+  {
+    boot();
+    layout();
+    send("!");
+    send("B LR green 1");
+    check("the app lights a green", bulbsAre(0, "0000010"), bulbStr(0));
+    runMs(3100);
+    check("the safe state puts it out", g_core.isSafe() && bulbsAre(0, "0000001") && bulbsAre(1, "0000001"), bulbStr(0));
+    send("!");
+    check("...and it does not come back by itself", bulbsAre(0, "0000000") && bulbsAre(1, "0000000"), bulbStr(0));
   }
 
   // ---- the line in: long lines, noise, case, fields ----
