@@ -37,6 +37,8 @@
     "test:lap-highlights:electron": "node tools/node-ts.cts --electron tools/qa/lap-highlights-electron.cts",
     "test:widget-design": "node tools/node-ts.cts tests/widgetdesign.test.js",
     "megatest": "node tools/node-ts.cts tools/megahost/run.cts",
+    "stagetest": "node tools/node-ts.cts tools/stagehost/run.cts",
+    "stage:compile": "node tools/node-ts.cts tools/stagehost/compile.cts",
     "start": "node tools/build.cts && electron app",
     "build": "node tools/build.cts",
     "typecheck": "node tools/typecheck.cts",
