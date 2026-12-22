@@ -58,8 +58,8 @@ async function renderRace() {
       return [] as SF.RecordBase[];
     }
   };
-  const [drivers, cars, classes, profiles, audioSets] = await Promise.all(
-    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets'].map(list)
+  const [drivers, cars, classes, profiles, audioSets, layouts] = await Promise.all(
+    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts'].map(list)
   );
   if (!current()) return;
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
@@ -69,8 +69,7 @@ async function renderRace() {
   const strip = DragData.stripOf(r.track as Record<string, unknown>);
   const laneIds = DragData.laneIds(r.track as Record<string, unknown>);
   const audioSet = audioSets.find(a => a.id === setup.audioSet) || null;
-  const resumed = r.resume && r.resume.race && r.resume.race.drag ? r.resume.race.drag : null;
-  const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
+  let resumed = r.resume && r.resume.race && r.resume.race.drag ? r.resume.race.drag : null;
   const entrants = dragEntrants((r.rows || []) as unknown as Record<string, unknown>[], { drivers, cars, classes });
   if (!resumed && !entrants.length) {
     await Dialog.alert('Add the racers of this race on Home first.');
@@ -78,17 +77,29 @@ async function renderRace() {
     state.tab = 'home';
     return render();
   }
-  const ses = DragSession.create({
-    kind: opts.kind,
-    steps: opts.programSteps,
-    opts,
-    profile,
-    strip,
-    entrants,
-    lanes: laneIds,
-    name: String(setup.name || DragData.KINDS.find((k: { id: string }) => k.id === opts.kind)?.name || 'Drag race'),
-    state: resumed ? resumed.state : null
-  });
+  const sessionOf = (state: any /* any: the saved state (checkpoint JSON) */) =>
+    DragSession.create({
+      kind: opts.kind,
+      steps: opts.programSteps,
+      opts,
+      profile,
+      strip,
+      entrants,
+      lanes: laneIds,
+      name: String(setup.name || DragData.KINDS.find((k: { id: string }) => k.id === opts.kind)?.name || 'Drag race'),
+      state
+    });
+  let ses: ReturnType<typeof sessionOf>;
+  try {
+    ses = sessionOf(resumed ? resumed.state : null);
+  } catch (x) {
+    if (!resumed) throw x;
+    console.error(x); // (a recovery that cannot be read: a new race, and the director is told)
+    resumed = null;
+    ses = sessionOf(null);
+  }
+  const lost = !!r.resume && !resumed;
+  const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
   const U = DragUnits;
   const D = profile.decimals,
     RD = profile.rtDecimals;
@@ -100,7 +111,8 @@ async function renderRace() {
   live = {
     alive: true,
     raceRef: r,
-    phase: 'between',
+    phase: 'ready',
+    started: !!resumed, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
     ses,
     binding: null,
     source: null,
@@ -113,11 +125,15 @@ async function renderRace() {
     timer: null,
     saved: false,
     saving: false,
-    msg: '',
+    msg: lost ? 'The race that was interrupted could not be brought back. This is a new race.' : '',
     dKey: 0,
     editCond: false,
     lastJudged: null,
-    cpFail: false
+    cpFail: false,
+    awake: false,
+    raceId: '',
+    offResync: null,
+    linkFault: ''
   };
   const L = live;
   host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
@@ -140,8 +156,39 @@ async function renderRace() {
     const et = e.dialUs ? e.dialUs / 1000 : mine.length ? mine[mine.length - 1].etUs! / 1000 : 1100 + ((e.seed || 1) % 8) * 9;
     return { etMs: et, rtMs: 45 + (e.seed || 1) * 2, redChance: 0.03 };
   };
+  // the hardware is left safe: the tree stopped, the lane power off
+  function unbindSource() {
+    if (!L.binding) return;
+    const at = nowUs();
+    dispatch([{ cmd: 'treeAbort', at }, ...laneIds.map((lane): Drag.Command => ({ cmd: 'power', lane, on: false, at }))]);
+    try {
+      L.binding.off();
+    } catch {
+      /* the source is gone */
+    }
+    L.binding = null;
+  }
+  // a device that drops out in the middle of a race is said at once; app.ts connects it again when it is plugged back in (linkFault, hwdetect.ts)
+  let linked = false;
+  function watchSource() {
+    const src = L.source;
+    if (!src) return;
+    const on = src.connected();
+    if (on === linked) return;
+    linked = on;
+    if (!on) {
+      L.linkFault = src.id;
+      L.msg = `${src.name} lost its connection. Nothing is lost: plug it in again, or pick another timing source under Tools.`;
+    } else if (L.linkFault) {
+      L.linkFault = '';
+      L.msg = `${src.name} is connected again.`;
+    }
+    paint();
+  }
   function bindSource() {
-    if (L.binding) L.binding.off();
+    unbindSource();
+    linked = false;
+    L.linkFault = '';
     const id = Devices.chosen(state.settings);
     const src = Devices.get(id);
     L.source = src;
@@ -228,9 +275,81 @@ async function renderRace() {
       DragCalls.observe(L.prevRun, snap).forEach(c => say(c.call, c.vars));
     }
     L.prevRun = snap;
-    L.phase = L.saved ? 'finished' : ses.state.done ? 'review' : run && !['judged', 'aborted'].includes(run.state) ? 'running' : 'between';
+    L.phase = L.saved
+      ? 'finished'
+      : ses.state.done
+        ? 'review'
+        : run && !['judged', 'aborted'].includes(run.state)
+          ? 'running'
+          : L.started
+            ? 'between'
+            : 'ready';
+    stayAwake();
     schedule();
     paint();
+    share();
+  }
+  // no sleep while the race is on: from the first pair until it is saved or left (also while the results are saved, or wait for another try)
+  function stayAwake(on = ['running', 'between', 'review'].includes(L.phase) || L.saving) {
+    if (typeof api.raceAwake !== 'function' || L.awake === on) return;
+    L.awake = on;
+    Promise.resolve(api.raceAwake(on)).catch(() => {});
+  }
+
+  // ---- the second screens, the phones and the main process (which waits with backups and updates while a race is on) ----
+  // Static: what stays the same (the strip, the setup, its layout). Push: the phase and the whole session snapshot (drag), numbered as LiveShare expects
+  // it (liveshare.ts applyDynamic), sent when something changed (at most about ten times a second) and once a second so the clocks stay right.
+  let shareSeq = 0,
+    shareKey = '',
+    shareAt = -Infinity,
+    shareTimer: ReturnType<typeof setTimeout> | null = null;
+  function shareStatic() {
+    L.raceId = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    shareKey = '';
+    shareAt = -Infinity;
+    if (!api.liveStatic) return;
+    const layout = layouts.find(x => x.id === setup.layout2) || layouts.find(x => x.id === setup.layout);
+    api.liveStatic({
+      raceId: L.raceId,
+      title: [ses.state.name, strip.name].filter(Boolean).join(' · '),
+      cfg: { type: 'race', entries: [] },
+      setup,
+      layout: layout || { id: '', name: '', ratioW: 16, ratioH: 9, widgets: [] },
+      track: r.track,
+      lanes: laneIds.length,
+      base: { personal: [], track: null, trackName: '' },
+      drag: { name: ses.state.name, kind: opts.kind, lanes: laneIds, labels, strip: ses.strip, profile: ses.profile, entrants }
+    });
+  }
+  function share() {
+    if (!api.livePush || !L.alive) return;
+    const t = performance.now();
+    if (t - shareAt < 80) {
+      shareTimer ??= setTimeout(() => {
+        shareTimer = null;
+        share();
+      }, 90);
+      return;
+    }
+    const body = {
+      raceId: L.raceId,
+      phase: L.phase,
+      notice: L.msg,
+      drag: ses.snapshot(nowUs()),
+      cars: [],
+      events: [],
+      flash: [],
+      bestBy: []
+    };
+    const key = JSON.stringify(body);
+    if (key === shareKey && t - shareAt < 1000) return;
+    shareKey = key;
+    shareAt = t;
+    try {
+      api.livePush({ ...body, seq: ++shareSeq, sentNow: t });
+    } catch (x) {
+      console.error(x); // (a second screen never stops the race)
+    }
   }
 
   // ---- the checkpoint (Home offers it after a crash) ----
@@ -238,6 +357,7 @@ async function renderRace() {
     cpAgain = false;
   async function checkpoint(): Promise<void> {
     if (!api.saveResume || L.saved) return;
+    L.started = true;
     if (cpBusy) {
       cpAgain = true;
       return;
@@ -277,7 +397,7 @@ async function renderRace() {
       if (a === 'accept') a = L.saved ? (L.savedId ? 'results' : 'newsession') : 'save';
       else if (a === 'next') a = 'newsession';
       if (a === 'results' || a === 'newsession' || a === 'setup') return void leaveRace(a);
-      if (!['save', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
+      if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
     L.msg = '';
     if (a === 'call') {
@@ -336,6 +456,7 @@ async function renderRace() {
       if (!run || (!ses.done() && run.state !== 'review')) return;
       const res = ses.accept(t());
       if (res.ok) {
+        L.rescue = null; // (what was written to a file is no longer all there is)
         DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id)).forEach(c => say(c.call, c.vars));
         L.review = false;
         L.lastJudged = null;
@@ -346,6 +467,7 @@ async function renderRace() {
       if (!run) return;
       const res = ses.rerun(t());
       if (res.ok) {
+        L.rescue = null;
         L.review = false;
         L.aborted = false;
         L.lastJudged = null;
@@ -386,6 +508,7 @@ async function renderRace() {
       if (L.binding && L.binding.press) L.binding.press(lane, t());
     } else if (a === 'undo') {
       if (ses.undo(t())) {
+        L.rescue = null;
         L.review = false;
         L.aborted = false;
         checkpoint();
@@ -399,6 +522,9 @@ async function renderRace() {
       }
     } else if (a === 'save') {
       finishAll();
+      return;
+    } else if (a === 'rescue') {
+      rescue();
       return;
     } else if (a === 'home') {
       leaveRace();
@@ -827,10 +953,10 @@ async function renderRace() {
       .map((d: SF.DragSourceDef) => `<option value="${esc(d.id)}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`)
       .join('');
     const busy = ses.busy();
-    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button><button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
+    return `<div class="dr-tl"><label class="dr-src">Timing source<select data-dr-src${busy ? ' disabled' : ''}>${opts2}</select></label>${L.source ? `<p class="muted">${esc(L.source.note)}</p>` : ''}${L.source && L.source.connect && !L.source.connected() ? '<button type="button" class="btn" data-dr="connect">Connect…</button>' : ''}<button type="button" class="btn" data-dr="endstep"${busy || ses.state.done ? ' disabled' : ''}>End ${esc(ses.snapshot(nowUs()).stepName || 'this step')} now</button><button type="button" class="btn" data-dr="save"${busy || L.saved || !ses.state.passes.length ? ' disabled' : ''}>Finish and save results</button>${L.rescue ? '<button type="button" class="btn" data-dr="rescue">Save results to a file…</button>' : ''}<button type="button" class="btn" data-dr="home">Back to Home</button></div>`;
   }
   function paint() {
-    if (!L.alive || !host.isConnected) return;
+    if (!L.alive || !host.isConnected || state.tab !== 'race') return; // (parked behind another tab: app.ts paints it again when it is shown)
     const snap = ses.snapshot(nowUs());
     const sNow = stateNow(snap);
     const [clock, note] = clockOf(snap, sNow.key);
@@ -861,6 +987,7 @@ async function renderRace() {
           canCall: !over(),
           saved: L.saved,
           saving: L.saving,
+          rescue: !!L.rescue,
           hasResults: !!L.savedId
         }),
         pills,
@@ -949,18 +1076,51 @@ async function renderRace() {
       L.saved = true;
       L.savedId = id;
       L.saving = false;
+      L.rescue = null;
       const cleared = await Promise.resolve(api.clearResume ? api.clearResume() : true).catch(() => false);
       L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
-      if (api.raceAwake) api.raceAwake(false).catch(() => {});
+      // (the next race is a normal race until a session of the championship is loaded again)
+      if (r.champ && state.settings && state.settings.champTag)
+        try {
+          state.settings = (await api.setSettings({ champTag: null })) || state.settings;
+        } catch {
+          /* the card on Home stays as it was */
+        }
     } catch (x) {
       L.saving = false;
       L.rescue = { session, passes };
-      L.msg = 'Could not save the results: ' + (x as Error).message + ' Nothing is lost: the race stays here; try Finish and save again.';
+      L.msg =
+        'Could not save the results: ' +
+        (x as Error).message +
+        ' Nothing is lost: the race stays here; try Finish and save again, or save them to a file.';
     }
     afterChange();
   }
+  // the results that could not be saved, as an export file that Import reads back
+  async function rescue() {
+    const d = L.rescue;
+    if (!d || !api.rescueResults) return;
+    let res: any; // any: the answer of the main process
+    try {
+      res = await api.rescueResults(d.session, d.passes, d.session.setupName);
+    } catch (x) {
+      res = { saved: false, error: (x as Error).message };
+    }
+    if (res && res.saved) d.file = res.path;
+    L.msg =
+      res && res.saved
+        ? `Saved to ${res.path}. Import it later in App Settings, Import and Export; saving can still be tried again here.`
+        : `The file could not be written either: ${(res && res.error) || 'no answer'}.`;
+    afterChange();
+  }
   async function leaveRace(to = 'home') {
-    if (!L.saved && ses.state.passes.length) {
+    if (!L.saved && L.rescue && L.rescue.file) {
+      // (in a file: the way out when saving keeps failing; the checkpoint stays, so Home offers the race again)
+      if (
+        !(await Dialog.confirm('Leave the race? Its results are in the file, not in the database.', { ok: 'Leave', cancel: 'Stay here' }))
+      )
+        return;
+    } else if (!L.saved && ses.state.passes.length) {
       if (!(await Dialog.confirm('Save the passes of this race before going back to Home?', { ok: 'Save and leave', cancel: 'Stay here' })))
         return;
       await finishAll();
@@ -968,9 +1128,11 @@ async function renderRace() {
     } else if (!L.saved && ses.busy()) {
       if (!(await Dialog.confirm('Stop the run and leave the race? The run that is on is not saved.', { ok: 'Leave', danger: true })))
         return;
+      if (api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {}); // (left on purpose: Home does not offer it again)
     } else if (!L.saved && api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
     L.leave();
     L.alive = false;
+    if (api.liveClosed) api.liveClosed(); // (the second screen goes back to Home)
     const savedId = L.savedId;
     state.race = null;
     state.tab = 'home';
@@ -1084,20 +1246,26 @@ async function renderRace() {
   };
   document.addEventListener('keydown', key);
   const ticker = setInterval(() => {
+    watchSource();
     if (L.alive && ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
+    share();
   }, 50);
   L.leave = () => {
     clearInterval(ticker);
     clearTimeout(L.timer);
     document.removeEventListener('keydown', key);
-    if (L.binding) {
+    if (shareTimer) clearTimeout(shareTimer);
+    if (L.offResync) L.offResync();
+    L.offResync = null;
+    stayAwake(false);
+    stopTalk();
+    if (ses.busy())
       try {
-        if (ses.busy()) dispatch(ses.abort(nowUs(), 'left the race'));
-        L.binding.off();
-      } catch {
-        /* the source is gone */
+        dispatch(ses.abort(nowUs(), 'left the race'));
+      } catch (x) {
+        console.error(x);
       }
-    }
+    unbindSource();
     host.onclick = host.oninput = host.onchange = null;
   };
   bindSource();
@@ -1106,7 +1274,15 @@ async function renderRace() {
     L.msg = 'The race was brought back. The run that was on when it stopped is not kept: call the pair again.';
   }
   if (opts.askConditions && !resumed) L.editCond = true;
-  if (typeof api.raceAwake === 'function') api.raceAwake(true).catch(() => {});
-  checkpoint();
+  stopTalk(); // (a new race: nothing of the one before is still said)
+  if (typeof Sound !== 'undefined' && Sound.resetCool) Sound.resetCool();
+  shareStatic();
+  if (api.onLiveResync)
+    L.offResync = api.onLiveResync(() => {
+      if (!L.alive) return;
+      shareStatic(); // (a screen lost track: everything again)
+      share();
+    });
+  if (resumed) checkpoint();
   afterChange();
 }

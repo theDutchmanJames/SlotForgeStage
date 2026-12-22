@@ -3977,9 +3977,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         html().includes('<strong>Positions</strong> <span class="muted">2 of 2 calls on</span>')
     );
     say(
-      'every call sits inside its folder (the folder holds the fieldsets)',
+      'every call (65 of the announcer, 15 of a drag race) sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 65 &&
+        run('Announcer.CALLS.length') === 80 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
@@ -4517,7 +4517,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
           'On the track|The start|Flags|Race moments|The crowd|Trouble|Background sounds' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 65
+        (h().match(/class="audcall"/g) || []).length === 80
     );
     say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 20 sounds have a file'));
     say(
@@ -4833,7 +4833,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 65 && Number(m[1]) === on && on <= 65 && Object.keys(addA![2].calls).length > 65;
+      return !!m && Number(m[2]) === 80 && Number(m[1]) === on && on <= 80 && Object.keys(addA![2].calls).length > 80;
     })()
   );
   store.drivers = [

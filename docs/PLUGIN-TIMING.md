@@ -96,7 +96,6 @@ In **Diagnostics**, each simulated sensor button alternates covered/clear; the d
 
 - `tests/plugintiming.test.js`: manifest/configuration, clock conversion, complete baselines, stale messages, race ownership, identity checks and failed acknowledgements.
 - `tests/plugintimingworker.test.js`: real child process, simulated sensors, heartbeat renewal/expiry, device loss and explicit crash recovery.
-- `tests/plugintimingrace.test.js`: shared race adapter, mapped lanes, formation/minimum laps, system effects, shared/separate Service Stop, red-flag invalidation and checkpoint handling.
 - `tools/qa/plugin-timing-electron.cts`: isolated actual app, UI save/connect, utility process, race inputs, source exclusion, settings locks, pause/recovery, resume provenance and all eight themes at 1440/600 px.
 - `tools/qa/plugins-asar.cts`: worker and timing helper loaded from an ASAR archive, as in packaged builds.
 

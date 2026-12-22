@@ -161,3 +161,29 @@ sensors and the oXigen placeholder.
   media-reads-electron / widget-options-probe (picture sets of the removed kinds fuel, tyres, weather, conditions). Review or drop them with
   the rest of the Timing-specific QA tools.
 - **Timing hardware chosen before** as `ds`, `parallel` or `serlines` now reads as "None" (`Hardware.timingChosen`).
+
+## Left after removing the lap race window (WP5a)
+
+Removed: `renderer/racecontrol.ts` (the lap bar; `dragcontrol.ts` replaced it, the `.rc-` classes it shares stay), `renderer/linkrace.ts` (a timing
+plugin in a lap race; `dragsources.ts` replaced it), the CSS of the lane buttons, tokens, heat list, final picks and next-heat box, and the tests of
+heats, laps, pits and pads on the race window. What the drag window guarantees is in `tests/drag-window.test.ts`.
+
+**Modules of the lap race window that other files still use**
+- `racedeck.ts`, `lanecards.ts`, `adjustui.ts`, `penaltyui.ts`, `dirfolder.ts`: the Race Director page (`liveview.ts`); `lanecards.ts` also
+  `padui.ts` and `settingsoverview.ts`. They go when that page is a drag page, with the `.rdeck` / `.lc` / `.rt-folders` / `.rd-` CSS. Until then no
+  drag screen may use the class names `rdeck` and `lc` (`display:contents`); `tests/drag-control.test.ts` checks it.
+- `adjustpad.ts`: `liveview.ts`, `review.ts`, `padui.ts`, `database.ts`, `landing.ts`.
+- `review.ts`, `raceover.ts`, `racereport.ts`, `laphighlights.ts`: Results, Customization and the Live Race pages.
+- `racelimit.ts` (Home, main side), `season.ts` (main side; its script tag in `index.html` has no reader any more), `racecheck.ts` (main menu).
+- `megarace.ts` (the SlotForge Mega in a lap race): only its tests run it. SlotForge Mega, Nano and Uno can still be chosen under Timing Hardware
+  but have no drag source, so a race can not use them. Decide: a drag source for them (then this file goes), or take them off that page.
+
+**Open in the drag window**
+- `api.onCommand` (the Race Director page and phones) is not answered yet.
+- The Race over screen, the Chequered Flag graphics on the second screen (`raceover.ts`) and the points awarded at once are not wired to a drag race.
+- Ambient sounds and "Before the start": the drag window says the drag calls only; it does not make the `prerace` moment, nor the moments of the lap announcer (winner,
+  podium, crowd) the ambient sounds wait for.
+- `live.strip` (the race in the main menu while another tab is open) is not filled.
+- Home, `landing.ts` `timingReady()`: knows only the lap devices, so it calls the virtual strip, the Stage board, tree only, typed slips and the
+  judge "not connected" and asks to start anyway. Home and Race Setup still have the heat plan of the removed setup kinds.
+- A device that comes back in the middle of a race keeps the lane power it has; the next run sets it again. Check on real hardware.

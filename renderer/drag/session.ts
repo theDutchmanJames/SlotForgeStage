@@ -234,6 +234,9 @@ const DragSessionLib = (function (root: any) {
     const num = (v: unknown, d: number, min: number) => Math.max(min, Math.floor(Number(v) || d));
     if (o.state) {
       st = clone(o.state);
+      // (a file that was cut off or changed by hand: refused here, the race window then starts a new race and says so)
+      if (![st.steps, st.lanes, st.entrants, st.passes, st.runs, st.log].every(Array.isArray) || !st.qual || !st.tt || !st.proxy)
+        throw Error('The saved race can not be read.');
       st.resumed = (st.resumed || 0) + 1;
     } else {
       const lanes = o.lanes && o.lanes.length ? o.lanes.filter(l => LANES.includes(l)) : LANES.slice();

@@ -482,33 +482,6 @@ declare namespace SF {
     ok?: string;
   }
 
-  /** what a race gives a timing plugin (race.ts: LinkRace.bind): the link, the race's state and what to do on a crossing */
-  interface LinkRaceOptions {
-    link: any; // any: the link of digitalinputs.ts, whose methods are added one by one there
-    setup: RaceSetup;
-    lanes?: number;
-    pitMs: number;
-    tokens?: boolean;
-    cars(): (Car | null)[];
-    crossCar(i: number, at: number, shared: boolean): unknown;
-    holdCar(i: number, at: number): unknown;
-    blockCar(i: number, at: number): unknown;
-    unblockCar(i: number, at?: number): unknown;
-    trackcall(): unknown;
-    phase(): string;
-    lights(): number;
-    flag(): string;
-    enabled?(): boolean;
-    laneAllowed?(lane: number): boolean;
-    powerAllowed?(): boolean;
-    resetInputsOnRun?: boolean;
-    acquire(previousLease: unknown): Promise<{ lease: unknown }>;
-    release(lease: unknown): unknown;
-    outputs(value: Record<string, boolean>, lease: unknown): unknown;
-    onDisconnected?(): void;
-    onError?(x: unknown): void;
-  }
-
   /** the sample race that moves (widgetpreview.ts context, play: "Try It"): how many cars, how far into the race (ms) and the moment shown */
   interface PreviewPlay {
     lanes?: unknown;

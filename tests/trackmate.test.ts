@@ -114,15 +114,6 @@ function rig(jitter: number) {
   ok('...and with 6 seconds neither is', !replay('trackmate-log-windows.txt', 6000).some(e => e.type === 'block' || e.type === 'free') && !replay('trackmate-log-linux.txt', 7000).some(e => e.type === 'block' || e.type === 'free')); }
 
 
-{ // how the race screen listens to it (race.js): the pit hold time of the setup is the hold time of the link, a stop is a stop of the engine counted from the crossing (it serves a penalty)
-  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.js'), 'utf8'), flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (flatRace: without spaces, see source.cjs)
-  ok('1.51.1: the race gives the link the pit hold time of its setup when the Trackmate is the timing hardware', /if \(hwUse === 'trackmate'\) Trackmate\.link\.setHold\(pitMs\);/.test(race) && /pitMs = RaceEngine\.pitHoldOf\(setup\)/.test(race));
-  ok('...a crossing of the Trackmate is counted at once', flatRace.includes('if(i>=0)crossCar(i,e.at);}') && flatRace.includes('if(!eng.cross(i,tAt)){'));
-  ok('...a block starts the stop of the engine at the time of the crossing, without a second crossing (crossed), and never later than now', /eng\.block\(i, Math\.min\(at, now\(\)\), true\)/.test(race));
-  ok('...a free ends it, at the time the sensor says (never later than now)', /eng\.unblock\(i, at !== undefined \? Math\.min\(at, now\(\)\) : now\(\)\)/.test(race));
-  ok('...a stand on the sensor holds the car, driving off frees it', /e\.type==='block'\|\|e\.type==='free'\)\{[^}]*i>=0\)\{if\(e\.type==='block'\)holdCar\(i,e\.at\);elseunblockCar\(i,e\.at\);\}/.test(flatRace));
-  ok('...the other hardware does not change: the keys, the Pit button and the Arduino Nano cross and block as before (no held, no crossed)', /constblockCar=i=>\{if\(live\.phase==='running'\)\{[^}]*eng\.block\(i,now\(\)\);/.test(flatRace)); }
-
 { const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('./fixtures/lap-setup-fields.json'); // (the lap race setup of before: the pit hold goes with the lap engine, WP5)
   ok('the Trackmate page explains the pit hold time of the race setup (a stand on the sensor serves a penalty), which is a field of the setup\'s rules', page.includes('stands on its sensor for the pit hold time of the race setup') && page.includes('serves a penalty') && sch.racesetups.fields.some((f: SF.SchemaFieldDef) => f.key === 'pitHold' && f.group === 'rules' && f.label!.startsWith('Sensor must be blocked for this long'))); }
 

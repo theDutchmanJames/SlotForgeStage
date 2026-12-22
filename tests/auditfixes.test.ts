@@ -88,10 +88,6 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
   assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
   assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
-  assert(
-    has(code('renderer/race.js'), 'solo && eng.cars.find(c => c.driverId === x.driverId && eng.lapsOf(c) === x.laps && c.best === x.best)'),
-    'Race over: the lane of each Solo row'
-  );
   const W = require('../renderer/widgets.js');
   const [copy] = W.duplicateWidgets([{ id: 'a', type: 'laptime', lane: 0, follow: true, x: 0, y: 0, w: 10, h: 10 }], null, 1000, 1000);
   assert.equal(copy.lane, 1);
@@ -105,35 +101,13 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
 });
 
-test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept (SlotForge Stage: no resources, tyre changes or token clocks)', () => {
+test('the race engine: judged when stopped after the end (SlotForge Stage: no resources, tyre changes or token clocks)', () => {
   const eng = code('renderer/engine.js');
   assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
   assert(has(eng, 'if (P.dqUnserved && judged)'), 'an unserved penalty is judged (SlotForge Stage: no mandatory stops)');
-  const race = code('renderer/race.js');
-  assert(has(race, 'function cancelStart() {') && has(race, 'red() { if (cancelStart()) return;'), 'R aborts the start');
-  assert(has(race, 'checkpoint(true); // (audit 2026-11: every change of the review'));
-  assert(has(race, 'if (l === 0 && dialogOpen()) return;'), 'no automatic start under an open question');
-  assert(
-    has(
-      race,
-      "if (live.phase === 'paused' && eng.flag === 'red' && setup.restartAfterRed !== 'resume') return restartCountdown();"
-    )
-  );
-  assert(has(race, '...(live.stopping ? { stopping: true } : {})') && has(race, 'if (hs.stopping === true) live.stopping = true;'));
-  assert(has(race, 'Stop the event now?'));
-  assert(has(race, 'The race could not be saved for recovery'));
-  assert(has(race, "if (lapsOnly && box.dataset.hover === '1') {"), 'Review laps waits for the pointer');
 });
 
-test('hardware: power off when the device comes back in a fault, at the finish and in a pause; locks, watchdog, reboot, debounce, heartbeats', () => {
-  const race = code('renderer/race.js');
-  assert(has(race, 'if (back) power(false);'), 'power off at the moment the device comes back in a fault');
-  assert(has(race, "live.phase = 'review'; power(false);"), 'power off after the finish');
-  assert(has(race, "if (live.phase === 'paused' && eng.flag !== 'red') power(false);"), 'and during a pause');
-  assert(has(race, 'if (speed === 1 && pressAt - callLast < 120) return;'), 'Track Call debounce');
-  assert(has(race, 'The Trackmate did not take the power'));
-  assert(has(race, 'onReboot: () => {') && has(code('renderer/megarace.js'), 'if (o.onReboot && now() - boundAt > 3000) o.onReboot();'));
-  assert(has(race, 'No data for a few seconds: the interface stopped sending.'));
+test('hardware: locks, watchdog, heartbeats, a lost device connects itself again', () => {
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   assert(has(code('renderer/hardwareui.js'), "const tmLocked = () => typeof raceKept === 'function' && raceKept();"));
   assert(
@@ -203,9 +177,6 @@ test('Live screens and phones: the race-over screen once, commands for the right
   assert.equal(S.cleanCommand({ type: 'pause', want: 'resume', raceId: 'abc123' }).want, 'resume');
   assert.equal(S.cleanCommand({ type: 'pause', raceId: 'abc123' }).raceId, 'abc123');
   assert.equal(S.cleanCommand({ type: 'start', raceId: '<x>' }).raceId, undefined, 'only a plain race id is passed on');
-  const race = code('renderer/race.js');
-  assert(has(race, 'if (cmd.raceId && cmd.raceId !== live.raceId && !(live.heatIds || []).includes(cmd.raceId))') && has(race, "That heat had already ended. Nothing was changed."), 'a command for an earlier heat is not done, and the phone is told (2.5.2)');
-  assert(has(race, "if (cmd.type === 'pause' && cmd.want && (cmd.want === 'resume') !== (live.phase === 'paused')) return answer(true);"), 'a second tap of Pause does not resume');
   const view = code('renderer/liveview.js');
   assert(has(view, 'if (held.length < 200) held.push(d);'), 'messages during a resync are kept');
   assert(has(view, "if ((V.stat() ? V.stat().raceId : '') !== asked) {") && has(view, 'Not sent: the race changed while you decided'), 'the Stop question is about one heat (follow-up audit: and says so)');
@@ -307,7 +278,6 @@ test('Speed: results remembered while nothing changed, one query per session, on
   assert(has(code('sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
   const canvas = code('renderer/canvas.js');
   assert(has(canvas, 'fits.forEach(([n, fit]) => protect(n, fit));'), 'widgets are written first, then fitted');
-  assert(has(code('renderer/race.js'), "racehost.classList.contains('parked')"), 'a parked race does not paint its widgets');
   assert(has(code('renderer/rows.js'), 'root.WidgetView.fitCells(viewCells);'), 'leaderboard cells fitted together');
   assert(has(code('renderer/landing.js'), 'homeLists.epoch === epoch'), 'a lane edit uses the lists of a moment ago');
 });
@@ -385,12 +355,6 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   assert.equal(elsewhere.data.sessions[0].standings[0].driverId, 'd1', 'the driver link is kept, not blanked');
   const planned = T.plan(bundle, [], {});
   assert.equal(planned.bundle.keep.drivers.d1, 'd1', 'Import keeps the links the file names');
-  // the race side: tyres from a phone before the start, answers sent at once, Retire only in races, heat checks
-  const raceCode = code('renderer/race.js');
-  assert(has(raceCode, "if (live === L && L.alive !== false) share();"), 'an answer goes out at once');
-  assert(has(raceCode, "eng.type === 'race' && !solo"), 'Retire only in races');
-  assert(has(raceCode, "if (live.raceId !== asked && !(live.heatIds || []).includes(asked)) return;"), 'Retire does not land on the next heat');
-  assert(has(raceCode, "const late = performance.now() - tmTickAt > 1500;"), 'a window that stood still is no silent Trackmate');
   // every editor save is a write (JSON storage too); SQLite keeps its error when it cannot reopen
   assert(has(code('preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
   assert(has(code('sqlite-client.js'), 'this.failure = x;'));

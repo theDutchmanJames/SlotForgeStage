@@ -53,12 +53,12 @@ ok('heats limited by a time have their own scoring choice, the other heats and r
     && RL.scoring({ sessionType: 'heats', heatBy: 'time', resultByTime: 'rubbish' }).resultByTime === 'laps' && RL.scoring({ sessionType: 'heats', heatBy: 'time', resultByTime: 'rubbish' }).resultBy === 'laps');
   const keep = { sessionType: 'heats', heatBy: 'laps', resultBy: 'time' };
   ok('...any other setup is given back as it is', RL.scoring(keep) === keep && RL.scoring(null) === null && RL.scoring(undefined) === undefined); }
-{ const eff = (x: Record<string, unknown>) => RL.scoring(RL.effective(x)); // (the race screen and Home: race.ts and landing.ts; it was Endurance.effective)
-  ok('the setup as the race screen and Home work with it: heats of a time, and not the others; a Race of a time is a Timed race', eff({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).sessionType === 'timed'
+{ const eff = (x: Record<string, unknown>) => RL.scoring(RL.effective(x)); // (landing.ts; it was Endurance.effective)
+  ok('the setup as Home works with it: heats of a time, and not the others; a Race of a time is a Timed race', eff({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).sessionType === 'timed'
     && eff({ sessionType: 'heats', heatBy: 'time', resultByTime: 'points', resultBy: 'laps' }).resultBy === 'points' && eff({ sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' }).resultBy === 'laps'
     && eff({ sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }).resultBy === 'time' && eff({ sessionType: 'race', raceBy: 'time', resultBy: 'points' }).resultBy === 'points'); }
-{ const src = require('./source.cjs').code('renderer/race.js'), home = require('./source.cjs').code('renderer/landing.js');
-  ok('...and the race screen and Home really use it', /Shootout\.effective\(RL\.scoring\(RL\.effective\(r\.setup\)\)\)/.test(src) && /RL\.scoring\(RL\.effective\(rawSetup\)\)/.test(home)); }
+{ const home = require('./source.cjs').code('renderer/landing.js');
+  ok('...and Home really uses it', /RL\.scoring\(RL\.effective\(rawSetup\)\)/.test(home)); }
 
 // ---- the settings of the engine ----
 { const sc = E.scoringOf({ heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps' }), sd = E.scoringOf({ heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps', compareBy: 'distance' });

@@ -7,7 +7,7 @@ const Icons = require(R + 'icons.js');
 let fails = 0;
 const ok = (name: string, cond: boolean | undefined) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 // Check the common light palette independently of its additional custom-light selector.
-const editor = fs.readFileSync(R + 'editor.js', 'utf8'), css = fs.readFileSync(R + 'styles.css', 'utf8'), race = fs.readFileSync(R + 'race.js', 'utf8');
+const editor = fs.readFileSync(R + 'editor.js', 'utf8'), css = fs.readFileSync(R + 'styles.css', 'utf8');
 
 // the strip is made by two small functions in editor.js: they are run on their own here
 const a = editor.indexOf('const SETUP_HERO'), b = editor.indexOf('// Race Setup tab: the race setups');
@@ -40,7 +40,6 @@ const strip = (css.match(/\.setupstrip,\.setuppage,\.setupform(?:,\.help-hub)?\{
 const varOf = (block: string, k: string) => ((block.match(new RegExp('--c-' + k + ':(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
 const folder = (t: string) => ((css.match(new RegExp('\\.dir-' + t + '\\{--fc:(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
 ok('Penalty yellow: the colour of the folder of that name on the race screen', ['pen'].every(k => varOf(strip, k) === folder((tone as Record<string, string[]>)[k][1]) && folder((tone as Record<string, string[]>)[k][1])));
-ok('...and the race screen really gives those folders those tones', Object.values(tone).every(([id, t]) => new RegExp(`folderHtml\\('${id}', '[^']*', '[^']*', '${t}'`).test(race)));
 ok('Rotation is brown (Dutch chose it; it has no folder)', varOf(strip, 'rot') === '#c4803f');
 ok('the light themes (Light and Ocean) have a darker colour for all four, so they read on a white page', ['rot', 'pen', 'ch', 'mc'].every(k => /^#[0-9a-f]{6}$/.test(varOf(light, k)) && varOf(light, k) !== varOf(strip, k)));
 const lum = (hx: string) => { const [r, g, bl] = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
