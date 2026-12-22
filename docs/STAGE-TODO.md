@@ -2,10 +2,7 @@
 
 ## Stage board firmware (firmware/SlotForgeStage)
 
-- **ESP32 not compiled.** The ESP32 core is not installed on the build machine (and not installed on purpose). `board_esp32.h` was reviewed by hand
-  (IRAM_ATTR GPIO handler reading GPIO_IN_REG / GPIO_IN1_REG, `esp_timer_get_time()`, portMUX spinlock around the ring buffer, Preferences for the
-  configuration, `#error` for S2/S3/C3). Before release: install "esp32" by Espressif, run `npm run stage:compile` (it builds `esp32:esp32:esp32` once the
-  core is there) and test on a DevKit: boot with beams connected (strapping pins), save/restore of the configuration, edge timing.
+- ~~ESP32 not compiled~~ **Done 2026-12-22:** compiles cleanly with esp32:esp32 4.0.0 (`esp32:esp32:esp32`: 319,281 B flash (24 %), 27,424 B RAM (8 %)). Still to do on real hardware: a timing bench test.
 - **Host test not run locally.** `npm run stagetest` needs a desktop g++/clang++ (none on this machine; prints SKIPPED). CI runs it (Linux job in
   `.github/workflows/desktop-builds.yml`). The test compiles cleanly with avr-g++ `-Wall -Wextra -fsyntax-only` for all three variants, and the same
   scenarios pass against the TypeScript port of the logic (`tests/stagesim.test.ts`). Check the first CI run.
