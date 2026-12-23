@@ -95,6 +95,7 @@ test('cleanLayout drops what the board would refuse: pins twice, wrong kinds, ch
   );
   assert.deepEqual(lay, {
     sr: 1,
+    stageUs: 2000,
     inputs: { L: { stage: { pin: 'A1', inv: 0, lockoutMs: 0 } }, R: {} },
     outputs: { L: { green: { pin: 'Q7', inv: 1 } }, R: {} }
   });
@@ -133,8 +134,12 @@ test('commands: the tree and the rest, as the board reads them', () => {
   assert.equal(str(K.C.input('L', 'guard', null)), 'IN L guard -\n');
   assert.equal(str(K.C.output('R', 'green', { pin: 'Q13', inv: 0 })), 'OUT R green Q13 0\n');
   const cmds = K.layoutCommands(K.layout('uno', { beams: ['stage', 'finish'], launch: false }), 'uno').map(str);
-  assert.deepEqual(cmds.slice(0, 4), ['FORGET\n', 'O sr 3\n', 'IN L stage A1 0 0\n', 'IN L finish A2 0 300\n']);
-  assert.equal(cmds.length, 2 + 2 * (2 + 9));
+  assert.deepEqual(cmds.slice(0, 5), ['FORGET\n', 'O sr 3\n', 'O stagefilter 2000\n', 'IN L stage A1 0 0\n', 'IN L finish A2 0 300\n']);
+  assert.equal(cmds.length, 3 + 2 * (2 + 9));
+  assert.ok(
+    !K.layoutCommands(K.layout('uno'), 'uno', '1.0.1').map(str).includes('O stagefilter 2000\n'),
+    'a sketch before 1.1 does not know it'
+  );
 });
 
 test('the parser: every board line, and nothing else', () => {
@@ -216,6 +221,7 @@ test('the link: events with the board time and the PC time, beams, the dump, the
   const lay = ev.find(e => e.type === 'layout');
   assert.deepEqual(lay.layout, {
     sr: 3,
+    stageUs: 2000,
     inputs: { L: { stage: { pin: 'A1', inv: 0, lockoutMs: 0 }, finish: { pin: 'A2', inv: 1, lockoutMs: 250 } }, R: {} },
     outputs: { L: { green: { pin: 'Q5', inv: 0 } }, R: {} }
   });
@@ -254,7 +260,7 @@ test('the due green per lane, from the options as the board gets them; the longe
     launch: ['L', 'R'],
     powerAtGreen: ['L', 'R']
   });
-  assert.ok(long.length - 1 <= 63, String(long.length));
+  assert.ok(long.length - 1 + 4 <= 63, String(long.length)); // (and its check)
 });
 
 test('a restart in the middle of a connection: what would switch something on is not sent afterwards, by HELLO, by a tick that went back, or by silence', () => {
@@ -324,4 +330,26 @@ test('the clock: a board that restarted within seconds of its start is noticed t
 test('board times past 2^32 us (71.6 minutes) stay exact', () => {
   assert.deepEqual(K.parseLine('TS 4294967295'), { type: 'treeStart', us: 4294967295 });
   assert.equal(K.parseLine('RL L 4296467297').us - 4294967295, 1500002);
+});
+
+test('the check behind a line: the number and the CRC-8, as the sketch works them out; a damaged line is not believed', () => {
+  assert.equal(K.crc8('123456789'), 0xf4);
+  const l = K.seal('X L finish b 5000123', 10);
+  assert.deepEqual(K.unseal(l), { text: 'X L finish b 5000123', seq: 10, ok: true });
+  assert.equal(K.unseal(l.replace('5000123', '5000133')).ok, false);
+  assert.equal(K.unseal('X L finish b 5000123').ok, null);
+  const link = K.createLink({ now: () => 0 }),
+    ev: any[] = []; // any: link events
+  link.on((e: any) => ev.push(e)); // any: as above
+  link.setConnected(true);
+  const hello = 'HELLO SFSTAGE 1.1.0 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom chk=1';
+  link.feed(bytes(K.seal(hello, 0) + '\n'));
+  assert.equal(link.checked(), true);
+  link.feed(bytes(l.replace('5000123', '5000133') + '\nX L finish b 77\n'));
+  assert.equal(ev.filter(e => e.type === 'edge').length, 0, 'a damaged line, and one without its check');
+  assert.ok(link.lastLines.some((x: string) => x.endsWith('(damaged)')));
+  // the board restarted: it counts from 0 again, and nothing was lost
+  link.feed(bytes(K.seal(hello, 0) + '\n'));
+  assert.equal(link.lost, 0);
+  assert.equal(K.newer('1.1.0', '1.1.0') && K.newer('1.10.0', '1.9.0') && !K.newer('1.0.9', '1.1.0'), true);
 });

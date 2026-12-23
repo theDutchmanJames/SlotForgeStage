@@ -1,7 +1,7 @@
 {
   "name": "slotforge-stage",
   "desktopName": "slotforge-stage.desktop",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Slot car drag racing: tree, timing and race management for Windows, macOS and Linux",
   "author": {
     "name": "theDutchmanJames",

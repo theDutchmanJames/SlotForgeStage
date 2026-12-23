@@ -71,3 +71,26 @@ test('the sketch in the app is the firmware (node tools/pack-stage-sketch.ts aft
     assert.equal(S.files[n], fs.readFileSync(path.join(root, n.replace('SlotForgeStage/', '')), 'utf8').replace(/\r\n/g, '\n'), n);
   assert.ok(names.some(n => S.files[n].includes(S.version)));
 });
+
+test('the sensor test counts breaks and the length of the last one; a new pin switches the way the others of its kind do', () => {
+  const c = T.newCounts();
+  T.tally(c, 'L', 'finish', 'clear', 5);
+  assert.deepEqual(c.L.finish, { n: 0, from: null, us: null }, 'a clear alone is no break');
+  T.tally(c, 'L', 'finish', 'block', 1000);
+  T.tally(c, 'L', 'finish', 'clear', 21500);
+  T.tally(c, 'L', 'finish', 'block', 400000);
+  assert.deepEqual(c.L.finish, { n: 2, from: 400000, us: 20500 });
+  const lay = K.layout('mega');
+  for (const l of ['L', 'R']) lay.outputs[l].power.inv = lay.outputs[l].launch.inv = 1;
+  delete lay.outputs.R.power;
+  assert.equal(T.invOf(lay, 'outputs', 'power'), 1);
+  assert.equal(T.invOf(lay, 'outputs', 'green'), 0);
+  assert.equal(T.setPin(lay, 'mega', 'outputs', 'R', 'power', 'D40').layout.outputs.R.power.inv, 1);
+});
+
+test('the pin map says how the lane power is wired, only when there is a relay for it', () => {
+  const lay = K.layout('mega');
+  assert.match(T.pinMapHtml(strip, null, lay, 'mega'), /Lane power, per lane[\s\S]*D30 to IN/);
+  for (const l of ['L', 'R']) delete lay.outputs[l].power;
+  assert.doesNotMatch(T.pinMapHtml(strip, null, lay, 'mega'), /Lane power, per lane/);
+});

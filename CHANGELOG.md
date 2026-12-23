@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.1 — the timing board
+
+The board sketch is now 1.1.0: upload it once more, then press **Put these pins on the board**. A board with sketch 1.0 keeps working.
+
+- **Nothing gets lost unseen.** Every line of the board has a number and a check. A damaged line is not believed; after a lost one the app asks for the
+  last beam changes again, so the times stay exact. When too much is lost, the race says so.
+- **A trembling car is no red light.** The staging beams ignore a flicker of up to 2 ms (a setting). The time stays the moment the car really left.
+- **A beam that keeps switching is named**, on the hardware page and in a race. It can no longer disturb the other beams.
+- **Sensor test:** how often every beam breaks, and how long the last break took.
+- **Sensors & relays:** which way sensors, relays and lamps switch. Relay modules that switch on at a low signal can now be set up.
+- **A new board** is no longer shown as if it had its pins already: one button puts them on.
+- **Lane power explained:** the board only gives a signal, a relay module per lane switches the track voltage. With a drawing, also on the printed pin map.
+- **A better wiring guide:** resistors against motor noise, the 5 V supply, lamps, light on the sensors, and a Mega that is still wired for SlotForge Timing.
+- The logic test of the sketch now also runs with the C++ build tools of Visual Studio.
+
 ## 0.9.0 — first test version
 
 SlotForge Stage, forked from SlotForge Timing 2.12.2, becomes a slot car drag racing app.

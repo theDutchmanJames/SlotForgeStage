@@ -460,19 +460,36 @@ const Help = (() => {
         {
           id: 'stageboard',
           title: 'The SlotForge Stage board',
-          note: 'Sketch, pins, wiring and Find the beams',
-          body: `<ul><li>The <b>Sketch</b> tab gives one sketch for every board. Open it in the Arduino IDE, choose your board, upload it once.</li>
-            <li><b>Board &amp; pins</b> shows the pin of every beam, bulb, win light and relay, per lane. The recommended wiring is filled in; type another pin when yours differs, and <b>Print the pin map</b> for beside the soldering iron.</li>
+          note: 'Sketch, pins, sensors and Find the beams',
+          body: `<ul><li>The <b>Sketch</b> tab gives one sketch for every board. Open it in the Arduino IDE, choose your board and upload. Nothing in it has to be changed.</li>
+            <li><b>Board &amp; pins</b> shows the pin of every beam, bulb, win light and relay, per lane. The recommended wiring is filled in; type another pin when yours differs. A new board gets its pins with <b>Put these pins on the board</b>. <b>Print the pin map</b> is for beside the soldering iron.</li>
+            <li>Check the pins against your wiring before you connect the board. The app cannot see what hangs on an output: a relay on a pin that is set as an amber switches with that amber.</li>
             <li><b>Find the beams</b>: roll a car down each lane and the app learns which pin is which beam. Your wiring can stay as it is.</li>
-            <li>A Nano or Uno has room for six beams per lane; its tree, win lights and relays go through three 74HC595 chips.</li>
-            <li>Set <b>A blocked beam reads</b> to High when your sensors work the other way round.</li></ul>`
+            <li><b>Sensors &amp; relays</b>: which way your sensors, relays and lamps switch, how short a flicker of the staging beams is ignored, and how long a beam is ignored after a car.</li>
+            <li><b>Sensor test</b> counts how often every beam breaks and how long the last break took. One car, one break. A beam that <b>keeps switching</b> is named there, and also during a race.</li>
+            <li>A Nano or Uno has room for six beams per lane; its tree, win lights and relays go through three 74HC595 chips.</li></ul>`
+        },
+        {
+          id: 'wiring',
+          title: 'Wiring sensors and lamps',
+          note: 'Resistors, power and light',
+          body: `<ul><li>Put a <b>4.7 k resistor</b> from the signal of every sensor to 5 V (on an ESP32: to 3.3 V). Without it the motors can switch a beam by themselves.</li>
+            <li>A pair of infrared sensors takes about 25 mA. USB gives 500 mA, and the board needs a part of it. With more than about 16 beams, or with relays on the same 5 V, use a separate regulated <b>5 V supply of 2 A</b>: its plus to the sensors and relay modules, its minus to them and to the GND of the board. Never connect that plus to the 5V pin or VIN of the board.</li>
+            <li>An ESP32 pin takes 3.3 V at most: feed or pull up its sensor signals with 3.3 V, never 5 V.</li>
+            <li>Lamps go through a driver chip (ULN2803A), never straight on a pin. For 12 V lamps, connect the minus of their supply to the GND of the board.</li>
+            <li>Keep sunlight and halogen lamps off the sensors. Mount the pair across the slot or overhead, at the height where the body of every car breaks the beam.</li>
+            <li>Keep the sensor wires away from the wires to the track.</li></ul>`
         },
         {
           id: 'lanepower',
           title: 'Lane power',
           note: 'A relay per lane that the board switches',
-          body: `<ul><li>With a relay per lane the board can switch the track power. The rule profile says when: always on, on at the green (a proxy race, the board drives), or off after a foul.</li>
-            <li>The board switches the power off and both red bulbs on when the app stops or the cable comes out, after three seconds.</li>
+          body: `<ul><li>The board never carries the track voltage. It gives a small signal to a <b>relay module</b>, and the contact of that relay switches the plus wire of one lane: track supply plus, fuse, relay COM, relay NO, controller, lane. The minus goes straight back to the supply. The drawing is in Timing Hardware, under <b>Sensors &amp; relays</b>, and on the printed pin map.</li>
+            <li>The module gets 5 V, GND and one pin of the board. Set its jumper to <b>H</b> and take the <b>NO</b> contact, so the lane is dead when the board is off.</li>
+            <li>The minus of the track supply never goes to the board.</li>
+            <li>The rule profile says when a lane has power: always, on at the green (a proxy race, the board drives), or off after a foul.</li>
+            <li>No relays? Everything is timed as usual. Clear the boxes of the lane power relays in <b>Board &amp; pins</b>; those rules then switch nothing.</li>
+            <li>The board switches the power off and both red bulbs on when the app stops or the cable comes out, after three seconds. Keep a real switch in the track supply as well: the board is not an emergency stop.</li>
             <li>Test it in Beam Check. Take the car off the lane, or hold it.</li></ul>`
         },
         {

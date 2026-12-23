@@ -45,8 +45,23 @@ static void fWrite(uint8_t p, uint8_t l) {
   g_out[p] = l;
 }
 static void fMode(uint8_t p, uint8_t m) { g_mode[p] = m; }
+static int g_badTail = 0;          // lines without a right check behind them, or whose number does not follow the last one
+static int g_seq = 0;
+static char g_lastRaw[128];
 static void fPrint(const char* s) {
-  if (g_nlines < MAXLINES) { strncpy(g_lines[g_nlines], s, 99); g_lines[g_nlines][99] = 0; g_nlines++; }
+  size_t n = strlen(s);
+  strncpy(g_lastRaw, s, 127);
+  char c[3] = "";
+  if (n > 6) {
+    uint8_t k = crc8(s, (uint8_t)(n - 2));
+    snprintf(c, 3, "%02X", (unsigned)k);
+    char q[5];
+    snprintf(q, 5, " *%02X", (unsigned)(g_seq & 255));
+    if (strcmp(c, s + n - 2) || strncmp(q, s + n - 6, 4)) g_badTail++;
+    n -= 6;
+  } else g_badTail++;
+  g_seq++;
+  if (g_nlines < MAXLINES) { if (n > 99) n = 99; memcpy(g_lines[g_nlines], s, n); g_lines[g_nlines][n] = 0; g_nlines++; }
 }
 static uint8_t fTxFree() { return g_txFree; }
 static uint64_t fNow() {
@@ -87,6 +102,7 @@ static void boot(bool keepCfg = false, uint64_t startUs = 0) {
   g_txFree = 63;
   g_nlines = 0;
   g_nwrites = 0;
+  g_seq = 0;
   g_core.begin(&HW);
 }
 static void poll() { g_calls = 0; g_core.poll(); }
@@ -196,6 +212,7 @@ static const char* const OUTR[NROLES] = {"prestage", "stage", "amber1", "amber2"
 
 static void layout() {
   char b[64];
+  send("O stagefilter 100");  // (most tests are about something else: the staging beams as quick as the others; the filter has its own test)
   for (int l = 0; l < 2; l++)
     for (int r = 0; r < NROLES; r++) {
       if (IN_PINS[l][r]) { snprintf(b, sizeof(b), "IN %c %s %s", LANE[l], INR[r], IN_PINS[l][r]); send(b); }
@@ -235,7 +252,7 @@ static void suite() {
   // ---- HELLO, an empty store, the state ----
   {
     boot();
-    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.0.1 1 %s lanes=2 pins=%d q=32 res=%d store=%s", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
+    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.1.0 1 %s lanes=2 pins=%d q=32 res=%d store=%s chk=1", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
     check("reset: HELLO SFSTAGE with the board and its capabilities first", g_nlines >= 1 && !strcmp(g_lines[0], want), join());
     check("reset: an empty store says so", has("I config empty"), join());
     poll();
@@ -299,7 +316,7 @@ static void suite() {
     bool d = has(want);
     snprintf(want, sizeof(want), "O sr %d", (int)SR_DEFAULT);
     check("DUMP: 20 IN, 20 OUT, the options, D.", count("IN ") == 20 && count("OUT ") == 20 && a && c && d && has("IN L guard - 0 0") && has("O glitch 150") && has("O safe 2000") &&
-          has("O launchmax 5000") && has("O stagebulbs 1") && has(want) && !strcmp(last(""), "D.") && g_nlines >= 46, join());
+          has("O launchmax 5000") && has("O stagebulbs 1") && has("O stagefilter 100") && has(want) && !strcmp(last(""), "D.") && g_nlines >= 46, join());
     check("the saved beams are set up at reset: inputs with pull-ups, captured on a fast pin", g_mode[inPin(0, 9)] == HWM_IN_PULLUP && g_cap[inPin(0, 9)] && g_cap[inPin(1, 1)]);
 #if !defined(STAGE_BOARD_UNO) && !defined(STAGE_BOARD_ESP32)
     check("Mega: a beam on a slow pin (D30) is read in the loop, not captured", g_mode[30] == HWM_IN_PULLUP && !g_cap[30]);
@@ -309,7 +326,7 @@ static void suite() {
     send("FORGET");
     send("DUMP");
     runMs(20);
-    check("FORGET: every function back to no pin, options back to their defaults (not saved)", has("I forgotten (not saved)") && has("IN L finish - 0 300") && has("O glitch 100") &&
+    check("FORGET: every function back to no pin, options back to their defaults (not saved)", has("I forgotten (not saved)") && has("IN L finish - 0 300") && has("O glitch 100") && has("O stagefilter 2000") &&
           g_mode[inPin(0, 9)] == HWM_IN && !g_cap[inPin(0, 9)], join());
     boot(true);
     check("...the saved configuration is still there after a reset", !has("I config empty"));
@@ -408,12 +425,12 @@ static void suite() {
     runMs(1);
     check("an edge drained late that lasted the glitch time counts with its time", !strcmp(first("X "), at("X R stage c", t5)) && count("X ") == 1, join());
     take();
-    send("O glitch 0");
+    send("O stagefilter 0");
     uint64_t t6 = g_now;
     setIn(st, 0);
-    check("O glitch 0: the edge counts at once", !strcmp(first("X "), at("X R stage b", t6)), join());
+    check("a filter of 0: the edge counts at once", !strcmp(first("X "), at("X R stage b", t6)), join());
     setIn(st, 1);
-    send("O glitch 100");
+    send("O stagefilter 100");
     take();
     // the lockout of a beam is its own: IN ... <lockoutMs>
     char b[64];
@@ -959,6 +976,97 @@ static void suite() {
     runMs(1);
     check("...the tick comes once there is room", count("T ") == 1);
   }
+
+  // ---- the staging filter, the check behind every line, AGAIN, a beam that keeps switching ----
+  {
+    boot();
+    layout();
+    send("O stagefilter 2000");
+    beam(0, 0, true);
+    beam(0, 1, true);
+    runMs(5);
+    take();
+    send("TREE pro 500 400 0 - 0 s");
+    runMs(100);
+    beam(0, 1, false);  // (a flicker of 1 ms while the car stands there)
+    runMs(1);
+    beam(0, 1, true);
+    runMs(20);
+    check("staging filter: a flicker of 1 ms before the green is no red light", count("RL ") == 0 && count("X L stage") == 0, join());
+    uint64_t t = g_now;
+    beam(0, 1, false);
+    runMs(3);
+    check("staging filter: a car that really leaves is a red light, at the moment it left", has(at("X L stage c", t)) && has(at("RL L", t)), join());
+    take();
+    uint64_t t2 = g_now;
+    beam(0, 9, true);
+    runMs(1);
+    beam(0, 9, false);
+    runMs(1);
+    check("staging filter: the finish keeps its own, short filter (a pass of 1 ms counts)", has(at("X L finish b", t2)), join());
+
+    take();
+    send("AGAIN");
+    runMs(5);
+    check("AGAIN: the last events once more, oldest first, with their own times", has(at("RL L", t)) && has(at("X L finish b", t2)) && count("TS ") == 1 &&
+          indexOf(at("RL L", t)) < indexOf(at("X L finish b", t2)), join());
+    check("AGAIN: each once, then the state and A. as its end", count("X L finish b") == 1 && count("Q ") == 1 && count("A.") == 1 && !strcmp(last(""), "A."), join());
+
+    take();
+    send("AGAIN");
+    uint64_t t9 = g_now;
+    beam(1, 0, true);  // (something happens while the answer goes out)
+    runMs(5);
+    check("AGAIN: something that happens meanwhile makes it skip nothing", has(at("RL L", t)) && has(at("X L finish b", t2)) && has(at("X R prestage b", t9)), join());
+    beam(1, 0, false);
+    runMs(5);
+
+    take();
+    send("W L *00");
+    check("a command with a wrong check is not done", has("E damaged command, not done") && count("Q ") == 0, join());
+    take();
+    char b[32] = "W L";
+    snprintf(b + 3, 8, " *%02X", (unsigned)crc8("W L", 3));
+    send(b);
+    check("...with the right one it is", count("E ") == 0 && !strncmp(first("Q "), "Q 0 0 L", 7), join());
+    send("W 0");
+    check("...and without one too (typed by hand)", !strncmp(last("Q "), "Q 0 0 0", 7), join());
+
+    take();
+    uint8_t p = inPin(1, 9);
+    for (int i = 0; i < 40; i++) { setIn(p, (uint8_t)(i & 1)); runMs(20); }  // (50 changes a second)
+    check("noise: 12 changes per window is not noise", count("N ") == 0, join());
+    for (int i = 0; i < 100; i++) { setIn(p, (uint8_t)(i & 1)); runMs(8); }
+    check("noise: a beam that keeps switching is named, once", count("N ") == 1 && has("N R finish 1"), join());
+    check("noise: at this rate it keeps its interrupt", pinFast(p) == (g_cap[p] != 0));
+    for (int i = 0; i < 600; i++) { setIn(p, (uint8_t)(i & 1)); runMs(0.3); }
+    check("noise: a flood loses its interrupt; the others keep theirs", !g_cap[p] && g_cap[inPin(0, 9)]);
+    setIn(p, 1);
+    take();
+    runMs(600);
+    check("noise: quiet again: said, and its interrupt is back", has("N R finish 0") && g_cap[p], join());
+    take();
+    uint64_t t3 = g_now;
+    beam(1, 9, true);
+    runMs(1);
+    check("...and the beam times as before", has(at("X R finish b", t3)), join());
+  }
+  {
+    boot();
+    layout();
+    beam(0, 9, true);
+    runMs(1);
+    beam(0, 9, false);
+    runMs(1);
+    g_now += 40ULL * 60 * 1000000;
+    runMs(1000);
+    take();
+    send("AGAIN");
+    runMs(5);
+    check("AGAIN: events of long ago are forgotten, not sent with a wrong time", count("X ") == 0 && count("A.") == 1, join());
+  }
+  check("every line has its number and a right check behind it", g_badTail == 0, g_lastRaw);
+  check("the check: CRC-8 of \"123456789\" is F4 (as in the app)", crc8("123456789", 9) == 0xF4);
 }
 
 // ---- the boards' own pins ----

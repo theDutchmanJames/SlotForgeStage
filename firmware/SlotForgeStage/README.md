@@ -1,4 +1,4 @@
-# SlotForge Stage board sketch 1.0.1 (protocol SFSTAGE 1)
+# SlotForge Stage board sketch 1.1.0 (protocol SFSTAGE 1)
 
 The sketch for the **SlotForge Stage board**: the beams, the Christmas tree, the win lights and the lane relays of a two-lane slot car drag strip, driven
 by SlotForge Stage over USB (115200 baud). One sketch for an **Arduino Mega 2560**, **Uno R3**, **Nano V3** and an **ESP32** (DevKit / WROOM-32).
@@ -12,7 +12,7 @@ safe state (power off, reds on) when the app stops sending its keep-alive. The p
 
 - `SlotForgeStage.ino`: `setup()` and `loop()`; it includes the board's file.
 - `stage_core.h`: all the logic in plain C++ (no Arduino calls), the same on every board. `npm run stagetest` runs it on a desktop against a fake board,
-  as a Mega, an Uno / Nano and an ESP32 (`tools/stagehost`, needs g++ or clang++).
+  as a Mega, an Uno / Nano and an ESP32 (`tools/stagehost`, needs g++, clang++ or the C++ build tools of Visual Studio).
 - `board_mega.h`: a Mega: the 64-bit clock, the pin-change and external interrupts, the pins, the EEPROM, an optional 74HC595 chain.
 - `board_uno.h`: an Uno or Nano: the same, every pin with a pin-change interrupt, the outputs on a 74HC595 chain.
 - `board_esp32.h`: an ESP32: `esp_timer` (1 µs), GPIO interrupts in IRAM with a spinlock, NVS (Preferences), the outputs on a 74HC595 chain.
@@ -24,25 +24,75 @@ safe state (power off, reds on) when the app stops sending its keep-alive. The p
 3. Tools > Board: **Arduino Mega or Mega 2560**, **Arduino Uno**, **Arduino Nano** (a clone may need Processor "ATmega328P (Old Bootloader)") or
    **ESP32 Dev Module**. Tools > Port: the board. Upload. No extra libraries.
 4. `npm run stage:compile` builds it with the IDE's arduino-cli for the AVR boards (and the ESP32 when its core is installed). With Arduino AVR Boards
-   1.8.8 there are no warnings; a Mega uses about 27 KB of flash (11%) and 1.8 KB of RAM (21%), an Uno or Nano about 25 KB (77% / 81%) and 1.24 KB of RAM
-   (60%, 808 bytes left for the stack).
+   1.8.8 there are no warnings; a Mega uses about 29 KB of flash (11%) and 1.9 KB of RAM (23%), an Uno or Nano about 27 KB (84% / 88%) and 1.35 KB of RAM
+   (66%, 696 bytes left for the stack).
 
 The pins are set from the app and kept in the board (EEPROM; NVS on an ESP32). A new board says `I config empty` and has every pin as a plain input until
-a configuration is saved.
+a configuration is saved; the app then offers **Put these pins on the board**. A configuration of sketch 1.0 is not read by 1.1: put the pins on the board
+once more after the upload.
 
 ## Wiring
 
+**Every pin below is a suggestion.** Wired differently? Type your own pins in the app (App Settings, Timing Hardware, Board & pins). Check them against the
+wires **before** the board is connected: the board cannot see what hangs on an output.
+
+**A Mega that is still wired for SlotForge Timing:** there D24 and D25 switch relays and D40 and D41 are buttons to GND. In the layout below D24 and D25
+are amber lamps and D40 and D41 are outputs. Give those functions other pins in the app, or move the wires, before you put the pins on the board. A button
+to GND on an output shorts that pin when it is pressed.
+
 ### Beams
 
-An IR break-beam sensor per beam, its output to a pin: by default a sensor that pulls the line **LOW when the beam is broken** (the pin's pull-up holds it
-HIGH otherwise; inverted with `IN ... 1` for an active-HIGH sensor, which then needs its own pull-down). Keep sensor wires short or shielded; the glitch
-filter (100 µs) ignores spikes from motors and relays. Put the beams on fast pins (see below): only they are timed by an interrupt.
+An infrared break-beam pair per beam, its signal to a pin. By default a sensor pulls the line **LOW when the beam is broken** (the usual open-collector
+output). A sensor that goes HIGH instead needs "A blocked beam reads: High" in the app, and a 10 k resistor from its signal to GND.
 
-### Outputs
+- **A 4.7 k resistor from each signal to 5 V** (on an ESP32 to 3.3 V, never 5 V). The pull-up inside the chip is weak; without the resistor motor noise
+  can switch a beam.
+- Take sensors that react within 2 ms, and the same type for a whole lane: a delay they share falls out of the times.
+- Keep the wires short or shielded and away from the track wires. Keep sunlight and halogen light off the receivers.
+- Mount a pair across the slot or overhead, at a height where every car breaks the beam. When the guide flag has to break it from inside the slot, check
+  that the flag reaches the light: another builder found that with a 3/4 inch (19 mm) deck it did not. Some white and yellow flags did not trigger the
+  sensors there either, until they were coloured with a black marker. So try every colour of flag in the sensor test.
+- Put the beams on fast pins (see below): only they are timed by an interrupt.
 
-Bulbs and relays never hang straight on a pin: use a driver. On a Mega a ULN2803A (8 channels, sinks up to 500 mA, built-in flyback diodes) or a relay
-module per output; an output is active HIGH by default (inverted with `OUT ... 1` for an active-LOW relay module). Lane power: a relay rated for the
-track current, its coil from a ULN2803A channel or a relay module.
+The board ignores changes shorter than 100 µs, and on the staging beams (prestage, stage, guard) shorter than 2 ms, so a car that trembles in the stage
+beam gets no red light. The time of an edge is always the moment it began. A beam that keeps switching is named in the app; when it floods the board, its
+interrupt is switched off until it is quiet, so the other beams stay exact.
+
+### The 5 V supply
+
+A pair of sensors takes about 25 mA, a Mega 80 mA, the coil of a relay module 70 mA. USB gives 500 mA. Twenty beams and a Mega already ask 580 mA. So with
+more than about 16 beams, or with relays on the same 5 V, use a separate regulated **5 V, 2 A supply**:
+
+- its plus to the VCC of the sensors and relay modules, **never** to the 5V pin or VIN of the board;
+- its minus to their GND **and** to a GND pin of the board.
+
+The minus of the track supply (12 V, a lab supply) never goes to the board.
+
+### Lane power
+
+A pin gives a 5 V signal (3.3 V on an ESP32). It never carries the track voltage. One **relay module** per lane switches the plus wire of that lane:
+
+```
+ track supply +  ──  fuse  ──  relay COM │ relay NO  ──  controller  ──  lane
+ track supply −  ─────────────────────────────────────────────────────  lane
+
+ relay module:   VCC to 5 V     GND to GND     IN to D30 (left lane) or D40 (right lane) on a Mega
+```
+
+- A relay **module**, not a bare relay: a coil takes about 70 mA, a pin gives 20 mA.
+- Its trigger jumper on **H** (switches on at a high signal). A module that only knows low: set "A relay switches on at: Low" in the app.
+- The **NO** contact (normally open), so the lane is dead when the board is off.
+- The contact rated for the current of your motors, at direct current and at the track voltage. A stalled strong motor takes far more than a running one.
+- An ESP32: a module that switches on at 3.3 V.
+- A real switch in the track supply, within reach.
+
+Lane power is optional. Without relays clear those two pins in the app: everything is timed as usual, only the rules that switch the power do nothing.
+
+### Lamps
+
+Bulbs never hang straight on a pin: use a ULN2803A (8 channels, sinks up to 500 mA together with its limits per channel, built-in flyback diodes). LEDs
+with their own resistor may be fed from 5 V, bulbs from 12 V; the minus of that lamp supply goes to the GND of the board and of the ULN2803A. An output is
+active HIGH by default; "A lamp switches on at: Low" turns it round for a driver that works the other way.
 
 **74HC595 chain (Uno / Nano / ESP32, optional on a Mega).** Three 74HC595s give 24 outputs (`O sr 3`, the default). Per register: pin 16 VCC, pin 8 GND,
 pin 10 (SRCLR) to VCC, a 100 nF capacitor across VCC/GND; SER (pin 14) of the first from the board's DATA pin, QH' (pin 9) of each to SER of the next;

@@ -26,7 +26,7 @@
 //   { type: 'ack' }                                        the answer to a keep-alive
 const StageLinkLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.0.1',
+  const VERSION = '1.1.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -205,7 +205,10 @@ const StageLinkLib = (function (root: any) {
     inputs: Record<Lane, Partial<Record<InRole, InPin>>>;
     outputs: Record<Lane, Partial<Record<OutRole, OutPin>>>;
     sr: number;
+    stageUs: number; // how long a staging beam must stay changed before it counts (O stagefilter)
   };
+  const STAGE_FILTER = 2000,
+    STAGE_FILTER_MAX = 20000;
   const lockoutDefault = (role: string) => (role === 'prestage' || role === 'stage' || role === 'guard' ? 0 : 300);
   // the recommended wiring (firmware/SlotForgeStage/README.md). A Mega: every beam on a fast pin, every output on its own pin. An Uno or Nano: the beams on
   // pins, the outputs on three 74HC595s (Q0-Q7 lane L's tree and win light, Q8-Q15 lane R's, Q16/Q17 lane power L/R, Q18/Q19 launch L/R). An ESP32: the
@@ -324,7 +327,7 @@ const StageLinkLib = (function (root: any) {
   // the recommended layout for the beams a strip has (default: every beam the board's layout has room for), with or without launch relays, power, win lights
   function layout(board?: unknown, fit: { beams?: string[]; launch?: boolean; power?: boolean; win?: boolean } = {}): Layout {
     const b = boardOf(board),
-      out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr: infoOf(b).srDefault };
+      out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr: infoOf(b).srDefault, stageUs: STAGE_FILTER };
     for (const lane of LANES) {
       for (const role of IN_KEYS) {
         const pin = REC_IN[b][lane][role];
@@ -357,11 +360,12 @@ const StageLinkLib = (function (root: any) {
     if (!input && i.noOutput.has(pin)) return `${pin} cannot be an output`;
     return '';
   }
-  // a stored or reported layout, cleaned: only the board's pins, valid for their kind, each pin once; a lockout 0..60000 ms; sr 0..4
+  // a stored or reported layout, cleaned: only the board's pins, valid for their kind, each pin once; a lockout 0..60000 ms; sr 0..4; the staging filter 0..20 ms
   function cleanLayout(x: unknown, board?: unknown): Layout {
     const src: any = x && typeof x === 'object' ? x : {}; // any: a stored layout, checked field by field
     const sr = Number.isInteger(src.sr) && src.sr >= 0 && src.sr <= SR_MAX ? src.sr : infoOf(board).srDefault;
-    const out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr },
+    const stageUs = Number.isInteger(src.stageUs) && src.stageUs >= 0 && src.stageUs <= STAGE_FILTER_MAX ? src.stageUs : STAGE_FILTER;
+    const out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr, stageUs },
       used = new Set<string>();
     for (const kind of ['inputs', 'outputs'] as const)
       for (const lane of LANES)
@@ -451,13 +455,16 @@ const StageLinkLib = (function (root: any) {
       enc(p ? `OUT ${lane} ${outRole(role)} ${p.pin} ${p.inv & 1}` : `OUT ${lane} ${outRole(role)} -`),
     option: (key: string, value: number) => enc(`O ${key} ${Math.max(0, Math.round(value) || 0)}`),
     dump: () => enc('DUMP'),
+    again: () => enc('AGAIN'),
     save: () => enc('SAVE'),
     forget: () => enc('FORGET')
   };
   // the commands that put a whole layout on the board: FORGET, the chain, one IN / OUT per function (SAVE keeps it)
-  function layoutCommands(lay: Layout, board?: unknown) {
+  // sketch: the version on the board; one before 1.1 does not know the staging filter
+  function layoutCommands(lay: Layout, board?: unknown, sketch = VERSION) {
     const l = cleanLayout(lay, board),
       out = [C.forget(), C.option('sr', l.sr)];
+    if (newer(sketch, '1.1.0')) out.push(C.option('stagefilter', l.stageUs));
     for (const lane of LANES) {
       for (const [role, p] of Object.entries(l.inputs[lane])) out.push(C.input(lane, role, p as InPin));
       for (const [role, p] of Object.entries(l.outputs[lane])) out.push(C.output(lane, role, p as OutPin));
@@ -471,6 +478,35 @@ const StageLinkLib = (function (root: any) {
     const v = o.offsetUs ? o.offsetUs[lane] : 0;
     if (v === null) return null;
     return int(v ?? 0, 0, 60000000, 0) + 1000 * (o.mode === 'pro' ? int(o.proDelayMs, 100, 5000, 400) : 3 * int(o.amberMs, 100, 5000, 500));
+  }
+
+  // is version a at least version b?
+  function newer(a: string, b: string) {
+    const x = String(a).split('.').map(Number),
+      y = b.split('.').map(Number);
+    for (let i = 0; i < y.length; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) > y[i];
+    return true;
+  }
+
+  // ---- the check behind a line (sketch 1.1): " *SSCC", its number and the CRC-8 of all before it; behind a command " *CC" ----
+  const hex2 = (n: number) => (n & 255).toString(16).toUpperCase().padStart(2, '0');
+  function crc8(s: string) {
+    let c = 0;
+    for (let i = 0; i < s.length; i++) {
+      c ^= s.charCodeAt(i) & 255;
+      for (let k = 0; k < 8; k++) c = c & 0x80 ? ((c << 1) ^ 0x07) & 255 : (c << 1) & 255;
+    }
+    return c;
+  }
+  const seal = (line: string, seq: number) => {
+    const s = `${line} *${hex2(seq)}`;
+    return s + hex2(crc8(s));
+  };
+  // a line without its check: ok null when it has none (an older sketch, a boot banner), false when it was damaged on the way
+  function unseal(line: string): { text: string; seq: number; ok: boolean | null } {
+    const m = /^(.*) \*([0-9A-F]{2})([0-9A-F]{2})$/.exec(line);
+    if (!m) return { text: line, seq: -1, ok: null };
+    return { text: m[1], seq: parseInt(m[2], 16), ok: crc8(line.slice(0, -2)) === parseInt(m[3], 16) };
   }
 
   // ---- the parser: bytes in, lines out ----
@@ -561,6 +597,13 @@ const StageLinkLib = (function (root: any) {
       }
       case 'O':
         return f.length === 3 && /^[a-z]+$/.test(f[1]) && /^\d+$/.test(f[2]) ? { type: 'option', key: f[1], value: Number(f[2]) } : null;
+      case 'N': {
+        const lane = laneOf(f[1]),
+          role = inRole(f[2]);
+        return f.length === 4 && lane && role && /^[01]$/.test(f[3]) ? { type: 'noise', lane, role, on: f[3] === '1' } : null;
+      }
+      case 'A.':
+        return f.length === 1 ? { type: 'againEnd' } : null;
       case 'D.':
         return f.length === 1 ? { type: 'dumpEnd' } : null;
       case 'S':
@@ -618,12 +661,14 @@ const StageLinkLib = (function (root: any) {
       q: null as null | { power: Lane[]; launch: Lane[]; win: Lane[]; tree: string; safe: boolean; test: boolean },
       safe: false,
       beams: { L: {}, R: {} } as Record<Lane, Record<string, boolean>>, // blocked now, as the board said (BEAM, X)
+      noisy: { L: {}, R: {} } as Record<Lane, Record<string, boolean>>, // beams that keep switching (N)
       layout: null as null | Layout,
       options: {} as Record<string, number>,
       layoutRead: false,
       lastAck: 0,
       ticks: 0,
       edges: 0,
+      lost: 0, // lines that were damaged or lost on the way (a sketch that numbers its lines)
       lastDataAt: 0, // (when the board last sent anything; it ticks every 250 ms: a race notices a board that went silent)
       lastLines: [] as string[]
     };
@@ -640,9 +685,21 @@ const StageLinkLib = (function (root: any) {
       openedAt = 0,
       heardAt = 0,
       held: { b: Uint8Array; mid: boolean }[] = [], // (mid: the board had been heard on this connection before it went silent)
+      seq = -1, // the number of the last good line (-1: none yet)
+      dumpAsked = false, // (DUMP went out, its end is not here yet)
+      dumpAt = 0, // (when it was asked for, or its last line came)
+      dumpBad = false, // a line of the running dump was lost: it is asked for again
+      dumpTries = 0,
+      // after a gap the events wait until the board has sent its last ones again (AGAIN ... A.), so that they come out in the order they happened
+      waiting: null | { since: number; tries: number; more: boolean; from: number; events: { m: any; arrival: number }[] } = null, // any: messages
+      seen: string[] = [], // the last events, so that a repeated one counts once
+      sentLately: { at: number; text: string }[] = [],
       lastTickUs = -1, // (kept over a reconnect: a tick that goes back is a board that restarted)
       heldTimer: ReturnType<typeof setTimeout> | null = null;
-    const QUIET_MS = 400,
+    const AGAIN_MS = 600,
+      AGAIN_MAX = 4,
+      EVENTS_KEPT = 16, // (the board keeps at least this many)
+      QUIET_MS = 400,
       GUARD_MS = 3000,
       SWITCH_ON = /^((P|LAUNCH) \S+ 1|TREE (full|pro) .*|TEST (?!OFF).*)$/i;
     const emptyDump = () => ({ inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, options: {} as Record<string, number> });
@@ -667,7 +724,16 @@ const StageLinkLib = (function (root: any) {
     const transmit = (b: Uint8Array) => {
       if (sender && L.connected)
         try {
-          sender(b);
+          const text = String.fromCharCode(...b).trim(),
+            t = clockNow();
+          if (text === 'DUMP') {
+            dumpAsked = true;
+            dumpAt = t;
+          }
+          if (!L.checked()) return sender(b);
+          sentLately = sentLately.filter(x => t - x.at < 500);
+          sentLately.push({ at: t, text });
+          sender(enc(`${text} *${hex2(crc8(text))}`));
         } catch (x) {
           /* the page reports it */
         }
@@ -693,6 +759,8 @@ const StageLinkLib = (function (root: any) {
       return () => statusSubs.delete(f);
     };
     L.board = () => (L.version ? L.version.board : boardOf(o.board));
+    // the board checks and numbers its lines
+    L.checked = () => !!L.version && L.version.caps.chk === '1';
     L.toPc = (boardUs: number) => clock.toPc(boardUs);
     L.clockKnown = () => clock.known();
     L.setConnected = (on: boolean) => {
@@ -711,6 +779,15 @@ const StageLinkLib = (function (root: any) {
       read = lineReader();
       clock.reset();
       dump = null;
+      dumpAsked = false;
+      dumpBad = false;
+      dumpTries = 0;
+      seq = -1;
+      waiting = null;
+      seen = [];
+      sentLately = [];
+      L.noisy = { L: {}, R: {} };
+      L.lost = 0;
       L.version = null;
       L.q = null;
       L.safe = false;
@@ -756,88 +833,181 @@ const StageLinkLib = (function (root: any) {
         emit({ type: 'notSent', text: cmd });
       else transmit(b);
     };
+    // lines went missing: the board is asked for its last events once more; the ones that come now wait for the answer
+    const missed = (n: number) => {
+      L.lost += n;
+      if (dump || dumpAsked) dumpBad = true;
+      if (waiting)
+        waiting.more = true; // (part of the answer got lost too: asked once more at its end)
+      else {
+        waiting = { since: clockNow(), tries: 1, more: false, from: lastTickUs - 1000000, events: [] };
+        transmit(C.again());
+      }
+      emit({ type: 'lost', lines: n, sure: n <= EVENTS_KEPT }); // (sure: every event among them can still come back)
+    };
+    const release = () => {
+      const w = waiting;
+      if (w && w.more && w.tries < AGAIN_MAX) {
+        w.more = false;
+        w.tries++;
+        w.since = clockNow();
+        return transmit(C.again());
+      }
+      waiting = null;
+      if (w) w.events.sort((a, b) => a.m.us - b.m.us).forEach(x => take(x.m, x.arrival));
+    };
+    // a dump that lost a line would be a wrong layout: it is thrown away and asked for again
+    const dumpAgain = () => {
+      dump = null;
+      dumpBad = false;
+      if (dumpTries++ < 3) transmit(C.dump());
+      else {
+        dumpAsked = false;
+        emit({ type: 'message', text: 'the pins did not come over in one piece: check the USB cable' });
+      }
+    };
+    // commands that are safe to give twice, after the board said one came in damaged: the last of each kind, in their order. A tree, a launch or a test
+    // is never given again by itself
+    const sendAgain = () => {
+      const last = new Map<string, string>();
+      for (const x of sentLately) {
+        const f = x.text.split(' '),
+          key = f.slice(0, f[0] === 'IN' || f[0] === 'OUT' || f[0] === 'B' ? 3 : 2).join(' ');
+        if (/^(TREE (full|pro)|LAUNCH|TEST|AGAIN)/i.test(x.text)) continue;
+        last.delete(key);
+        last.set(key, x.text);
+      }
+      sentLately = [];
+      last.forEach(x => transmit(enc(x)));
+      sentLately = []; // (once: not again and again over a line that keeps failing)
+    };
+    const EVENTS = ['edge', 'treeStart', 'treeAbort', 'green', 'redLight'];
     L.feed = (bytes: Iterable<number> | ArrayLike<number>) => {
       const arrival = clockNow();
       heardAt = arrival;
       L.lastDataAt = arrival;
-      read(bytes).forEach(line => {
-        L.lastLines.push(line);
+      read(bytes).forEach(raw => {
+        const u = unseal(raw),
+          line = u.ok ? u.text : raw;
+        L.lastLines.push(u.ok === false ? raw + '   (damaged)' : line);
         if (L.lastLines.length > 200) L.lastLines.shift();
+        // a damaged line: nothing in it is believed. What was lost shows from the number of the next good line
+        if (u.ok === false || (u.ok === null && seq >= 0)) return;
         const m = parseLine(line);
+        if (u.ok) {
+          const back = !!m && ((m.type === 'tick' && m.us <= lastTickUs) || (m.type === 'hello' && u.seq === 0)); // (a restart counts from 0 again)
+          const gap = seq < 0 || back ? 0 : (u.seq - seq - 1) & 255;
+          seq = u.seq;
+          if (back) {
+            seen = [];
+            waiting = null;
+          }
+          if (gap) missed(gap);
+        }
         if (!m) return;
-        switch (m.type) {
-          case 'tick':
-            L.ticks++;
-            clock.tick(m.us, arrival);
-            {
-              const back = m.us <= lastTickUs;
-              lastTickUs = m.us;
-              if (back) emit({ type: 'restart' });
-              if (held.length) flushHeld(back);
-            }
-            return;
-          case 'hello':
-            L.version = { version: m.version, proto: m.proto, board: m.board, caps: m.caps };
-            clock.reset(); // (the board may have started again: a new clock)
-            L.beams = { L: {}, R: {} };
-            emit(m);
-            // (a HELLO that ends a silence is a restart; when it is the first of the connection, what waited was asked after the port opened: it goes)
-            if (held.length) flushHeld(true);
-            return;
-          case 'edge':
-            L.edges++;
-            L.beams[m.lane as Lane][m.role] = m.edge === 'block';
-            emit({ type: 'edge', lane: m.lane, role: m.role, edge: m.edge, boardUs: m.us, at: at(m.us) });
-            return;
-          case 'beam':
-            L.beams[m.lane as Lane][m.role] = m.blocked;
-            emit(m);
-            return;
-          case 'treeStart':
-          case 'treeAbort':
-            emit({ type: m.type, boardUs: m.us, at: at(m.us) });
-            return;
-          case 'green':
-          case 'redLight':
-            emit({ type: m.type, lane: m.lane, boardUs: m.us, at: at(m.us) });
-            return;
-          case 'state':
-            L.q = m.q;
-            L.safe = m.q.safe;
-            emit(m);
-            return;
-          case 'in':
-          case 'out':
-            if (!dump) dump = emptyDump();
-            if (m.pin)
-              dump[m.type === 'in' ? 'inputs' : 'outputs'][m.lane][m.role] =
-                m.type === 'in' ? { pin: m.pin, inv: m.inv, lockoutMs: m.lockoutMs } : { pin: m.pin, inv: m.inv };
-            return;
-          case 'option':
-            if (!dump) dump = emptyDump();
-            dump.options[m.key] = m.value;
-            return;
-          case 'dumpEnd': {
-            const d = dump || emptyDump();
-            dump = null;
-            L.layoutRead = true;
-            L.layout = cleanLayout({ ...d, sr: d.options.sr }, L.board());
-            L.options = d.options;
-            emit({ type: 'layout', layout: L.layout, options: L.options });
+        if (EVENTS.includes(m.type)) {
+          if (u.ok) {
+            // (a repeated one from before the gap: known, or from before the app listened)
+            if (seen.includes(line) || (waiting && m.us < waiting.from)) return;
+            seen.push(line);
+            if (seen.length > 64) seen.shift();
+          }
+          if (waiting) {
+            waiting.events.push({ m, arrival });
             return;
           }
-          case 'safe':
-            L.safe = m.on;
-            emit(m);
-            return;
-          case 'ack':
-            L.lastAck = arrival;
-            emit(m);
-            return;
-          default:
-            emit(m); // finder, info, message
         }
+        if (m.type === 'againEnd') return release();
+        if (waiting && arrival - waiting.since > AGAIN_MS) release(); // (no answer came: go on with what there is)
+        take(m, arrival);
       });
+    };
+    // any: a message of parseLine
+    const take = (m: any, arrival: number) => {
+      switch (m.type) {
+        case 'tick':
+          L.ticks++;
+          if (dumpAsked && dumpBad && arrival - dumpAt > AGAIN_MS) dumpAgain(); // (its end was lost)
+          clock.tick(m.us, arrival);
+          {
+            const back = m.us <= lastTickUs;
+            lastTickUs = m.us;
+            if (back) emit({ type: 'restart' });
+            if (held.length) flushHeld(back);
+          }
+          return;
+        case 'hello':
+          L.version = { version: m.version, proto: m.proto, board: m.board, caps: m.caps };
+          clock.reset(); // (the board may have started again: a new clock)
+          L.beams = { L: {}, R: {} };
+          L.noisy = { L: {}, R: {} };
+          emit(m);
+          // (a HELLO that ends a silence is a restart; when it is the first of the connection, what waited was asked after the port opened: it goes)
+          if (held.length) flushHeld(true);
+          return;
+        case 'edge':
+          L.edges++;
+          L.beams[m.lane as Lane][m.role] = m.edge === 'block';
+          emit({ type: 'edge', lane: m.lane, role: m.role, edge: m.edge, boardUs: m.us, at: at(m.us) });
+          return;
+        case 'beam':
+          L.beams[m.lane as Lane][m.role] = m.blocked;
+          emit(m);
+          return;
+        case 'treeStart':
+        case 'treeAbort':
+          emit({ type: m.type, boardUs: m.us, at: at(m.us) });
+          return;
+        case 'green':
+        case 'redLight':
+          emit({ type: m.type, lane: m.lane, boardUs: m.us, at: at(m.us) });
+          return;
+        case 'noise':
+          L.noisy[m.lane as Lane][m.role] = m.on;
+          emit(m);
+          return;
+        case 'state':
+          L.q = m.q;
+          L.safe = m.q.safe;
+          emit(m);
+          return;
+        case 'in':
+        case 'out':
+          dumpAt = arrival;
+          if (!dump) dump = emptyDump();
+          if (m.pin)
+            dump[m.type === 'in' ? 'inputs' : 'outputs'][m.lane][m.role] =
+              m.type === 'in' ? { pin: m.pin, inv: m.inv, lockoutMs: m.lockoutMs } : { pin: m.pin, inv: m.inv };
+          return;
+        case 'option':
+          dumpAt = arrival;
+          if (!dump) dump = emptyDump();
+          dump.options[m.key] = m.value;
+          return;
+        case 'dumpEnd': {
+          if (dumpBad) return dumpAgain();
+          const d = dump || emptyDump();
+          dump = null;
+          dumpAsked = false;
+          dumpTries = 0;
+          L.layoutRead = true;
+          L.layout = cleanLayout({ ...d, sr: d.options.sr, stageUs: d.options.stagefilter }, L.board());
+          L.options = d.options;
+          emit({ type: 'layout', layout: L.layout, options: L.options });
+          return;
+        }
+        case 'safe':
+          L.safe = m.on;
+          emit(m);
+          return;
+        case 'ack':
+          L.lastAck = arrival;
+          emit(m);
+          return;
+        default:
+          if (m.type === 'message' && /^damaged command/.test(m.text)) sendAgain();
+          emit(m); // finder, info, message
+      }
     };
     return L;
   }
@@ -882,6 +1052,11 @@ const StageLinkLib = (function (root: any) {
     greenDueUs,
     lineReader,
     parseLine,
+    crc8,
+    seal,
+    unseal,
+    newer,
+    STAGE_FILTER,
     createClock,
     createLink
   };

@@ -13,20 +13,26 @@ separated by spaces. A board line starts with an upper-case tag; anything else (
 are decimal. **Times are integers in microseconds** of the board's clock, which starts at its reset (64-bit: past 71.6 minutes too). Command words, role
 names and lane letters are read in any case. A command line is at most 63 characters (a longer one is refused whole: `E line too long`).
 
+**The check behind a line** (sketch 1.1 and later, `chk=1` in `HELLO`). Every board line ends in ` *SSCC`: `SS` its number (hexadecimal, 00–FF, from 00
+again after a reset and after FF) and `CC` the CRC-8 (polynomial 0x07, start 0) of everything before it, the number included. The tables below leave it
+out. The app throws a line with a wrong check away and sees from the numbers that a line is missing; it then sends `AGAIN`. A command may end in ` *CC`, the
+CRC-8 of what is before the space; with a wrong one it is not done (`E damaged command, not done`). Commands without it, typed by hand, work as well.
+
 Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), `L`, `R` or `LR`.
 
 ## Board → app
 
 | Line | Meaning |
 |---|---|
-| `HELLO SFSTAGE <fw> <proto> <board> lanes=2 pins=<n> q=32 res=<us> store=<eeprom\|nvs>` | After reset and in answer to `?`. `<fw>` e.g. `1.0.1`, `<proto>` `1`, `<board>` `mega`, `uno`, `nano` or `esp32`; `pins` direct pins (70, 20, 40), `q` chain bits the board can drive, `res` clock step in µs (4 on an AVR, 1 on an ESP32), `store` where the configuration is kept. Then the `BEAM` lines and the `Q` line. |
+| `HELLO SFSTAGE <fw> <proto> <board> lanes=2 pins=<n> q=32 res=<us> store=<eeprom\|nvs> chk=1` | After reset and in answer to `?`. `<fw>` e.g. `1.1.0`, `<proto>` `1`, `<board>` `mega`, `uno`, `nano` or `esp32`; `pins` direct pins (70, 20, 40), `q` chain bits the board can drive, `res` clock step in µs (4 on an AVR, 1 on an ESP32), `store` where the configuration is kept, `chk=1` lines carry a check. Then the `BEAM` lines and the `Q` line. |
 | `I config empty` | After `HELLO`: nothing saved yet (every function without a pin). |
 | `T <us>` | Clock tick every 250 ms, sent only when nothing waits in the queue before it. The app maps the board clock to its own with the lowest (arrival − tick) of the recent ticks. |
-| `X <lane> <role> <b\|c> <us>` | A beam was blocked (`b`) or cleared (`c`) at `<us>`, after the glitch filter; the time is the edge's own. Roles: `prestage` `stage` `start` `guard` `s60` `s330` `s660` `s1000` `trapIn` `finish`. A block within the beam's lockout after its last reported block is not reported, nor its clear. |
+| `X <lane> <role> <b\|c> <us>` | A beam was blocked (`b`) or cleared (`c`) at `<us>`, after the glitch filter (`glitch`; `stagefilter` for the staging beams); the time is the edge's own. Roles: `prestage` `stage` `start` `guard` `s60` `s330` `s660` `s1000` `trapIn` `finish`. A block within the beam's lockout after its last reported block is not reported, nor its clear. |
 | `BEAM <lane> <role> <b\|c>` | A beam's state now, without a time: after `HELLO` for every fitted beam, and after an `IN` that gives a beam a pin. |
+| `N <lane> <role> <1\|0>` | A beam keeps switching (20 or more changes per 250 ms, two windows after each other, or 200 in one) / is quiet again. A beam with 200 changes in a window loses its interrupt until it is quiet; it is then read in the loop. |
 | `TS <us>` | The tree started: t0, the board time at which it took the `TREE` line. Every lane's green is due at t0 + offset + 3 × `amberMs` (full) or + `proDelayMs` (pro), whether it gets its green or a red light. |
 | `G <lane> <us>` | The lane's green came on: the time read right after the outputs were written (within a few µs of the schedule; the board waits for a step in a tight loop from 1.5 ms before it). |
-| `RL <lane> <us>` | Red light: the lane's car left before its green; `<us>` is the leave. Only that lane's red burns from now; its green never comes. The other lane runs on. A leave less than about 2 ms (plus `glitch`) before the green is only known when the green is already lit: then `RL` follows the lane's `G`, its green, its launch relay and its power at green go off again. |
+| `RL <lane> <us>` | Red light: the lane's car left before its green; `<us>` is the leave. Only that lane's red burns from now; its green never comes. The other lane runs on. A leave less than about 2 ms (plus `stagefilter`) before the green is only known when the green is already lit: then `RL` follows the lane's `G`, its green, its launch relay and its power at green go off again. |
 | `TA <us>` | A running tree was stopped (`TREE ABORT`, `TREE CLEAR`, the safe state). |
 | `Q <power> <launch> <win> <tree> <safe> <test>` | The outputs, after every change (when the queue is full: as soon as there is room): lane power on (`0`/`L`/`R`/`LR`), launch relays pulled in, win lights wanted, the tree `i` idle / `r` running / `d` done (every running lane green or red), `1` in the safe state, `1` while a test runs. |
 | `F <pin> <0\|1>` | Finder mode only: an input pin changed to that level (0 = low). |
@@ -34,16 +40,18 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | `OUT <lane> <role> <pin\|-> <inv>` | One output of the configuration (answer to `DUMP`). |
 | `O <key> <value>` | One option (answer to `DUMP`). |
 | `D.` | End of the dump. |
+| `A.` | End of the answer to `AGAIN`. |
 | `S <1\|0>` | Safe state entered (no keep-alive for `safe` ms) / left. |
 | `K` | Answer to a keep-alive `!`. |
 | `I <text>` | Information: `saved`, `forgotten (not saved)`, `config empty`. |
-| `E <text>` | A refused command and why (`bad pin x`, `refused: safe state`, `A9 is in use`, ...), or a problem (`capture buffer full: edges lost`, `serial queue full: lines lost`). |
+| `E <text>` | A refused command and why (`bad pin x`, `refused: safe state`, `A9 is in use`, ...), or a problem (`capture buffer full: edges lost`, `serial queue full: lines lost`, `damaged command, not done`). |
 
 ## App → board
 
 | Command | Meaning |
 |---|---|
 | `?` | `HELLO` again, the `BEAM` lines, the current `Q`. |
+| `AGAIN` | The last events (`X`, `TS`, `TA`, `G`, `RL`; 16 on an Uno / Nano, 24 on a Mega, 32 on an ESP32; none older than 36 minutes) once more, oldest first, with their own times; then `Q` and `A.`. |
 | `!` | Keep-alive, every second while connected. After the first `!`, `safe` ms without one = **safe state**: lane power off, launch relays off, a running tree stopped (`TA`), every tree bulb out (also those the app lit with `B`) but both reds lit, `S 1`; the staging bulbs still follow their beams. The next `!` ends it (`S 0`); lane power stays off until the app asks again. |
 | `TREE <full\|pro> <amberMs> <proDelayMs> <offL\|-> <offR\|-> <stay 0\|1> [<leave> [<launch> [<powerAtGreen>]]]` | Start the tree now (see below). Refused in the safe state and while a tree runs. |
 | `TREE ABORT` | Stop a running tree: ambers and greens out, launch relays off; a red stays lit. `TA` when one was running. |
@@ -59,8 +67,8 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | `F <0\|1>` | Finder mode: every change of every input-capable pin is reported (`F <pin> <level>`), fitted or not; free pins get their pull-up while it listens. Off after reset. |
 | `IN <lane> <role> <pin\|-> [<inv> [<lockoutMs>]]` | Give a beam a pin (`-`: none). `inv 1`: active HIGH (default: active LOW, pulled up). `lockoutMs` 0–60000 (left as it was when not given; default 300, 0 for `prestage`, `stage`, `guard`). |
 | `OUT <lane> <role> <pin\|-> [<inv>]` | Give an output a pin or a chain bit. `inv 1`: active LOW. Outputs: `prestage` `stage` `amber1` `amber2` `amber3` `green` `red` `win` `power` `launch`. |
-| `O <key> <value>` | `glitch` (µs an edge must last, 0–10000, default 100), `safe` (ms, 0 = never or 1000–60000, default 3000), `launchmax` (ms a launch relay holds at most, 0 = no limit or 100–60000, default 10000), `stagebulbs` (1: the staging bulbs follow their beams on the board, default; 0: the app lights them with `B`), `sr` (74HC595s in the chain, 0–4; Mega default 0, Uno / Nano / ESP32 default 3). |
-| `DUMP` | The configuration: 20 `IN`, 20 `OUT`, 5 `O` lines, `D.`. |
+| `O <key> <value>` | `glitch` (µs an edge must last, 0–10000, default 100), `stagefilter` (the same for `prestage`, `stage` and `guard`, 0–20000, default 2000; sketch 1.1), `safe` (ms, 0 = never or 1000–60000, default 3000), `launchmax` (ms a launch relay holds at most, 0 = no limit or 100–60000, default 10000), `stagebulbs` (1: the staging bulbs follow their beams on the board, default; 0: the app lights them with `B`), `sr` (74HC595s in the chain, 0–4; Mega default 0, Uno / Nano / ESP32 default 3). |
+| `DUMP` | The configuration: 20 `IN`, 20 `OUT`, 6 `O` lines, `D.`. |
 | `SAVE` | Keep the configuration (EEPROM; NVS on an ESP32): `I saved`. |
 | `FORGET` | Every function back to no pin, every option to its default; not kept until `SAVE`. |
 
@@ -114,3 +122,7 @@ its first `!` as soon as the port opens, and `?` for a board that does not reset
 the handicap offset included), and uses that for the reaction time and the red light; a lane's `G` replaces it with the time its green really came on. A
 lane with a red light gets no `G`: its reaction time is its leave minus its due green, also when both lanes are red. Without a `TS` (a board that does
 not send it, a lost line) the app uses its own computed green, moved with the `G` of the other lane.
+
+**Lost lines.** After a gap in the numbers the app sends `AGAIN` and keeps the events that come in until `A.` (or 600 ms); then it takes them all in the order
+of their times, each once; repeated events from more than a second before the gap are left out. When more lines were lost than the board keeps, a running race says so. A `DUMP` that lost a line is asked for again. After
+`damaged command` the app repeats the commands of the last half second that are safe to give twice; never a tree, a launch or a test.

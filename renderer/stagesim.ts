@@ -14,6 +14,11 @@ const StageSimLib = (function (root: any) {
     NB = 7; // (prestage..red: the bulbs)
   const text = (s: string) => Uint8Array.from(Array.from(s, c => c.charCodeAt(0)));
   const GLITCH = 100,
+    STAGE = K.STAGE_FILTER as number,
+    EVENTS_KEPT = 24,
+    NOISE_US = 250000,
+    NOISE_EDGES = 20,
+    NOISE_QUIET = 5,
     LOCKOUT_MAX = 60000,
     TICK_US = 250000;
   type Cfg = {
@@ -22,17 +27,39 @@ const StageSimLib = (function (root: any) {
     inv: Record<string, number>;
     lockout: Record<string, number>;
     glitch: number;
+    stage: number;
     safe: number;
     launchmax: number;
     stagebulbs: number;
   };
-  type Beam = { raw: number; rep: boolean; pend: boolean; pendT: number; hide: boolean; lock: boolean; lastBlk: number };
+  type Beam = {
+    raw: number;
+    rep: boolean;
+    pend: boolean;
+    pendT: number;
+    hide: boolean;
+    lock: boolean;
+    lastBlk: number;
+    n: number;
+    hot: boolean;
+    noisy: boolean;
+  };
   // a function: 'L stage' (a beam) or 'L green' with out = true
   const fkey = (lane: Lane, role: string, out: boolean) => (out ? 'o ' : 'i ') + lane + ' ' + role;
   function defaults(board: string): Cfg {
     const lockout: Record<string, number> = {};
     for (const l of LANES) for (const r of IN) lockout[fkey(l, r, false)] = K.lockoutDefault(r);
-    return { sr: K.infoOf(board).srDefault, pin: {}, inv: {}, lockout, glitch: GLITCH, safe: 3000, launchmax: 10000, stagebulbs: 1 };
+    return {
+      sr: K.infoOf(board).srDefault,
+      pin: {},
+      inv: {},
+      lockout,
+      glitch: GLITCH,
+      stage: STAGE,
+      safe: 3000,
+      launchmax: 10000,
+      stagebulbs: 1
+    };
   }
   const copy = (c: Cfg): Cfg => ({ ...c, pin: { ...c.pin }, inv: { ...c.inv }, lockout: { ...c.lockout } });
 
@@ -71,7 +98,30 @@ const StageSimLib = (function (root: any) {
       pins: {} as Record<string, number> // an output pin or chain bit -> its level
     };
     const subs = new Set<(b: Uint8Array) => void>();
-    const send = (line: string) => subs.forEach(f => f(text(line + '\n')));
+    const checked = K.newer(version, '1.1.0'); // (an older sketch: plain lines)
+    let seq = 0,
+      kept: string[] = [],
+      drop = 0,
+      noiseT = 0;
+    const send = (line: string) => {
+      const out = checked ? K.seal(line, seq) : line;
+      seq = (seq + 1) & 255;
+      if (drop > 0) {
+        drop--;
+        return;
+      }
+      subs.forEach(f => f(text(out + '\n')));
+    };
+    // something that happened: kept among the last ones for AGAIN
+    const event = (line: string) => {
+      kept.push(line);
+      if (kept.length > EVENTS_KEPT) kept.shift();
+      send(line);
+    };
+    // the next n lines get lost on the way (to try what the app does then)
+    S.lose = (n: number) => {
+      drop = n;
+    };
     const nowUs = () => Math.max(0, Math.round((clock() - S.t0) * 1000));
     S.nowUs = nowUs;
     S.onData = (f: (b: Uint8Array) => void) => {
@@ -79,6 +129,7 @@ const StageSimLib = (function (root: any) {
       return () => subs.delete(f);
     };
     const C = () => S.cfg as Cfg;
+    const filterOf = (k: string) => (K.lockoutDefault(k.split(' ')[2]) ? C().glitch : checked ? C().stage : C().glitch);
     const running = (l: Lane) => S.lane[l].step >= 0;
     const level = (pin: string) => (pin in S.levels ? S.levels[pin] : 1);
     const fnOfPin = (pin: string) => Object.keys(C().pin).find(k => C().pin[k] === pin) || null;
@@ -97,7 +148,18 @@ const StageSimLib = (function (root: any) {
       const pin = C().pin[k];
       if (!pin || k[0] !== 'i') return;
       const raw = level(pin);
-      S.beams[k] = { raw, rep: blockedLevel(k, raw), pend: false, pendT: 0, hide: false, lock: false, lastBlk: 0 };
+      S.beams[k] = {
+        raw,
+        rep: blockedLevel(k, raw),
+        pend: false,
+        pendT: 0,
+        hide: false,
+        lock: false,
+        lastBlk: 0,
+        n: 0,
+        hot: false,
+        noisy: false
+      };
     };
     const beamLine = (k: string) => {
       const [, lane, role] = k.split(' ');
@@ -107,12 +169,13 @@ const StageSimLib = (function (root: any) {
       const b: Beam = S.beams[k];
       if (!b || b.raw === lv) return;
       b.raw = lv;
+      b.n++;
       if (b.pend) {
         b.pend = false;
-        if (t - b.pendT >= C().glitch) confirm(k, b.pendT);
+        if (t - b.pendT >= filterOf(k)) confirm(k, b.pendT);
       }
       if (blockedLevel(k, lv) !== b.rep) {
-        if (C().glitch === 0) return confirm(k, t);
+        if (filterOf(k) === 0) return confirm(k, t);
         b.pend = true;
         b.pendT = t;
       }
@@ -136,19 +199,19 @@ const StageSimLib = (function (root: any) {
         b.hide = false;
         return;
       }
-      send(`X ${lane} ${role} ${b.rep ? 'b' : 'c'} ${t}`);
+      event(`X ${lane} ${role} ${b.rep ? 'b' : 'c'} ${t}`);
       const ln = S.lane[lane];
       if (ln.leave === k && b.rep === ln.leaveOnBlock) leaveCheck(lane, t);
       if (role === 'finish' && b.rep && S.launchOn[lane]) S.launchOn[lane] = false;
     }
     function leaveCheck(lane: Lane, t: number) {
       const ln = S.lane[lane];
-      // (also when the tree is done: a leave in the last moment before the green is only known after the glitch time, when the green is already lit)
+      // (also when the tree is done: a leave in the last moment before the green is only known after the staging filter, when the green is already lit)
       if (S.tree.state === 'i' || !running(lane) || ln.red || t < S.tree.t0 || t >= ln.greenAt) return;
       ln.red = true;
       S.launchOn[lane] = false;
       if (S.tree.power.includes(lane)) S.wantPower[lane] = false;
-      send(`RL ${lane} ${t}`);
+      event(`RL ${lane} ${t}`);
       treeDone();
     }
     function treeDone() {
@@ -175,7 +238,7 @@ const StageSimLib = (function (root: any) {
           S.launchT[l] = ln.due;
         }
         if (tr.power.includes(l) && !S.safe) S.wantPower[l] = true;
-        send(`G ${l} ${ln.due}`);
+        event(`G ${l} ${ln.due}`);
       } else ln.due = tr.pro || ln.step >= 3 ? ln.greenAt : ln.due + tr.amberUs;
       treeDone();
     }
@@ -308,7 +371,7 @@ const StageSimLib = (function (root: any) {
       if (S.events.length) consider(S.events[0].at, () => S.events.shift().f());
       for (const [k, b] of Object.entries(S.beams) as [string, Beam][])
         if (b.pend && C().pin[k])
-          consider(b.pendT + C().glitch, () => {
+          consider(b.pendT + filterOf(k), () => {
             b.pend = false;
             confirm(k, b.pendT);
           });
@@ -327,15 +390,33 @@ const StageSimLib = (function (root: any) {
       if (S.kaSeen && !S.safe && C().safe && now - S.lastKa >= C().safe * 1000) enterSafe(now);
       for (const l of LANES) if (S.launchOn[l] && C().launchmax && now - S.launchT[l] >= C().launchmax * 1000) S.launchOn[l] = false;
       S.tests = S.tests.filter((x: { end: number }) => x.end > now);
+      if (checked && now - noiseT >= NOISE_US) noiseCheck(now);
       if (S.finder) finderScan();
       refresh();
     }
+    // beams that keep switching: this many changes in two windows after each other
+    function noiseCheck(now: number) {
+      noiseT = now;
+      for (const [k, b] of Object.entries(S.beams) as [string, Beam][]) {
+        const was = b.noisy;
+        if (b.n >= NOISE_EDGES) {
+          if (b.hot) b.noisy = true;
+          b.hot = true;
+        } else {
+          b.hot = false;
+          if (b.n <= NOISE_QUIET) b.noisy = false;
+        }
+        b.n = 0;
+        if (b.noisy !== was) noiseLine(k);
+      }
+    }
+    const noiseLine = (k: string) => send(`N ${k.slice(2)} ${S.beams[k].noisy ? 1 : 0}`);
     function enterSafe(now: number) {
       S.safe = true;
       S.wantPower = { L: false, R: false };
       S.pcBulb = { L: {}, R: {} };
       S.tests = [];
-      if (S.tree.state === 'r') send(`TA ${now}`);
+      if (S.tree.state === 'r') event(`TA ${now}`);
       treeStop();
       send('S 1');
     }
@@ -371,8 +452,10 @@ const StageSimLib = (function (root: any) {
         if (b === 10) {
           const l = lineBuf;
           lineBuf = '';
+          const m = checked ? /^(.*) \*([0-9A-F]{2})$/.exec(l) : null;
           if (l.length > 63) send('E line too long');
-          else if (l.trim()) command(l);
+          else if (m && K.crc8(m[1]) !== parseInt(m[2], 16)) send('E damaged command, not done');
+          else if (l.trim()) command(m ? m[1] : l);
         } else if (b >= 32 && b < 127) lineBuf += String.fromCharCode(b);
       }
     };
@@ -387,8 +470,19 @@ const StageSimLib = (function (root: any) {
       switch (c) {
         case '?':
           send(hello());
-          for (const k of Object.keys(C().pin)) if (k[0] === 'i') beamLine(k);
+          for (const k of Object.keys(C().pin))
+            if (k[0] === 'i') {
+              beamLine(k);
+              if (S.beams[k] && S.beams[k].noisy) noiseLine(k);
+            }
           S.lastQ = '';
+          break;
+        case 'AGAIN':
+          if (!checked) return err('unknown command ' + f[0]);
+          kept.forEach(send);
+          S.lastQ = '';
+          refresh();
+          send('A.');
           break;
         case '!':
           S.kaSeen = true;
@@ -471,11 +565,11 @@ const StageSimLib = (function (root: any) {
     function cmdTree(f: string[], now: number) {
       const tr = S.tree;
       if (f.length === 2 && f[1].toUpperCase() === 'ABORT') {
-        if (tr.state === 'r') send(`TA ${now}`);
+        if (tr.state === 'r') event(`TA ${now}`);
         return treeStop();
       }
       if (f.length === 2 && f[1].toUpperCase() === 'CLEAR') {
-        if (tr.state === 'r') send(`TA ${now}`);
+        if (tr.state === 'r') event(`TA ${now}`);
         treeStop();
         for (const l of LANES) S.lane[l].red = false;
         S.pcBulb = { L: {}, R: {} };
@@ -538,7 +632,7 @@ const StageSimLib = (function (root: any) {
         ln.leave = C().pin[fkey(l, role, false)] ? fkey(l, role, false) : null;
         ln.leaveOnBlock = blk;
       }
-      send(`TS ${now}`);
+      event(`TS ${now}`);
     }
     function cmdTest(f: string[], now: number) {
       if (f.length === 2 && f[1].toUpperCase() === 'OFF') {
@@ -621,6 +715,9 @@ const StageSimLib = (function (root: any) {
       if (key === 'glitch') {
         if (!(v <= 10000)) return bad();
         c.glitch = v;
+      } else if (key === 'stagefilter' && checked) {
+        if (!(v <= 20000)) return bad();
+        c.stage = v;
       } else if (key === 'safe') {
         if (!(v === 0 || (v >= 1000 && v <= 60000))) return bad();
         c.safe = v;
@@ -652,11 +749,12 @@ const StageSimLib = (function (root: any) {
       send(`O launchmax ${c.launchmax}`);
       send(`O stagebulbs ${c.stagebulbs}`);
       send(`O sr ${c.sr}`);
+      if (checked) send(`O stagefilter ${c.stage}`);
       send('D.');
     }
     const hello = () => {
       const i = K.infoOf(board);
-      return `HELLO SFSTAGE ${version} ${K.PROTO} ${board} lanes=2 pins=${board === 'mega' ? 70 : board === 'esp32' ? 40 : 20} q=32 res=${i.resUs} store=${i.store}`;
+      return `HELLO SFSTAGE ${version} ${K.PROTO} ${board} lanes=2 pins=${board === 'mega' ? 70 : board === 'esp32' ? 40 : 20} q=32 res=${i.resUs} store=${i.store}${checked ? ' chk=1' : ''}`;
     };
     // a layout as IN / OUT commands would set it (no lines)
     function applyLayout(lay: any) {
@@ -664,6 +762,7 @@ const StageSimLib = (function (root: any) {
       const l = K.cleanLayout(lay, board),
         c = defaults(board);
       c.sr = l.sr;
+      c.stage = l.stageUs;
       for (const lane of LANES) {
         for (const [r, p] of Object.entries(l.inputs[lane]) as [string, any][]) {
           // any: an InPin
@@ -703,6 +802,9 @@ const StageSimLib = (function (root: any) {
       S.nextTick = TICK_US;
       S.lastQ = '';
       lineBuf = '';
+      seq = 0;
+      kept = [];
+      noiseT = 0;
       send(hello());
       if (!S.saved) send('I config empty');
       for (const k of Object.keys(S.cfg.pin)) if (k[0] === 'i') beamLine(k);

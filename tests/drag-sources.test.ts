@@ -25,7 +25,12 @@ const entrants = [
 function rig(profile: Record<string, unknown> = {}, o: { lag?: number; old?: boolean; dials?: { L: number; R: number } } = {}) {
   let ms = 1000;
   const now = () => ms;
-  const sim = g.StageSim.createSim({ now, board: 'mega', layout: g.StageLink.layout('mega') });
+  const sim = g.StageSim.createSim({
+    now,
+    board: 'mega',
+    layout: g.StageLink.layout('mega'),
+    version: o.old ? '1.0.1' : undefined
+  });
   const link = g.StageLink.createLink({ now, board: 'mega' });
   let cut = false; // (the cable is out)
   sim.onData((b: Uint8Array) => {
@@ -539,4 +544,41 @@ test('the choice of timing hardware: only what can time a pass, a retired board 
   assert.match(Devices.notice({ timingHw: 'mega', mgBoard: 'nano' }), /SlotForge Nano \(lap sketch\).*SlotForge Stage sketch.*simulated/);
   assert.match(Devices.notice({ timingHw: 'phidget' }), /^Phidget/);
   assert.equal(Devices.notice({}), '', 'nothing chosen yet is no fault');
+});
+
+test('lines lost during a run: the times stay exact; too many lost, or a beam that keeps switching, is said', () => {
+  const R = rig({ tree: 'pro' });
+  R.link.send(g.StageLink.C.hello());
+  R.advance(300);
+  R.start(40, -3);
+  // (every fourth line gets lost on the way, from the tree start on)
+  let n = 0;
+  const off = R.sim.onData(() => {
+    if (++n % 4 === 0) R.sim.lose(1);
+  });
+  R.advance(3500);
+  off();
+  assert.ok(R.link.lost > 3, String(R.link.lost));
+  assert.deepEqual(R.rts(), [40000, -3000]);
+  assert.equal(R.ses.run.result().lanes.L.et, 1100000);
+  assert.deepEqual(R.faults, []);
+
+  const M = rig({ tree: 'pro' });
+  M.link.send(g.StageLink.C.hello());
+  M.advance(300);
+  M.start(40, 50);
+  M.sim.lose(20);
+  M.link.send(g.StageLink.C.dump());
+  M.advance(20);
+  assert.match(M.faults.join(), /did not arrive/);
+
+  const N = rig({ tree: 'pro' });
+  N.advance(300);
+  N.start(40, 50);
+  const pin = g.StageLink.layout('mega').inputs.L.guard.pin;
+  for (let i = 0; i < 150; i++) {
+    N.sim.press(pin, i & 1);
+    N.advance(6);
+  }
+  assert.match(N.faults.join(), /The Guard beam of the left lane keeps switching/);
 });

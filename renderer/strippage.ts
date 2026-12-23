@@ -607,7 +607,7 @@ const StripPageLib = (function (root: any) {
           c = lay.inputs[l2][r2];
         lay.inputs[l1][r1] = { ...a, pin: c.pin, inv: c.inv };
         lay.inputs[l2][r2] = { ...c, pin: a.pin, inv: a.inv };
-        StageLink.layoutCommands(lay, s.link.board()).forEach(x => s.link.send(x));
+        StageLink.layoutCommands(lay, s.link.board(), s.link.version ? s.link.version.version : undefined).forEach(x => s.link.send(x));
         s.link.send(StageLink.C.save());
         s.link.send(StageLink.C.dump());
         rolls.L = createRoll(strip, 'L', fitted('L'));

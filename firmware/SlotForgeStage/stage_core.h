@@ -9,7 +9,8 @@
 // inverts, lockouts, options) saved in the EEPROM / NVS, the command parser, the beams (every edge, block and clear, with its microsecond time, a glitch
 // filter and a lockout per beam), the Christmas tree run by the board itself (full / pro, handicap offsets, ambers that stay lit, a red light for a car
 // that leaves before its green), lane power, launch relays, win lights, bulb and output tests, finder mode, the keep-alive safe state, the 250 ms clock
-// tick and the outputs (direct pins, or bits Q0..Q31 of a chain of 74HC595 shift registers).
+// tick, a check code and a number on every line it sends, the last events once more when the app missed one, a warning for a beam that keeps switching,
+// and the outputs (direct pins, or bits Q0..Q31 of a chain of 74HC595 shift registers).
 //
 // Names: Arduino.h and the AVR headers define many short macros (B0, B1, bit(), min(), INPUT, HIGH, ...), so everything here has a prefix or a long name.
 #ifndef SFSTAGE_CORE_H
@@ -21,7 +22,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFSTAGE_FW_VERSION "1.0.1"
+#define SFSTAGE_FW_VERSION "1.1.0"
 #define SFSTAGE_PROTO_VERSION 1
 
 namespace sfs {
@@ -258,7 +259,7 @@ inline bool parseMask(const char* s, uint8_t& m) {
 
 // ---- the configuration, saved in the EEPROM (address 0) / NVS ----
 static const uint16_t CFG_MAGIC = 0x5453;  // "ST"
-static const uint8_t CFG_VERSION = 1;
+static const uint8_t CFG_VERSION = 2;  // (2: stageUs)
 // function numbers: inputs 0..19 = lane * 10 + InRole, outputs 20..39 = 20 + lane * 10 + OutRole
 struct Config {
   uint16_t magic;
@@ -268,22 +269,24 @@ struct Config {
   uint8_t flags[NFN];         // bit 0: inverted (a beam active HIGH, an output active LOW)
   uint16_t lockoutMs[NIN];    // a beam ignores a new block this long after a reported block
   uint16_t glitchUs;          // an edge counts once the level has stayed this long (its time is still the edge's)
+  uint16_t stageUs;           // the same for the staging beams (prestage, stage, guard): a flicker while a car stands there is no red light
   uint16_t safeMs;            // no keep-alive for this long = safe state (0 = never)
   uint16_t launchMaxMs;       // a launch relay lets go after this long at the latest (0 = only at the finish or when told)
   uint8_t stageBulbs;         // 1: the prestage/stage bulbs follow their beams on the board
   uint8_t check;              // a checksum of every byte before it (must stay the last field)
 };
-static_assert(sizeof(Config) == 132, "the saved configuration must have the same bytes on every board and on a desktop");
+static_assert(sizeof(Config) == 134, "the saved configuration must have the same bytes on every board and on a desktop");
 inline uint8_t configCheck(const Config& c) {
   const uint8_t* b = (const uint8_t*)&c;
   uint8_t s = 0x5A;
   for (uint16_t i = 0; i + 1 < sizeof(Config); i++) s = (uint8_t)(((s << 1) | (s >> 7)) ^ b[i]);
   return s;
 }
-static const uint16_t LOCKOUT_DEFAULT = 300, LOCKOUT_MAX = 60000, GLITCH_DEFAULT = 100, GLITCH_MAX = 10000;
+static const uint16_t LOCKOUT_DEFAULT = 300, LOCKOUT_MAX = 60000, GLITCH_DEFAULT = 100, GLITCH_MAX = 10000, STAGE_DEFAULT = 2000, STAGE_FILTER_MAX = 20000;
 static const uint16_t SAFE_DEFAULT = 3000, SAFE_MIN = 1000, SAFE_MAX = 60000, LAUNCH_DEFAULT = 10000, LAUNCH_MIN = 100, LAUNCH_MAX = 60000;
 // staging beams follow the car as it creeps: no lockout; the timing beams take the first block of a car
-inline uint16_t lockoutDefault(uint8_t role) { return (role == IN_PRESTAGE || role == IN_STAGE || role == IN_GUARD) ? 0 : LOCKOUT_DEFAULT; }
+inline bool stagingRole(uint8_t role) { return role == IN_PRESTAGE || role == IN_STAGE || role == IN_GUARD; }
+inline uint16_t lockoutDefault(uint8_t role) { return stagingRole(role) ? 0 : LOCKOUT_DEFAULT; }
 inline void configDefaults(Config& c) {
   memset(&c, 0, sizeof(c));
   c.magic = CFG_MAGIC;
@@ -292,6 +295,7 @@ inline void configDefaults(Config& c) {
   memset(c.pin, NOPIN, sizeof(c.pin));
   for (uint8_t i = 0; i < NIN; i++) c.lockoutMs[i] = lockoutDefault((uint8_t)(i % NROLES));
   c.glitchUs = GLITCH_DEFAULT;
+  c.stageUs = STAGE_DEFAULT;
   c.safeMs = SAFE_DEFAULT;
   c.launchMaxMs = LAUNCH_DEFAULT;
   c.stageBulbs = 1;
@@ -299,6 +303,10 @@ inline void configDefaults(Config& c) {
 // tree limits
 static const uint32_t AMBER_MIN = 100, AMBER_MAX = 5000, PRO_MIN = 100, PRO_MAX = 5000, OTHER_MAX = 10000, OFFSET_MAX = 60000000UL;
 static const uint32_t TEST_MIN_MS = 20, TEST_MAX_MS = 10000, TICK_US = 250000;
+// a beam that keeps switching (a loose wire, an input that floats, a sensor on its threshold): this many changes in a window, two windows long, is reported
+// (N); this many in one window and its interrupt is switched off until it is quiet, so it cannot crowd out the other beams (the loop still reads it)
+static const uint32_t NOISE_WINDOW_US = 250000;
+static const uint8_t NOISE_EDGES = 20, NOISE_QUIET = 5, NOISE_FLOOD = 200;
 #ifndef SFS_SPIN_US
 #define SFS_SPIN_US 1500  // a tree step due this close is waited for in a tight loop, so the bulb switches within a few microseconds of its time
 #endif
@@ -318,6 +326,18 @@ struct Hw {
   void (*srSetup)(uint8_t nRegs);                     // the 74HC595 chain: n registers (0 = none: its pins become plain inputs). Outputs stay disabled (OE high)...
   void (*srWrite)(const uint8_t* img, uint8_t nRegs); // ...until the first srWrite has latched img (img[i] bit b = Q(8i+b)); then OE goes low
 };
+
+// CRC-8 (polynomial 0x07, start 0) of a line, sent with it
+inline uint8_t crc8(const char* s, uint8_t n) {
+  uint8_t c = 0;
+  while (n--) {
+    c ^= (uint8_t)*s++;
+    for (uint8_t i = 0; i < 8; i++) c = (c & 0x80) ? (uint8_t)((c << 1) ^ 0x07) : (uint8_t)(c << 1);
+  }
+  return c;
+}
+inline char hexDigit(uint8_t v) { return (char)(v < 10 ? '0' + v : 'A' + v - 10); }
+inline uint8_t hexValue(char c) { return c >= '0' && c <= '9' ? (uint8_t)(c - '0') : c >= 'A' && c <= 'F' ? (uint8_t)(c - 'A' + 10) : 0xFF; }
 
 // a line being built
 struct LineBuf {
@@ -353,15 +373,16 @@ class Core {
   bool beamBlocked(uint8_t lane, uint8_t role) const { return (ist[lane * NROLES + role] & I_REP) != 0; }
 
  private:
-  enum { I_RAW = 1, I_REP = 2, I_PEND = 4, I_HIDE = 8, I_LOCK = 16, I_CAPT = 32 };
+  enum { I_RAW = 1, I_REP = 2, I_PEND = 4, I_HIDE = 8, I_LOCK = 16, I_CAPT = 32, I_NOISY = 64, I_HOT = 128 };
+  enum { EV_G = 0x20, EV_RL = 0x22, EV_TS = 0x24, EV_TA = 0x25, EV_BLOCK = 0x80, TAIL = 6 };  // (TAIL: " *SSCC", the check behind a line)
   enum { T_FREE = 0, T_FN = 1, T_RAW = 2, T_BULBS = 3 };
   enum { STEP_NONE = 0xFF, STEP_GREEN = 4 };
 #if defined(STAGE_BOARD_UNO)
-  enum { NTESTS = 4, OUTQ = 256, LINE_IN = 64, MAXF = 11 };  // (2 KB of RAM: the dump waits for room in the queue)
+  enum { NTESTS = 4, NEV = 16, OUTQ = 256, LINE_IN = 64, MAXF = 11 };  // (2 KB of RAM: the dump waits for room in the queue)
 #elif defined(STAGE_BOARD_ESP32)
-  enum { NTESTS = 4, OUTQ = 1024, LINE_IN = 64, MAXF = 11 };
+  enum { NTESTS = 4, NEV = 32, OUTQ = 1024, LINE_IN = 64, MAXF = 11 };
 #else
-  enum { NTESTS = 4, OUTQ = 512, LINE_IN = 64, MAXF = 11 };
+  enum { NTESTS = 4, NEV = 24, OUTQ = 512, LINE_IN = 64, MAXF = 11 };
 #endif
   struct Test {
     uint8_t kind;  // T_*
@@ -375,7 +396,15 @@ class Core {
   uint8_t ist[NIN];              // I_* bits per beam: RAW the pin level, REP blocked (filtered), PEND a change waiting for the glitch time
   uint32_t pendT[NIN];           // when the pending change began (low 32 bits)
   uint32_t lastBlk[NIN];         // when the last reported block was (low 32 bits; I_LOCK while its lockout runs)
+  uint8_t edgeN[NIN];            // level changes in this window (N)
+  uint32_t noiseT;               // when the window began
   uint8_t finderLvl[(NPINS + 7) / 8];
+  // the last events (X, TS, TA, G, RL), for AGAIN
+  uint8_t evCode[NEV];           // a beam 0..19 (+ EV_BLOCK), or EV_* (+ the lane)
+  uint32_t evT[NEV];
+  uint8_t evHead, evN, againN;   // the next place, how many there are, how many AGAIN still sends
+  bool againEnd;                 // its end (A.) is still to be sent
+  uint8_t seq;                   // the number of the next line
   // the tree
   char tstate;                   // 'i' idle, 'r' running, 'd' done (every running lane green or red)
   uint8_t tpro, tstay, launchMask, powerMask;
@@ -415,6 +444,7 @@ class Core {
   bool blockedLevel(uint8_t fn, uint8_t lv) const { return inv(fn) ? lv != 0 : lv == 0; }
   bool inBlocked(uint8_t lane, uint8_t role) const { uint8_t f = (uint8_t)(lane * NROLES + role); return C.pin[f] != NOPIN && (ist[f] & I_REP); }
   bool running(uint8_t l) const { return step[l] != STEP_NONE; }
+  uint16_t filterUs(uint8_t i) const { return stagingRole((uint8_t)(i % NROLES)) ? C.stageUs : C.glitchUs; }
   uint8_t freeMode(uint8_t p) const { return finder && pinCanIn(p) ? HWM_IN_PULLUP : HWM_IN; }
   bool srOwns(uint8_t p) const { return C.sr && pinIsSr(p); }
   int8_t fnOfPin(uint8_t code) const { for (uint8_t f = 0; f < NFN; f++) if (C.pin[f] == code) return (int8_t)f; return -1; }
@@ -429,7 +459,11 @@ class Core {
   void emit(const FlashStr* f) { LineBuf b; b.str(f); emit(b.b); }
   void emitError(const FlashStr* a, const char* b = 0) { LineBuf l; l.str(SFS_F("E ")); l.str(a); if (b) l.str(b); emit(l.b); }
   void emitError(const char* a, const FlashStr* b) { LineBuf l; l.str(SFS_F("E ")); l.str(a); l.str(b); emit(l.b); }
-  void emitAt(const FlashStr* tag, uint64_t t) { LineBuf b; b.str(tag); b.sp(); b.num64(t); emit(b.b); }
+  void event(uint8_t code, uint64_t t);
+  void emitEvent(uint8_t code, uint64_t t);
+  void emitNoise(uint8_t i);
+  void noiseCheck(uint64_t now);
+  void sendLine(const char* s, uint8_t n);
   void emitHello();
   void emitBeam(uint8_t fn);
   void emitQ();
@@ -502,7 +536,7 @@ inline void Core::emitHello() {
   b.num(Q_MAX);
   b.str(SFS_F(" res="));
   b.num(RES_US);
-  b.str(SFS_F(" store=" SFS_STORE));
+  b.str(SFS_F(" store=" SFS_STORE " chk=1"));
   emit(b.b);
   qValid = false;  // (the state follows)
 }
@@ -534,6 +568,7 @@ inline void Core::loadConfig() {
   for (uint8_t i = 0; i < NIN; i++)
     if (C.lockoutMs[i] > LOCKOUT_MAX) C.lockoutMs[i] = lockoutDefault((uint8_t)(i % NROLES));
   if (C.glitchUs > GLITCH_MAX) C.glitchUs = GLITCH_DEFAULT;
+  if (C.stageUs > STAGE_FILTER_MAX) C.stageUs = STAGE_DEFAULT;
   if (C.safeMs != 0 && (C.safeMs < SAFE_MIN || C.safeMs > SAFE_MAX)) C.safeMs = SAFE_DEFAULT;
   if (C.launchMaxMs != 0 && (C.launchMaxMs < LAUNCH_MIN || C.launchMaxMs > LAUNCH_MAX)) C.launchMaxMs = LAUNCH_DEFAULT;
   if (C.stageBulbs > 1) C.stageBulbs = 1;
@@ -548,6 +583,7 @@ inline void Core::attach(uint8_t fn) {
   if (fn < NIN) {
     // a beam: pulled up (a sensor that pulls the line LOW when the beam is broken), unless inverted (active HIGH: it needs its own pull-down)
     ist[fn] = 0;
+    edgeN[fn] = 0;
     pinFn[code] = fn;
     hw->setMode(code, inv(fn) ? HWM_IN : HWM_IN_PULLUP);
     if (pinFast(code)) { hw->capture(code, 1); ist[fn] |= I_CAPT; }  // (capture first, then read: an edge in between only repeats the level read)
@@ -573,6 +609,7 @@ inline void Core::detach(uint8_t fn) {
   if (fn < NIN) {
     if (ist[fn] & I_CAPT) hw->capture(code, 0);
     ist[fn] = 0;
+    edgeN[fn] = 0;
   }
   if (code & QBASE) return;
   if (fn >= NIN) hw->writePin(code, inv(fn) ? 1 : 0);  // (switched off before it lets go)
@@ -595,23 +632,25 @@ inline void Core::onEdge(uint8_t pin, uint8_t level, uint64_t us) {
   inputLevel(f, level ? 1 : 0, us);
 }
 
-// beam i has level lv from time t. A change counts once the level has stayed C.glitchUs (confirm, with the time of its edge); a change back sooner was
+// beam i has level lv from time t. A change counts once the level has stayed filterUs (confirm, with the time of its edge); a change back sooner was
 // a glitch (a spike on a long sensor wire, from a relay or a motor) and nothing is reported.
 inline void Core::inputLevel(uint8_t i, uint8_t lv, uint64_t t) {
   uint8_t s = ist[i];
   if (((s & I_RAW) ? 1 : 0) == lv) return;
+  uint16_t filter = filterUs(i);
+  if (edgeN[i] < 255) edgeN[i]++;
   s ^= I_RAW;
   if (s & I_PEND) {
     s = (uint8_t)(s & ~I_PEND);
     ist[i] = s;
-    if ((uint32_t)((uint32_t)t - pendT[i]) >= C.glitchUs) {  // (it lasted: it counts, ended before the loop looked)
+    if ((uint32_t)((uint32_t)t - pendT[i]) >= filter) {  // (it lasted: it counts, ended before the loop looked)
       confirm(i, extendFrom(t, pendT[i]));
       s = ist[i];
     }
   }
   bool b = blockedLevel(i, lv);
   if (b != ((s & I_REP) != 0)) {
-    if (C.glitchUs == 0) {
+    if (filter == 0) {
       ist[i] = s;
       confirm(i, t);
       return;
@@ -644,14 +683,7 @@ inline void Core::confirm(uint8_t i, uint64_t t) {
     ist[i] = (uint8_t)(s & ~I_HIDE);
     if (hidden) return;
   }
-  LineBuf b;
-  b.str(SFS_F("X "));
-  b.lane(lane);
-  b.sp();
-  b.strP(flashPtr(&IN_NAMES[role]));
-  b.str(blocked ? SFS_F(" b ") : SFS_F(" c "));
-  b.num64(t);
-  emit(b.b);
+  event(blocked ? (uint8_t)(i | EV_BLOCK) : i, t);
   if (leaveIn[lane] == i && blocked == leaveOnBlock[lane]) leaveCheck(lane, t);
   if (role == IN_FINISH && blocked && (launchOn & (1 << lane))) {  // (a launch relay lets go at the finish line)
     launchOn = (uint8_t)(launchOn & ~(1 << lane));
@@ -659,8 +691,83 @@ inline void Core::confirm(uint8_t i, uint64_t t) {
   }
 }
 
+// something that happened at time t: sent, and kept among the last ones in case the app asks for them again
+inline void Core::event(uint8_t code, uint64_t t) {
+  evCode[evHead] = code;
+  evT[evHead] = (uint32_t)t;
+  evHead = (uint8_t)((evHead + 1) % NEV);
+  if (evN < NEV) evN++;
+  if (againN && againN < NEV) againN++;  // (AGAIN is under way: it still sends the ones it had to)
+  emitEvent(code, t);
+}
+inline void Core::emitEvent(uint8_t code, uint64_t t) {
+  LineBuf b;
+  uint8_t i = (uint8_t)(code & 0x7F);
+  if (i < NIN) {
+    b.str(SFS_F("X "));
+    b.lane((uint8_t)(i / NROLES));
+    b.sp();
+    b.strP(flashPtr(&IN_NAMES[i % NROLES]));
+    b.str((code & EV_BLOCK) ? SFS_F(" b") : SFS_F(" c"));
+  } else if (i == EV_TS || i == EV_TA) {
+    b.str(i == EV_TS ? SFS_F("TS") : SFS_F("TA"));
+  } else {
+    b.str(i < EV_RL ? SFS_F("G ") : SFS_F("RL "));
+    b.lane((uint8_t)(i & 1));
+  }
+  b.sp();
+  b.num64(t);
+  emit(b.b);
+}
+inline void Core::emitNoise(uint8_t i) {
+  LineBuf b;
+  b.str(SFS_F("N "));
+  b.lane((uint8_t)(i / NROLES));
+  b.sp();
+  b.strP(flashPtr(&IN_NAMES[i % NROLES]));
+  b.str((ist[i] & I_NOISY) ? SFS_F(" 1") : SFS_F(" 0"));
+  emit(b.b);
+}
+// beams that keep switching: found per window, their interrupt off while they flood
+inline void Core::noiseCheck(uint64_t now) {
+  uint32_t now32 = (uint32_t)now;
+  bool end = (uint32_t)(now32 - noiseT) >= NOISE_WINDOW_US;
+  if (end) {
+    noiseT = now32;
+    // (an event is forgotten after 36 minutes: its 32-bit time would mean another moment after 71)
+    if (evN && (uint32_t)(now32 - evT[(uint8_t)((evHead + NEV - evN) % NEV)]) >= 0x80000000UL) {
+      if (againN == evN) againN--;
+      evN--;
+    }
+  }
+  for (uint8_t i = 0; i < NIN; i++) {
+    if (C.pin[i] == NOPIN) continue;
+    uint8_t n = edgeN[i], was = ist[i];
+    if (n >= NOISE_FLOOD) {
+      ist[i] |= I_NOISY;
+      if (was & I_CAPT) { hw->capture(C.pin[i], 0); ist[i] = (uint8_t)(ist[i] & ~I_CAPT); }
+    }
+    if (end) {
+      edgeN[i] = 0;
+      if (n >= NOISE_EDGES) ist[i] |= (was & I_HOT) ? (uint8_t)I_NOISY : (uint8_t)I_HOT;
+      else {
+        ist[i] = (uint8_t)(ist[i] & ~I_HOT);
+        if (n <= NOISE_QUIET && (was & I_NOISY)) {
+          ist[i] = (uint8_t)(ist[i] & ~I_NOISY);
+          if (!(was & I_CAPT) && pinFast(C.pin[i])) {
+            hw->capture(C.pin[i], 1);
+            ist[i] |= I_CAPT;
+            inputLevel(i, hw->readPin(C.pin[i]) ? 1 : 0, now);
+          }
+        }
+      }
+    }
+    if ((ist[i] ^ was) & I_NOISY) emitNoise(i);
+  }
+}
+
 // the car of a lane left at time t: before its green, a red light (only the red bulb of that lane burns, and its green never comes). Also when the
-// tree is done: a leave in the last moment before the green (the glitch time, and the SFS_SPIN_US the loop waits for the step) is only known when the
+// tree is done: a leave in the last moment before the green (the staging filter, and the SFS_SPIN_US the loop waits for the step) is only known when the
 // green is already lit; the green, the launch relay and the power at green then go off again.
 inline void Core::leaveCheck(uint8_t lane, uint64_t t) {
   if (tstate == 'i' || !running(lane) || red[lane] || t < t0 || t >= greenAt[lane]) return;
@@ -670,12 +777,7 @@ inline void Core::leaveCheck(uint8_t lane, uint64_t t) {
   launchOn = (uint8_t)(launchOn & ~bit);
   if (powerMask & bit) wantPower = (uint8_t)(wantPower & ~bit);
   dirty = true;
-  LineBuf b;
-  b.str(SFS_F("RL "));
-  b.lane(lane);
-  b.sp();
-  b.num64(t);
-  emit(b.b);
+  event((uint8_t)(EV_RL + lane), t);
   treeDoneCheck();
 }
 
@@ -729,7 +831,7 @@ inline void Core::enterSafe() {
   wantPower = 0;
   pcBulb[0] = pcBulb[1] = 0;  // (a green the app lit goes out too)
   endTests();
-  if (tstate == 'r') emitAt(SFS_F("TA"), hw->nowUs());
+  if (tstate == 'r') event(EV_TA, hw->nowUs());
   treeStop();  // (a green already lit goes out too: only the reds burn)
   dirty = true;
   emit(SFS_F("S 1"));
@@ -863,6 +965,22 @@ inline void Core::emit(const char* s) {
   outq[qHead] = '\n';
   qHead = (uint16_t)((qHead + 1) % OUTQ);
 }
+// a line goes out with its number and its check behind it (" *SSCC", both in hexadecimal), so the app sees a line that was damaged or lost on the way
+inline void Core::sendLine(const char* s, uint8_t n) {
+  char b[sizeof(LineBuf::b) + TAIL];
+  if (n > sizeof(LineBuf::b) - 1) n = (uint8_t)(sizeof(LineBuf::b) - 1);
+  memcpy(b, s, n);
+  b[n++] = ' ';
+  b[n++] = '*';
+  b[n++] = hexDigit((uint8_t)(seq >> 4));
+  b[n++] = hexDigit((uint8_t)(seq & 15));
+  uint8_t c = crc8(b, n);
+  b[n++] = hexDigit((uint8_t)(c >> 4));
+  b[n++] = hexDigit((uint8_t)(c & 15));
+  b[n] = 0;
+  seq++;
+  hw->printLine(b);
+}
 inline void Core::flush() {
   while (qTail != qHead) {
     char b[sizeof(LineBuf::b)];
@@ -874,8 +992,8 @@ inline void Core::flush() {
     // hundred microseconds for the rest, rarely - a HELLO, a long message)
     uint8_t room = hw->txFree();
     if (room > txMax) txMax = room;
-    if (room < n + 1 && room < txMax) return;
-    hw->printLine(b);
+    if (room < n + TAIL + 1 && room < txMax) return;
+    sendLine(b, n);
     qTail = (uint16_t)((i + 1) % OUTQ);
   }
 }
@@ -938,21 +1056,22 @@ inline void Core::dumpStep() {
         case 2: b.str(SFS_F("O launchmax ")); b.num(C.launchMaxMs); break;
         case 3: b.str(SFS_F("O stagebulbs ")); b.num(C.stageBulbs); break;
         case 4: b.str(SFS_F("O sr ")); b.num(C.sr); break;
+        case 5: b.str(SFS_F("O stagefilter ")); b.num(C.stageUs); break;
         default: b.str(SFS_F("D.")); break;
       }
     }
     emit(b.b);
-    dumpAt = (dumpAt - NFN >= 5) ? (int8_t)-1 : (int8_t)(dumpAt + 1);
+    dumpAt = (dumpAt - NFN >= 6) ? (int8_t)-1 : (int8_t)(dumpAt + 1);
   }
 }
 
 // the clock tick: printed straight away when nothing waits before it, so its time is as close to its sending as it can be
 inline void Core::tick(uint64_t now) {
-  if (now < nextTick || qTail != qHead || hw->txFree() < 24) return;
+  if (now < nextTick || qTail != qHead || hw->txFree() < 24 + TAIL) return;
   LineBuf b;
   b.str(SFS_F("T "));
   b.num64(now);
-  hw->printLine(b.b);
+  sendLine(b.b, b.n);
   nextTick += TICK_US;
   if (nextTick <= now) nextTick = now + TICK_US;  // (late by more than a tick: no burst of catch-up ticks)
 }
@@ -966,14 +1085,15 @@ inline void Core::poll() {
     for (uint8_t i = 0; i < NIN; i++)
       if (ist[i] & I_CAPT) inputLevel(i, hw->readPin(C.pin[i]) ? 1 : 0, now);
   }
+  noiseCheck(now);
   // the beams (captured ones come in through onEdge)
   for (uint8_t i = 0; i < NIN; i++) {
     uint8_t p = C.pin[i];
     if (p == NOPIN) continue;
     if (!(ist[i] & I_CAPT)) inputLevel(i, hw->readPin(p) ? 1 : 0, now);
     uint8_t s = ist[i];
-    // a change still there C.glitchUs after it began counts now (a captured pin is read again: its edge back may still be in the capture buffer)
-    if ((s & I_PEND) && (uint32_t)(now32 - pendT[i]) >= C.glitchUs && (!(s & I_CAPT) || (hw->readPin(p) ? 1 : 0) == ((s & I_RAW) ? 1 : 0))) {
+    // a change still there filterUs after it began counts now (a captured pin is read again: its edge back may still be in the capture buffer)
+    if ((s & I_PEND) && (uint32_t)(now32 - pendT[i]) >= filterUs(i) && (!(s & I_CAPT) || (hw->readPin(p) ? 1 : 0) == ((s & I_RAW) ? 1 : 0))) {
       ist[i] = (uint8_t)(s & ~I_PEND);
       confirm(i, extendFrom(now, pendT[i]));
     }
@@ -1005,12 +1125,7 @@ inline void Core::poll() {
         if (!greenNow[l]) continue;
         greenNow[l] = false;
         greenAt[l] = t;
-        LineBuf b;
-        b.str(SFS_F("G "));
-        b.lane(l);
-        b.sp();
-        b.num64(t);
-        emit(b.b);
+        event((uint8_t)(EV_G + l), t);
       }
     }
   }
@@ -1021,14 +1136,22 @@ inline void Core::poll() {
     emitHello();
     beamAt = 0;
   }
-  while (beamAt < NIN && queueFree() >= 32) {
-    if (C.pin[beamAt] != NOPIN) emitBeam(beamAt);
+  while (beamAt < NIN && queueFree() >= 40) {
+    if (C.pin[beamAt] != NOPIN) {
+      emitBeam(beamAt);
+      if (ist[beamAt] & I_NOISY) emitNoise(beamAt);
+    }
     beamAt++;
   }
   if (beamAt >= NIN) beamAt = 0xFF;
   emitQ();
   if (capLost && queueFree() > 40) { capLost = false; emit(SFS_F("E capture buffer full: edges lost")); }
   if (outLost && queueFree() > 40) { outLost = false; emit(SFS_F("E serial queue full: lines lost")); }
+  for (; againN && queueFree() >= 40; againN--) {  // (oldest first)
+    uint8_t k = (uint8_t)((evHead + NEV - againN) % NEV);
+    emitEvent(evCode[k], extendFrom(now, evT[k]));
+  }
+  if (againEnd && !againN && queueFree() >= 40) { againEnd = false; emit(SFS_F("A.")); }
   dumpStep();
   flush();
   tick(now);
@@ -1040,7 +1163,18 @@ inline void Core::onByte(char c) {
   if (c != '\n' && (c < 0x20 || c > 0x7E)) return;  // (a NUL or other control byte, from a board that did not reset when the port opened, never spoils a command)
   if (c == '\n') {
     if (lineBad) emit(SFS_F("E line too long"));
-    else if (lineLen) { line[lineLen] = 0; command(hw->nowUs()); }
+    else if (lineLen) {
+      line[lineLen] = 0;
+      // a check behind a command (" *CC", the CRC-8 of what is before it): when it is there it must be right
+      bool good = true;
+      if (lineLen > 4 && line[lineLen - 4] == ' ' && line[lineLen - 3] == '*') {
+        uint8_t n = (uint8_t)(lineLen - 4), c = crc8(line, n), h = hexValue(line[lineLen - 2]), l = hexValue(line[lineLen - 1]);
+        good = h < 16 && l < 16 && c == (uint8_t)((h << 4) | l);
+        line[n] = 0;
+      }
+      if (good) command(hw->nowUs());
+      else emit(SFS_F("E damaged command, not done"));
+    }
     lineLen = 0;
     lineBad = false;
     return;
@@ -1072,6 +1206,10 @@ inline void Core::command(uint64_t now) {
     lastKa = now;
     if (safe) { safe = false; emit(SFS_F("S 0")); dirty = true; }
     emit(SFS_F("K"));
+  } else if (eqF(c, SFS_F("AGAIN"))) {
+    againN = evN;
+    againEnd = true;
+    qValid = false;  // (and the state once more)
   } else if (eqF(c, SFS_F("TREE"))) {
     cmdTree(f, nf, now);
   } else if (eqF(c, SFS_F("P")) || eqF(c, SFS_F("LAUNCH"))) {
@@ -1132,13 +1270,13 @@ inline void Core::cmdTree(char** f, uint8_t nf, uint64_t now) {
   if (nf == 2 && eqF(f[1], SFS_F("ABORT"))) {
     bool was = tstate == 'r';
     treeStop();
-    if (was) emitAt(SFS_F("TA"), now);
+    if (was) event(EV_TA, now);
     return;
   }
   if (nf == 2 && eqF(f[1], SFS_F("CLEAR"))) {
     bool was = tstate == 'r';
     treeStop();
-    if (was) emitAt(SFS_F("TA"), now);
+    if (was) event(EV_TA, now);
     red[0] = red[1] = false;
     pcBulb[0] = pcBulb[1] = 0;
     win = 0;
@@ -1202,7 +1340,7 @@ inline void Core::cmdTree(char** f, uint8_t nf, uint64_t now) {
   }
   tstate = 'r';
   dirty = true;
-  emitAt(SFS_F("TS"), t0);
+  event(EV_TS, t0);
 }
 
 // TEST BULBS <ms> | TEST PIN <pin> <ms> | TEST <L|R> <output> <ms> | TEST OFF
@@ -1311,6 +1449,9 @@ inline void Core::cmdOption(char** f, uint8_t nf) {
   if (eqF(k, SFS_F("glitch"))) {
     if (!ok || v > GLITCH_MAX) { emitError(SFS_F("bad value "), f[2]); return; }
     C.glitchUs = (uint16_t)v;
+  } else if (eqF(k, SFS_F("stagefilter"))) {
+    if (!ok || v > STAGE_FILTER_MAX) { emitError(SFS_F("bad value "), f[2]); return; }
+    C.stageUs = (uint16_t)v;
   } else if (eqF(k, SFS_F("safe"))) {
     if (!ok || (v != 0 && (v < SAFE_MIN || v > SAFE_MAX))) { emitError(SFS_F("bad value "), f[2]); return; }
     C.safeMs = (uint16_t)v;

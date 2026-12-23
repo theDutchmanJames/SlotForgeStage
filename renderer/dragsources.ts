@@ -107,10 +107,24 @@ const DragSourcesLib = (function (root: any) {
           'The board did not answer, so nothing was switched on (' + e.text.split(' ')[0] + '). Abort the run and call the pair again.'
         );
       } else if (e.type === 'message') {
-        if (tree && /^refused/.test(e.text)) {
+        if (tree && /^(refused|damaged)/.test(e.text)) {
           drop();
           fault('The board did not start the tree (' + e.text + '). Abort the run and call the pair again.');
-        }
+        } else if (treeOn && /edges lost/.test(e.text))
+          fault(
+            'The board had more beam changes than it could keep, so a time of this run may be missing. Look at the run before you accept it.'
+          );
+      } else if (e.type === 'lost') {
+        // (a few lines: the board sends its last events again and nothing is missing. More: a beam may be gone for good)
+        if ((tree || treeOn) && !e.sure)
+          fault(
+            'Part of what the board sent did not arrive, so a time of this run may be missing. Check the USB cable, then run the pair again.'
+          );
+      } else if (e.type === 'noise') {
+        if (e.on && ctx.lanes().includes(e.lane))
+          fault(
+            `The ${K().IN_ROLES.find((r: { key: string }) => r.key === e.role).label} of the ${e.lane === 'L' ? 'left' : 'right'} lane keeps switching. Check its sensor and its wire: this lane's times cannot be trusted until it stops.`
+          );
       } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state') ctx.emit({ type: 'status' });
     });
     const unstat = link.onStatus((on: boolean) => {

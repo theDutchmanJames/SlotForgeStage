@@ -10,7 +10,7 @@ SlotForge Stage is a desktop app for slot car drag racing: the Christmas tree, s
 club needs for a race day. Use it for a few test passes at home or for a full event with qualifying and eliminations. It is part of the
 **SlotForge App Collection**, next to SlotForge Timing (analogue tracks) and SlotForge Grid (digital tracks), and keeps its own data.
 
-> **Version 0.9.0 is a test version.** Everything is built and tested with the simulated strip. The timing board and its sketch compile for all
+> **Version 0.9.1 is a test version.** Everything is built and tested with the simulated strip. The timing board and its sketch compile for all
 > four boards, but have not been tried on a real strip yet.
 
 ![The race window during an event](docs/screenshots/race.png)
