@@ -150,6 +150,12 @@ test('the race window checks a command again: the race, the run, the state, the 
   };
   assert.match(can({ op: 'call' }, wet), /Rain delay/);
   assert.equal(can({ op: 'rainskip' }, wet), '');
+  for (const kind of ['stop', 'lanecall']) {
+    const held = { ...staged, frame: { ...staged.frame, call: { kind, title: 'Stop button', text: '', color: '' } } };
+    assert.match(can({ op: 'arm', run: held.frame.runId }, held), /Continue/);
+    assert.equal(can({ op: 'resume' }, held), '');
+  }
+  assert.notEqual(can({ op: 'resume' }, staged), '');
   assert.notEqual(can({ op: 'format' }, staged), '');
   assert.notEqual(Screen.refuse(null, staged), '');
 });

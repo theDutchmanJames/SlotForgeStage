@@ -125,6 +125,7 @@ const DragRunLib = (function (root: any) {
       armDelay = 0,
       treeAt: number | null = null,
       paused = false,
+      held = false, // (a pause for the call button of a lane: it does not end by itself)
       pausedAt: number | null = null,
       pausedTotal = 0,
       aborted = false,
@@ -339,7 +340,7 @@ const DragRunLib = (function (root: any) {
       treeStart = t;
       seen = Math.max(seen, t);
       treeAt = null;
-      paused = false; // (the director may start the tree during a repair pause: that ends it)
+      paused = held = false; // (the director may start the tree during a repair pause: that ends it)
       pausedAt = null;
       const dialsFor = profile.handicap === 'none' ? null : dials;
       schedule = T.schedule(profile, dialsFor);
@@ -546,7 +547,7 @@ const DragRunLib = (function (root: any) {
     function tick(t: number): Drag.Command[] {
       const out: Drag.Command[] = [];
       seen = Math.max(seen, t);
-      if (paused && pausedAt !== null && profile.repairPauseMs > 0 && t >= pausedAt + ms(profile.repairPauseMs))
+      if (paused && !held && pausedAt !== null && profile.repairPauseMs > 0 && t >= pausedAt + ms(profile.repairPauseMs))
         out.push(...resume(pausedAt + ms(profile.repairPauseMs)));
       if (stagingPhase() && state !== 'called' && openAt !== null && !paused) {
         const open = t - openAt - pausedTotal;
@@ -623,7 +624,7 @@ const DragRunLib = (function (root: any) {
     // the next moment at which tick() can change something (null: nothing is waiting)
     function next(): number | null {
       const c: number[] = [];
-      if (paused && pausedAt !== null && profile.repairPauseMs > 0) c.push(pausedAt + ms(profile.repairPauseMs));
+      if (paused && !held && pausedAt !== null && profile.repairPauseMs > 0) c.push(pausedAt + ms(profile.repairPauseMs));
       if (stagingPhase() && state !== 'called' && openAt !== null && !paused) {
         const at = (d: number) => openAt! + pausedTotal + d;
         if (treeAt !== null) c.push(treeAt);
@@ -702,8 +703,9 @@ const DragRunLib = (function (root: any) {
       setState('aborted', t, out);
       return out;
     }
-    function pause(t: number): Drag.Command[] {
+    function pause(t: number, hold = false): Drag.Command[] {
       const out: Drag.Command[] = [];
+      if (hold && stagingPhase()) held = true;
       if (!stagingPhase() || paused) return out;
       paused = true;
       pausedAt = t;
@@ -720,7 +722,7 @@ const DragRunLib = (function (root: any) {
         const L = lanes[l]!;
         if (L.prestagedAt !== null) L.prestagedAt += Math.max(0, t - Math.max(pausedAt, L.prestagedAt)); // (a stage limit does not run during the pause)
       }
-      paused = false;
+      paused = held = false;
       pausedAt = null;
       updateStaging(t, out);
       return out;
@@ -860,7 +862,13 @@ const DragRunLib = (function (root: any) {
         d = laneData(l);
       const red = L.red || (stagingPhase() && L.rolledOut);
       // the board's tree starts a little after the app's (the way of the command): the screen follows the board's
-      const treeRel = rel !== null && schedule && L.greenFrom === 'board' && ok(L.green) ? t - (L.green - schedule[l].green) : rel;
+      // (an aborted run has its tree off: no lamp stays lit, and no green comes later)
+      const treeRel =
+        state === 'aborted'
+          ? null
+          : rel !== null && schedule && L.greenFrom === 'board' && ok(L.green)
+            ? t - (L.green - schedule[l].green)
+            : rel;
       return {
         entry: L.entry,
         prestaged: L.prestaged,

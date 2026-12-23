@@ -142,6 +142,10 @@ const DragScreenLib = (function (root: any) {
     if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye'].includes(c.op) && (c.run || '') !== f.runId)
       return 'The race has moved on since that button was pressed.';
     const lane = c.lane as Drag.Lane | undefined;
+    // (the stop button, or a lane that calls: first Continue)
+    const hold = f.call && ['stop', 'lanecall'].includes(f.call.kind) ? f.call : null;
+    if (c.op === 'resume') return hold ? '' : 'Nothing is on hold.';
+    if (hold && ['call', 'arm', 'next', 'swap', 'rainskip'].includes(c.op)) return `${hold.title}. Press Continue first.`;
     if ((c.op === 'foul' || c.op === 'bye') && (!lane || !f.lane[lane] || !f.lane[lane]!.entryId)) return 'There is no racer in that lane.';
     switch (c.op) {
       case 'call':

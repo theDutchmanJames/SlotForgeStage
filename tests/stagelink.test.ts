@@ -96,6 +96,7 @@ test('cleanLayout drops what the board would refuse: pins twice, wrong kinds, ch
   assert.deepEqual(lay, {
     sr: 1,
     stageUs: 2000,
+    buttons: {},
     inputs: { L: { stage: { pin: 'A1', inv: 0, lockoutMs: 0 } }, R: {} },
     outputs: { L: { green: { pin: 'Q7', inv: 1 } }, R: {} }
   });
@@ -222,6 +223,7 @@ test('the link: events with the board time and the PC time, beams, the dump, the
   assert.deepEqual(lay.layout, {
     sr: 3,
     stageUs: 2000,
+    buttons: {},
     inputs: { L: { stage: { pin: 'A1', inv: 0, lockoutMs: 0 }, finish: { pin: 'A2', inv: 1, lockoutMs: 250 } }, R: {} },
     outputs: { L: { green: { pin: 'Q5', inv: 0 } }, R: {} }
   });

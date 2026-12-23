@@ -28,6 +28,9 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | `I config empty` | After `HELLO`: nothing saved yet (every function without a pin). |
 | `T <us>` | Clock tick every 250 ms, sent only when nothing waits in the queue before it. The app maps the board clock to its own with the lowest (arrival − tick) of the recent ticks. |
 | `X <lane> <role> <b\|c> <us>` | A beam was blocked (`b`) or cleared (`c`) at `<us>`, after the glitch filter (`glitch`; `stagefilter` for the staging beams); the time is the edge's own. Roles: `prestage` `stage` `start` `guard` `s60` `s330` `s660` `s1000` `trapIn` `finish`. A block within the beam's lockout after its last reported block is not reported, nor its clear. |
+| `C <button> <1\|0> <us>` | (sketch 1.2) A button was pressed (`1`) or let go (`0`): `stop`, `callL`, `callR`, `next`, `swap`. A press counts after 5 ms, a release after 30 ms; `<us>` is when it began. |
+| `H <1\|0>` | (sketch 1.2) The stop button cut the power (`1`), or `RESUME` ended that (`0`). Sent on every change, and with the state after `HELLO` and `AGAIN` when a stop button is fitted. |
+| `BTN <button> <pin\|-> <inv>` | (sketch 1.2) One button of the configuration (answer to `DUMP`). |
 | `BEAM <lane> <role> <b\|c>` | A beam's state now, without a time: after `HELLO` for every fitted beam, and after an `IN` that gives a beam a pin. |
 | `N <lane> <role> <1\|0>` | A beam keeps switching (20 or more changes per 250 ms, two windows after each other, or 200 in one) / is quiet again. A beam with 200 changes in a window loses its interrupt until it is quiet; it is then read in the loop. |
 | `TS <us>` | The tree started: t0, the board time at which it took the `TREE` line. Every lane's green is due at t0 + offset + 3 × `amberMs` (full) or + `proDelayMs` (pro), whether it gets its green or a red light. |
@@ -68,11 +71,21 @@ Lanes are `L` and `R` (`1` and `2` are read too). A set of lanes is `0` (none), 
 | `IN <lane> <role> <pin\|-> [<inv> [<lockoutMs>]]` | Give a beam a pin (`-`: none). `inv 1`: active HIGH (default: active LOW, pulled up). `lockoutMs` 0–60000 (left as it was when not given; default 300, 0 for `prestage`, `stage`, `guard`). |
 | `OUT <lane> <role> <pin\|-> [<inv>]` | Give an output a pin or a chain bit. `inv 1`: active LOW. Outputs: `prestage` `stage` `amber1` `amber2` `amber3` `green` `red` `win` `power` `launch`. |
 | `O <key> <value>` | `glitch` (µs an edge must last, 0–10000, default 100), `stagefilter` (the same for `prestage`, `stage` and `guard`, 0–20000, default 2000; sketch 1.1), `safe` (ms, 0 = never or 1000–60000, default 3000), `launchmax` (ms a launch relay holds at most, 0 = no limit or 100–60000, default 10000), `stagebulbs` (1: the staging bulbs follow their beams on the board, default; 0: the app lights them with `B`), `sr` (74HC595s in the chain, 0–4; Mega default 0, Uno / Nano / ESP32 default 3). |
-| `DUMP` | The configuration: 20 `IN`, 20 `OUT`, 6 `O` lines, `D.`. |
+| `DUMP` | The configuration: 20 `IN`, 20 `OUT`, 6 `O`, 5 `BTN` lines, `D.`. |
+| `BTN <button> <pin\|-> [<inv>]` | (sketch 1.2) Give a button a pin: a contact between the pin and GND, always pulled up. `inv 1`: the contact opens when pressed (NC), so a broken wire counts as pressed. |
+| `RESUME` | (sketch 1.2) After the stop button: the board takes orders for the power, the launch relays and the tree again. Nothing goes on by itself. Refused while the button is still pressed. |
 | `SAVE` | Keep the configuration (EEPROM; NVS on an ESP32): `I saved`. |
 | `FORGET` | Every function back to no pin, every option to its default; not kept until `SAVE`. |
 
 Configuration changes (`IN`, `OUT`, `O sr`, `FORGET`) and `SAVE` are refused while a tree runs.
+
+## The stop button (sketch 1.2)
+
+When `stop` is pressed, the board itself switches off both lane power relays and both launch relays, stops the tree (`TA`) and lights both reds. It does not wait
+for the app. `P … 1`, `LAUNCH … 1`, `TREE` and a power or launch test are refused (`E refused: stop button`) until `RESUME`. A button that is already pressed when
+the board starts stops it too. The call, next and swap buttons only report: the app decides what they do.
+
+The buttons are saved behind the rest of the configuration with a check of their own, so a board that comes from sketch 1.1 keeps its pins.
 
 ## The tree
 

@@ -17,7 +17,9 @@ declare namespace SF {
     | { type: 'green'; lane: Drag.Lane; us: number }
     | { type: 'status' }
     /** a button at the strip: stop (the director's call), the call button of a lane, call or arm (start), the next pair, swap the lanes */
-    | { type: 'button'; button: DragButton; on?: boolean }
+    | { type: 'button'; button: DragButton }
+    /** the board cut the power (its stop button), or takes orders again */
+    | { type: 'stopped'; on: boolean }
     | { type: 'fault'; text: string };
   type DragButton = 'stop' | 'callL' | 'callR' | 'next' | 'swap' | 'start';
   /** a simulated car of the virtual strip: its figures */
@@ -44,6 +46,9 @@ declare namespace SF {
     manual?(values: Partial<Record<Drag.Lane, { rt?: number | null; et?: number | null; mph?: number | null }>>, t: number): boolean;
     force?(o: { lane: Drag.Lane; rtMs?: number; etMs?: number; noShow?: boolean }): void;
     info?(): Record<string, unknown>;
+    /** the stop button of the board has cut the power: it stays off until resume() (false: the button is still pressed) */
+    stopped?(): boolean;
+    resume?(): boolean;
   }
   interface DragSourceDef {
     id: string;
@@ -147,6 +152,8 @@ declare namespace SF {
   interface DragStateInput {
     /** a rain delay is on: until when ('20:45') */
     rain?: string;
+    /** the start waits: the stop button, or the call button of a lane */
+    hold?: { kind: string; title: string; sub: string } | null;
     done?: boolean;
     aborted?: boolean;
     runState?: string | null;

@@ -563,3 +563,116 @@ test('a rain delay holds the next pair, never the pair on the strip; it ends by 
   assert.equal(L.rain, 0, 'over by itself');
   close(p);
 });
+
+// a board with buttons, as race.ts sees it
+async function buttons(settings: Record<string, unknown> = {}, prof: Record<string, unknown> = {}) {
+  const p = page({
+    settings: { timingHw: 'rig', ...settings },
+    store: { dragprofiles: [{ id: 'p1', name: 'P', tree: 'pro', startBy: 'director', ...prof }] }
+  });
+  const hw: any = { sent: [], halted: false, held: false, emit: null }; // any: the pretend board
+  p.ctx.Devices.register({
+    id: 'rig',
+    name: 'Rig',
+    note: '',
+    caps: { tree: 'board', beams: true, rt: true, et: true, keys: 'none', manual: false, autoStage: true },
+    connected: () => true,
+    bind: (c: any) => {
+      // any: the context of the race
+      hw.emit = c.emit;
+      return {
+        send: (x: any) => {
+          // any: a run command; both cars roll in when the staging opens
+          hw.sent.push(copy(x));
+          if (x.cmd === 'state' && x.state === 'prestage')
+            setTimeout(() => {
+              for (const lane of ['L', 'R'])
+                for (const role of ['prestage', 'stage']) c.emit({ type: 'sensor', ev: { lane, role, edge: 'block', us: c.now() } });
+            }, 5);
+        },
+        off: () => {},
+        status: () => ({ text: 'Rig', tone: 'on' }),
+        stopped: () => hw.halted,
+        resume: () => {
+          if (hw.held) return false;
+          hw.halted = false;
+          hw.emit({ type: 'stopped', on: false });
+          return true;
+        }
+      };
+    }
+  });
+  const L = await open(p, race({ setup: { ...race().setup, ruleProfile: 'p1' } }));
+  const press = (button: string) => hw.emit({ type: 'button', button });
+  return { p, L, hw, press };
+}
+
+test('the stop button ends the run, and nothing starts until Continue', async () => {
+  const { p, L, hw, press } = await buttons();
+  L.act('call');
+  await wait(30);
+  L.act('arm');
+  assert.equal(L.ses.run.state, 'tree');
+  hw.sent.length = 0;
+  hw.halted = hw.held = true;
+  press('stop');
+  assert.equal(L.stopped, true);
+  assert.equal(L.ses.run.state, 'aborted');
+  assert.ok(hw.sent.some((c: any) => c.cmd === 'treeAbort')); // any: a run command
+  assert.equal(L.frame().call.kind, 'stop', 'every screen says so');
+  L.act('call');
+  assert.equal(L.ses.busy(), false);
+  assert.match(L.msg, /Continue/);
+  L.act('resume');
+  assert.equal(L.stopped, true, 'still pressed');
+  hw.held = false;
+  L.act('resume');
+  assert.equal(L.stopped, false);
+  L.act('call');
+  assert.equal(L.ses.busy(), true);
+  close(p);
+});
+
+test('a lane call holds the start before the tree and does nothing once it runs; it can be shown only, or off', async () => {
+  const { p, L, press } = await buttons({}, { startBy: 'countdown', countdownMs: 100, repairPauseMs: 20 });
+  L.act('call');
+  press('callR');
+  assert.equal(L.frame().call.kind, 'lanecall');
+  await wait(250);
+  assert.ok(!['tree', 'running'].includes(L.ses.run.state), 'it waits, also longer than a repair pause');
+  L.act('arm');
+  assert.match(L.msg, /Continue/);
+  L.act('resume');
+  assert.equal(L.frame().call, null);
+  L.act('arm');
+  for (let i = 0; i < 100 && !['tree', 'running'].includes(L.ses.run.state); i++) await wait(10);
+  assert.ok(['tree', 'running'].includes(L.ses.run.state));
+  press('callL');
+  assert.deepEqual(copy(L.calls), {}, 'too late');
+  close(p);
+  for (const how of ['show', 'off']) {
+    const b = await buttons({ laneCall: how });
+    b.L.act('call');
+    b.press('callL');
+    assert.equal(b.L.frame().call, null);
+    assert.equal(/calls/.test(b.L.msg), how === 'show');
+    close(b.p);
+  }
+});
+
+test('the buttons next pair and swap lanes; a call between the pairs holds the next one too', async () => {
+  const { p, L, press } = await buttons();
+  const before = copy(L.ses.upcoming(1)[0].lanes);
+  press('swap');
+  const after = copy(L.ses.upcoming(1)[0].lanes);
+  assert.deepEqual([after.L, after.R], [before.R, before.L]);
+  press('callL');
+  press('next');
+  assert.equal(L.ses.busy(), false);
+  L.act('resume');
+  press('next');
+  assert.equal(L.ses.busy(), true);
+  press('next');
+  assert.equal(L.ses.busy(), true, 'a second press does nothing');
+  close(p);
+});

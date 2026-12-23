@@ -1,4 +1,4 @@
-# SlotForge Stage board sketch 1.1.0 (protocol SFSTAGE 1)
+# SlotForge Stage board sketch 1.2.0 (protocol SFSTAGE 1)
 
 The sketch for the **SlotForge Stage board**: the beams, the Christmas tree, the win lights and the lane relays of a two-lane slot car drag strip, driven
 by SlotForge Stage over USB (115200 baud). One sketch for an **Arduino Mega 2560**, **Uno R3**, **Nano V3** and an **ESP32** (DevKit / WROOM-32).
@@ -24,11 +24,11 @@ safe state (power off, reds on) when the app stops sending its keep-alive. The p
 3. Tools > Board: **Arduino Mega or Mega 2560**, **Arduino Uno**, **Arduino Nano** (a clone may need Processor "ATmega328P (Old Bootloader)") or
    **ESP32 Dev Module**. Tools > Port: the board. Upload. No extra libraries.
 4. `npm run stage:compile` builds it with the IDE's arduino-cli for the AVR boards (and the ESP32 when its core is installed). With Arduino AVR Boards
-   1.8.8 there are no warnings; a Mega uses about 29 KB of flash (11%) and 1.9 KB of RAM (23%), an Uno or Nano about 27 KB (84% / 88%) and 1.35 KB of RAM
-   (66%, 696 bytes left for the stack).
+   1.8.8 there are no warnings; a Mega uses about 32 KB of flash (12%) and 2 KB of RAM (23%), an Uno or Nano about 30 KB (92% / 97%) and 1.4 KB of RAM
+   (67%, 664 bytes left for the stack).
 
 The pins are set from the app and kept in the board (EEPROM; NVS on an ESP32). A new board says `I config empty` and has every pin as a plain input until
-a configuration is saved; the app then offers **Put these pins on the board**. A configuration of sketch 1.0 is not read by 1.1: put the pins on the board
+a configuration is saved; the app then offers **Put these pins on the board**. A board that comes from sketch 1.1 keeps its pins; from 1.0, put the pins on the board
 once more after the upload.
 
 ## Wiring
@@ -88,6 +88,31 @@ A pin gives a 5 V signal (3.3 V on an ESP32). It never carries the track voltage
 
 Lane power is optional. Without relays clear those two pins in the app: everything is timed as usual, only the rules that switch the power do nothing.
 
+### Buttons (sketch 1.2)
+
+Five buttons, all optional, each a contact between its pin and **GND**. No resistor and no voltage. Give them their pins in the app: App Settings, Timing
+Hardware, SlotForge Stage board, Buttons.
+
+| Button | What it does |
+|---|---|
+| Stop | The board cuts the power of both lanes and the launch relays at once, stops the tree and lights both reds, also when the app hangs. It stays off until the Race Director presses Continue. |
+| Call, left / right | A racer calls: before the tree the start waits and the screens say who called. Once the tree runs it does nothing. The app can also only show the call, or ignore it. |
+| Next pair | Calls the next pair. |
+| Swap lanes | Swaps the lanes of the next pair. |
+
+**The stop button deserves two contacts.** One goes to the board. Run the other, a contact that opens when pressed (NC), in the wire that feeds the **coils** of
+the power relays:
+
+```
+ 5 V supply  ──  stop button NC  ──  VCC of the relay modules (JD-VCC on a module with that jumper: take the jumper off)
+```
+
+Then the lanes lose their power even when the board hangs. The contact on the board side may be NC too: choose "Opens" in the app, and a broken wire counts as
+pressed. Test the button before every race day, with the lane power on.
+
+Free pins in the layouts below: a Mega D4-D9, D16, D17, D19-D21, D42-D49 and A0-A7; an Uno or Nano only **D8**, so use that one for the stop button, or give up a
+beam for more; an ESP32 has none left, so clear a beam you do not have. On an ESP32 not IO34-IO39 without a 10 k resistor to 3V3: they have no pull-up.
+
 ### Lamps
 
 Bulbs never hang straight on a pin: use a ULN2803A (8 channels, sinks up to 500 mA together with its limits per channel, built-in flyback diodes). LEDs
@@ -137,7 +162,7 @@ Free fast pins for more beams: D13, D19, D20, D21.
 | Lane L | A0 | A1 | D2 | D4 | D6 | A2 |
 | Lane R | A3 | A4 | D3 | D5 | D7 | A5 |
 
-D8 is free for one more beam. D13 works as a beam input on an Uno, but on a Nano its LED loads the line: avoid it there.
+D8 is free: for the stop button, or one more beam. D13 works as a beam input on an Uno, but on a Nano its LED loads the line: avoid it there.
 
 **ESP32** (the outputs on the chain above; IO34–IO39 have **no pull-up**: use a sensor module with its own pull-up or a 10 k resistor to 3V3):
 
@@ -157,4 +182,5 @@ Never put a pull-up on IO12 (the ESP32 would not start), and keep IO0 (BOOT) fre
 - A launch relay lets go at its lane's finish beam and after 10 s at the latest (`O launchmax`).
 - A pin with no function is a plain input without a pull-up, so a relay module on it is never pulled in; only while finder mode listens do free pins get
   their pull-up. Change the wiring with the track power off.
+- **The stop button** works on the board itself and needs `RESUME` from the app after it. It is as good as the board: a relay whose contacts welded shut does not open.
 - Keep a hard stop (a switch in the track supply) within reach: the board is not a safety device.

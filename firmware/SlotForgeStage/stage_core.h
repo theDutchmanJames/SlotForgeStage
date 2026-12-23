@@ -9,7 +9,8 @@
 // inverts, lockouts, options) saved in the EEPROM / NVS, the command parser, the beams (every edge, block and clear, with its microsecond time, a glitch
 // filter and a lockout per beam), the Christmas tree run by the board itself (full / pro, handicap offsets, ambers that stay lit, a red light for a car
 // that leaves before its green), lane power, launch relays, win lights, bulb and output tests, finder mode, the keep-alive safe state, the 250 ms clock
-// tick, a check code and a number on every line it sends, the last events once more when the app missed one, a warning for a beam that keeps switching,
+// tick, five buttons (stop, a call button per lane, next pair, swap lanes; stop cuts the lane power on the board itself), a check code and a number on
+// every line it sends, the last events once more when the app missed one, a warning for a beam that keeps switching,
 // and the outputs (direct pins, or bits Q0..Q31 of a chain of 74HC595 shift registers).
 //
 // Names: Arduino.h and the AVR headers define many short macros (B0, B1, bit(), min(), INPUT, HIGH, ...), so everything here has a prefix or a long name.
@@ -22,7 +23,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFSTAGE_FW_VERSION "1.1.0"
+#define SFSTAGE_FW_VERSION "1.2.0"
 #define SFSTAGE_PROTO_VERSION 1
 
 namespace sfs {
@@ -235,6 +236,16 @@ inline int8_t findName(const char* s, const char* const* table, uint8_t n) {
     if (eqP(s, flashPtr(&table[i]))) return (int8_t)i;
   return -1;
 }
+// ---- the buttons: a contact between the pin and GND, always pulled up ----
+enum Button { BTN_STOP, BTN_CALLL, BTN_CALLR, BTN_NEXT, BTN_SWAP };
+static const uint8_t NBTN = 5;
+static const char NM_STOP[] SFS_PROGMEM = "stop";
+static const char NM_CALLL[] SFS_PROGMEM = "callL";
+static const char NM_CALLR[] SFS_PROGMEM = "callR";
+static const char NM_NEXT[] SFS_PROGMEM = "next";
+static const char NM_SWAP[] SFS_PROGMEM = "swap";
+static const char* const BTN_NAMES[NBTN] SFS_PROGMEM = {NM_STOP, NM_CALLL, NM_CALLR, NM_NEXT, NM_SWAP};
+static const uint32_t PRESS_US = 5000, RELEASE_US = 30000;  // a press counts after this long, a release after that long (a contact bounces)
 // "L"/"1" -> 0, "R"/"2" -> 1
 inline bool parseLane(const char* s, uint8_t& lane) {
   if (!s || !s[0] || s[1]) return false;
@@ -299,6 +310,28 @@ inline void configDefaults(Config& c) {
   c.safeMs = SAFE_DEFAULT;
   c.launchMaxMs = LAUNCH_DEFAULT;
   c.stageBulbs = 1;
+}
+// The buttons (sketch 1.2) are saved behind the rest with a check of their own, so a board that is updated from 1.1 keeps its pins.
+// function numbers NFN..NFN + 4 = the buttons
+struct Buttons {
+  uint8_t pin[NBTN];
+  uint8_t inv;    // bit b: button b opens its contact when pressed (NC), so a broken wire counts as pressed
+  uint8_t zero;
+  uint8_t check;
+};
+struct Store {
+  Config c;
+  Buttons b;
+};
+static_assert(sizeof(Store) == 142, "the saved buttons must sit right behind the configuration");
+inline uint8_t buttonsCheck(const Buttons& b) {
+  uint8_t s = 0xA7;
+  for (uint8_t i = 0; i < NBTN; i++) s = (uint8_t)(((s << 1) | (s >> 7)) ^ b.pin[i]);
+  return (uint8_t)(s ^ (uint8_t)(b.inv * 3));
+}
+inline void buttonsDefaults(Buttons& b) {
+  memset(&b, 0, sizeof(b));
+  memset(b.pin, NOPIN, sizeof(b.pin));
 }
 // tree limits
 static const uint32_t AMBER_MIN = 100, AMBER_MAX = 5000, PRO_MIN = 100, PRO_MAX = 5000, OTHER_MAX = 10000, OFFSET_MAX = 60000000UL;
@@ -366,7 +399,8 @@ class Core {
   void captureLost() { capLost = resync = true; }        // the interrupt buffer ran over
 
   // ---- read-only views (the host test) ----
-  const Config& config() const { return C; }
+  const Config& config() const { return S.c; }
+  bool isStopped() const { return halted; }
   bool isSafe() const { return safe; }
   char treeState() const { return tstate; }
   bool outOn(uint8_t lane, uint8_t role) const { return ((outOnBits >> (lane * NROLES + role)) & 1UL) != 0; }  // as last driven (assigned or not)
@@ -374,7 +408,7 @@ class Core {
 
  private:
   enum { I_RAW = 1, I_REP = 2, I_PEND = 4, I_HIDE = 8, I_LOCK = 16, I_CAPT = 32, I_NOISY = 64, I_HOT = 128 };
-  enum { EV_G = 0x20, EV_RL = 0x22, EV_TS = 0x24, EV_TA = 0x25, EV_BLOCK = 0x80, TAIL = 6 };  // (TAIL: " *SSCC", the check behind a line)
+  enum { EV_G = 0x20, EV_RL = 0x22, EV_TS = 0x24, EV_TA = 0x25, EV_BTN = 0x30, EV_BLOCK = 0x80, TAIL = 6 };  // (TAIL: " *SSCC", the check behind a line)
   enum { T_FREE = 0, T_FN = 1, T_RAW = 2, T_BULBS = 3 };
   enum { STEP_NONE = 0xFF, STEP_GREEN = 4 };
 #if defined(STAGE_BOARD_UNO)
@@ -391,13 +425,17 @@ class Core {
   };
 
   const Hw* hw;
-  Config C;
+  Store S;
   uint8_t pinFn[NPINS];          // a direct pin -> its function (0xFF: none)
   uint8_t ist[NIN];              // I_* bits per beam: RAW the pin level, REP blocked (filtered), PEND a change waiting for the glitch time
   uint32_t pendT[NIN];           // when the pending change began (low 32 bits)
   uint32_t lastBlk[NIN];         // when the last reported block was (low 32 bits; I_LOCK while its lockout runs)
   uint8_t edgeN[NIN];            // level changes in this window (N)
   uint32_t noiseT;               // when the window began
+  // the buttons
+  uint8_t btnRaw, btnOn;         // bit b: its contact now / pressed (filtered)
+  uint32_t btnT[NBTN];           // when the contact last changed (low 32 bits)
+  bool halted;                   // the stop button was pressed: no lane power, no launch, no tree until RESUME
   uint8_t finderLvl[(NPINS + 7) / 8];
   // the last events (X, TS, TA, G, RL), for AGAIN
   uint8_t evCode[NEV];           // a beam 0..19 (+ EV_BLOCK), or EV_* (+ the lane)
@@ -428,7 +466,7 @@ class Core {
   bool safe, kaSeen, finder, capLost, resync, outLost, cfgEmpty, wantHello, dirty, qValid;
   uint8_t qPower, qLaunch, qWin, qTest;
   char qTree;
-  bool qSafe;
+  bool qSafe, qHalt;
   uint64_t lastKa, nextTick, nextFinder;
   char line[LINE_IN];
   uint8_t lineLen;
@@ -440,14 +478,20 @@ class Core {
   uint8_t beamAt;                // 0..19: BEAM lines still to send after HELLO; 0xFF none
 
   // ---- small helpers ----
-  bool inv(uint8_t fn) const { return (C.flags[fn] & 1) != 0; }
+  bool inv(uint8_t fn) const { return (S.c.flags[fn] & 1) != 0; }
   bool blockedLevel(uint8_t fn, uint8_t lv) const { return inv(fn) ? lv != 0 : lv == 0; }
-  bool inBlocked(uint8_t lane, uint8_t role) const { uint8_t f = (uint8_t)(lane * NROLES + role); return C.pin[f] != NOPIN && (ist[f] & I_REP); }
+  bool inBlocked(uint8_t lane, uint8_t role) const { uint8_t f = (uint8_t)(lane * NROLES + role); return S.c.pin[f] != NOPIN && (ist[f] & I_REP); }
   bool running(uint8_t l) const { return step[l] != STEP_NONE; }
-  uint16_t filterUs(uint8_t i) const { return stagingRole((uint8_t)(i % NROLES)) ? C.stageUs : C.glitchUs; }
+  uint16_t filterUs(uint8_t i) const { return stagingRole((uint8_t)(i % NROLES)) ? S.c.stageUs : S.c.glitchUs; }
   uint8_t freeMode(uint8_t p) const { return finder && pinCanIn(p) ? HWM_IN_PULLUP : HWM_IN; }
-  bool srOwns(uint8_t p) const { return C.sr && pinIsSr(p); }
-  int8_t fnOfPin(uint8_t code) const { for (uint8_t f = 0; f < NFN; f++) if (C.pin[f] == code) return (int8_t)f; return -1; }
+  bool srOwns(uint8_t p) const { return S.c.sr && pinIsSr(p); }
+  int8_t fnOfPin(uint8_t code) const {
+    for (uint8_t f = 0; f < NFN; f++) if (S.c.pin[f] == code) return (int8_t)f;
+    for (uint8_t i = 0; i < NBTN; i++) if (S.b.pin[i] == code) return (int8_t)(NFN + i);
+    return -1;
+  }
+  bool btnLevel(uint8_t i) const { return (hw->readPin(S.b.pin[i]) ? 1 : 0) == ((S.b.inv >> i) & 1); }  // (its contact says: pressed)
+  bool blockedOut() const { return safe || halted; }
   bool anyTest() const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].kind != T_FREE) return true; return false; }
   bool rawTested(uint8_t code) const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].kind == T_RAW && tests[i].id == code) return true; return false; }
   bool fnTested(uint8_t o) const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].kind == T_FN && tests[i].id == o) return true; return false; }
@@ -481,12 +525,17 @@ class Core {
   void treeDoneCheck();
   void treeStop();
   void enterSafe();
+  void enterStop(uint64_t t);
+  void btnAttach(uint8_t i);
+  void btnDetach(uint8_t i);
+  void btnPoll(uint64_t now);
+  bool refused();
   void endTest(uint8_t i);
   void endTests();
   bool startTest(uint8_t kind, uint8_t id, uint32_t ms, uint64_t now);
   void finderInit();
   void finderScan(uint64_t now);
-  bool finderPin(uint8_t p) const { return pinCanIn(p) && !srOwns(p) && !(pinFn[p] != 0xFF && pinFn[p] >= NIN) && !rawTested(p); }
+  bool finderPin(uint8_t p) const { return pinCanIn(p) && !srOwns(p) && !(pinFn[p] >= NIN && pinFn[p] < NFN) && !rawTested(p); }
   bool outWanted(uint8_t o) const;
   void refresh();
   void dumpStep();
@@ -496,6 +545,7 @@ class Core {
   void cmdTest(char** f, uint8_t nf, uint64_t now);
   void cmdIn(char** f, uint8_t nf);
   void cmdOut(char** f, uint8_t nf);
+  void cmdBtn(char** f, uint8_t nf);
   void cmdOption(char** f, uint8_t nf);
   void cmdForget();
 };
@@ -512,10 +562,11 @@ inline void Core::begin(const Hw* h) {
   loadConfig();
   // every output inactive before it becomes an output: lane power off, launch relays off, every bulb off. The chain stays disabled (OE high) until
   // its first image is latched by refresh().
-  hw->srSetup(C.sr);
+  hw->srSetup(S.c.sr);
   for (uint8_t p = 0; p < NPINS; p++)
     if (pinExists(p) && !srOwns(p)) hw->setMode(p, HWM_IN);
   for (uint8_t f = 0; f < NFN; f++) attach(f);
+  for (uint8_t i = 0; i < NBTN; i++) btnAttach(i);
   forceOut = true;
   refresh();
   uint64_t now = hw->nowUs();
@@ -544,39 +595,47 @@ inline void Core::emitHello() {
 // is code a pin this function may have (NOPIN always may)
 inline bool Core::pinOkFor(uint8_t fn, uint8_t code) const {
   if (code == NOPIN) return true;
-  if (code & QBASE) return fn >= NIN && (code & 0x7F) < 8 * C.sr;
+  if (code & QBASE) return fn >= NIN && (code & 0x7F) < 8 * S.c.sr;
   if (srOwns(code)) return false;
   return fn < NIN ? pinCanIn(code) : pinCanOut(code);
 }
 
 inline void Core::loadConfig() {
-  hw->cfgRead((uint8_t*)&C, sizeof(C));
-  if (C.magic != CFG_MAGIC || C.version != CFG_VERSION || C.check != configCheck(C)) {
-    configDefaults(C);
+  hw->cfgRead((uint8_t*)&S, sizeof(S));
+  bool buttons = S.b.check == buttonsCheck(S.b);
+  if (!buttons) buttonsDefaults(S.b);
+  if (S.c.magic != CFG_MAGIC || S.c.version != CFG_VERSION || S.c.check != configCheck(S.c)) {
+    configDefaults(S.c);
+    buttonsDefaults(S.b);
     cfgEmpty = true;
     return;
   }
   // a saved configuration is checked again, as if each function came in an IN / OUT command
-  if (C.sr > SR_MAX) C.sr = SR_DEFAULT;
+  if (S.c.sr > SR_MAX) S.c.sr = SR_DEFAULT;
   for (uint8_t f = 0; f < NFN; f++) {
-    C.flags[f] &= 1;
-    bool ok = pinOkFor(f, C.pin[f]);
+    S.c.flags[f] &= 1;
+    bool ok = pinOkFor(f, S.c.pin[f]);
     for (uint8_t g = 0; ok && g < f; g++)
-      if (C.pin[f] != NOPIN && C.pin[g] == C.pin[f]) ok = false;
-    if (!ok) { C.pin[f] = NOPIN; C.flags[f] = 0; }
+      if (S.c.pin[f] != NOPIN && S.c.pin[g] == S.c.pin[f]) ok = false;
+    if (!ok) { S.c.pin[f] = NOPIN; S.c.flags[f] = 0; }
   }
   for (uint8_t i = 0; i < NIN; i++)
-    if (C.lockoutMs[i] > LOCKOUT_MAX) C.lockoutMs[i] = lockoutDefault((uint8_t)(i % NROLES));
-  if (C.glitchUs > GLITCH_MAX) C.glitchUs = GLITCH_DEFAULT;
-  if (C.stageUs > STAGE_FILTER_MAX) C.stageUs = STAGE_DEFAULT;
-  if (C.safeMs != 0 && (C.safeMs < SAFE_MIN || C.safeMs > SAFE_MAX)) C.safeMs = SAFE_DEFAULT;
-  if (C.launchMaxMs != 0 && (C.launchMaxMs < LAUNCH_MIN || C.launchMaxMs > LAUNCH_MAX)) C.launchMaxMs = LAUNCH_DEFAULT;
-  if (C.stageBulbs > 1) C.stageBulbs = 1;
+    if (S.c.lockoutMs[i] > LOCKOUT_MAX) S.c.lockoutMs[i] = lockoutDefault((uint8_t)(i % NROLES));
+  if (S.c.glitchUs > GLITCH_MAX) S.c.glitchUs = GLITCH_DEFAULT;
+  if (S.c.stageUs > STAGE_FILTER_MAX) S.c.stageUs = STAGE_DEFAULT;
+  if (S.c.safeMs != 0 && (S.c.safeMs < SAFE_MIN || S.c.safeMs > SAFE_MAX)) S.c.safeMs = SAFE_DEFAULT;
+  if (S.c.launchMaxMs != 0 && (S.c.launchMaxMs < LAUNCH_MIN || S.c.launchMaxMs > LAUNCH_MAX)) S.c.launchMaxMs = LAUNCH_DEFAULT;
+  if (S.c.stageBulbs > 1) S.c.stageBulbs = 1;
+  for (uint8_t i = 0; i < NBTN; i++) {
+    uint8_t p = S.b.pin[i];
+    if (p == NOPIN) continue;
+    if (p & QBASE || srOwns(p) || !pinCanIn(p) || fnOfPin(p) != (int8_t)(NFN + i)) S.b.pin[i] = NOPIN;  // (the first with a pin has it)
+  }
 }
 
-// set a function's pin up (its pin is in C.pin)
+// set a function's pin up (its pin is in S.c.pin)
 inline void Core::attach(uint8_t fn) {
-  uint8_t code = C.pin[fn];
+  uint8_t code = S.c.pin[fn];
   if (code == NOPIN) return;
   dirty = true;
   forceOut = true;
@@ -602,7 +661,7 @@ inline void Core::attach(uint8_t fn) {
 }
 
 inline void Core::detach(uint8_t fn) {
-  uint8_t code = C.pin[fn];
+  uint8_t code = S.c.pin[fn];
   if (code == NOPIN) return;
   dirty = true;
   forceOut = true;
@@ -615,6 +674,43 @@ inline void Core::detach(uint8_t fn) {
   if (fn >= NIN) hw->writePin(code, inv(fn) ? 1 : 0);  // (switched off before it lets go)
   pinFn[code] = 0xFF;
   hw->setMode(code, freeMode(code));
+}
+
+// ---- the buttons ----
+inline void Core::btnAttach(uint8_t i) {
+  uint8_t code = S.b.pin[i], bit = (uint8_t)(1u << i);
+  btnRaw = (uint8_t)(btnRaw & ~bit);
+  btnOn = (uint8_t)(btnOn & ~bit);
+  if (code == NOPIN) return;
+  pinFn[code] = (uint8_t)(NFN + i);
+  hw->setMode(code, HWM_IN_PULLUP);
+  btnT[i] = (uint32_t)hw->nowUs();
+  // (pressed already: only stop counts, after its filter as always; a call that is held down at the start is no call)
+  if (i != BTN_STOP && btnLevel(i)) { btnRaw |= bit; btnOn |= bit; }
+}
+inline void Core::btnDetach(uint8_t i) {
+  uint8_t code = S.b.pin[i];
+  if (code == NOPIN) return;
+  pinFn[code] = 0xFF;
+  hw->setMode(code, freeMode(code));
+  if (i == BTN_STOP) halted = false;  // (no button, nothing to release: the power is off and stays off until the app asks for it)
+}
+inline void Core::btnPoll(uint64_t now) {
+  for (uint8_t i = 0; i < NBTN; i++) {
+    if (S.b.pin[i] == NOPIN) continue;
+    uint8_t bit = (uint8_t)(1u << i);
+    bool on = btnLevel(i);
+    if (on != ((btnRaw & bit) != 0)) {
+      btnRaw ^= bit;
+      btnT[i] = (uint32_t)now;
+    }
+    if (((btnRaw ^ btnOn) & bit) && (uint32_t)((uint32_t)now - btnT[i]) >= (on ? PRESS_US : RELEASE_US)) {
+      btnOn ^= bit;
+      uint64_t t = extendFrom(now, btnT[i]);
+      if (on && i == BTN_STOP) enterStop(now);
+      event((uint8_t)(EV_BTN + i + (on ? EV_BLOCK : 0)), t);
+    }
+  }
 }
 
 // the pins without a function: plain inputs (no pull-up: a pull-up on the input of a relay module can pull it in); while finder mode listens they get
@@ -667,7 +763,7 @@ inline void Core::confirm(uint8_t i, uint64_t t) {
   bool blocked = (s & I_REP) != 0;
   if (role == IN_PRESTAGE || role == IN_STAGE) dirty = true;  // (the staging bulbs follow the beams)
   if (blocked) {
-    uint32_t lock = (uint32_t)C.lockoutMs[i] * 1000UL;
+    uint32_t lock = (uint32_t)S.c.lockoutMs[i] * 1000UL;
     if ((s & I_LOCK) && (uint32_t)((uint32_t)t - lastBlk[i]) < lock) {
       ist[i] = (uint8_t)(s | I_HIDE);
       return;
@@ -709,6 +805,10 @@ inline void Core::emitEvent(uint8_t code, uint64_t t) {
     b.sp();
     b.strP(flashPtr(&IN_NAMES[i % NROLES]));
     b.str((code & EV_BLOCK) ? SFS_F(" b") : SFS_F(" c"));
+  } else if (i >= EV_BTN) {
+    b.str(SFS_F("C "));
+    b.strP(flashPtr(&BTN_NAMES[i - EV_BTN]));
+    b.str((code & EV_BLOCK) ? SFS_F(" 1") : SFS_F(" 0"));
   } else if (i == EV_TS || i == EV_TA) {
     b.str(i == EV_TS ? SFS_F("TS") : SFS_F("TA"));
   } else {
@@ -741,11 +841,11 @@ inline void Core::noiseCheck(uint64_t now) {
     }
   }
   for (uint8_t i = 0; i < NIN; i++) {
-    if (C.pin[i] == NOPIN) continue;
+    if (S.c.pin[i] == NOPIN) continue;
     uint8_t n = edgeN[i], was = ist[i];
     if (n >= NOISE_FLOOD) {
       ist[i] |= I_NOISY;
-      if (was & I_CAPT) { hw->capture(C.pin[i], 0); ist[i] = (uint8_t)(ist[i] & ~I_CAPT); }
+      if (was & I_CAPT) { hw->capture(S.c.pin[i], 0); ist[i] = (uint8_t)(ist[i] & ~I_CAPT); }
     }
     if (end) {
       edgeN[i] = 0;
@@ -754,10 +854,10 @@ inline void Core::noiseCheck(uint64_t now) {
         ist[i] = (uint8_t)(ist[i] & ~I_HOT);
         if (n <= NOISE_QUIET && (was & I_NOISY)) {
           ist[i] = (uint8_t)(ist[i] & ~I_NOISY);
-          if (!(was & I_CAPT) && pinFast(C.pin[i])) {
-            hw->capture(C.pin[i], 1);
+          if (!(was & I_CAPT) && pinFast(S.c.pin[i])) {
+            hw->capture(S.c.pin[i], 1);
             ist[i] |= I_CAPT;
-            inputLevel(i, hw->readPin(C.pin[i]) ? 1 : 0, now);
+            inputLevel(i, hw->readPin(S.c.pin[i]) ? 1 : 0, now);
           }
         }
       }
@@ -795,7 +895,7 @@ inline bool Core::stepTree(uint64_t now) {
         uint8_t bit = (uint8_t)(1 << l);
         greenNow[l] = true;
         if (launchMask & bit) { launchOn |= bit; launchT[l] = (uint32_t)now; }
-        if ((powerMask & bit) && !safe) wantPower |= bit;
+        if ((powerMask & bit) && !blockedOut()) wantPower |= bit;
       } else due[l] = (tpro || step[l] >= 3) ? greenAt[l] : due[l] + amberUs;
     }
   }
@@ -835,6 +935,24 @@ inline void Core::enterSafe() {
   treeStop();  // (a green already lit goes out too: only the reds burn)
   dirty = true;
   emit(SFS_F("S 1"));
+}
+
+// the stop button: lane power off, launch relays off, the tree stopped, both reds lit, until the app says RESUME (the button let go first). The board does
+// this by itself, so it also works when the app hangs.
+inline void Core::enterStop(uint64_t t) {
+  halted = true;
+  wantPower = 0;
+  pcBulb[0] = pcBulb[1] = 0;
+  endTests();
+  if (tstate == 'r') event(EV_TA, t);
+  treeStop();
+  refresh();  // (at once: before anything is sent)
+}
+// nothing is switched on in the safe state, or after the stop button
+inline bool Core::refused() {
+  if (safe) emitError(SFS_F("refused: safe state"));
+  else if (halted) emitError(SFS_F("refused: stop button"));
+  return blockedOut();
 }
 
 // ---- tests ----
@@ -906,8 +1024,8 @@ inline bool Core::outWanted(uint8_t o) const {
   bool on = fnTested(o), lit = running(lane) && !red[lane];
   if (role < NBULBS && (((pcBulb[lane] >> role) & 1) || bulbTest())) on = true;
   switch (role) {
-    case OUT_PRESTAGE: return on || (C.stageBulbs && inBlocked(lane, IN_PRESTAGE));
-    case OUT_STAGE: return on || (C.stageBulbs && inBlocked(lane, IN_STAGE));
+    case OUT_PRESTAGE: return on || (S.c.stageBulbs && inBlocked(lane, IN_PRESTAGE));
+    case OUT_STAGE: return on || (S.c.stageBulbs && inBlocked(lane, IN_STAGE));
     case OUT_AMBER1:
     case OUT_AMBER2:
     case OUT_AMBER3: {
@@ -916,10 +1034,10 @@ inline bool Core::outWanted(uint8_t o) const {
       return on || tpro || (tstay ? st >= k : st == k);  // (pro: all three at once; full: one after another, or adding up when they stay lit)
     }
     case OUT_GREEN: return on || (lit && st == STEP_GREEN);
-    case OUT_RED: return on || red[lane] || safe;
+    case OUT_RED: return on || red[lane] || blockedOut();
     case OUT_WIN: return on || bulbTest() || (win & bit);
-    case OUT_POWER: return !safe && (on || (wantPower & bit));
-    case OUT_LAUNCH: return !safe && (on || (launchOn & bit));
+    case OUT_POWER: return !blockedOut() && (on || (wantPower & bit));
+    case OUT_LAUNCH: return !blockedOut() && (on || (launchOn & bit));
     default: return false;
   }
 }
@@ -930,14 +1048,14 @@ inline void Core::refresh() {
   uint8_t img[SR_MAX] = {0, 0, 0, 0};
   uint32_t on = 0;
   for (uint8_t o = 0; o < NOUT; o++) {
-    uint8_t f = (uint8_t)(NIN + o), code = C.pin[f];
+    uint8_t f = (uint8_t)(NIN + o), code = S.c.pin[f];
     bool w = outWanted(o);
     if (w) on |= (1UL << o);
     if (code == NOPIN) continue;
     uint8_t lvl = (w != inv(f)) ? 1 : 0;
     if (code & QBASE) {
       uint8_t q = (uint8_t)(code & 0x7F);
-      if (q < 8 * C.sr && lvl) img[q >> 3] |= (uint8_t)(1u << (q & 7));
+      if (q < 8 * S.c.sr && lvl) img[q >> 3] |= (uint8_t)(1u << (q & 7));
     } else if (forceOut || ((outLvlBits >> o) & 1UL) != lvl) {
       hw->writePin(code, lvl);
       if (lvl) outLvlBits |= (1UL << o);
@@ -947,11 +1065,11 @@ inline void Core::refresh() {
   for (uint8_t i = 0; i < NTESTS; i++)  // (a chain bit with no function, tested: on)
     if (tests[i].kind == T_RAW && (tests[i].id & QBASE)) {
       uint8_t q = (uint8_t)(tests[i].id & 0x7F);
-      if (q < 8 * C.sr) img[q >> 3] |= (uint8_t)(1u << (q & 7));
+      if (q < 8 * S.c.sr) img[q >> 3] |= (uint8_t)(1u << (q & 7));
     }
   outOnBits = on;
-  if (C.sr && (forceOut || memcmp(img, srLast, C.sr) != 0)) {
-    hw->srWrite(img, C.sr);
+  if (S.c.sr && (forceOut || memcmp(img, srLast, S.c.sr) != 0)) {
+    hw->srWrite(img, S.c.sr);
     memcpy(srLast, img, sizeof(srLast));
   }
   forceOut = false;
@@ -1001,8 +1119,8 @@ inline void Core::emitQ() {
   uint8_t pw = (uint8_t)(((outOnBits >> OUT_POWER) & 1) | (((outOnBits >> (NROLES + OUT_POWER)) & 1) << 1));
   uint8_t ln = (uint8_t)(((outOnBits >> OUT_LAUNCH) & 1) | (((outOnBits >> (NROLES + OUT_LAUNCH)) & 1) << 1));
   uint8_t tst = anyTest() ? 1 : 0;
-  if (qValid && pw == qPower && ln == qLaunch && win == qWin && tstate == qTree && safe == qSafe && tst == qTest) return;
-  if (queueFree() < 24) return;  // (no room: the state is sent as soon as there is, never dropped and forgotten)
+  if (qValid && pw == qPower && ln == qLaunch && win == qWin && tstate == qTree && safe == qSafe && tst == qTest && halted == qHalt) return;
+  if (queueFree() < 28) return;  // (no room: the state is sent as soon as there is, never dropped and forgotten)
   LineBuf b;
   b.str(SFS_F("Q "));
   b.mask(pw);
@@ -1017,6 +1135,8 @@ inline void Core::emitQ() {
   b.sp();
   b.num(tst);
   emit(b.b);
+  if (halted != qHalt || (!qValid && S.b.pin[BTN_STOP] != NOPIN)) emit(halted ? SFS_F("H 1") : SFS_F("H 0"));
+  qHalt = halted;
   qValid = true;
   qPower = pw;
   qLaunch = ln;
@@ -1045,23 +1165,33 @@ inline void Core::dumpStep() {
       b.sp();
       b.strP(flashPtr(f < NIN ? &IN_NAMES[role] : &OUT_NAMES[role]));
       b.sp();
-      b.pin(C.pin[f]);
+      b.pin(S.c.pin[f]);
       b.sp();
-      b.num(C.flags[f] & 1);
-      if (f < NIN) { b.sp(); b.num(C.lockoutMs[f]); }
+      b.num(S.c.flags[f] & 1);
+      if (f < NIN) { b.sp(); b.num(S.c.lockoutMs[f]); }
     } else {
       switch (dumpAt - NFN) {
-        case 0: b.str(SFS_F("O glitch ")); b.num(C.glitchUs); break;
-        case 1: b.str(SFS_F("O safe ")); b.num(C.safeMs); break;
-        case 2: b.str(SFS_F("O launchmax ")); b.num(C.launchMaxMs); break;
-        case 3: b.str(SFS_F("O stagebulbs ")); b.num(C.stageBulbs); break;
-        case 4: b.str(SFS_F("O sr ")); b.num(C.sr); break;
-        case 5: b.str(SFS_F("O stagefilter ")); b.num(C.stageUs); break;
+        case 0: b.str(SFS_F("O glitch ")); b.num(S.c.glitchUs); break;
+        case 1: b.str(SFS_F("O safe ")); b.num(S.c.safeMs); break;
+        case 2: b.str(SFS_F("O launchmax ")); b.num(S.c.launchMaxMs); break;
+        case 3: b.str(SFS_F("O stagebulbs ")); b.num(S.c.stageBulbs); break;
+        case 4: b.str(SFS_F("O sr ")); b.num(S.c.sr); break;
+        case 5: b.str(SFS_F("O stagefilter ")); b.num(S.c.stageUs); break;
+        case 6: case 7: case 8: case 9: case 10: {
+          uint8_t i = (uint8_t)(dumpAt - NFN - 6);
+          b.str(SFS_F("BTN "));
+          b.strP(flashPtr(&BTN_NAMES[i]));
+          b.sp();
+          b.pin(S.b.pin[i]);
+          b.sp();
+          b.num((S.b.inv >> i) & 1);
+          break;
+        }
         default: b.str(SFS_F("D.")); break;
       }
     }
     emit(b.b);
-    dumpAt = (dumpAt - NFN >= 6) ? (int8_t)-1 : (int8_t)(dumpAt + 1);
+    dumpAt = (dumpAt - NFN >= 6 + NBTN) ? (int8_t)-1 : (int8_t)(dumpAt + 1);
   }
 }
 
@@ -1083,12 +1213,13 @@ inline void Core::poll() {
   if (resync) {
     resync = false;
     for (uint8_t i = 0; i < NIN; i++)
-      if (ist[i] & I_CAPT) inputLevel(i, hw->readPin(C.pin[i]) ? 1 : 0, now);
+      if (ist[i] & I_CAPT) inputLevel(i, hw->readPin(S.c.pin[i]) ? 1 : 0, now);
   }
+  btnPoll(now);
   noiseCheck(now);
   // the beams (captured ones come in through onEdge)
   for (uint8_t i = 0; i < NIN; i++) {
-    uint8_t p = C.pin[i];
+    uint8_t p = S.c.pin[i];
     if (p == NOPIN) continue;
     if (!(ist[i] & I_CAPT)) inputLevel(i, hw->readPin(p) ? 1 : 0, now);
     uint8_t s = ist[i];
@@ -1097,13 +1228,13 @@ inline void Core::poll() {
       ist[i] = (uint8_t)(s & ~I_PEND);
       confirm(i, extendFrom(now, pendT[i]));
     }
-    if ((ist[i] & I_LOCK) && (uint32_t)(now32 - lastBlk[i]) >= (uint32_t)C.lockoutMs[i] * 1000UL) ist[i] = (uint8_t)(ist[i] & ~I_LOCK);
+    if ((ist[i] & I_LOCK) && (uint32_t)(now32 - lastBlk[i]) >= (uint32_t)S.c.lockoutMs[i] * 1000UL) ist[i] = (uint8_t)(ist[i] & ~I_LOCK);
   }
   // the keep-alive
-  if (kaSeen && !safe && C.safeMs && now - lastKa >= (uint64_t)C.safeMs * 1000ULL) enterSafe();
+  if (kaSeen && !safe && S.c.safeMs && now - lastKa >= (uint64_t)S.c.safeMs * 1000ULL) enterSafe();
   // a launch relay lets go after launchmax at the latest
   for (uint8_t l = 0; l < NLANES; l++)
-    if ((launchOn & (1 << l)) && C.launchMaxMs && (uint32_t)(now32 - launchT[l]) >= (uint32_t)C.launchMaxMs * 1000UL) {
+    if ((launchOn & (1 << l)) && S.c.launchMaxMs && (uint32_t)(now32 - launchT[l]) >= (uint32_t)S.c.launchMaxMs * 1000UL) {
       launchOn = (uint8_t)(launchOn & ~(1 << l));
       dirty = true;
     }
@@ -1137,7 +1268,7 @@ inline void Core::poll() {
     beamAt = 0;
   }
   while (beamAt < NIN && queueFree() >= 40) {
-    if (C.pin[beamAt] != NOPIN) {
+    if (S.c.pin[beamAt] != NOPIN) {
       emitBeam(beamAt);
       if (ist[beamAt] & I_NOISY) emitNoise(beamAt);
     }
@@ -1216,13 +1347,20 @@ inline void Core::command(uint64_t now) {
     // P <L|R|LR> <0|1>: lane power; LAUNCH <L|R|LR> <0|1>: launch relay
     bool launch = c[0] != 'P' && c[0] != 'p';
     if (nf != 3 || !parseMask(f[1], m) || !m || !parse01(f[2], v)) { emitError(launch ? SFS_F("bad command: LAUNCH <L|R|LR> <0|1>") : SFS_F("bad command: P <L|R|LR> <0|1>")); return; }
-    if (v && safe) { emitError(SFS_F("refused: safe state")); return; }
+    if (v && refused()) return;
     if (launch) {
       launchOn = v ? (uint8_t)(launchOn | m) : (uint8_t)(launchOn & ~m);
       for (uint8_t l = 0; l < NLANES; l++)
         if (v && (m & (1 << l))) launchT[l] = (uint32_t)now;
     } else wantPower = v ? (uint8_t)(wantPower | m) : (uint8_t)(wantPower & ~m);
     dirty = true;
+  } else if (eqF(c, SFS_F("RESUME"))) {
+    // (a stop button that is still pressed keeps the strip off)
+    if (halted && ((btnRaw | btnOn) & (1u << BTN_STOP))) { emitError(SFS_F("refused: stop button still pressed")); return; }
+    halted = false;
+    dirty = true;
+  } else if (eqF(c, SFS_F("BTN"))) {
+    cmdBtn(f, nf);
   } else if (eqF(c, SFS_F("W"))) {
     if (nf != 2 || !parseMask(f[1], m)) { emitError(SFS_F("bad command: W <0|L|R|LR>")); return; }
     win = m;
@@ -1251,10 +1389,12 @@ inline void Core::command(uint64_t now) {
     dumpAt = 0;
   } else if (eqF(c, SFS_F("SAVE"))) {
     if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }  // (an EEPROM write stops the loop for up to half a second)
-    C.magic = CFG_MAGIC;
-    C.version = CFG_VERSION;
-    C.check = configCheck(C);
-    hw->cfgWrite((const uint8_t*)&C, sizeof(C));
+    S.c.magic = CFG_MAGIC;
+    S.c.version = CFG_VERSION;
+    S.c.check = configCheck(S.c);
+    S.b.zero = 0;
+    S.b.check = buttonsCheck(S.b);
+    hw->cfgWrite((const uint8_t*)&S, sizeof(S));
     cfgEmpty = false;
     emit(SFS_F("I saved"));
   } else if (eqF(c, SFS_F("FORGET"))) {
@@ -1309,7 +1449,7 @@ inline void Core::cmdTree(char** f, uint8_t nf, uint64_t now) {
   }
   if (nf > 8 && !parseMask(f[8], lm)) { emitError(SFS_F("bad launch "), f[8]); return; }
   if (nf > 9 && !parseMask(f[9], pm)) { emitError(SFS_F("bad powerAtGreen "), f[9]); return; }
-  if (safe) { emitError(SFS_F("refused: safe state")); return; }
+  if (refused()) return;
   if (tstate == 'r') { emitError(SFS_F("refused: tree running, send TREE ABORT first")); return; }
   endTests();
   tpro = pro;
@@ -1333,9 +1473,9 @@ inline void Core::cmdTree(char** f, uint8_t nf, uint64_t now) {
     // the beam whose leave is a red light; a lane without it falls back to its stage beam, then its prestage beam
     uint8_t in = (uint8_t)(l * NROLES + leave);
     bool blk = leaveBlock;
-    if (C.pin[in] == NOPIN) { in = (uint8_t)(l * NROLES + IN_STAGE); blk = false; }
-    if (C.pin[in] == NOPIN) in = (uint8_t)(l * NROLES + IN_PRESTAGE);
-    leaveIn[l] = C.pin[in] == NOPIN ? (uint8_t)0xFF : in;
+    if (S.c.pin[in] == NOPIN) { in = (uint8_t)(l * NROLES + IN_STAGE); blk = false; }
+    if (S.c.pin[in] == NOPIN) in = (uint8_t)(l * NROLES + IN_PRESTAGE);
+    leaveIn[l] = S.c.pin[in] == NOPIN ? (uint8_t)0xFF : in;
     leaveOnBlock[l] = blk;
   }
   tstate = 'r';
@@ -1362,10 +1502,11 @@ inline void Core::cmdTest(char** f, uint8_t nf, uint64_t now) {
     uint8_t code;
     if (!parsePin(f[2], code) || code == NOPIN) { emitError(SFS_F("bad pin "), f[2]); return; }
     if (code & QBASE) {
-      if ((code & 0x7F) >= 8 * C.sr) { emitError(f[2], SFS_F(" is not on the 74HC595 chain (O sr)")); return; }
+      if ((code & 0x7F) >= 8 * S.c.sr) { emitError(f[2], SFS_F(" is not on the 74HC595 chain (O sr)")); return; }
     } else if (srOwns(code)) { emitError(f[2], SFS_F(" drives the 74HC595 chain")); return; }
     else if (!pinCanOut(code)) { emitError(f[2], SFS_F(" cannot be an output")); return; }
     fn = fnOfPin(code);
+    if (fn >= (int8_t)NFN) { emitError(f[2], SFS_F(" is a button: not tested")); return; }
     if (fn >= 0 && fn < (int8_t)NIN) { emitError(f[2], SFS_F(" is a beam: not tested")); return; }
     if (fn < 0) { startTest(T_RAW, code, ms, now); return; }
   } else {
@@ -1375,7 +1516,7 @@ inline void Core::cmdTest(char** f, uint8_t nf, uint64_t now) {
     fn = (int8_t)(NIN + lane * NROLES + r);
   }
   uint8_t o = (uint8_t)(fn - NIN), role = (uint8_t)(o % NROLES);
-  if (safe && (role == OUT_POWER || role == OUT_LAUNCH)) { emitError(SFS_F("refused: safe state")); return; }
+  if ((role == OUT_POWER || role == OUT_LAUNCH) && refused()) return;
   startTest(T_FN, o, ms, now);
 }
 
@@ -1399,13 +1540,13 @@ inline void Core::cmdIn(char** f, uint8_t nf) {
     if (other >= 0 && other != (int8_t)fn) { emitError(f[3], SFS_F(" is in use")); return; }
   }
   if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
-  if (nf > 5) C.lockoutMs[fn] = (uint16_t)lock;
-  if (C.pin[fn] == code && (C.flags[fn] & 1) == iv) return;  // (unchanged: the beam keeps its state)
+  if (nf > 5) S.c.lockoutMs[fn] = (uint16_t)lock;
+  if (S.c.pin[fn] == code && (S.c.flags[fn] & 1) == iv) return;  // (unchanged: the beam keeps its state)
   for (uint8_t i = 0; i < NTESTS; i++)
     if (tests[i].kind == T_RAW && tests[i].id == code) endTest(i);
   detach(fn);
-  C.pin[fn] = code;
-  C.flags[fn] = iv;
+  S.c.pin[fn] = code;
+  S.c.flags[fn] = iv;
   attach(fn);
   if (code != NOPIN) emitBeam(fn);
 }
@@ -1422,7 +1563,7 @@ inline void Core::cmdOut(char** f, uint8_t nf) {
   uint8_t fn = (uint8_t)(NIN + lane * NROLES + r);
   if (code != NOPIN) {
     if (code & QBASE) {
-      if ((code & 0x7F) >= 8 * C.sr) { emitError(f[3], SFS_F(" is not on the 74HC595 chain (O sr)")); return; }
+      if ((code & 0x7F) >= 8 * S.c.sr) { emitError(f[3], SFS_F(" is not on the 74HC595 chain (O sr)")); return; }
     } else {
       if (srOwns(code)) { emitError(f[3], SFS_F(" drives the 74HC595 chain (O sr 0 frees it)")); return; }
       if (!pinCanOut(code)) { emitError(f[3], SFS_F(" cannot be an output")); return; }
@@ -1431,13 +1572,35 @@ inline void Core::cmdOut(char** f, uint8_t nf) {
     if (other >= 0 && other != (int8_t)fn) { emitError(f[3], SFS_F(" is in use")); return; }
   }
   if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
-  if (C.pin[fn] == code && (C.flags[fn] & 1) == iv) return;  // (unchanged: the output is not touched)
+  if (S.c.pin[fn] == code && (S.c.flags[fn] & 1) == iv) return;  // (unchanged: the output is not touched)
   for (uint8_t i = 0; i < NTESTS; i++)
     if ((tests[i].kind == T_RAW && tests[i].id == code) || (tests[i].kind == T_FN && tests[i].id == fn - NIN)) endTest(i);
   detach(fn);
-  C.pin[fn] = code;
-  C.flags[fn] = iv;
+  S.c.pin[fn] = code;
+  S.c.flags[fn] = iv;
   attach(fn);
+}
+
+// BTN <stop|callL|callR|next|swap> <pin|-> [<inv 0|1>]
+inline void Core::cmdBtn(char** f, uint8_t nf) {
+  uint8_t code, iv = 0;
+  int8_t i = nf == 3 || nf == 4 ? findName(f[1], BTN_NAMES, NBTN) : -1;
+  if (i < 0) { emitError(SFS_F("bad command: BTN <button> <pin|-> [<inv>]")); return; }
+  if (!parsePin(f[2], code)) { emitError(SFS_F("bad pin "), f[2]); return; }
+  if (nf > 3 && !parse01(f[3], iv)) { emitError(SFS_F("bad inv "), f[3]); return; }
+  if (code != NOPIN) {
+    if (code & QBASE || srOwns(code) || !pinCanIn(code)) { emitError(f[2], SFS_F(" cannot be an input")); return; }
+    int8_t other = fnOfPin(code);
+    if (other >= 0 && other != (int8_t)(NFN + i)) { emitError(f[2], SFS_F(" is in use")); return; }
+  }
+  if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
+  if (S.b.pin[i] == code && ((S.b.inv >> i) & 1) == iv) return;  // (unchanged)
+  for (uint8_t k = 0; k < NTESTS; k++)
+    if (tests[k].kind == T_RAW && tests[k].id == code) endTest(k);
+  btnDetach((uint8_t)i);
+  S.b.pin[i] = code;
+  S.b.inv = (uint8_t)((S.b.inv & ~(1u << i)) | (iv << i));
+  btnAttach((uint8_t)i);
 }
 
 // O <key> <value>
@@ -1448,26 +1611,26 @@ inline void Core::cmdOption(char** f, uint8_t nf) {
   const char* k = f[1];
   if (eqF(k, SFS_F("glitch"))) {
     if (!ok || v > GLITCH_MAX) { emitError(SFS_F("bad value "), f[2]); return; }
-    C.glitchUs = (uint16_t)v;
+    S.c.glitchUs = (uint16_t)v;
   } else if (eqF(k, SFS_F("stagefilter"))) {
     if (!ok || v > STAGE_FILTER_MAX) { emitError(SFS_F("bad value "), f[2]); return; }
-    C.stageUs = (uint16_t)v;
+    S.c.stageUs = (uint16_t)v;
   } else if (eqF(k, SFS_F("safe"))) {
     if (!ok || (v != 0 && (v < SAFE_MIN || v > SAFE_MAX))) { emitError(SFS_F("bad value "), f[2]); return; }
-    C.safeMs = (uint16_t)v;
+    S.c.safeMs = (uint16_t)v;
   } else if (eqF(k, SFS_F("launchmax"))) {
     if (!ok || (v != 0 && (v < LAUNCH_MIN || v > LAUNCH_MAX))) { emitError(SFS_F("bad value "), f[2]); return; }
-    C.launchMaxMs = (uint16_t)v;
+    S.c.launchMaxMs = (uint16_t)v;
   } else if (eqF(k, SFS_F("stagebulbs"))) {
     if (!ok || v > 1) { emitError(SFS_F("bad value "), f[2]); return; }
-    C.stageBulbs = (uint8_t)v;
+    S.c.stageBulbs = (uint8_t)v;
     dirty = true;
   } else if (eqF(k, SFS_F("sr"))) {
     if (!ok || v > SR_MAX) { emitError(SFS_F("bad value "), f[2]); return; }
-    if (v == C.sr) return;
+    if (v == S.c.sr) return;
     if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
-    for (uint8_t fn = 0; fn < NFN; fn++) {
-      uint8_t code = C.pin[fn];
+    for (uint8_t fn = 0; fn < NFN + NBTN; fn++) {
+      uint8_t code = fn < NFN ? S.c.pin[fn] : S.b.pin[fn - NFN];
       if (code == NOPIN) continue;
       if (((code & QBASE) && (code & 0x7F) >= 8 * v) || (v && !(code & QBASE) && pinIsSr(code))) {
         char t[7];
@@ -1478,10 +1641,10 @@ inline void Core::cmdOption(char** f, uint8_t nf) {
     }
     for (uint8_t i = 0; i < NTESTS; i++)
       if (tests[i].kind == T_RAW && ((tests[i].id & QBASE) || pinIsSr(tests[i].id))) endTest(i);
-    C.sr = (uint8_t)v;
-    hw->srSetup(C.sr);
+    S.c.sr = (uint8_t)v;
+    hw->srSetup(S.c.sr);
     memset(srLast, 0, sizeof(srLast));
-    if (!C.sr) freePins();  // (the four chain pins are free inputs again)
+    if (!S.c.sr) freePins();  // (the four chain pins are free inputs again)
     forceOut = true;
     dirty = true;
   } else {
@@ -1494,10 +1657,13 @@ inline void Core::cmdForget() {
   if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
   endTests();
   for (uint8_t fn = 0; fn < NFN; fn++) detach(fn);
-  uint8_t oldSr = C.sr;
-  configDefaults(C);
-  if (C.sr != oldSr) {
-    hw->srSetup(C.sr);
+  for (uint8_t i = 0; i < NBTN; i++) btnDetach(i);
+  buttonsDefaults(S.b);
+  btnRaw = btnOn = 0;
+  uint8_t oldSr = S.c.sr;
+  configDefaults(S.c);
+  if (S.c.sr != oldSr) {
+    hw->srSetup(S.c.sr);
     memset(srLast, 0, sizeof(srLast));
   }
   freePins();

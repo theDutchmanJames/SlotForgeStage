@@ -15,6 +15,8 @@
 //   { type: 'green', lane, boardUs, at }                   the lane's green came on (G): its real time
 //   { type: 'redLight', lane, boardUs, at }                the lane's car left before its green (RL): the time it left
 //   { type: 'treeAbort', boardUs, at }                     a running tree was stopped (TA)
+//   { type: 'button', button, on, boardUs, at }           a button at the strip was pressed or let go (C); button 'stop' | 'callL' | 'callR' | 'next' | 'swap'
+//   { type: 'stopped', on }                                the stop button cut the power (H): it stays off until C.resume()
 //   { type: 'state', q }                                   the outputs changed (q: { power, launch, win: lane lists, tree: 'idle'|'running'|'done', safe, test })
 //   { type: 'restart' }                                    the board's clock went back: it restarted (everything off, a tree gone)
 //   { type: 'notSent', text }                              a command that would switch something on waited while the board restarted: not sent
@@ -26,7 +28,7 @@
 //   { type: 'ack' }                                        the answer to a keep-alive
 const StageLinkLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.1.0',
+  const VERSION = '1.2.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -179,6 +181,17 @@ const StageLinkLib = (function (root: any) {
   ] as const;
   type InRole = (typeof IN_ROLES)[number]['key'];
   type OutRole = (typeof OUT_ROLES)[number]['key'];
+  // the buttons (sketch 1.2): a contact between the pin and GND
+  const BUTTONS = [
+    { key: 'stop', label: 'Stop button', short: 'Stop' },
+    { key: 'callL', label: 'Call button, left lane', short: 'Call left' },
+    { key: 'callR', label: 'Call button, right lane', short: 'Call right' },
+    { key: 'next', label: 'Next pair button', short: 'Next pair' },
+    { key: 'swap', label: 'Swap lanes button', short: 'Swap lanes' }
+  ] as const;
+  type ButtonKey = (typeof BUTTONS)[number]['key'];
+  const BTN_KEYS = BUTTONS.map(b => b.key) as ButtonKey[];
+  const buttonOf = (s: unknown) => BTN_KEYS.find(k => k.toLowerCase() === String(s ?? '').toLowerCase()) || null;
   const IN_KEYS = IN_ROLES.map(r => r.key) as InRole[],
     OUT_KEYS = OUT_ROLES.map(r => r.key) as OutRole[],
     BULBS = OUT_KEYS.slice(0, 7);
@@ -206,6 +219,7 @@ const StageLinkLib = (function (root: any) {
     outputs: Record<Lane, Partial<Record<OutRole, OutPin>>>;
     sr: number;
     stageUs: number; // how long a staging beam must stay changed before it counts (O stagefilter)
+    buttons: Partial<Record<ButtonKey, OutPin>>; // inv 1: the contact opens when the button is pressed (NC)
   };
   const STAGE_FILTER = 2000,
     STAGE_FILTER_MAX = 20000;
@@ -327,7 +341,7 @@ const StageLinkLib = (function (root: any) {
   // the recommended layout for the beams a strip has (default: every beam the board's layout has room for), with or without launch relays, power, win lights
   function layout(board?: unknown, fit: { beams?: string[]; launch?: boolean; power?: boolean; win?: boolean } = {}): Layout {
     const b = boardOf(board),
-      out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr: infoOf(b).srDefault, stageUs: STAGE_FILTER };
+      out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr: infoOf(b).srDefault, stageUs: STAGE_FILTER, buttons: {} };
     for (const lane of LANES) {
       for (const role of IN_KEYS) {
         const pin = REC_IN[b][lane][role];
@@ -365,7 +379,7 @@ const StageLinkLib = (function (root: any) {
     const src: any = x && typeof x === 'object' ? x : {}; // any: a stored layout, checked field by field
     const sr = Number.isInteger(src.sr) && src.sr >= 0 && src.sr <= SR_MAX ? src.sr : infoOf(board).srDefault;
     const stageUs = Number.isInteger(src.stageUs) && src.stageUs >= 0 && src.stageUs <= STAGE_FILTER_MAX ? src.stageUs : STAGE_FILTER;
-    const out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr, stageUs },
+    const out: Layout = { inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, sr, stageUs, buttons: {} },
       used = new Set<string>();
     for (const kind of ['inputs', 'outputs'] as const)
       for (const lane of LANES)
@@ -384,6 +398,13 @@ const StageLinkLib = (function (root: any) {
             };
           } else (out.outputs[lane] as Record<string, OutPin>)[role] = { pin, inv: Number(v.inv) & 1 };
         }
+    for (const key of BTN_KEYS) {
+      const v = src.buttons && src.buttons[key],
+        pin = v && typeof v === 'object' ? normPin(v.pin, board) : null;
+      if (!pin || used.has(pin) || problemOf(pin, true, board, sr)) continue;
+      used.add(pin);
+      out.buttons[key] = { pin, inv: Number(v.inv) & 1 };
+    }
     return out;
   }
   // what to look at: a beam on a slow pin, a beam without a pull-up on the chip, a lane without a finish beam, a prestage beam without a stage beam
@@ -400,6 +421,10 @@ const StageLinkLib = (function (root: any) {
       }
       if (Object.keys(lay.inputs[lane]).length && !lay.inputs[lane].finish) warn.push(`Lane ${lane} has beams but no finish line beam.`);
       if (lay.inputs[lane].prestage && !lay.inputs[lane].stage) warn.push(`Lane ${lane} has a prestage beam but no stage beam.`);
+    }
+    for (const b of BUTTONS) {
+      const p = (lay.buttons || {})[b.key];
+      if (p && i.noPullup.has(p.pin)) warn.push(`${b.label}: ${pinLabel(p.pin)} has no pull-up on the chip, so add a 10k resistor to 3V3.`);
     }
     return warn;
   }
@@ -453,6 +478,8 @@ const StageLinkLib = (function (root: any) {
       ),
     output: (lane: Lane, role: string, p: OutPin | null) =>
       enc(p ? `OUT ${lane} ${outRole(role)} ${p.pin} ${p.inv & 1}` : `OUT ${lane} ${outRole(role)} -`),
+    button: (key: ButtonKey, p: OutPin | null) => enc(p ? `BTN ${key} ${p.pin} ${p.inv & 1}` : `BTN ${key} -`),
+    resume: () => enc('RESUME'), // (after the stop button: the board takes orders for the power again)
     option: (key: string, value: number) => enc(`O ${key} ${Math.max(0, Math.round(value) || 0)}`),
     dump: () => enc('DUMP'),
     again: () => enc('AGAIN'),
@@ -460,7 +487,7 @@ const StageLinkLib = (function (root: any) {
     forget: () => enc('FORGET')
   };
   // the commands that put a whole layout on the board: FORGET, the chain, one IN / OUT per function (SAVE keeps it)
-  // sketch: the version on the board; one before 1.1 does not know the staging filter
+  // sketch: the version on the board; one before 1.1 does not know the staging filter, one before 1.2 no buttons
   function layoutCommands(lay: Layout, board?: unknown, sketch = VERSION) {
     const l = cleanLayout(lay, board),
       out = [C.forget(), C.option('sr', l.sr)];
@@ -469,6 +496,7 @@ const StageLinkLib = (function (root: any) {
       for (const [role, p] of Object.entries(l.inputs[lane])) out.push(C.input(lane, role, p as InPin));
       for (const [role, p] of Object.entries(l.outputs[lane])) out.push(C.output(lane, role, p as OutPin));
     }
+    if (newer(sketch, '1.2.0')) for (const [key, p] of Object.entries(l.buttons)) out.push(C.button(key as ButtonKey, p as OutPin));
     return out;
   }
 
@@ -595,6 +623,18 @@ const StageLinkLib = (function (root: any) {
         if (f.length !== 5 || !lane || !role) return null;
         return { type: 'out', lane, role, pin: f[3] === '-' ? null : f[3], inv: Number(f[4]) & 1 };
       }
+      case 'C': {
+        const button = buttonOf(f[1]);
+        return f.length === 4 && button && /^[01]$/.test(f[2]) && Number.isFinite(usOf(f[3]))
+          ? { type: 'button', button, on: f[2] === '1', us: usOf(f[3]) }
+          : null;
+      }
+      case 'H':
+        return f.length === 2 && /^[01]$/.test(f[1]) ? { type: 'stopped', on: f[1] === '1' } : null;
+      case 'BTN': {
+        const button = buttonOf(f[1]);
+        return f.length === 4 && button ? { type: 'btn', button, pin: f[2] === '-' ? null : f[2], inv: Number(f[3]) & 1 } : null;
+      }
       case 'O':
         return f.length === 3 && /^[a-z]+$/.test(f[1]) && /^\d+$/.test(f[2]) ? { type: 'option', key: f[1], value: Number(f[2]) } : null;
       case 'N': {
@@ -660,6 +700,8 @@ const StageLinkLib = (function (root: any) {
       version: null as null | { version: string; proto: number; board: Board; caps: Record<string, string> },
       q: null as null | { power: Lane[]; launch: Lane[]; win: Lane[]; tree: string; safe: boolean; test: boolean },
       safe: false,
+      stopped: false, // the stop button was pressed: no power until C.resume()
+      pressed: {} as Record<string, boolean>, // the buttons that are down
       beams: { L: {}, R: {} } as Record<Lane, Record<string, boolean>>, // blocked now, as the board said (BEAM, X)
       noisy: { L: {}, R: {} } as Record<Lane, Record<string, boolean>>, // beams that keep switching (N)
       layout: null as null | Layout,
@@ -702,7 +744,7 @@ const StageLinkLib = (function (root: any) {
       QUIET_MS = 400,
       GUARD_MS = 3000,
       SWITCH_ON = /^((P|LAUNCH) \S+ 1|TREE (full|pro) .*|TEST (?!OFF).*)$/i;
-    const emptyDump = () => ({ inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, options: {} as Record<string, number> });
+    const emptyDump = () => ({ inputs: { L: {}, R: {} }, outputs: { L: {}, R: {} }, buttons: {}, options: {} as Record<string, number> });
     const emit = (e: any) =>
       // any: as above
       subs.forEach(f => {
@@ -791,6 +833,8 @@ const StageLinkLib = (function (root: any) {
       L.version = null;
       L.q = null;
       L.safe = false;
+      L.stopped = false;
+      L.pressed = {};
       L.beams = { L: {}, R: {} };
       L.lastAck = 0;
       L.ticks = 0;
@@ -881,7 +925,7 @@ const StageLinkLib = (function (root: any) {
       last.forEach(x => transmit(enc(x)));
       sentLately = []; // (once: not again and again over a line that keeps failing)
     };
-    const EVENTS = ['edge', 'treeStart', 'treeAbort', 'green', 'redLight'];
+    const EVENTS = ['edge', 'treeStart', 'treeAbort', 'green', 'redLight', 'button'];
     L.feed = (bytes: Iterable<number> | ArrayLike<number>) => {
       const arrival = clockNow();
       heardAt = arrival;
@@ -941,6 +985,8 @@ const StageLinkLib = (function (root: any) {
           clock.reset(); // (the board may have started again: a new clock)
           L.beams = { L: {}, R: {} };
           L.noisy = { L: {}, R: {} };
+          L.stopped = false; // (H follows when it has a stop button)
+          L.pressed = {};
           emit(m);
           // (a HELLO that ends a silence is a restart; when it is the first of the connection, what waited was asked after the port opened: it goes)
           if (held.length) flushHeld(true);
@@ -970,6 +1016,21 @@ const StageLinkLib = (function (root: any) {
           L.q = m.q;
           L.safe = m.q.safe;
           emit(m);
+          return;
+        case 'button':
+          L.pressed[m.button] = m.on;
+          emit({ type: 'button', button: m.button, on: m.on, boardUs: m.us, at: at(m.us) });
+          return;
+        case 'stopped': {
+          const was = L.stopped;
+          L.stopped = m.on;
+          if (was !== m.on) emit(m);
+          return;
+        }
+        case 'btn':
+          dumpAt = arrival;
+          if (!dump) dump = emptyDump();
+          if (m.pin) dump.buttons[m.button] = { pin: m.pin, inv: m.inv };
           return;
         case 'in':
         case 'out':
@@ -1031,6 +1092,8 @@ const StageLinkLib = (function (root: any) {
     isQ,
     qIndex,
     pinLabel,
+    BUTTONS,
+    BTN_KEYS,
     IN_ROLES,
     OUT_ROLES,
     IN_KEYS,

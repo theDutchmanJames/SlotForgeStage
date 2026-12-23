@@ -1086,7 +1086,7 @@ const DragSessionLib = (function (root: any) {
       deslot: (lane: Drag.Lane, t: number) => fwd(r => r.deslot(lane, t)).concat(finishCommands()),
       dq: (lane: Drag.Lane, why: string, t: number) => fwd(r => r.dq(lane, why, t)).concat(finishCommands()),
       resolve: (t: number) => fwd(r => r.resolve(t)).concat(finishCommands()),
-      pause: (t: number) => fwd(r => r.pause(t)),
+      pause: (t: number, hold = false) => fwd(r => r.pause(t, hold)),
       resume: (t: number) => fwd(r => r.resume(t)),
       finishCommands,
       done,

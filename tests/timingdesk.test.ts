@@ -56,6 +56,7 @@ test('changing a pin: not a pin, in use, and good', () => {
   const lay = K.recommended ? K.recommended('mega') : K.layout('mega'),
     other = lay.inputs.R.stage.pin;
   assert.match(T.setPin(lay, 'mega', 'inputs', 'L', 'stage', 'Z99').error, /is not a pin/);
+  assert.equal(T.setPin(lay, 'mega', 'inputs', 'L', 'stage', '19').layout.inputs.L.stage.pin, 'D19', 'a bare number is that digital pin');
   assert.match(T.setPin(lay, 'mega', 'inputs', 'L', 'stage', other).error, /is in use: Right lane/);
   assert.equal(T.setPin(lay, 'mega', 'inputs', 'L', 's330', '').layout.inputs.L.s330, undefined);
   assert.ok(lay.inputs.L.stage, 'the layout it was given stays as it was');
@@ -93,4 +94,20 @@ test('the pin map says how the lane power is wired, only when there is a relay f
   assert.match(T.pinMapHtml(strip, null, lay, 'mega'), /Lane power, per lane[\s\S]*D30 to IN/);
   for (const l of ['L', 'R']) delete lay.outputs[l].power;
   assert.doesNotMatch(T.pinMapHtml(strip, null, lay, 'mega'), /Lane power, per lane/);
+});
+
+test('the pins of the buttons: free pins only, the contact is kept, an empty field clears it, and no beam can take the pin', () => {
+  const lay = K.layout('mega');
+  assert.match(T.setButton(lay, 'mega', 'stop', 'D25').error, /is in use: Left lane/);
+  assert.match(T.setButton(lay, 'mega', 'stop', 'D99').error, /is not a pin/);
+  const a = T.setButton(lay, 'mega', 'stop', '19', true).layout;
+  assert.deepEqual(a.buttons, { stop: { pin: 'D19', inv: 1 } });
+  assert.deepEqual(lay.buttons, {}, 'the old layout is not touched');
+  const b = T.setButton(a, 'mega', 'stop', 'D20').layout;
+  assert.deepEqual(b.buttons, { stop: { pin: 'D20', inv: 1 } });
+  assert.match(T.setButton(b, 'mega', 'next', 'D20').error, /is in use: Stop button/);
+  assert.match(T.setPin(b, 'mega', 'inputs', 'L', 'stage', 'D20').error, /is in use: Stop button/);
+  assert.deepEqual(T.setButton(b, 'mega', 'stop', ' ').layout.buttons, {});
+  assert.ok(T.freePins(lay, 'mega').includes('D19') && !T.freePins(b, 'mega').includes('D20'));
+  assert.deepEqual(T.freePins(K.layout('uno'), 'uno'), ['D8']);
 });

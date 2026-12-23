@@ -47,8 +47,17 @@ const DragControlLib = (function (root: any) {
       saving?: boolean;
       rescue?: boolean;
       hasResults?: boolean;
+      hold?: string;
     } = {}
   ): Ctl[] {
+    // (the stop button, or a lane that calls: nothing starts until the director goes on)
+    if (o.hold)
+      return [
+        { act: 'resume', label: 'Continue', key: 'G', cls: 'primary', disabled: false },
+        ...(o.hold === 'lanecall' && ['called', 'prestage', 'staged'].includes(key)
+          ? [{ act: 'abort', label: 'Abort', key: 'Esc', cls: 'rc-stop', disabled: false }]
+          : [])
+      ];
     if (key === 'done') {
       const c = (act: string, label: string, k: string, cls = '', disabled = false): Ctl => ({ act, label, key: k, cls, disabled });
       const off = !!o.saving;
@@ -271,6 +280,14 @@ const DragControlLib = (function (root: any) {
         kicker: 'Event over',
         title: o.title || 'All pairs are run',
         sub: o.sub || ''
+      };
+    if (o.hold && o.hold.kind === 'stop') return { key: 'red', kicker: 'Stop button', title: o.hold.title, sub: o.hold.sub };
+    if (o.hold)
+      return {
+        key: !o.runState || o.aborted ? 'between' : o.runState === 'called' ? 'called' : o.runState === 'prestage' ? 'prestage' : 'staged',
+        kicker: 'Lane call',
+        title: o.hold.title,
+        sub: o.hold.sub
       };
     if (o.rain && (!o.runState || o.aborted))
       return {

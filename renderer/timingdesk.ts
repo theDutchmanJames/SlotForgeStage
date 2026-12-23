@@ -169,7 +169,7 @@ const TimingDeskLib = (function (root: any) {
       delete side[role];
       return { layout: next };
     }
-    const pin = K.normPin(text, board);
+    const pin = typedPin(text, board);
     if (!pin) return { error: `${text.trim().toUpperCase()} is not a pin of the ${K.BOARD_NAMES[board]}` };
     const no = K.problemOf(pin, kind === 'inputs', board, next.sr);
     if (no) return { error: no };
@@ -178,12 +178,47 @@ const TimingDeskLib = (function (root: any) {
         for (const [r, p] of Object.entries(next[k][l]) as [string, { pin: string }][])
           if (p.pin === pin && !(k === kind && l === lane && r === role))
             return { error: `${K.pinLabel(pin)} is in use: ${G.laneName(l)} lane, ${labelOf(k, r)}` };
+    const btn = K.BUTTONS.find(x => next.buttons[x.key]?.pin === pin);
+    if (btn) return { error: `${K.pinLabel(pin)} is in use: ${btn.label}` };
     side[role] = {
       pin,
       inv: side[role] ? side[role].inv : invOf(next, kind, role),
       ...(kind === 'inputs' ? { lockoutMs: side[role] ? side[role].lockoutMs : K.lockoutDefault(role) } : {})
     };
     return { layout: next };
+  }
+  // a pin as a person types it: a bare number is the digital pin with that number, as it is printed on the board
+  const typedPin = (text: string, board: Board) => K.normPin(/^\s*\d+\s*$/.test(text) ? 'D' + text.trim() : text, board);
+  // the pin of a button at the strip, and whether its contact opens when it is pressed (NC)
+  function setButton(lay: Layout, board: Board, key: string, text: string, nc?: boolean): { layout?: Layout; error?: string } {
+    const next: Layout = JSON.parse(JSON.stringify(lay)),
+      all = next.buttons as Record<string, { pin: string; inv: number }>,
+      old = all[key];
+    if (!text.trim()) {
+      delete all[key];
+      return { layout: next };
+    }
+    const pin = typedPin(text, board);
+    if (!pin) return { error: `${text.trim().toUpperCase()} is not a pin of the ${K.BOARD_NAMES[board]}` };
+    const no = K.problemOf(pin, true, board, next.sr);
+    if (no) return { error: no };
+    for (const k of ['inputs', 'outputs'] as const)
+      for (const l of LANES)
+        for (const [r, p] of Object.entries(next[k][l]) as [string, { pin: string }][])
+          if (p.pin === pin) return { error: `${K.pinLabel(pin)} is in use: ${G.laneName(l)} lane, ${labelOf(k, r)}` };
+    const other = K.BUTTONS.find(x => x.key !== key && next.buttons[x.key]?.pin === pin);
+    if (other) return { error: `${K.pinLabel(pin)} is in use: ${other.label}` };
+    all[key] = { pin, inv: nc === undefined ? (old ? old.inv : 0) : nc ? 1 : 0 };
+    return { layout: next };
+  }
+  // the pins of the board that nothing uses yet and that can take a button
+  function freePins(lay: Layout, board: Board): string[] {
+    const used = new Set([
+      ...(['inputs', 'outputs'] as const).flatMap(k => LANES.flatMap(l => (Object.values(lay[k][l]) as { pin: string }[]).map(p => p.pin))),
+      ...(Object.values(lay.buttons) as { pin: string }[]).map(p => p.pin)
+    ]);
+    const i = K.infoOf(board);
+    return i.pins.filter(p => !used.has(p) && p !== 'D13' && !i.noPullup.has(p) && !K.problemOf(p, true, board, lay.sr));
   }
   const labelOf = (kind: 'inputs' | 'outputs', role: string) =>
     String(
@@ -440,6 +475,8 @@ const TimingDeskLib = (function (root: any) {
       for (const l of LANES)
         for (const [r, p] of Object.entries(lay[k][l]) as [string, { pin: string }][])
           if (p.pin === pin) return `${G.laneName(l)} lane, ${labelOf(k, r)}`;
+    const btn = K.BUTTONS.find(x => lay.buttons[x.key]?.pin === pin);
+    if (btn) return btn.label;
     return 'not in use yet: type it in the table';
   };
   // one lane's power through its relay module, drawn: the track's own circuit above, the three wires to the board below
@@ -495,6 +532,58 @@ const TimingDeskLib = (function (root: any) {
     )}${row('A lamp switches on at', 'High with a ULN2803A driver chip, or with the shift registers and that chip behind them.', lowHigh('lamp', invOf(lay, 'outputs', 'green'), 'A lamp switches on at', '1'))}<footer>Take the cars off the strip before you change these, then try every relay and lamp in Beam Check. Lane power on before you asked for it? Then the relay is set the wrong way round here.</footer></section>
     <section class="drp-card"><header><h3>How a lane gets its power</h3></header><p class="drp-line">The board never carries the track voltage. It gives a small signal to a relay module, and the contact of that relay opens and closes the plus wire of one lane. One relay per lane.</p>${powerSvg(powerPin(lay))}<ul class="drp-line"><li>Use a relay <b style="font-family:inherit">module</b>, not a bare relay: a coil needs more than a pin can give.</li><li>Take the <b style="font-family:inherit">NO</b> contact, so the lane is dead when the board is off.</li><li>The contact must be rated for the current of your motors, at direct current.</li><li>Lane power is optional. Without it everything is timed as usual; only power at the green and power off after a foul do nothing.</li></ul></section>`;
   }
+  // the buttons at the strip: their pins, their contacts, what a lane call does
+  const BTN_SAYS: Record<string, string> = {
+    stop: 'Cuts the power of both lanes at once and stops the tree. The board does it by itself, also when the app hangs. It stays off until you press Continue.',
+    callL: 'A racer presses it before the tree starts: the start waits, and the screen says who called.',
+    callR: 'The same for the right lane.',
+    next: 'Calls the next pair, like the key C. It does nothing while a pair is on the strip.',
+    swap: 'Swaps the lanes of the next pair, like the key S.'
+  };
+  function buttonsHtml(strip: Drag.Strip) {
+    const link = DragSources.boardLink(),
+      b = boardNow(),
+      lay = layoutNow(strip),
+      on = link.connected && link.version,
+      old = on && !K.newer(link.version.version, '1.2.0'),
+      free = freePins(lay, b).sort((x, y) => Number(K.infoOf(b).fast.has(x)) - Number(K.infoOf(b).fast.has(y)));
+    const rows = K.BUTTONS.map(x => {
+      const p = lay.buttons[x.key];
+      return `<tr><th>${esc(x.label)}<small>${esc(BTN_SAYS[x.key])}</small></th><td><i class="${on && link.pressed[x.key] ? 'lit' : ''}"></i><input data-t-btn="${x.key}" value="${p ? esc(p.pin.replace(/^IO/, 'GPIO')) : ''}" placeholder="–" aria-label="${esc(x.label)}, pin"${old ? ' disabled' : ''}></td><td>${
+        p && !old
+          ? G.seg(
+              'nc-' + x.key,
+              [
+                ['0', 'Closes'],
+                ['1', 'Opens']
+              ],
+              String(p.inv),
+              `${x.label}: its contact when pressed`
+            )
+          : ''
+      }</td></tr>`;
+    }).join('');
+    return `${
+      link.stopped
+        ? `<div class="drp-note warn"><span><b>The stop button was pressed: the lane power is off.</b> ${raceKept() ? 'Press Continue in the race window.' : 'Is the strip clear? Then press Continue.'}</span>${raceKept() ? '' : '<button type="button" class="btn primary" data-t-act="resume|stage">Continue</button>'}</div>`
+        : ''
+    }<section class="drp-card"><header><h3>Buttons at the strip</h3></header>${
+      old
+        ? `<div class="drp-note warn"><span><b>The board runs sketch ${esc(link.version.version)}. Buttons need 1.2 or later.</b> Download it on the Sketch tab and upload it. The board keeps its pins.</span></div>`
+        : ''
+    }<div class="drp-tablebox drt-pins"><table class="drt-btns"><thead><tr><th>Button</th><th>Pin</th><th>Its contact, when pressed</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${free.length ? `Free pins: ${esc(free.slice(0, 8).map(K.pinLabel).join(', '))}${free.length > 8 ? ' and more' : ''}.` : 'Every pin that can take a button is in use. Free one under Board &amp; pins.'} Leave a field empty for a button you do not have.</footer></section>
+    <section class="drp-card"><header><h3>What a lane call does</h3></header><div class="drp-row"><div><b>Before the tree starts</b><small>Once the tree runs, a call button does nothing: nobody can stop the other lane.</small></div><div class="drp-ctl">${G.seg(
+      'lanecall',
+      [
+        ['hold', 'Hold the start'],
+        ['show', 'Only show it'],
+        ['off', 'Nothing']
+      ],
+      String(state.settings.laneCall || 'hold'),
+      'What a lane call does'
+    )}</div></div></section>
+    <section class="drp-card"><header><h3>How to wire them</h3></header><ul class="drp-line"><li>Put each button between its pin and <b style="font-family:inherit">GND</b>. It needs no resistor and no voltage.</li><li>For the stop button, take one with <b style="font-family:inherit">two contacts</b>. One goes to the board. Run the other one, of the kind that opens (NC), in the wire that feeds the coils of the power relays. The lanes then lose their power even when the board or the computer hangs.</li><li>An NC contact on the board side is safer too: a broken wire then counts as pressed. Choose <b style="font-family:inherit">Opens</b> for it.</li><li>Test the stop button before every race day, with the lane power on.</li></ul><footer>TrackMate’s circuit interface has its own call button. In a race that one stops the run as well, but through the computer.</footer></section>`;
+  }
   function sketchHtml() {
     const b = boardNow(),
       link = DragSources.boardLink(),
@@ -538,10 +627,11 @@ const TimingDeskLib = (function (root: any) {
       ['connection', 'Connection'],
       ['pins', 'Board & pins'],
       ['wires', 'Sensors & relays'],
+      ['buttons', 'Buttons'],
       ['diag', 'Sensor test'],
       ['sketch', 'Sketch']
     ];
-    return `<div class="drp-tabs" role="tablist">${TABS.map(([id, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" data-t-tab="${id}">${esc(t)}</button>`).join('')}</div>${tab === 'pins' ? pinsHtml(strip) : tab === 'wires' ? wiresHtml(strip) : tab === 'sketch' ? sketchHtml() : tab === 'diag' ? diagHtml() : connHtml()}`;
+    return `<div class="drp-tabs" role="tablist">${TABS.map(([id, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" data-t-tab="${id}">${esc(t)}</button>`).join('')}</div>${tab === 'pins' ? pinsHtml(strip) : tab === 'wires' ? wiresHtml(strip) : tab === 'buttons' ? buttonsHtml(strip) : tab === 'sketch' ? sketchHtml() : tab === 'diag' ? diagHtml() : connHtml()}`;
   }
 
   // ---- the TrackMate drag units: which one, where the cars stage, its sensors, its tree ----
@@ -685,7 +775,8 @@ const TimingDeskLib = (function (root: any) {
             edge(lanes[e.lane as Lane], e.role, e.edge, e.boardUs);
             tally(counts, e.lane, e.role, e.edge, e.boardUs);
             dirty = true;
-          } else if (e.type === 'beam' || e.type === 'noise' || e.type === 'lost') dirty = true;
+          } else if (e.type === 'beam' || e.type === 'noise' || e.type === 'lost' || e.type === 'button') dirty = true;
+          else if (e.type === 'stopped') draw();
           else if (e.type === 'finder') {
             if (finding) {
               if (found(finding, findLane, e.pin, Date.now()) || finding.say) drawFind();
@@ -735,7 +826,7 @@ const TimingDeskLib = (function (root: any) {
       if (l) l.innerHTML = liveHtml(strip);
       else if (
         sub === 'stage' &&
-        (tab === 'pins' || tab === 'diag') &&
+        (tab === 'pins' || tab === 'diag' || tab === 'buttons') &&
         !(document.activeElement && body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')
       )
         body.innerHTML = stageHtml(strip);
@@ -901,6 +992,12 @@ const TimingDeskLib = (function (root: any) {
           })
         );
       if (a === 'bulbs') return l.send(K.C.testBulbs(2000));
+      if (a === 'resume') {
+        if (busy) return;
+        if (l.pressed.stop) note = 'The stop button is still pressed. Let it go first.';
+        else l.send(K.C.resume());
+        return draw();
+      }
       if (a === 'wire') {
         wireOn = !wireOn;
         wire = null;
@@ -916,7 +1013,10 @@ const TimingDeskLib = (function (root: any) {
           ))
         )
           return;
-        note = await saveLayout(K.layout(b, { beams: S.beamsOf(strip, 'L').map(x => x.role) }), b);
+        note = await saveLayout(
+          K.cleanLayout({ ...K.layout(b, { beams: S.beamsOf(strip, 'L').map(x => x.role) }), buttons: layoutNow(strip).buttons }, b),
+          b
+        );
         return again();
       }
       if (a === 'send') {
@@ -967,6 +1067,19 @@ const TimingDeskLib = (function (root: any) {
         k.seg &&
         ({ dpmodel: 'model', dpstage: 'stageMode', dpinvs: 'invertSensors', dpinvt: 'invertTree' } as Record<string, string>)[k.seg];
       if (dp) return void dragpro({ [dp]: dp.startsWith('invert') ? k.val === '1' : k.val });
+      if (k.seg === 'lanecall') {
+        void Promise.resolve(api.setSettings({ laneCall: k.val })).then((s: SF.Settings) => {
+          state.settings = s;
+          draw();
+        });
+        return;
+      }
+      if (k.seg && k.seg.startsWith('nc-')) {
+        const key = k.seg.slice(3) as keyof Layout['buttons'];
+        return void change(lay => {
+          if (lay.buttons[key]) lay.buttons[key]!.inv = Number(k.val);
+        });
+      }
       if (k.seg === 'treekind') treeKind = k.val as 'pro' | 'full';
       else if (k.seg === 'inv') return void every('inputs', p => ({ ...p, inv: Number(k.val) }));
       else if (k.seg === 'relay') return void every('outputs', (p, r) => (RELAYS.includes(r) ? { ...p, inv: Number(k.val) } : p));
@@ -1006,6 +1119,15 @@ const TimingDeskLib = (function (root: any) {
         const n = G.numOf(t.value);
         if (n !== null) await stageFilter(() => n);
         return;
+      }
+      if (t.dataset.tBtn && !(await inRace())) {
+        const r = setButton(layoutNow(strip), boardNow(), t.dataset.tBtn, t.value);
+        if (r.error) {
+          await Dialog.alert(r.error + '.', { title: 'This pin cannot be used' });
+          return draw();
+        }
+        note = await saveLayout(r.layout!, boardNow());
+        return again();
       }
       if (!t.dataset.tPin || (await inRace())) return;
       const [kind, l, role] = t.dataset.tPin.split('|') as ['inputs' | 'outputs', Lane, string],
@@ -1074,7 +1196,16 @@ const TimingDeskLib = (function (root: any) {
       return `<tr><td>${esc(r.label)}</td><td>${ok(pos) ? G.len(pos) : ''}</td>${p.map(x => `<td>${x ? esc(K.pinLabel(x.pin)) : '–'}</td>`).join('')}<td></td></tr>`;
     };
     const sr = K.infoOf(b).sr;
-    return `<h1>Pin map · ${esc(K.BOARD_NAMES[b])}</h1><p>${rec ? esc(rec.name) + ' · ' : ''}SlotForge Stage board</p><table><thead><tr><th>What</th><th>From the start line</th><th>Left · lane 1</th><th>Right · lane 2</th><th>Done</th></tr></thead><tbody>${K.IN_ROLES.map(r => row('inputs', r)).join('')}${K.OUT_ROLES.map(r => row('outputs', r)).join('')}</tbody></table>${lay.sr ? `<p>Shift registers (74HC595) × ${lay.sr}: data ${K.pinLabel(sr.data)}, clock ${K.pinLabel(sr.clock)}, latch ${K.pinLabel(sr.latch)}, OE ${K.pinLabel(sr.oe)} with a 10 k pull-up.</p>` : ''}${LANES.some(l => lay.outputs[l].power) ? `<h2>Lane power, per lane</h2>${powerSvg(powerPin(lay))}` : ''}<p>A pin gives a signal, not power: a relay module for lane power, a driver chip (ULN2803A) for the lamps. One 4.7 k resistor from each sensor signal to 5 V keeps motor noise out. Do not feed more than about 500 mA from USB: with many beams give the sensors a 5 V supply of their own, its minus to the board's GND.</p>`;
+    return `<h1>Pin map · ${esc(K.BOARD_NAMES[b])}</h1><p>${rec ? esc(rec.name) + ' · ' : ''}SlotForge Stage board</p><table><thead><tr><th>What</th><th>From the start line</th><th>Left · lane 1</th><th>Right · lane 2</th><th>Done</th></tr></thead><tbody>${K.IN_ROLES.map(r => row('inputs', r)).join('')}${K.OUT_ROLES.map(r => row('outputs', r)).join('')}${K.BUTTONS.filter(
+      x => lay.buttons[x.key]
+    )
+      .map(
+        x =>
+          `<tr><td>${esc(x.label)}</td><td></td><td colspan="2">${esc(K.pinLabel(lay.buttons[x.key]!.pin))} · ${lay.buttons[x.key]!.inv ? 'opens' : 'closes'} when pressed</td><td></td></tr>`
+      )
+      .join(
+        ''
+      )}</tbody></table>${lay.sr ? `<p>Shift registers (74HC595) × ${lay.sr}: data ${K.pinLabel(sr.data)}, clock ${K.pinLabel(sr.clock)}, latch ${K.pinLabel(sr.latch)}, OE ${K.pinLabel(sr.oe)} with a 10 k pull-up.</p>` : ''}${LANES.some(l => lay.outputs[l].power) ? `<h2>Lane power, per lane</h2>${powerSvg(powerPin(lay))}` : ''}<p>A pin gives a signal, not power: a relay module for lane power, a driver chip (ULN2803A) for the lamps. One 4.7 k resistor from each sensor signal to 5 V keeps motor noise out. Do not feed more than about 500 mA from USB: with many beams give the sensors a 5 V supply of their own, its minus to the board's GND.</p>`;
   }
   const printPins = (strip: Drag.Strip, rec: Rec | null, lay: Layout, b: Board) =>
     G.printSlip(`<div class="full">${pinMapHtml(strip, rec, lay, b)}</div>`, 'Pin map');
@@ -1091,6 +1222,8 @@ const TimingDeskLib = (function (root: any) {
     finderLayout,
     finderSays,
     setPin,
+    setButton,
+    freePins,
     newCounts,
     tally,
     invOf,

@@ -653,3 +653,69 @@ test('lines lost during a run: the times stay exact; too many lost, or a beam th
   }
   assert.match(N.faults.join(), /The Guard beam of the left lane keeps switching/);
 });
+
+test('the stop button: the board cuts the power itself, the app hears it, and RESUME only works once it is let go', () => {
+  const lay = g.StageLink.cleanLayout(
+    { ...g.StageLink.layout('mega'), buttons: { stop: { pin: 'D19', inv: 1 }, callL: { pin: 'D20', inv: 0 } } },
+    'mega'
+  );
+  assert.deepEqual(lay.buttons, { stop: { pin: 'D19', inv: 1 }, callL: { pin: 'D20', inv: 0 } });
+  let ms = 0;
+  const sim = g.StageSim.createSim({ now: () => ms, board: 'mega' });
+  const link = g.StageLink.createLink({ now: () => ms, board: 'mega' });
+  sim.onData((b: Uint8Array) => link.feed(b));
+  link.setSender((b: Uint8Array) => sim.write(b));
+  link.setConnected(true);
+  sim.press('D19', 0); // (an NC contact at rest)
+  sim.start();
+  const go = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      ms++;
+      sim.tick();
+    }
+  };
+  const got: string[] = [];
+  link.on((e: any) => {
+    // any: a link event
+    if (e.type === 'button') got.push(e.button + (e.on ? '+' : '-'));
+    if (e.type === 'stopped') got.push('stopped ' + e.on);
+    if (e.type === 'message') got.push(e.text);
+  });
+  g.StageLink.layoutCommands(lay, 'mega').forEach((c: Uint8Array) => link.send(c));
+  link.send(g.StageLink.C.save());
+  link.send(g.StageLink.C.dump());
+  go(300);
+  assert.deepEqual(link.layout.buttons, lay.buttons, 'they come back as they were sent');
+  link.send(g.StageLink.C.power(['L', 'R'], true));
+  go(5);
+  assert.deepEqual(link.q.power, ['L', 'R']);
+  sim.button('stop', true);
+  go(10);
+  assert.deepEqual(link.q.power, []);
+  assert.equal(link.stopped, true);
+  link.send(g.StageLink.C.resume());
+  link.send(g.StageLink.C.power(['L'], true));
+  go(5);
+  sim.button('stop', false);
+  go(50);
+  link.send(g.StageLink.C.resume());
+  sim.button('callL', true);
+  go(10);
+  assert.equal(link.stopped, false);
+  assert.deepEqual(got.sort(), [
+    'callL+',
+    'refused: stop button',
+    'refused: stop button still pressed',
+    'stop+',
+    'stop-',
+    'stopped false',
+    'stopped true'
+  ]);
+  // an older sketch gets no command it does not know
+  const text = (v: string) => g.StageLink.layoutCommands(lay, 'mega', v).map((b: Uint8Array) => String.fromCharCode(...b));
+  assert.equal(
+    text('1.1.0').some((x: string) => x.startsWith('BTN')),
+    false
+  );
+  assert.equal(text('1.2.0').filter((x: string) => x.startsWith('BTN')).length, 2);
+});

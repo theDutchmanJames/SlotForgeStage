@@ -23,6 +23,8 @@ declare namespace SF {
     dragConditions?: unknown;
     /** (SlotForge Stage) the board chosen in Timing Hardware and its pins, for when it is not connected (timingdesk.ts) */
     stageBoard?: { type?: string; layout?: unknown };
+    /** (SlotForge Stage) what the call button of a lane does before the tree: 'hold' the start (default), only 'show' who called, or 'off' */
+    laneCall?: string;
     rules?: string;
     // the Home page
     homeHeader?: string;

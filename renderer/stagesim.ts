@@ -31,6 +31,8 @@ const StageSimLib = (function (root: any) {
     safe: number;
     launchmax: number;
     stagebulbs: number;
+    btn: Record<string, string>; // the pin of each button
+    btnInv: Record<string, number>;
   };
   type Beam = {
     raw: number;
@@ -58,10 +60,19 @@ const StageSimLib = (function (root: any) {
       stage: STAGE,
       safe: 3000,
       launchmax: 10000,
-      stagebulbs: 1
+      stagebulbs: 1,
+      btn: {},
+      btnInv: {}
     };
   }
-  const copy = (c: Cfg): Cfg => ({ ...c, pin: { ...c.pin }, inv: { ...c.inv }, lockout: { ...c.lockout } });
+  const copy = (c: Cfg): Cfg => ({
+    ...c,
+    pin: { ...c.pin },
+    inv: { ...c.inv },
+    lockout: { ...c.lockout },
+    btn: { ...c.btn },
+    btnInv: { ...c.btnInv }
+  });
 
   // o.layout: a StageLink layout set up (and saved) at the start; o.board: 'mega' (default), 'uno', 'nano', 'esp32'
   function createSim(o: { now?: () => number; board?: string; layout?: any; version?: string } = {}) {
@@ -87,6 +98,9 @@ const StageSimLib = (function (root: any) {
       pcBulb: { L: {}, R: {} } as Record<Lane, Record<string, boolean>>,
       tests: [] as { kind: string; id: string; end: number }[],
       safe: false,
+      halted: false, // the stop button was pressed: nothing on until RESUME
+      btns: {} as Record<string, { raw: boolean; on: boolean; at: number }>,
+      lastH: null as null | boolean,
       kaSeen: false,
       lastKa: 0,
       finder: false,
@@ -98,7 +112,8 @@ const StageSimLib = (function (root: any) {
       pins: {} as Record<string, number> // an output pin or chain bit -> its level
     };
     const subs = new Set<(b: Uint8Array) => void>();
-    const checked = K.newer(version, '1.1.0'); // (an older sketch: plain lines)
+    const checked = K.newer(version, '1.1.0'), // (an older sketch: plain lines)
+      buttons = K.newer(version, '1.2.0');
     let seq = 0,
       kept: string[] = [],
       drop = 0,
@@ -133,6 +148,12 @@ const StageSimLib = (function (root: any) {
     const running = (l: Lane) => S.lane[l].step >= 0;
     const level = (pin: string) => (pin in S.levels ? S.levels[pin] : 1);
     const fnOfPin = (pin: string) => Object.keys(C().pin).find(k => C().pin[k] === pin) || null;
+    const btnOfPin = (pin: string) => Object.keys(C().btn).find(k => C().btn[k] === pin) || null;
+    const btnDown = (k: string) => (level(C().btn[k]) === 0) !== !!C().btnInv[k];
+    const btnAttach = (k: string) => {
+      const held = k !== 'stop' && btnDown(k);
+      S.btns[k] = { raw: held, on: held, at: nowUs() };
+    };
     const blockedLevel = (k: string, lv: number) => (C().inv[k] ? lv !== 0 : lv === 0);
     const inBlocked = (l: Lane, role: string) => {
       const k = fkey(l, role, false);
@@ -237,7 +258,7 @@ const StageSimLib = (function (root: any) {
           S.launchOn[l] = true;
           S.launchT[l] = ln.due;
         }
-        if (tr.power.includes(l) && !S.safe) S.wantPower[l] = true;
+        if (tr.power.includes(l) && !S.safe && !S.halted) S.wantPower[l] = true;
         event(`G ${l} ${ln.due}`);
       } else ln.due = tr.pro || ln.step >= 3 ? ln.greenAt : ln.due + tr.amberUs;
       treeDone();
@@ -267,13 +288,13 @@ const StageSimLib = (function (root: any) {
         case 'green':
           return on || (lit && st === 4);
         case 'red':
-          return on || ln.red || S.safe;
+          return on || ln.red || S.safe || S.halted;
         case 'win':
           return on || tested('bulbs') || S.win[l];
         case 'power':
-          return !S.safe && (on || S.wantPower[l]);
+          return !S.safe && !S.halted && (on || S.wantPower[l]);
         case 'launch':
-          return !S.safe && (on || S.launchOn[l]);
+          return !S.safe && !S.halted && (on || S.launchOn[l]);
       }
       return false;
     }
@@ -293,8 +314,13 @@ const StageSimLib = (function (root: any) {
       const mask = (r: string) => (outs['L ' + r] ? 'L' : '') + (outs['R ' + r] ? 'R' : '') || '0';
       const q = `Q ${mask('power')} ${mask('launch')} ${(S.win.L ? 'L' : '') + (S.win.R ? 'R' : '') || '0'} ${S.tree.state} ${S.safe ? 1 : 0} ${S.tests.length ? 1 : 0}`;
       if (q !== S.lastQ) {
+        if (!S.lastQ && C().btn.stop) S.lastH = null;
         S.lastQ = q;
         send(q);
+      }
+      if (buttons && S.lastH !== S.halted && (S.halted || S.lastH !== null || C().btn.stop)) {
+        S.lastH = S.halted;
+        send('H ' + (S.halted ? 1 : 0));
       }
     }
     // the state of the strip for a page: { L: { prestage: true, ... }, R: {...} } (the outputs, assigned or not)
@@ -315,6 +341,8 @@ const StageSimLib = (function (root: any) {
       S.levels[p] = lvl ? 1 : 0;
       const k = fnOfPin(p);
       if (k && k[0] === 'i') inputLevel(k, S.levels[p], t);
+      const b = btnOfPin(p);
+      if (b && S.btns[b].raw !== btnDown(b)) Object.assign(S.btns[b], { raw: btnDown(b), at: t });
     };
     const setBeam = (lane: Lane, role: string, blocked: boolean, t: number) => {
       const k = fkey(lane, role, false),
@@ -375,6 +403,13 @@ const StageSimLib = (function (root: any) {
             b.pend = false;
             confirm(k, b.pendT);
           });
+      for (const [k, b] of Object.entries(S.btns) as [string, { raw: boolean; on: boolean; at: number }][])
+        if (b.raw !== b.on)
+          consider(b.at + (b.raw ? 5000 : 30000), () => {
+            b.on = b.raw;
+            if (b.on && k === 'stop') enterStop(b.at);
+            event(`C ${k} ${b.on ? 1 : 0} ${b.at}`);
+          });
       if (S.tree.state === 'r')
         for (const l of LANES) if (running(l) && !S.lane[l].red && S.lane[l].step < 4) consider(S.lane[l].due, () => stepLane(l));
       return best as { at: number; f: () => void } | null;
@@ -420,6 +455,22 @@ const StageSimLib = (function (root: any) {
       treeStop();
       send('S 1');
     }
+    function enterStop(t: number) {
+      S.halted = true;
+      S.wantPower = { L: false, R: false };
+      S.pcBulb = { L: {}, R: {} };
+      S.tests = [];
+      if (S.tree.state === 'r') event(`TA ${t}`);
+      treeStop();
+    }
+    // a button at the strip goes down or up
+    S.button = (key: string, down: boolean, t = nowUs()) => {
+      const pin = C().btn[key];
+      if (!pin) return false;
+      setPin(pin, down === !!C().btnInv[key] ? 1 : 0, t);
+      run(t);
+      return true;
+    };
     S.tick = () => {
       if (!S.running) return;
       const now = nowUs();
@@ -503,6 +554,7 @@ const StageSimLib = (function (root: any) {
           if (f.length !== 3 || !m || !m.length || (v !== '0' && v !== '1'))
             return err(c === 'P' ? 'bad command: P <L|R|LR> <0|1>' : 'bad command: LAUNCH <L|R|LR> <0|1>');
           if (v === '1' && S.safe) return err('refused: safe state');
+          if (v === '1' && S.halted) return err('refused: stop button');
           for (const l of m) {
             if (c === 'P') S.wantPower[l] = v === '1';
             else {
@@ -539,6 +591,15 @@ const StageSimLib = (function (root: any) {
         case 'OUT':
           cmdPin(f, c === 'OUT');
           break;
+        case 'BTN':
+          if (!buttons) return err('unknown command ' + f[0]);
+          cmdBtn(f);
+          break;
+        case 'RESUME':
+          if (!buttons) return err('unknown command ' + f[0]);
+          if (S.halted && S.btns.stop && (S.btns.stop.on || S.btns.stop.raw)) return err('refused: stop button still pressed');
+          S.halted = false;
+          break;
         case 'O':
           cmdOption(f);
           break;
@@ -555,6 +616,8 @@ const StageSimLib = (function (root: any) {
           S.tests = [];
           S.cfg = defaults(board);
           S.beams = {};
+          S.btns = {};
+          S.halted = false;
           send('I forgotten (not saved)');
           break;
         default:
@@ -604,6 +667,7 @@ const StageSimLib = (function (root: any) {
       if (!lm) return err('bad launch ' + f[8]);
       if (!pm) return err('bad powerAtGreen ' + f[9]);
       if (S.safe) return err('refused: safe state');
+      if (S.halted) return err('refused: stop button');
       if (tr.state === 'r') return err('refused: tree running, send TREE ABORT first');
       S.tests = [];
       Object.assign(tr, { pro, stay: f[6] === '1', amberUs: a * 1000, proUs: p * 1000, launch: lm, power: pm, t0: now, state: 'r' });
@@ -658,6 +722,7 @@ const StageSimLib = (function (root: any) {
         const why = K.problemOf(p, false, board, C().sr);
         if (why) return err(why.replace(/ \(\d+ registers\)$/, ' (O sr)'));
         k = fnOfPin(p);
+        if (btnOfPin(p)) return err(`${f[2]} is a button: not tested`);
         if (k && k[0] === 'i') return err(`${f[2]} is a beam: not tested`);
         if (!k) return add('raw', p);
       } else {
@@ -668,6 +733,7 @@ const StageSimLib = (function (root: any) {
       }
       const role = k.split(' ')[2];
       if (S.safe && (role === 'power' || role === 'launch')) return err('refused: safe state');
+      if (S.halted && (role === 'power' || role === 'launch')) return err('refused: stop button');
       add('fn', k);
     }
     function cmdPin(f: string[], out: boolean) {
@@ -691,7 +757,7 @@ const StageSimLib = (function (root: any) {
             why.replace(/ \(\d+ registers\)$/, ' (O sr)').replace(/drives the 74HC595 chain$/, 'drives the 74HC595 chain (O sr 0 frees it)')
           );
         const other = fnOfPin(pin);
-        if (other && other !== k) return err(`${f[3]} is in use`);
+        if ((other && other !== k) || btnOfPin(pin)) return err(`${f[3]} is in use`);
       }
       if (S.tree.state === 'r') return err('refused: tree running');
       if (lk !== null) C().lockout[k] = lk;
@@ -705,6 +771,25 @@ const StageSimLib = (function (root: any) {
       delete S.beams[k];
       attach(k);
       if (pin && !out) beamLine(k);
+    }
+    function cmdBtn(f: string[]) {
+      const key = (K.BTN_KEYS as string[]).find(k => k.toLowerCase() === String(f[1]).toLowerCase());
+      if (f.length < 3 || f.length > 4 || !key) return err('bad command: BTN <button> <pin|-> [<inv>]');
+      const pin = f[2] === '-' ? '' : K.normPin(f[2], board);
+      if (pin === null) return err('bad pin ' + f[2]);
+      const inv = f[3] === undefined || f[3] === '0' ? 0 : f[3] === '1' ? 1 : -1;
+      if (inv < 0) return err('bad inv ' + f[3]);
+      if (pin && K.problemOf(pin, true, board, C().sr)) return err(`${f[2]} cannot be an input`);
+      if (pin && (fnOfPin(pin) || (btnOfPin(pin) || key) !== key)) return err(`${f[2]} is in use`);
+      if (S.tree.state === 'r') return err('refused: tree running');
+      if ((C().btn[key] || '') === pin && (C().btnInv[key] || 0) === inv) return;
+      delete C().btn[key];
+      delete S.btns[key];
+      if (key === 'stop') S.halted = false;
+      C().btnInv[key] = inv;
+      if (!pin) return;
+      C().btn[key] = pin;
+      btnAttach(key);
     }
     function cmdOption(f: string[]) {
       if (f.length !== 3) return err('bad command: O <key> <value>');
@@ -731,7 +816,9 @@ const StageSimLib = (function (root: any) {
         if (!(v <= 4)) return bad();
         if (v === c.sr) return;
         if (S.tree.state === 'r') return err('refused: tree running');
-        const used = Object.values(c.pin).find(p => (K.isQ(p) && K.qIndex(p) >= 8 * v) || (v && K.srPins(board).includes(p)));
+        const used = [...Object.values(c.pin), ...Object.values(c.btn)].find(
+          p => (K.isQ(p) && K.qIndex(p) >= 8 * v) || (v && K.srPins(board).includes(p))
+        );
         if (used) return err(`${used} is in use: free it first`);
         c.sr = v;
       } else err('unknown option ' + f[1]);
@@ -750,6 +837,7 @@ const StageSimLib = (function (root: any) {
       send(`O stagebulbs ${c.stagebulbs}`);
       send(`O sr ${c.sr}`);
       if (checked) send(`O stagefilter ${c.stage}`);
+      if (buttons) for (const k of K.BTN_KEYS) send(`BTN ${k} ${c.btn[k] || '-'} ${c.btnInv[k] || 0}`);
       send('D.');
     }
     const hello = () => {
@@ -763,6 +851,11 @@ const StageSimLib = (function (root: any) {
         c = defaults(board);
       c.sr = l.sr;
       c.stage = l.stageUs;
+      for (const [k, p] of Object.entries(l.buttons) as [string, any][]) {
+        // any: a button's pin
+        c.btn[k] = p.pin;
+        c.btnInv[k] = p.inv;
+      }
       for (const lane of LANES) {
         for (const [r, p] of Object.entries(l.inputs[lane]) as [string, any][]) {
           // any: an InPin
@@ -788,6 +881,10 @@ const StageSimLib = (function (root: any) {
       S.cfg = S.saved ? copy(S.saved) : defaults(board);
       S.beams = {};
       for (const k of Object.keys(S.cfg.pin)) attach(k);
+      S.btns = {};
+      S.halted = false;
+      S.lastH = null;
+      for (const k of Object.keys(S.cfg.btn)) btnAttach(k);
       resetLanes();
       Object.assign(S.tree, { state: 'i', launch: [], power: [] });
       S.wantPower = { L: false, R: false };

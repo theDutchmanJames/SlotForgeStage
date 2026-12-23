@@ -208,6 +208,8 @@ declare namespace SF {
     done?: boolean;
     /** a rain delay is on: until when ('20:45') */
     rain?: string;
+    /** the stop button was pressed, or a lane calls: the banner of every screen says so */
+    hold?: DragCallVm | null;
     condAt?: string;
     /** the track record of this strip before the event, µs */
     recordUs?: number | null;

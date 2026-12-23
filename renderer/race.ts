@@ -146,6 +146,8 @@ async function renderRace() {
     cpFail: false,
     awake: false,
     linkFault: '',
+    stopped: false, // (the stop button was pressed: nothing starts until Continue)
+    calls: {} as Partial<Record<Drag.Lane, boolean>>, // (the lanes that pressed their call button: the start waits until Continue)
     rain: 0, // (a rain delay is on: until when, ms)
     rainSkip: Number(r.rainSkip) || 0 // (the delay the director does not wait for: until when it would have been)
   };
@@ -220,13 +222,88 @@ async function renderRace() {
         if (e.type === 'sensor') dispatch(ses.sensor(e.ev));
         else if (e.type === 'green') dispatch(ses.treeGreen(e.lane, e.us));
         else if (e.type === 'fault') L.msg = e.text;
+        else if (e.type === 'button') onButton(e.button);
+        else if (e.type === 'stopped') {
+          if (e.on) onStop();
+          else L.stopped = false;
+        }
         afterChange();
       },
       carFor,
       strip: () => ses.strip,
       profile: () => (ses.plan ? ses.profileFor(ses.plan.step) : ses.profile)
     });
+    if (L.binding.stopped && L.binding.stopped()) L.stopped = true;
     ses.setSource({ id: src.id, name: src.name, rt: src.caps.rt, et: src.caps.et, ...((L.binding.info && L.binding.info()) || {}) });
+  }
+  // ---- the buttons at the strip ----
+  const BEFORE = ['called', 'prestage', 'staged', 'armed'];
+  // the stop button: the board has already cut the power by itself; here the run ends and nothing starts until the director goes on
+  function onStop() {
+    if (L.stopped) return;
+    L.stopped = true;
+    L.calls = {};
+    const at = nowUs(),
+      run = ses.run;
+    ses.log(at, 'The stop button was pressed.');
+    if (run && [...BEFORE, 'tree', 'running'].includes(run.state)) {
+      dispatch(ses.abort(at, 'stop button'));
+      L.aborted = true;
+      L.review = false;
+      checkpoint();
+    }
+    dispatch(laneIds.map((lane): Drag.Command => ({ cmd: 'power', lane, on: false, at })));
+    L.msg = '';
+  }
+  function onButton(b: SF.DragButton) {
+    const run = ses.run,
+      st = run ? run.state : '';
+    if (b === 'stop') return onStop();
+    if (b === 'callL' || b === 'callR') {
+      const lane: Drag.Lane = b === 'callL' ? 'L' : 'R',
+        how = state.settings.laneCall || 'hold';
+      if (how === 'off' || L.stopped || over() || !laneIds.includes(lane) || L.calls[lane] || ['tree', 'running'].includes(st)) return;
+      ses.log(nowUs(), `The ${lane === 'L' ? 'left' : 'right'} lane called.`);
+      if (how === 'show') {
+        L.msg = `${callers([lane])}. The race goes on.`;
+        return;
+      }
+      L.calls[lane] = true;
+      if (BEFORE.includes(st)) dispatch(ses.pause(nowUs(), true));
+      return;
+    }
+    if (b === 'next') return act('call');
+    if (b === 'swap') return act('swap');
+    if (b === 'start') return act(run && BEFORE.includes(st) ? 'arm' : 'call');
+  }
+  function callers(lanes: Drag.Lane[]) {
+    const p = ses.plan || ses.state.current || ses.upcoming(1)[0] || null;
+    const one = (l: Drag.Lane) => (p && p.lanes[l] ? ses.nameOf(p.lanes[l]) : l === 'L' ? 'the left lane' : 'the right lane');
+    const text = lanes.map(one).join(' and ') + (lanes.length > 1 ? ' call' : ' calls');
+    return text[0].toUpperCase() + text.slice(1);
+  }
+  // why nothing starts now, in words (null: nothing holds it)
+  function holdNow(): { kind: string; title: string; sub: string } | null {
+    if (over()) return null;
+    if (L.stopped)
+      return {
+        kind: 'stop',
+        title: L.binding && L.binding.resume ? 'Lane power is off' : 'The race is stopped',
+        sub: 'Is the strip clear? Let the stop button go, then press Continue.'
+      };
+    const l = laneIds.filter(x => L.calls[x]);
+    return l.length ? { kind: 'lanecall', title: callers(l), sub: 'The start waits. Press Continue when it is solved.' } : null;
+  }
+  function holdCall(): SF.DragCallVm | null {
+    const h = holdNow();
+    return (
+      h && {
+        kind: h.kind,
+        title: h.kind === 'stop' ? 'Stop button' : h.title,
+        text: h.kind === 'stop' ? h.title + ' · wait for the race director' : 'The start waits',
+        color: h.kind === 'stop' ? '#e5484d' : '#f2b705'
+      }
+    );
   }
   // the commands of the run go to the source; the tree and the win light are on screen through the snapshot
   function dispatch(cmds: Drag.Command[]) {
@@ -436,6 +513,27 @@ async function renderRace() {
       if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
     L.msg = '';
+    if (a === 'resume') {
+      if (L.stopped) {
+        const b = L.binding;
+        if (b && b.resume && b.stopped && b.stopped()) {
+          if (!b.resume()) {
+            L.msg = 'The stop button is still pressed. Let it go first, then press Continue.';
+            return afterChange();
+          }
+        } else L.stopped = false;
+        ses.log(t(), 'Continue was pressed.');
+      } else if (Object.keys(L.calls).length) {
+        L.calls = {};
+        ses.log(t(), 'The race goes on.');
+        if (run && BEFORE.includes(run.state)) dispatch(ses.resume(t()));
+      }
+      return afterChange();
+    }
+    if (holdNow() && ['call', 'arm', 'next', 'swap', 'rainskip', 'press'].includes(a)) {
+      L.msg = L.stopped ? 'The stop button was pressed. Press Continue first.' : 'A lane calls. Press Continue first.';
+      return afterChange();
+    }
     if (waiting() && ['call', 'next', 'swap', 'endstep', 'save', 'home'].includes(a)) {
       L.msg = WAITS;
       return afterChange();
@@ -505,6 +603,7 @@ async function renderRace() {
     } else if (a === 'abort') {
       if (!run || ['judged', 'aborted'].includes(run.state)) return;
       dispatch(ses.abort(t(), 'race director'));
+      L.calls = {};
       L.aborted = true;
       L.review = false;
       checkpoint();
@@ -754,6 +853,7 @@ async function renderRace() {
     const prestaged = rs ? laneIds.filter(l => rs.lanes[l] && rs.lanes[l]!.prestaged) : [];
     const red = rs ? laneIds.find(l => rs.lanes[l] && rs.lanes[l]!.red) || null : null;
     return DragControl.stateOf({
+      hold: holdNow(),
       done: over() && !rs,
       rain: rainText(),
       aborted: L.aborted || (!!rs && rs.state === 'aborted'),
@@ -1028,6 +1128,7 @@ async function renderRace() {
       source: L.source ? L.source.name : '',
       review: L.review && !!ses.judge(),
       aborted: L.aborted,
+      hold: holdCall(),
       rain: rainText(),
       done: over(),
       recordUs: rec.us,
@@ -1080,6 +1181,7 @@ async function renderRace() {
           manual: !!(src && src.caps.manual),
           canCall: !over(),
           rain: !!rainText(),
+          hold: holdNow()?.kind || '',
           saved: L.saved,
           saving: L.saving,
           rescue: !!L.rescue,
@@ -1336,6 +1438,7 @@ async function renderRace() {
     else if (k === ' ') act('arm');
     else if (k === 'Enter') act('accept');
     else if (k === 'r' || k === 'R') act('rerun');
+    else if ((k === 'g' || k === 'G') && holdNow()) act('resume');
     else if (k === 'n' || k === 'N') act('next');
     else if (k === 'f' || k === 'F') act('foul');
     else if (k === 'Escape') act('abort');

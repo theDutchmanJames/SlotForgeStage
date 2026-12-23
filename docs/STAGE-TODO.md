@@ -97,7 +97,8 @@ header comment repeats the ones that concern it. Every time is an integer number
 
 ## Open (engine)
 
-- TrackMate drag protocol: needs a capture before a device adapter can feed `sensor()` / `treeGreen()`.
+- TrackMate DragPro 2000 / 3000 / 500 (`renderer/trackmatedrag.ts`, docs/trackmate-drag/PROTOCOL.md): written from what DragPro 16.7 sends, tested against
+  pretend units only. Needs a try on a real unit. The wireless DragPro 900 is left out on purpose.
 
 ## Stage board firmware (firmware/SlotForgeStage)
 
@@ -105,7 +106,7 @@ header comment repeats the ones that concern it. Every time is an integer number
 - ~~Host test not run locally~~ **Done 2026-12-23:** `npm run stagetest` also uses the C++ build tools of Visual Studio; all three variants pass.
 - **Timing bench test** (PLAN.md §8): measure edge accuracy and green-to-output latency with a signal generator or a second Arduino, per board; compare
   with Drag RC on the same strip (reference only).
-- **Uno / Nano flash**: about 27 KB of 32 KB (84% / 88%), 696 bytes of RAM left with sketch 1.1.0. Little room for more; the 64-bit microsecond printing costs some (`fmtU64`).
+- **Uno / Nano flash**: about 30 KB of 32 KB (92% / 97%), 664 bytes of RAM left with sketch 1.2.0. A Nano is nearly full: the next feature needs room made first; the 64-bit microsecond printing costs some (`fmtU64`).
 - The engine's DragTree (renderer/drag/tree.ts) should use the same rules as the board: full tree ambers 500 ms apart, green at 3 × amber; with
   "ambers stay lit" they add up; in both modes the ambers go out at the green; a red-light lane shows only its red (PROTOCOL.md, "The tree").
 

@@ -929,7 +929,12 @@ test('handicap (bracket): the slower dial gets the earlier green, the first to t
 test('abort: a tree abort command, the verdict is a rerun', () => {
   const h = harness({});
   h.ready();
+  assert.ok(h.run.snapshot(3100000).lanes.L.bulbs.amber.some(Boolean) || h.run.snapshot(3100000).lanes.L.bulbs.green, 'the tree runs');
   const c = h.run.abort(3100000, 'tree fault');
+  for (const t of [3100000, 9000000]) {
+    const b = h.run.snapshot(t).lanes.L.bulbs;
+    assert.deepEqual([...b.amber, b.green], [false, false, false, false], 'the tree is off, and no green comes later');
+  }
   assert.deepEqual(
     c.map((x: Cmd) => x.cmd),
     ['treeAbort', 'state']

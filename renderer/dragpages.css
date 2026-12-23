@@ -3378,6 +3378,13 @@ button.drh-ready {
   border-top: 1px solid var(--line);
   padding: 6px 12px;
 }
+.drt-btns tbody th {
+  white-space: normal;
+  min-width: 220px;
+}
+.drt-btns td {
+  white-space: nowrap;
+}
 .drt-pins td {
   padding: 5px 12px;
 }

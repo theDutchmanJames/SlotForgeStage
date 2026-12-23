@@ -130,7 +130,8 @@ static Preferences prefs;
 static void halCfgRead(uint8_t* dst, uint16_t n) {
   memset(dst, 0xFF, n);
   if (!prefs.begin("sfstage", true)) return;  // (read-only; fails when nothing was ever saved)
-  if (prefs.getBytesLength("cfg") == n) prefs.getBytes("cfg", dst, n);
+  size_t have = prefs.getBytesLength("cfg");  // (one saved by an older sketch is shorter)
+  if (have && have <= n) prefs.getBytes("cfg", dst, have);
   prefs.end();
 }
 static void halCfgWrite(const uint8_t* src, uint16_t n) {

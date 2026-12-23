@@ -94,7 +94,7 @@ const DragSourcesLib = (function (root: any) {
         }
       } else if (e.type === 'treeAbort') {
         if (treeOn)
-          fault('The board stopped the tree (its safe state, or a stop from another page). Abort the run and call the pair again.');
+          fault('The board stopped the tree (its safe state, the stop button, or another page). Abort the run and call the pair again.');
         drop();
       } else if (e.type === 'restart') {
         off = null; // (a new board clock: the old offset would put every edge at the wrong time)
@@ -106,7 +106,12 @@ const DragSourcesLib = (function (root: any) {
         fault(
           'The board did not answer, so nothing was switched on (' + e.text.split(' ')[0] + '). Abort the run and call the pair again.'
         );
+      } else if (e.type === 'button') {
+        if (e.on) ctx.emit({ type: 'button', button: e.button });
+      } else if (e.type === 'stopped') {
+        ctx.emit({ type: 'stopped', on: e.on });
       } else if (e.type === 'message') {
+        if (/^refused: stop button still/.test(e.text)) fault('The stop button is still pressed. Let it go first, then press Continue.');
         if (tree && /^(refused|damaged)/.test(e.text)) {
           drop();
           fault('The board did not start the tree (' + e.text + '). Abort the run and call the pair again.');
@@ -202,7 +207,13 @@ const DragSourcesLib = (function (root: any) {
       force(f) {
         forced[f.lane] = { rtMs: f.rtMs, etMs: f.etMs, noShow: f.noShow };
       },
-      info: () => ({ id: o.sim ? 'virtual' : 'stage', fw: link.version ? link.version.version : null, board: link.board() })
+      info: () => ({ id: o.sim ? 'virtual' : 'stage', fw: link.version ? link.version.version : null, board: link.board() }),
+      stopped: () => link.stopped,
+      resume() {
+        if (link.pressed.stop) return false;
+        link.send(K().C.resume());
+        return true;
+      }
     };
   }
 
@@ -506,13 +517,25 @@ const DragSourcesLib = (function (root: any) {
       note: 'The lap interface has no staging beams, so no reaction time: the ET runs from the green. A DragPro unit has its own entry.',
       caps: caps({}),
       connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected),
-      bind: ctx =>
-        appBinding(ctx, {
+      bind: ctx => {
+        const link = root.Trackmate && root.Trackmate.link;
+        // its call button (W) stops the race; the relay hangs on the app, so it only works while the app runs
+        const quiet =
+          link && link.on ? link.on((e: { type: string }) => e.type === 'call' && ctx.emit({ type: 'button', button: 'stop' })) : null;
+        const b = appBinding(ctx, {
           name: 'TrackMate',
           leaveAtGreen: true,
           finishFrom: sensorFinish(root.Trackmate && root.Trackmate.link, n => root.Trackmate.laneMap(settingsNow().tmLaneMap)[n]),
           connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected)
-        })
+        });
+        return {
+          ...b,
+          off() {
+            if (typeof quiet === 'function') quiet();
+            b.off();
+          }
+        };
+      }
     },
     {
       id: 'plugin',

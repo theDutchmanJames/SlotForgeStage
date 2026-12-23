@@ -252,7 +252,7 @@ static void suite() {
   // ---- HELLO, an empty store, the state ----
   {
     boot();
-    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.1.0 1 %s lanes=2 pins=%d q=32 res=%d store=%s chk=1", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
+    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.2.0 1 %s lanes=2 pins=%d q=32 res=%d store=%s chk=1", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
     check("reset: HELLO SFSTAGE with the board and its capabilities first", g_nlines >= 1 && !strcmp(g_lines[0], want), join());
     check("reset: an empty store says so", has("I config empty"), join());
     poll();
@@ -1146,10 +1146,107 @@ static void boardSuite() {
 #endif
 }
 
+// the buttons (sketch 1.2)
+static void buttonSuite() {
+#if defined(STAGE_BOARD_ESP32)
+  const char *ps = "IO25", *pc = "IO26", *pn = "IO27", *beam = "IO32";
+#elif defined(STAGE_BOARD_UNO)
+  const char *ps = "D8", *pc = "D2", *pn = "D3", *beam = "A1";
+#else
+  const char *ps = "D19", *pc = "D20", *pn = "D21", *beam = "A9";
+#endif
+  char cmd[64];
+  uint8_t S = pinOf(ps), Cc = pinOf(pc), N = pinOf(pn);
+  resetInputs();
+  boot();
+  snprintf(cmd, 64, "IN L stage %s", beam); send(cmd);
+  take();
+  snprintf(cmd, 64, "BTN stop %s", ps); send(cmd);
+  snprintf(cmd, 64, "BTN callL %s", pc); send(cmd);
+  snprintf(cmd, 64, "BTN next %s", pn); send(cmd);
+  runMs(20);
+  check("buttons: fitted, pulled up, nothing pressed", count("E ") == 0 && g_mode[S] == HWM_IN_PULLUP && !g_core.isStopped(), join());
+  take();
+  snprintf(cmd, 64, "BTN swap %s", ps); send(cmd);
+  snprintf(cmd, 64, "BTN swap %s", beam); send(cmd);
+  snprintf(cmd, 64, "IN R stage %s", ps); send(cmd);
+  send("BTN swap Q0");
+  send("BTN horn D5");
+  snprintf(cmd, 64, "TEST PIN %s 100", ps); send(cmd);
+  check("buttons: a pin has one job, no chain bit, no other names, no test", count("E ") == 6, join());
+  // stop
+  send("!");
+  send("P LR 1");
+  check("stop: the power is on before it", g_core.outOn(0, OUT_POWER) && g_core.outOn(1, OUT_POWER));
+  send("TREE full 500 400 0 0 0 s LR 0");
+  runMs(700);
+  take();
+  uint64_t t = g_now;
+  setIn(S, 0);
+  runMs(3);
+  check("stop: a spike of 3 ms is no press", !g_core.isStopped());
+  setIn(S, 1); runMs(2); setIn(S, 0);
+  t = g_now;
+  runMs(6);
+  check("stop: power, launch and tree off within 6 ms, both reds on", g_core.isStopped() && !g_core.outOn(0, OUT_POWER) && !g_core.outOn(1, OUT_POWER) && g_core.treeState() == 'i' &&
+        g_core.outOn(0, OUT_RED) && g_core.outOn(1, OUT_RED) && count("TA ") == 1 && has("H 1"), join());
+  snprintf(cmd, 64, "C stop 1 %lu", (unsigned long)t);
+  check("stop: reported with the time of the press", count("C stop 1 ") == 1, join());
+  take();
+  send("P LR 1"); send("LAUNCH L 1"); send("TREE pro 500 400 0 0 0"); send("TEST L power 200"); send("RESUME");
+  check("stop: nothing goes on, and no resume while it is pressed", count("E refused: stop button") == 5 && has("E refused: stop button still pressed") && !g_core.outOn(0, OUT_POWER), join());
+  setIn(S, 1); runMs(5); setIn(S, 0); runMs(3); setIn(S, 1);
+  runMs(20);
+  check("stop: a bounce is no release", count("C stop 0") == 0);
+  runMs(20);
+  check("stop: released, and still off", count("C stop 0") == 1 && g_core.isStopped(), join());
+  take();
+  send("RESUME");
+  check("stop: RESUME, the power stays off until the app asks", has("H 0") && !g_core.isStopped() && !g_core.outOn(0, OUT_POWER), join());
+  send("P L 1");
+  check("stop: and then it works again", g_core.outOn(0, OUT_POWER));
+  // the others
+  take();
+  setIn(Cc, 0); runMs(10); setIn(Cc, 1); runMs(40);
+  setIn(N, 0); runMs(10);
+  check("lane call and next: reported once each, nothing else happens", count("C callL 1 ") == 1 && count("C callL 0 ") == 1 && count("C next 1 ") == 1 && g_core.outOn(0, OUT_POWER), join());
+  send("AGAIN"); runMs(20);
+  check("buttons are among the last events", count("C callL 1 ") == 2, join());
+  // saved, and there again after a reset; NC: a broken wire stops
+  setIn(N, 1);
+  runMs(40);
+  snprintf(cmd, 64, "BTN stop %s 1", ps); send(cmd);
+  runMs(10);
+  check("stop with an NC contact: open is pressed", g_core.isStopped());
+  setIn(S, 0); runMs(40); send("RESUME");
+  check("stop with an NC contact: closed is released", !g_core.isStopped());
+  send("SAVE");
+  boot(true);
+  take();
+  send("DUMP"); runMs(200);
+  snprintf(cmd, 64, "BTN stop %s 1", ps);
+  check("buttons are saved", has(cmd) && has("BTN swap - 0") && count("BTN ") == 5 && has("D."), join());
+  setIn(S, 1);
+  boot(true);
+  runMs(10);
+  check("a stop button that is pressed at the start stops", g_core.isStopped());
+  // a board that was saved by 1.1: the pins stay, no buttons
+  for (int i = 134; i < 142; i++) g_cfg[i] = 0xFF;
+  boot(true);
+  runMs(10);
+  check("an update from sketch 1.1 keeps the pins", g_core.config().pin[IN_STAGE] == pinOf(beam) && !g_core.isStopped() && !has("I config empty"));
+  boot(true);
+  take();
+  send("DUMP"); runMs(200);
+  check("...and has no buttons yet", has("BTN stop - 0") && has("BTN next - 0"), join());
+  resetInputs();
+}
+
 int main() {
   printf("SlotForge Stage core %s on %s\n", SFSTAGE_FW_VERSION, BOARD);
   suite();
   boardSuite();
+  buttonSuite();
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);
   return fails ? 1 : 0;
 }

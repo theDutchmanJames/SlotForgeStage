@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0 — buttons at the strip, TrackMate DragPro
+
+The board sketch is now 1.2.0: upload it once more to use the buttons. A board that runs 1.1 keeps its pins, and it keeps working without the upload.
+
+- **Stop button.** The board cuts the power of both lanes at once and stops the tree, also when the app hangs. The run is aborted. Nothing starts until the
+  race director presses **Continue** (G).
+- **A call button for each lane.** Before the tree a call holds the start, and every screen says who called. Once the tree runs it does nothing. A setting
+  makes it only show the call, or do nothing.
+- **Next pair** and **Swap lanes** buttons.
+- **Buttons** is a new tab on the board page: the pin of each button, a contact that closes or opens, and how to wire them. All are optional.
+- **TrackMate DragPro 2000, 3000 and 500** (wired) as timing hardware: the unit runs its own Christmas tree, with handicap and win lights. You get the
+  reaction time, the splits, the speed and the ET. Not tried on a real unit yet.
+- **TrackMate's call button** stops the run as well, through the computer.
+- **A pin may be typed as a number:** 25 is D25.
+- **Fixed:** after an abort the lamps on the screen went on with the tree, even to green. They go out now.
+
 ## 0.9.3 — TrackMate lanes
 
 - **The lane you choose for a TrackMate sensor now counts in the race.** Before, sensor 1 was always the left lane and sensor 2 the right one.

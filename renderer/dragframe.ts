@@ -435,7 +435,8 @@ const DragFrameLib = (function (root: any) {
     let call: SF.DragCallVm | null = null;
     const fm = (us: number | null | undefined) => U.fmt(us ?? null, prof.decimals).replace('-', '\u2212'),
       fr = (us: number | null | undefined) => U.fmtRt(us ?? null, prof.rtDecimals).replace('-', '\u2212');
-    if (ctx.rain && ['idle', 'between', 'aborted'].includes(key))
+    if (ctx.hold) call = ctx.hold;
+    else if (ctx.rain && ['idle', 'between', 'aborted'].includes(key))
       call = { kind: 'rain', title: 'Rain delay', text: `Until ${ctx.rain} · the next pair waits`, color: COLOR.rain };
     else if (key === 'aborted')
       call = { kind: 'aborted', title: 'Run aborted', text: 'The tree is off · the pair stages again', color: COLOR.aborted };

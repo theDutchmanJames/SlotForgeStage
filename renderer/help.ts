@@ -251,7 +251,7 @@ const Help = (() => {
           title: 'The race window',
           note: 'The pair, the buttons, the runs and the order of the evening',
           body: `<ul><li>On top: the pair, their staging lights and the step of the program. Under it a card per lane with this run and the best of today.</li>
-            <li>The keys: <b>C</b> call, <b>Space</b> tree, <b>Enter</b> accept, <b>R</b> run again, <b>N</b> next, <b>S</b> swap the lanes of the next pair, <b>F</b> foul, <b>Esc</b> abort, <b>U</b> undo. <b>D</b> then 1 or 2 is a deslot; <b>Shift</b> 1/2 a red light; <b>Ctrl</b> 1/2 a breakout.</li>
+            <li>The keys: <b>C</b> call, <b>Space</b> tree, <b>Enter</b> accept, <b>R</b> run again, <b>N</b> next, <b>S</b> swap the lanes of the next pair, <b>F</b> foul, <b>Esc</b> abort, <b>U</b> undo, <b>G</b> continue after a stop or a call. <b>D</b> then 1 or 2 is a deslot; <b>Shift</b> 1/2 a red light; <b>Ctrl</b> 1/2 a breakout.</li>
             <li>The tabs below show the runs, the qualifying order, the ladder or the standings.</li>
             <li><b>Finish and save results</b> closes the session. Before that nothing is in the Record Book, but every run is kept for recovery.</li></ul>`
         },
@@ -457,7 +457,7 @@ const Help = (() => {
           body: `<ul><li><b>App Settings › Timing Hardware</b>. The big card says what times the passes and if it is connected. One source times at a time; <b>Use it</b> changes it.</li>
             <li><b>SlotForge Stage board</b>: an Arduino Mega, Nano or Uno, or an ESP32, with our sketch. It runs the tree and times every beam in microseconds. This is the full set: reaction time, splits, ET and speed.</li>
             <li><b>TrackMate DragPro</b> 2000, 3000 and 500 (wired): the unit runs its own tree and times the beams. You get the reaction time, the splits, the speed and the ET. The times come in when the run is over. Choose your unit on its page under Timing Hardware. It cannot switch lane power.</li>
-            <li><b>TrackMate</b>’s lap interface and <b>timing plugins</b> give a finish only: an ET from the green, no reaction time.</li>
+            <li><b>TrackMate</b>’s circuit interface and <b>timing plugins</b> give a finish only: an ET from the green, no reaction time.</li>
             <li><b>Virtual strip</b>: simulated cars, to try the app. <b>No hardware</b>: the tree with keys, times typed in, or a judge at the finish.</li>
             <li><b>Live strip</b> shows every beam as it is blocked. Nothing there is saved.</li></ul>`
         },
@@ -472,6 +472,17 @@ const Help = (() => {
             <li><b>Sensors &amp; relays</b>: which way your sensors, relays and lamps switch, how short a flicker of the staging beams is ignored, and how long a beam is ignored after a car.</li>
             <li><b>Sensor test</b> counts how often every beam breaks and how long the last break took. One car, one break. A beam that <b>keeps switching</b> is named there, and also during a race.</li>
             <li>A Nano or Uno has room for six beams per lane; its tree, win lights and relays go through three 74HC595 chips.</li></ul>`
+        },
+        {
+          id: 'buttons',
+          title: 'Buttons at the strip',
+          note: 'Stop, lane calls, next pair, swap lanes',
+          body: `<ul><li>Buttons on the SlotForge Stage board get their pins on its page, tab <b>Buttons</b>. They need sketch 1.2 or later. Every button is optional.</li>
+            <li><b>Stop</b> cuts the power of both lanes at once and stops the tree. The board does it by itself. The run is aborted, and nothing starts until you press <b>Continue</b> (G) here or on the Race Director page.</li>
+            <li><b>Lane call</b>: a racer presses it before the tree. The start waits and every screen says who called. Press Continue when it is solved. Once the tree runs it does nothing. The same tab has a setting to only show a call, or to ignore it.</li>
+            <li><b>Next pair</b> and <b>Swap lanes</b> do the same as C and S.</li>
+            <li>Take a stop button with two contacts, and let the second one break the wire to the coils of the power relays. The lanes then lose power even when the board or the computer hangs.</li>
+            <li>The call button of TrackMate’s circuit interface also stops the run, but through the computer. That only works while the app runs.</li></ul>`
         },
         {
           id: 'wiring',
