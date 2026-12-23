@@ -609,7 +609,7 @@ const EventPagesLib = (function (root: any) {
         return '';
       },
       save: async v => {
-        await api.correctPass!(r.sessionId, { runId: r.runId, text: says(v).slice(0, 400), ...out! });
+        await api.correctPass(r.sessionId, { runId: r.runId, text: says(v).slice(0, 400), ...out! });
         done();
       }
     });
