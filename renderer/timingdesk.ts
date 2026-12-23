@@ -203,6 +203,7 @@ const TimingDeskLib = (function (root: any) {
   const RAIL: [string, string, string][] = [
     ['overview', 'Overview', 'timing'],
     ['stage', 'SlotForge Stage board', 'bolt'],
+    ['dragpro', 'TrackMate DragPro', 'lights'],
     ['trackmate', 'TrackMate', 'gauge'],
     ['virtual', 'Virtual strip', 'parallel'],
     ['nohw', 'No hardware', 'clock'],
@@ -210,6 +211,7 @@ const TimingDeskLib = (function (root: any) {
     ['forgotten', 'Forgotten devices', 'ban']
   ];
   const NOHW = ['treeonly', 'manual', 'judge'];
+  const DP_ACTS = ['dpfull', 'dppro', 'dpshow', 'dpoff', 'dptest'];
   const TREE: [string, string, string, string[]][] = [
     ['idle', 'Idle', 'nobody in', []],
     ['pre', 'Prestaged', 'both pre', ['pre']],
@@ -244,7 +246,12 @@ const TimingDeskLib = (function (root: any) {
     if (id === 'virtual') return ['ready', 'Ready · 2 simulated cars'];
     return on
       ? ['ready', 'Connected · not in use']
-      : ['off', id === 'trackmate' && state.settings.tmDevice ? 'Remembered' : 'Not connected'];
+      : [
+          'off',
+          (id === 'trackmate' && state.settings.tmDevice) || (id === 'dragpro' && state.settings.tmDragDevice)
+            ? 'Remembered'
+            : 'Not connected'
+        ];
   };
   // the layout the app shows: the board's own while it is connected, else the one kept in the settings, else the recommended wiring for the strip
   const saved = () => ((state.settings as Rec).stageBoard || {}) as { type?: string; layout?: unknown };
@@ -315,7 +322,7 @@ const TimingDeskLib = (function (root: any) {
     const acts = [
       use ? '' : act('use', dev.connect && hw && !on ? 'Connect and use' : 'Use it', true, 'bolt'),
       use && hw && !on ? act('connect', 'Connect', true, 'bolt') : '',
-      on && dev.caps.beams ? act('test', 'Test the beams', use, 'check') : '',
+      on && dev.caps.beams && link ? act('test', 'Test the beams', use, 'check') : '',
       on && dev.id === 'stage' ? act('find', 'Find the beams', false, 'search') : '',
       on && hw ? act('disconnect', 'Disconnect') : ''
     ].join('');
@@ -335,7 +342,7 @@ const TimingDeskLib = (function (root: any) {
     const id = chosen(),
       link = linkOf(id);
     if (!link || !link.connected)
-      return `<p class="drp-line">${Devices.get(id)!.caps.beams ? 'The beams show here as soon as the board is connected.' : 'This timing has no beams along the strip, so there is nothing to show here.'}</p>`;
+      return `<p class="drp-line">${Devices.get(id)!.caps.beams ? (id === 'dragpro' ? 'A DragPro unit sends its times when a run is over. Its beams, as they are now, are on its own page.' : 'The beams show here as soon as the board is connected.') : 'This timing has no beams along the strip, so there is nothing to show here.'}</p>`;
     const t = (us: number | null) => (us === null ? '' : G.et(us));
     return LANES.filter(l => S.beamsOf(strip, l).length)
       .map(l => {
@@ -382,7 +389,7 @@ const TimingDeskLib = (function (root: any) {
   }
   const cardsHtml = () =>
     `<section class="drp-card"><header><h3>The interfaces</h3><span class="drp-right drp-sub">One times the passes at a time</span></header><div class="drt-cards">${(
-      ['stage', 'trackmate', 'virtual', 'nohw', 'plugin'] as const
+      ['stage', 'dragpro', 'trackmate', 'virtual', 'nohw', 'plugin'] as const
     )
       .map(id => {
         const d =
@@ -537,6 +544,91 @@ const TimingDeskLib = (function (root: any) {
     return `<div class="drp-tabs" role="tablist">${TABS.map(([id, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" data-t-tab="${id}">${esc(t)}</button>`).join('')}</div>${tab === 'pins' ? pinsHtml(strip) : tab === 'wires' ? wiresHtml(strip) : tab === 'sketch' ? sketchHtml() : tab === 'diag' ? diagHtml() : connHtml()}`;
   }
 
+  // ---- the TrackMate drag units: which one, where the cars stage, its sensors, its tree ----
+  let dpSay = '',
+    dpTree = false;
+  function dragproHtml(profile: Drag.Profile) {
+    const T = TrackmateDrag,
+      link = T.link,
+      c = T.conf(state.settings.tmDrag);
+    const row = (t: string, s: string, ctl: string) =>
+      `<div class="drp-row"><div><b>${t}</b><small>${s}</small></div><div class="drp-ctl">${ctl}</div></div>`;
+    const beam: [string, string][] = [
+      ['', 'Not used'],
+      ['s60', '60 ft'],
+      ['s330', '330 ft'],
+      ['s660', '1/8 mile'],
+      ['s1000', '1000 ft']
+    ];
+    const yes = (id: string, v: boolean, name: string) =>
+      G.seg(
+        id,
+        [
+          ['0', 'No'],
+          ['1', 'Yes']
+        ],
+        v ? '1' : '0',
+        name
+      );
+    const said = !link.connected
+      ? ''
+      : link.silent()
+        ? `<div class="drp-note warn"><span><b>The port is open, but the unit does not answer.</b> Is its power on, is the right unit chosen above, and is this the right port? Is DragPro still open? Close it first.</span></div>`
+        : link.version
+          ? `<p class="drp-line">The unit says: <b style="font-family:inherit">${esc(link.version)}</b></p>`
+          : '';
+    const lights = link.connected
+      ? `<div class="drp-tablebox drt-pins"><table><thead><tr><th>Beam</th><th>Left</th><th>Right</th></tr></thead><tbody>${T.BEAMS.map(
+          b =>
+            `<tr><th>${b.label}</th>${LANES.map(l => {
+              const v = link.beams[l][b.key];
+              return `<td class="${l}"><i class="${v ? 'lit' : ''}"></i>${v === undefined ? '–' : v ? 'blocked' : 'clear'}</td>`;
+            }).join('')}</tr>`
+        ).join('')}</tbody></table></div>`
+      : '<p class="drp-line">Connect the unit to see its beams here.</p>';
+    return `<section class="drp-card"><header><h3>Your unit</h3></header>${said}${row(
+      'Which one is it?',
+      'The name is on the box. The DragPro 900 (wireless) is not supported.',
+      G.seg(
+        'dpmodel',
+        [
+          ['3000', 'DragPro 2000 / 3000'],
+          ['500', 'DragPro 500 (wired)']
+        ],
+        c.model,
+        'Which unit'
+      )
+    )}${row(
+      'Where the cars stage',
+      'In both beams, or only in the prestage beam, just before the stage beam. The unit lights its staging lamps that way too.',
+      G.seg(
+        'dpstage',
+        [
+          ['in', 'In the stage beam'],
+          ['before', 'Before it']
+        ],
+        c.stageMode,
+        'Where the cars stage'
+      )
+    )}${(['mid1', 'mid2', 'aux'] as const)
+      .map((k, i) =>
+        row(
+          `The ${['Mid 1', 'Mid 2', 'AUX'][i]} sensor is the`,
+          ['Usually the 60 ft beam.', 'Usually the beam at half track.', 'The extra pair of sensors.'][i],
+          G.select('dp' + k, beam, c[k], ['Mid 1', 'Mid 2', 'AUX'][i])
+        )
+      )
+      .join(
+        ''
+      )}${row('Turn the sensor signal round', 'Only when a beam reads blocked while nothing is in it.', yes('dpinvs', c.invertSensors, 'Turn the sensor signal round'))}${row(
+      'Turn the tree signal round',
+      'Only when the lamps that should be off are on.',
+      yes('dpinvt', c.invertTree, 'Turn the tree signal round')
+    )}<footer>The kind of tree, its times and the handicap come from the rule profile of the race. The unit switches no lane power.</footer></section>
+    <section class="drp-card"><header><h3>Its Christmas tree</h3><span class="drp-right drp-sub">${esc(dpSay)}</span></header><div class="row"><button type="button" class="btn" data-t-act="dpfull|dragpro"${link.connected ? '' : ' disabled'}>Run the full tree</button><button type="button" class="btn" data-t-act="dppro|dragpro"${link.connected ? '' : ' disabled'}>Run the pro tree</button><button type="button" class="btn" data-t-act="dpshow|dragpro"${link.connected ? '' : ' disabled'}>Light show</button><button type="button" class="btn" data-t-act="dpoff|dragpro"${link.connected ? '' : ' disabled'}>Lamps off</button></div><footer>With the times of the rule profile: full ${(profile.amberMs / 1000).toFixed(3)} s, pro ${(profile.proDelayMs / 1000).toFixed(3)} s. The unit may wait until both stage beams are blocked.</footer></section>
+    <section class="drp-card"><header><h3>Its sensors now</h3><span class="drp-right">${link.connected && c.model === '500' ? `<button type="button" class="btn small" data-t-act="dptest|dragpro">${link.mode === 'test' ? 'Back to the staging beams' : 'Test every sensor'}</button>` : ''}</span></header><div data-t-dpbeams>${lights}</div></section>`;
+  }
+
   async function render(box: HTMLElement): Promise<void> {
     G.css();
     if (typeof ptPageDispose === 'function') ptPageDispose();
@@ -564,6 +656,7 @@ const TimingDeskLib = (function (root: any) {
       if (sub !== 'forgotten' && sub !== 'plugin') hero.innerHTML = heroHtml(id, strip, rec);
       if (sub === 'overview') body.innerHTML = `${Devices.get(id)!.caps.beams ? liveCard() : ''}${treeHtml(profile)}${cardsHtml()}`;
       else if (sub === 'stage') body.innerHTML = stageHtml(strip);
+      else if (sub === 'dragpro') body.innerHTML = dragproHtml(profile);
       else if (sub === 'virtual')
         body.innerHTML = `${chosen() === 'virtual' ? liveCard() : ''}<section class="drp-card"><header><h3>What it does</h3></header><p class="drp-line">Two simulated cars stage and run by themselves on a simulated SlotForge Stage board, with the reaction time and ET of the cars you chose: the car's best pass, or about 1.08 s on 1/8 mile in 1/24. Use it to try a race night, the voice and the screens without a wire.</p><p class="drp-line">Its passes are saved like any other, marked with this source. Delete them with the event when you were only trying.</p></section>`;
       else if (sub === 'nohw')
@@ -610,7 +703,28 @@ const TimingDeskLib = (function (root: any) {
       );
       if (link.connected && !link.layoutRead) link.send(K.C.dump());
     }
-    const sig = () => `${chosen()}|${Devices.ready(chosen())}`;
+    if (sub === 'dragpro') {
+      const l = TrackmateDrag.link,
+        look = () => `${JSON.stringify(l.beams)}${l.silent()}${l.version}`;
+      let shown = look();
+      const t = setInterval(() => {
+        if (box.isConnected === false) return stop();
+        const focus = document.activeElement;
+        if (look() === shown || (focus && body.contains(focus) && focus.tagName === 'SELECT')) return;
+        shown = look();
+        draw();
+      }, 200);
+      offs.push(
+        () => clearInterval(t),
+        () => {
+          if (dpTree && l.connected && !raceKept()) l.send([...TrackmateDrag.C.cancel(), ...TrackmateDrag.C.treeOff()]);
+          dpTree = false;
+          dpSay = '';
+          if (l.mode === 'test' || (l.mode === 'quiet' && !raceKept())) l.mode = 'beams';
+        }
+      );
+    }
+    const sig = () => `${chosen()}|${Devices.ready(chosen())}|${TrackmateDrag.link.connected}`;
     const was = sig();
     timer = setInterval(() => {
       if (box.isConnected === false || !box.querySelector('.drt')) return stop();
@@ -702,7 +816,10 @@ const TimingDeskLib = (function (root: any) {
       const d = Devices.get(dev),
         busy = raceKept();
       note = '';
-      if (['use', 'connect', 'choose', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put'].includes(a) && busy) {
+      if (
+        ['use', 'connect', 'choose', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put'].concat(DP_ACTS).includes(a) &&
+        busy
+      ) {
         note = 'Finish or leave the race first: it uses the timing hardware.';
         return draw();
       }
@@ -743,6 +860,31 @@ const TimingDeskLib = (function (root: any) {
       }
       if (a === 'zero') {
         counts = newCounts();
+        return draw();
+      }
+      if (DP_ACTS.includes(a)) {
+        const T = TrackmateDrag,
+          u = T.link;
+        if (a === 'dptest') {
+          if (u.mode === 'test') u.mode = 'beams';
+          else {
+            u.send(T.C.testStart(u.model));
+            u.mode = 'test';
+          }
+          return draw();
+        }
+        if (dpTree) u.send(T.C.cancel());
+        dpTree = a !== 'dpoff';
+        u.mode = dpTree ? 'quiet' : 'beams';
+        dpSay =
+          a === 'dpfull' ? 'The full tree was started' : a === 'dppro' ? 'The pro tree was started' : a === 'dpshow' ? 'Light show' : '';
+        if (a === 'dpfull' || a === 'dppro')
+          u.send([
+            ...T.C.setup(T.conf(state.settings.tmDrag), { amberMs: profile.amberMs, proDelayMs: profile.proDelayMs, limitMs: 10000 }),
+            ...T.C.handicap(u.model, { L: 0, R: 0 }),
+            ...T.C.start(a === 'dppro' ? 'pro' : 'full')
+          ]);
+        else u.send(a === 'dpshow' ? T.C.show() : T.C.treeOff());
         return draw();
       }
       if (a === 'find') return openFind();
@@ -821,6 +963,10 @@ const TimingDeskLib = (function (root: any) {
         }
         return draw();
       }
+      const dp =
+        k.seg &&
+        ({ dpmodel: 'model', dpstage: 'stageMode', dpinvs: 'invertSensors', dpinvt: 'invertTree' } as Record<string, string>)[k.seg];
+      if (dp) return void dragpro({ [dp]: dp.startsWith('invert') ? k.val === '1' : k.val });
       if (k.seg === 'treekind') treeKind = k.val as 'pro' | 'full';
       else if (k.seg === 'inv') return void every('inputs', p => ({ ...p, inv: Number(k.val) }));
       else if (k.seg === 'relay') return void every('outputs', (p, r) => (RELAYS.includes(r) ? { ...p, inv: Number(k.val) } : p));
@@ -832,8 +978,25 @@ const TimingDeskLib = (function (root: any) {
       else return;
       draw();
     };
+    async function dragpro(x: Record<string, unknown>) {
+      if (raceKept()) {
+        note = 'Finish or leave the race first: it uses the timing hardware.';
+        return draw();
+      }
+      const T = TrackmateDrag,
+        was = T.link.connected,
+        c = T.conf({ ...T.conf(state.settings.tmDrag), ...x });
+      state.settings = await api.setSettings({ tmDrag: c } as Partial<SF.Settings>);
+      if (was && c.model !== T.link.model) {
+        // (the other unit talks at another speed: the port opens again)
+        await T.close();
+        await T.connect(false).catch(() => false);
+      }
+      again();
+    }
     box.onchange = async (e: Event) => {
       const t = e.target as HTMLInputElement;
+      if (t.dataset.sel && /^dp(mid1|mid2|aux)$/.test(t.dataset.sel)) return void dragpro({ [t.dataset.sel.slice(2)]: t.value });
       if (t.dataset.tLockin !== undefined) {
         const n = G.numOf(t.value);
         if (n !== null) await lockout(() => n);

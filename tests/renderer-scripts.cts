@@ -33,6 +33,7 @@ const NEEDS: Record<string, string[]> = {
     'stagesim.js',
     'devices.js',
     'dragsources.js',
+    'trackmatedrag.js',
     'dragframe.js',
     'dragslipui.js',
     'dragresult.js',

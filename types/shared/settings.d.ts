@@ -41,6 +41,8 @@ declare namespace SF {
     tmLaneMap?: number[];
     tmNC?: boolean;
     tmRelayNC?: boolean;
+    /** (SlotForge Stage) the TrackMate drag unit: its model, the staging, which beams its middle sensors are (trackmatedrag.ts conf checks it) */
+    tmDrag?: unknown;
     /** the USB devices the user said are not timing hardware (app.ts, hwdetect.ts idOf) */
     hwIgnored?: string[];
     hwDiagnostics?: boolean;

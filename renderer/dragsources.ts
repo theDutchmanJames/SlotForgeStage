@@ -10,7 +10,7 @@
 //   lanes are red. The real green (G) replaces it. A board that sends no TS leaves the app's computed green, moved with the other lane's G (run.ts).
 // - virtual: the same protocol against the virtual board (stagesim.ts): the demo without hardware. Its cars stage by themselves when staging opens and
 //   run with the figures of their car (carFor) when the board starts the tree.
-// - trackmate: ET only for now (the TrackMate drag protocol is not known): the app runs the tree, the cars count as staged when staging opens, the
+// - trackmate: the lap interface, ET only (the DragPro drag units are trackmatedrag.ts): the app runs the tree, the cars count as staged when staging opens, the
 //   leave is the green (no RT) and the TrackMate's lane sensors are the finish. The ET is from the green, so it includes the reaction time.
 // - plugin: plugin timing with the v1 timing contract: its lane inputs are finish beams, as TrackMate (a v2-drag contract with beam roles is to come).
 // - treeonly: the app's tree on screen; keys 1 / 2 (or a foot switch that types them) are the launch of lane L / R: RT practice, no ET.
@@ -501,9 +501,9 @@ const DragSourcesLib = (function (root: any) {
     },
     {
       id: 'trackmate',
-      name: 'TrackMate (ET only)',
+      name: 'TrackMate lap interface (ET only)',
       sub: 'The TrackMate lane sensors as the finish beams; the app runs the tree',
-      note: 'ET only until the TrackMate drag protocol is known: no staging beams, no reaction time; the ET runs from the green.',
+      note: 'The lap interface has no staging beams, so no reaction time: the ET runs from the green. A DragPro unit has its own entry.',
       caps: caps({}),
       connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected),
       bind: ctx =>

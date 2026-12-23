@@ -200,6 +200,8 @@
     "renderer/drag/session.ts",
     "renderer/devices.ts",
     "renderer/dragsources.ts",
+    "renderer/trackmatedrag.ts",
+    "tests/trackmate-drag.test.ts",
     "renderer/dragcontrol.ts",
     "renderer/dragcalls.ts",
     "tests/drag-session.test.ts",

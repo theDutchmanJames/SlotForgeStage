@@ -456,7 +456,8 @@ const Help = (() => {
           note: 'What times the passes',
           body: `<ul><li><b>App Settings › Timing Hardware</b>. The big card says what times the passes and if it is connected. One source times at a time; <b>Use it</b> changes it.</li>
             <li><b>SlotForge Stage board</b>: an Arduino Mega, Nano or Uno, or an ESP32, with our sketch. It runs the tree and times every beam in microseconds. This is the full set: reaction time, splits, ET and speed.</li>
-            <li><b>TrackMate</b> and <b>timing plugins</b> give a finish only: an ET from the green, no reaction time.</li>
+            <li><b>TrackMate DragPro</b> 2000, 3000 and 500 (wired): the unit runs its own tree and times the beams. You get the reaction time, the splits, the speed and the ET. The times come in when the run is over. Choose your unit on its page under Timing Hardware. It cannot switch lane power.</li>
+            <li><b>TrackMate</b>’s lap interface and <b>timing plugins</b> give a finish only: an ET from the green, no reaction time.</li>
             <li><b>Virtual strip</b>: simulated cars, to try the app. <b>No hardware</b>: the tree with keys, times typed in, or a judge at the finish.</li>
             <li><b>Live strip</b> shows every beam as it is blocked. Nothing there is saved.</li></ul>`
         },

@@ -17,9 +17,9 @@ const HwDetectLib = (function (root: any) {
     0x067b: ['Prolific USB serial', null, ''],
     0x10c4: ['Silicon Labs USB serial', null, 'Many ESP32 boards use this chip.']
   };
-  const NAMES = { stage: 'SlotForge Stage board', trackmate: 'Trackmate Interface' };
-  const SHORT = { stage: 'SlotForge Stage board', trackmate: 'Trackmate' }; // (the answers to "what is it?")
-  const KEYS = { stage: 'stageDevice', trackmate: 'tmDevice' }; // the setting that remembers the device
+  const NAMES = { stage: 'SlotForge Stage board', trackmate: 'Trackmate Interface', dragpro: 'TrackMate DragPro' };
+  const SHORT = { stage: 'SlotForge Stage board', trackmate: 'Trackmate', dragpro: 'TrackMate DragPro' }; // (the answers to "what is it?")
+  const KEYS = { stage: 'stageDevice', trackmate: 'tmDevice', dragpro: 'tmDragDevice' }; // the setting that remembers the device
   const idOf = (info: SF.UsbInfo | null | undefined) =>
     info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '';
   function describe(info: SF.UsbInfo | null | undefined) {
@@ -108,9 +108,10 @@ const HwDetectLib = (function (root: any) {
   // ctx: { chosen (the timing hardware in use), chosenOn, lastUsed(hw) -> 'd Mon' | '' }
   const SUB = {
     stage: 'An Arduino Mega, Uno, Nano or an ESP32 with the SlotForge Stage sketch',
-    trackmate: 'The Trackmate interface (USB)'
+    trackmate: 'The Trackmate interface (USB)',
+    dragpro: 'A TrackMate drag unit: DragPro 2000, 3000 or 500 (wired)'
   };
-  const CARD_NAME = { stage: 'SlotForge Stage board', trackmate: 'Trackmate' };
+  const CARD_NAME = { stage: 'SlotForge Stage board', trackmate: 'Trackmate', dragpro: 'TrackMate DragPro' };
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }

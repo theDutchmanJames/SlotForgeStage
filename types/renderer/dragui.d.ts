@@ -16,7 +16,10 @@ declare namespace SF {
     | { type: 'sensor'; ev: Drag.SensorEvent }
     | { type: 'green'; lane: Drag.Lane; us: number }
     | { type: 'status' }
+    /** a button at the strip: stop (the director's call), the call button of a lane, call or arm (start), the next pair, swap the lanes */
+    | { type: 'button'; button: DragButton; on?: boolean }
     | { type: 'fault'; text: string };
+  type DragButton = 'stop' | 'callL' | 'callR' | 'next' | 'swap' | 'start';
   /** a simulated car of the virtual strip: its figures */
   interface DragSimFigures {
     etMs: number;

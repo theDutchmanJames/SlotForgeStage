@@ -91,6 +91,7 @@ module.exports = [
   ['ambient.test.js', 'plain'],
   ['hardware.test.js', 'plain'],
   ['trackmate.test.js', 'plain'],
+  ['trackmate-drag.test.js', 'plain'],
   ['transfer.test.js', 'plain'],
   ['backup.test.js', 'plain'],
   ['package.test.js', 'plain'],

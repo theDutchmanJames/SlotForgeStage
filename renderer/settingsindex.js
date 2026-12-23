@@ -20,6 +20,7 @@
     { t: 'SlotForge Stage board', k: 'page', s: 'hardware', hw: 'stage' },
     { t: 'Virtual strip', k: 'page', s: 'hardware', hw: 'virtual' },
     { t: 'No hardware', k: 'page', s: 'hardware', hw: 'nohw' },
+    { t: 'TrackMate DragPro', k: 'page', s: 'hardware', hw: 'dragpro' },
     { t: 'Trackmate Interface', k: 'page', s: 'hardware', hw: 'trackmate' },
     { t: 'Plugin interface', k: 'page', s: 'hardware', hw: 'plugin' },
     { t: 'Display', k: 's', s: 'display' },
@@ -91,6 +92,9 @@
     { t: 'The sketch', k: 's', s: 'hardware', hw: 'stage' },
     { t: 'A blocked beam reads', k: 's', s: 'hardware', hw: 'stage' },
     { t: 'Ignore a beam again for', k: 's', s: 'hardware', hw: 'stage' },
+    { t: 'Where the cars stage', k: 's', s: 'hardware', hw: 'dragpro' },
+    { t: 'Its Christmas tree', k: 's', s: 'hardware', hw: 'dragpro' },
+    { t: 'Its sensors now', k: 's', s: 'hardware', hw: 'dragpro' },
     { t: 'Forgotten devices', k: 's', s: 'hardware', hw: 'forgotten' },
     { t: 'Remember this device and connect automatically when the app starts', k: 's', s: 'hardware', hw: 'trackmate' },
     { t: 'Sensors', k: 's', s: 'hardware', hw: 'trackmate' },
@@ -171,6 +175,7 @@
     updates: 'Updates and help'
   });
   const SUB = /** @type {Record<string, string>} */ ({
+    dragpro: 'TrackMate DragPro',
     trackmate: 'Trackmate Interface',
     stage: 'SlotForge Stage board',
     virtual: 'Virtual strip',

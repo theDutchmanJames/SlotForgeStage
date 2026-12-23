@@ -405,7 +405,7 @@ async function setTimingHw(id: string): Promise<boolean | void> {
       /* already gone */
     }
     try {
-      if (old === 'stage' || old === 'virtual') await Devices.get(old)?.close?.();
+      if (old === 'stage' || old === 'virtual' || old === 'dragpro') await Devices.get(old)?.close?.();
     } catch (x) {
       /* already gone */
     }
@@ -417,6 +417,7 @@ async function setTimingHw(id: string): Promise<boolean | void> {
 const TIMING_NAMES = {
   stage: 'SlotForge Stage board',
   trackmate: 'Trackmate Interface',
+  dragpro: 'TrackMate DragPro',
   plugin: 'Plugin interface'
 };
 const timingConnectedNow = () => {
@@ -431,7 +432,8 @@ function unusedTimingConnected(settings = state.settings) {
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
   stage: async (p: unknown) => !!(await Devices.get('stage')?.connect?.(false, p)), // (exactly the port that was found)
-  trackmate: (p: unknown) => tmUsePort(p)
+  trackmate: (p: unknown) => tmUsePort(p),
+  dragpro: async (p: unknown) => !!(await Devices.get('dragpro')?.connect?.(false, p))
 };
 function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;

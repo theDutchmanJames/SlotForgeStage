@@ -55,7 +55,7 @@ const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k)
 const KEY = (k: unknown) =>
   typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
 // (follow-up audit) more that a phone never needs: hardware and plugin set-up
-const PRIVATE_KEYS = ['hwDiagnostics', 'pluginTiming', 'assignments', 'hwIgnored', 'tmDevice', 'stageDevice', 'abDevice', 'mgDevice'];
+const PRIVATE_KEYS = ['hwDiagnostics', 'pluginTiming', 'assignments', 'hwIgnored', 'tmDevice', 'tmDragDevice', 'stageDevice', 'abDevice', 'mgDevice'];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null
 function cleanCommand(c: any) {

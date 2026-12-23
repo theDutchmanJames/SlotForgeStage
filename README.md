@@ -42,7 +42,8 @@ club needs for a race day. Use it for a few test passes at home or for a full ev
 | Source | What you need |
 | --- | --- |
 | **SlotForge Stage board** | An Arduino Mega 2560, Uno, Nano or an ESP32 with beams. The sketch comes with the app (App Settings › Timing Hardware). The Mega drives the tree, win lights and relays directly; the others use shift registers. |
-| **TrackMate** | A TrackMate unit as finish timer. The protocol of TrackMate's own drag units is not known to us yet. |
+| **TrackMate DragPro** | The wired drag units DragPro 2000, 3000 and 500: staging beams, their own tree and win lights, reaction time, splits, speed and ET. Not yet tried on a real unit. |
+| **TrackMate** | TrackMate's lap interface as finish timer. |
 | **Timing plugin** | A driver made with the plugin contract, for the finish beams ([docs/PLUGIN-TIMING.md](docs/PLUGIN-TIMING.md)). |
 | **No hardware** | The tree on the screen with two keys, times you type in, or a judge at the finish. |
 | **Virtual strip** | Two simulated cars, to try the app. |

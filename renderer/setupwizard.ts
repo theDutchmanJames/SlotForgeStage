@@ -288,6 +288,7 @@ const SetupWizardLib = (function (root: any) {
           'SlotForge Stage board',
           'Our sketch on an Arduino Mega, Nano, Uno or an ESP32. Beams, tree, win lights, lane power.'
         ],
+        ['dragpro', 'lights', 'TrackMate DragPro', 'The wired drag units 2000, 3000 and 500, with their own tree, beams and win lights.'],
         ['trackmate', 'gauge', 'TrackMate', 'Its lane sensors as the finish beams. ET only: the app runs the tree.'],
         ['virtual', 'parallel', 'Virtual strip', 'Simulated cars with their own RT and ET. To try the app or a demo.'],
         ['nohw', 'clock', 'No hardware', 'Tree only on screen, times typed in, or a finish judge.']
@@ -303,7 +304,7 @@ const SetupWizardLib = (function (root: any) {
         ],
         trackmate: [
           on ? 'Connected' : 'Connect it on its own page',
-          `<p class="wz-lead small">Until its drag protocol is known, TrackMate gives an ET from the green, without a reaction time.</p>${on ? '' : '<div class="row"><button type="button" class="btn" data-wz="page">Open its page</button></div>'}`
+          `<p class="wz-lead small">TrackMate’s lap interface gives an ET from the green, without a reaction time. Do you have a DragPro unit? Choose that one above.</p>${on ? '' : '<div class="row"><button type="button" class="btn" data-wz="page">Open its page</button></div>'}`
         ],
         virtual: [
           'Two simulated cars are ready',
@@ -312,6 +313,10 @@ const SetupWizardLib = (function (root: any) {
         nohw: [
           dev.name,
           `<div class="drw-boards three">${NOHW.map(id => `<button type="button" data-wz-hw="${id}" aria-pressed="${id === hw}"><b>${esc(Devices.get(id)!.name)}</b><small>${esc(Devices.get(id)!.sub)}</small></button>`).join('')}</div><p class="wz-lead small">${esc(dev.note)}</p>`
+        ],
+        dragpro: [
+          on ? 'Connected' : 'Connect it on its own page',
+          `<p class="wz-lead small">Say there which unit you have. It runs its own tree and gives the reaction time, the splits and the ET.</p>${on ? '' : '<div class="row"><button type="button" class="btn" data-wz="page">Open its page</button></div>'}`
         ],
         plugin: [
           on ? 'Connected' : 'Connect it on its own page',
