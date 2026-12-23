@@ -165,7 +165,6 @@ const SettingsOverview = (() => {
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
       hw: { id, name: hwName, ...(typeof Devices !== 'undefined' ? { ready: Devices.ready(id), retired: Devices.retired(S) } : {}) },
-      cards: S.directorView !== 'folders',
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
       storage: store ? (store.backend === 'sqlite' ? 'SQLite' : 'JSON') : '',

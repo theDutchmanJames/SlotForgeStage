@@ -1,4 +1,4 @@
-// The size of the interface (App Settings > General > Display): the main window is zoomed like the browser zoom, so the text, the buttons and the check boxes grow together.
+// The size of the interface (App Settings > Display and units): the main window is zoomed like the browser zoom, so the text, the buttons and the check boxes grow together.
 // The race screens are fitted to the window anyway, so the widgets of a layout keep their size on the screen (their size is set in the Layout Editor).
 // Pure: it only says which sizes there are and turns a saved value into a zoom factor.
 const UiScaleLib = (function (root: any) {

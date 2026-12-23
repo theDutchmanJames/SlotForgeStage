@@ -4,43 +4,35 @@
   "manifest": {
     "id": "example.club-night",
     "name": "Club Night Collection",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "author": "SlotForge example",
-    "description": "An editable timing layout, comparison chart and teal app palette.",
+    "description": "An editable match race layout and a teal app palette.",
     "license": "CC0-1.0",
-    "minAppVersion": "1.99.2"
+    "minAppVersion": "0.1.0"
   },
   "items": {
-    "chartdesigns": [
-      {
-        "id": "lap-chart",
-        "name": "Club lap comparison",
-        "style": "bars",
-        "drivers": "selected",
-        "lanes": [
-          0,
-          1,
-          2,
-          3
-        ],
-        "reference": "none"
-      }
-    ],
     "layouts": [
       {
         "id": "club-layout",
-        "name": "Club timing screen",
+        "name": "Club match race",
+        "note": "Heads-up: the tree in the middle, a column per lane, the margin and the strip.",
         "ratioW": 16,
         "ratioH": 9,
+        "guides": {
+          "v": [],
+          "h": []
+        },
+        "laneColors": [],
+        "widgetTheme": "",
         "widgets": [
           {
-            "id": "aoa6jg5d",
-            "type": "name",
-            "lane": 0,
+            "id": "w1",
+            "type": "drround",
+            "lane": null,
             "x": 20,
-            "y": 20,
-            "w": 200,
-            "h": 60,
+            "y": 11.25,
+            "w": 345,
+            "h": 53.44,
             "textSize": "",
             "textColor": "",
             "bgColor": "",
@@ -53,13 +45,13 @@
             "opt": {}
           },
           {
-            "id": "8muzspas",
-            "type": "racechart",
+            "id": "w2",
+            "type": "drnext",
             "lane": null,
-            "x": 20,
-            "y": 180,
-            "w": 900,
-            "h": 350,
+            "x": 635,
+            "y": 11.25,
+            "w": 345,
+            "h": 53.44,
             "textSize": "",
             "textColor": "",
             "bgColor": "",
@@ -70,8 +62,275 @@
             "valueBold": true,
             "valueItalic": false,
             "opt": {
-              "chartDesign": "lap-chart"
+              "rows": 2
             }
+          },
+          {
+            "id": "w3",
+            "type": "drname",
+            "lane": 0,
+            "x": 20,
+            "y": 73.13,
+            "w": 345,
+            "h": 61.88,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {}
+          },
+          {
+            "id": "w4",
+            "type": "drname",
+            "lane": 1,
+            "x": 635,
+            "y": 73.13,
+            "w": 345,
+            "h": 61.88,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {}
+          },
+          {
+            "id": "w5",
+            "type": "drboard",
+            "lane": null,
+            "x": 20,
+            "y": 146.25,
+            "w": 345,
+            "h": 140.63,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "lanes": "L"
+            }
+          },
+          {
+            "id": "w6",
+            "type": "drboard",
+            "lane": null,
+            "x": 635,
+            "y": 146.25,
+            "w": 345,
+            "h": 140.63,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "lanes": "R"
+            }
+          },
+          {
+            "id": "w7",
+            "type": "drrt",
+            "lane": 0,
+            "x": 20,
+            "y": 298.13,
+            "w": 170,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "racer": false
+            }
+          },
+          {
+            "id": "w8",
+            "type": "drrt",
+            "lane": 1,
+            "x": 810,
+            "y": 298.13,
+            "w": 170,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "racer": false
+            }
+          },
+          {
+            "id": "w9",
+            "type": "drwin",
+            "lane": null,
+            "x": 198,
+            "y": 298.13,
+            "w": 167,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "lanes": "L",
+              "word": false
+            }
+          },
+          {
+            "id": "w10",
+            "type": "drwin",
+            "lane": null,
+            "x": 635,
+            "y": 298.13,
+            "w": 167,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "lanes": "R",
+              "word": false
+            }
+          },
+          {
+            "id": "w11",
+            "type": "drrunbar",
+            "lane": 0,
+            "x": 20,
+            "y": 376.88,
+            "w": 345,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "racer": false
+            }
+          },
+          {
+            "id": "w12",
+            "type": "drrunbar",
+            "lane": 1,
+            "x": 635,
+            "y": 376.88,
+            "w": 345,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": false,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "racer": false
+            }
+          },
+          {
+            "id": "w13",
+            "type": "drtree",
+            "lane": null,
+            "x": 385,
+            "y": 11.25,
+            "w": 230,
+            "h": 354.38,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {}
+          },
+          {
+            "id": "w14",
+            "type": "drmov",
+            "lane": null,
+            "x": 385,
+            "y": 376.88,
+            "w": 230,
+            "h": 67.5,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {
+              "why": "badge"
+            }
+          },
+          {
+            "id": "w15",
+            "type": "drstrip",
+            "lane": null,
+            "x": 20,
+            "y": 455.63,
+            "w": 960,
+            "h": 95.63,
+            "textSize": "",
+            "textColor": "",
+            "bgColor": "",
+            "title": "",
+            "showTitle": true,
+            "titleSize": "",
+            "titleBold": false,
+            "valueBold": true,
+            "valueItalic": false,
+            "opt": {}
           }
         ]
       }

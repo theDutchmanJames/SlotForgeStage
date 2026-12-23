@@ -55,21 +55,9 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'snapshot',
           'catalogue',
           'cataloguePicture',
-          'historyReferences',
-          'historyKnown',
-          'historyPage',
-          'historySession',
-          'carStatistics',
-          'driverProgress',
           'dragPasses',
           'editorRead',
-          'referencePage',
-          'referenceDetails',
-          'homeStatistics',
-          'homeSessions',
-          'raceInputs',
-          'raceSeason',
-          'raceCharts'
+          'referencePage'
         ].includes(operation);
       if (!reads.has(operation) && !working) throw Error('Unsupported SQLite worker operation.');
       if (!store) throw Error('No SQLite copy is open.');

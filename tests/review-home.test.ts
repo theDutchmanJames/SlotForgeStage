@@ -1,7 +1,7 @@
 'use strict';
 // 2.4.0 review: the app shell, Home and the Database pages. The More menu of a sheet keeps working when the list is drawn again, asks before it
 // drops unsaved changes, a Paddock car's form opens, Home offers no retired driver, Duplicate keeps the extra fields, a delete names what uses
-// the record, the avatars of Home follow a change, App Settings leaves a page that was left, a class without a name, the setup guide's cars,
+// the record, App Settings leaves a page that was left, a class without a name, the setup guide's cars,
 // and a phone's command that failed.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -26,40 +26,29 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
   assert(at > 0 && close > at);
 });
 
-test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
-  const home = code('renderer/landing.js');
-  assert(
-    has(home, 'const drivers = allDrivers.filter(d => !d.retired);') && has(home, 'if (!t) return drivers;'),
-    'the lanes offer the drivers who are not retired (no virtual rivals any more)'
-  );
-  assert(has(home, 'driverId: known(allDrivers.filter(d => !d.retired), r.driverId),'));
+test('F3: Home offers no retired racer, and takes one off a lane', () => {
+  const home = code('renderer/draghome.js');
+  assert(has(home, 'const drivers = new Set(d.racers.filter(x => !(x as Rec).retired).map(x => x.id)),') || has(home, 'const drivers = new Set(d.racers.filter(x => !x.retired).map(x => x.id)),'), 'a retired racer is not on a lane');
+  assert(has(home, '.filter(r => !r.retired)'), 'nor in the list to choose from');
+  assert(has(home, 'free = d.racers.find(x => !x.retired && !rows.some(r => r.driverId === x.id));'), 'nor taken as the next one');
 });
 
-test('F4: Duplicate keeps the extra fields, the track pieces and what is not a field of the form', () => {
+test('F4: Duplicate keeps the extra fields and what is not a field of the form', () => {
   const db = code('renderer/database.js');
   assert(has(db, 'const customStart = (item ? item.custom : preset && preset.custom) || {};'));
   assert(has(db, 'custom = { ...customStart };'));
-  assert(has(db, '(item && item.lengthPieces) || (!item && preset && preset.lengthPieces) || []'));
   assert(has(db, 'api.add(e, { ...presetExtra(), ...built, custom })'));
   const G = code('renderer/database/garageactions.js');
   assert(has(G, 'if (full && full.custom) out.custom = { ...full.custom };'), 'the copy carries them');
 });
 
-test('F6: the delete question names the race setups or championships that use the record', () => {
+test('F6: the delete question names the race setups and planned events that use the record', () => {
   const mgr = code('renderer/database/manager.js');
   assert(has(mgr, 'const usedText = list => {'));
   assert(has(mgr, '${extra}${usedText([it])}'));
   assert(has(mgr, '${extra}${usedText(list)}${retire}'));
   assert(has(mgr, '(state.refs[s.used.entity] || []).filter(r => r && ids.has(r[s.used.key]))'));
-  assert(has(mgr, '(r.sessions || []).some(x => ids.has(x.setup))'));
-});
-
-test('F7: the avatars of Home are read again after a driver is saved, and paint into the Home on screen', () => {
-  const home = code('renderer/landing.js'),
-    db = code('renderer/database.js');
-  assert(has(home, '.catch(() => homeAvatarCache.delete(id));'));
-  assert(!has(home, 'if (pic && draw === homeDraw)'));
-  assert(has(db, "if (e === 'drivers' && item && typeof homeAvatarCache !== 'undefined') homeAvatarCache.delete(item.id);"));
+  assert(has(mgr, "if (e === 'racesetups') state.refs.dragevents = await api.list('dragevents');"));
 });
 
 test('F9: a page of App Settings that was left while it read the storage does not wire the controls of the next one', () => {
@@ -75,8 +64,6 @@ test('F10: a race class without a name does not break Create class', () => {
   assert(
     has(code('renderer/database.js'), "list.find(c => String(c.name || '').trim().toLocaleLowerCase() === label.toLocaleLowerCase())")
   );
-  const home = code('renderer/landing.js');
-  assert(!has(home, 'x.name.trim()') && !has(home, 'c.name.trim()'));
 });
 
 test('F11: the setup guide keeps the car of every driver at that driver, also when one was deleted meanwhile', () => {

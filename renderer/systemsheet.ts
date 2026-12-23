@@ -4,14 +4,6 @@
 // - Every field becomes a slim two-half row: the name and one line on the left, the control on the right (the app's own buttons, switches and number boxes, restyled).
 // Only the real page is changed, after the frame is drawn: the elements keep their ids, data-key and handlers, so the code of the forms and the tests (which read the markup) stay as they are.
 const SystemSheet = (() => {
-  // the colour class of a frame -> the words of its Page Note (editor.js, SETUP_NOTES)
-  const NOTE = {
-    race: 'racesetups',
-    pen: 'penalties',
-    ch: 'championships',
-    mc: 'multiclass',
-    rot: 'rotation'
-  };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html?: string) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -24,10 +16,6 @@ const SystemSheet = (() => {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   const txt = (n: Element | null | undefined) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const kindOf = (form: HTMLElement) => {
-    const m = /\bss-([a-z]+)\b/.exec(form.className);
-    return m ? m[1] : '';
-  };
 
   // ---- the Page Note ----
   function note(form: HTMLElement) {
@@ -35,19 +23,13 @@ const SystemSheet = (() => {
     if (!say || say.closest('.sn')) return;
     // (on a Race Setup page that has its own Page Note above the editor, the note in the editor only says what the settings do now)
     const twice = !!(form.closest('.setuppage') && document.getElementById('setupnote')) && !form.classList.contains('sy-pop');
-    const words =
-      !twice && kindOf(form) !== 'race' && typeof SETUP_NOTES !== 'undefined'
-        ? (SETUP_NOTES as Record<string, string[]>)[(NOTE as Record<string, string>)[kindOf(form)]]
-        : null; // (2.4.0: a race setup says itself in one line, Setup Sheet)
     const tile = form.querySelector('#rstile');
     const pic = tile && !twice ? tile.innerHTML : '';
     const box = el('div', pic ? 'sn sy-note' : 'sn sy-note sn-notile'); // (sn-notile: no picture, the words take the whole width; a class, not :has(), which made every change on the race screen restyle the page)
     box.append(el('span', 'sn-tile', pic));
-    if (words && words[0]) box.append(el('p', 'sn-lead', esc(words[0])));
     say.classList.add('sn-more');
     say.before(box);
     box.append(say);
-    if (words && words[2]) box.append(el('p', 'sn-use', `<span>${esc(words[2])}</span>`));
   }
 
   // ---- a field as a row ----
@@ -373,5 +355,5 @@ const SystemSheet = (() => {
   }
   if (typeof document !== 'undefined' && document.readyState !== 'loading') start();
   else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', start);
-  return { enhance, rowOf, NOTE };
+  return { enhance, rowOf };
 })();

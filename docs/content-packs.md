@@ -15,20 +15,19 @@ Installing or enabling a pack never automatically applies its presets or theme. 
 
 Pack changes are locked during a race and results review. Finish and finalise the race first.
 
-Try [the example club pack](content-packs/example.slotforge-pack). It supplies a timing layout, its comparison chart and a teal theme.
+Try [the example club pack](content-packs/example.slotforge-pack). It supplies a match race layout and a teal theme.
 
 ## Creating and sharing
 
 Use **Create and share**, enter a name, author, version and sharing terms, then tick saved content to include. No terminal or JSON editing is needed. The current app colour palette can also be included. Choose a stable Pack ID, such as `your-club.race-night`; updates keep that ID and increase the version, for example `1.0.0` to `1.1.0`.
 
-Linked charts, leaderboard designs and image sets are included automatically. Personal database links must be removed before exporting: use a manual pace reference instead of a named track, remove driver-specific audio conditions, and remove team or race-class references from shared designs. SlotForge rejects unsupported or missing dependencies instead of binding them to another user's database.
+Linked image sets are included automatically. Personal database links must be removed before exporting: remove racer-specific audio conditions and team references from shared designs. SlotForge rejects unsupported or missing dependencies instead of binding them to another user's database.
 
 Supported content:
 
-- Race Screen layouts, leaderboard row designs, chart designs and Widget Builder designs.
+- Race Screen layouts and Widget Builder designs.
 - Image sets containing embedded PNG, JPEG, WebP or GIF images.
 - Audio sets with speech text and embedded MP3, WAV, OGG, WebM or MP4 audio.
-- Fuel, Penalty, Damage, Tyre Wear, Safety Car, Push & Save and Weather System presets.
 - App colour palettes: background, panels, text, quiet text, lines and accent.
 
 Only distribute media and content you have permission to share. The pack's licence field describes its sharing terms; it does not grant rights to other people's material.

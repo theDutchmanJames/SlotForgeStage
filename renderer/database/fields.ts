@@ -8,9 +8,8 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
       hint: fh(f),
       icon: (n: string) => Icons.svg(n, { size: 18, stroke: 1.8 }),
       picker: SetupWords.PICKER,
-      parts: extra && extra.parts,
-      partner: extra && extra.partner
-    }); // (switches, buttons, cards and boxes for a setting: 1.70.0, formui.js; a sentence with two numbers: 1.73.0)
+      parts: extra && extra.parts
+    }); // (a switch, or the cards of the kinds: 1.70.0, formui.js)
   const id = 'f-' + f.id;
   const lab = `<label for="${id}">${f.icon ? `<span class="field-label-icon" aria-hidden="true">${Icons.svg(f.icon, { size: 16, stroke: 1.8 })}</span>` : ''}${esc(ffl(f))}${f.optional && f.optionalMark !== false ? ' <span class="muted">(optional)</span>' : ''}</label>`;
   let inp;
@@ -20,7 +19,7 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
       break;
     case 'number':
       inp = `<input id="${id}" type="number" step="${f.step || 'any'}"${f.min !== undefined ? ` min="${f.min}"` : ''} value="${esc(typedText(f, v) ?? v)}"${unitAttrs(f, v)}>`;
-      if (f.suffix) inp = `<span class="inunit">${inp}${FormUI.unitSpan(f.suffix, null)}</span>`;
+      if (f.suffix) inp = `<span class="inunit">${inp}<span>${esc(f.suffix)}</span></span>`;
       break; // (suffix: the unit in the box, 1.73.0)
     case 'date':
       inp = `<input id="${id}" type="date" value="${esc(v)}">`;
@@ -50,21 +49,8 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
           : pick;
       break;
     }
-    case 'trackcallsummary':
-      inp = `<div class="rs-trackcall-summary" id="${id}-summary"></div>`;
-      break;
     case 'country':
       inp = `<select id="${id}"><option value=""></option>${COUNTRIES.map(([c, n]) => `<option value="${c}"${c === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span id="${id}-flag">${flagHtml(v)}</span>`;
-      break;
-    case 'tracklength':
-      inp = `<div class="imgrow"><input id="${id}" type="number" min="0" step="any" value="${esc(typedText(f, v) ?? Speed.parseLength(v))}"${unitAttrs(f, v)}> <span>${dUnit() === 'ft' ? 'feet' : 'metres'}</span>
-      <button type="button" class="btn" data-calcopen="1">Calculate from track pieces…</button></div><div id="calc" class="card" hidden>${calcHtml((extra && extra.pieces) || [])}</div>`;
-      break;
-    case 'penaltytypes':
-      inp = `<p class="muted hint">A named button for the Race Director. It can add penalty points and/or immediately add time, deduct scoring laps or queue a mandatory pit stop. Older saved pit penalties remain available unchanged.</p><div id="pt-box">${ptRows((extra && extra.types) || [])}</div><button type="button" class="btn" data-ptadd="1">Add a special penalty</button>`;
-      break;
-    case 'penaltyrules':
-      inp = `<p class="muted hint">The highest level reached is the total result. For example: 3 points = 5 seconds, then 5 points = 10 seconds means 5 points is +10 seconds, not +15.</p><div id="pr-box">${prRows((extra && extra.prules) || [])}</div><button type="button" class="btn" data-pradd="1">Add a point level</button>`;
       break;
     case 'carstat':
       inp = `<input id="${id}" type="text" value="${esc(v ?? '')}" disabled>`;
@@ -108,23 +94,8 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
   }
   const wide =
     (f.full ? ' full' : '') +
-    ([
-      'longtext',
-      'gallery',
-      'tracklength',
-      'image',
-      'penaltytypes',
-      'penaltyrules',
-      'members',
-      'cartracks',
-      'trackcallsummary',
-      'checklist',
-      'tyresets'
-    ].includes(f.type)
-      ? ' full'
-      : '') +
-    (['penaltytypes', 'penaltyrules'].includes(f.type) ? ' listfield' : '') +
-    (f.tone ? ` rs-system-field rs-system-${esc(f.tone)}` : ''); // (listfield: a table of rows that has a section of its own; in the rail form the section says what it is, so its name is not repeated, 1.73.0)
+    (['longtext', 'gallery', 'image', 'members', 'cartracks', 'checklist', 'tyresets'].includes(f.type) ? ' full' : '') +
+    (f.tone ? ` rs-system-field rs-system-${esc(f.tone)}` : '');
   return `<div class="field${wide}" data-key="${f.id}">${lab}${inp}${fh(f) ? `<span class="muted hint">${esc(fh(f))}</span>` : ''}${f.reset ? '<span class="muted hint svc-note" id="svc-note"></span>' : ''}</div>`;
 }
 

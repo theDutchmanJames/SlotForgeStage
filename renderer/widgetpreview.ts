@@ -1,226 +1,53 @@
-// Deterministic, isolated preview races. Use the production engine/formatter for
-// stateful options instead of maintaining a second set of display rules.
+// The previews of the widgets: a pair of the sample event (dragsample.ts), through the same frame and formatter as the race screen.
 const WidgetPreviewLib = (function (root: any) {
-  // any: the page's global object (window, or globalThis in Node): the engine and the other modules are read from it and WidgetPreview is set on it
+  // any: the page's global object (window, or globalThis in Node): the other modules are read from it and WidgetPreview is set on it
   const dep = (file: string, name: string) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
-  const TYPES = new Set(
-    dep('widgets', 'Widgets')
-      .REGISTRY.filter((d: SF.WidgetKind) => !d.button)
-      .map((d: SF.WidgetKind) => d.type)
-  );
-  // Only the fixed scenario keys below are cached. Saved designs/assets are
-  // applied to a fresh view on every render, never retained by these engines.
-  const scenarios = new Map();
-  // (2.4.0, SlotForgeRestyle.md "Try It") scenario 'play' is a sample race that moves: o.lanes cars (2 to 8), o.t ms of race time, o.moment
-  // ('lights', 'racing', 'yellow', 'red', 'pit', 'finished'). It is built again for every frame (a few hundred crossings), never cached.
-  function context(scenario = 'race', o: SF.PreviewPlay = {}) {
-    const n = scenario === 'play' ? Math.max(1, Math.min(8, Math.round(Number(o.lanes) || 4))) : 8,
-      playing = scenario === 'play',
-      moment = o.moment || 'racing',
-      T = Math.max(0, Number(o.t) || 0);
-    const E = dep('engine', 'RaceEngine');
-    const names = ['James', 'Bjornie', 'Maria', 'Sam', 'Alex', 'Kim', 'Lee', 'Robin'];
-    const entries = names.slice(0, n).map((name, lane) => ({
-      lane,
-      driverId: 'preview-' + lane,
-      driverName: scenario === 'long' ? 'Alexandria van den Berg-Richardson' : name,
-      nickname: name + ' Racer',
-      callsign: 'P' + (lane + 1),
-      carName: scenario === 'long' ? 'ScaleAuto Corvette C7.R Limited Championship Edition' : 'GT3 car ' + (lane + 1),
-      carMake: 'Car make',
-      flag: ['nl', 'de', 'gb', 'us'][lane % 4],
-      participant: 'preview-' + lane,
-      teamId: 'team-' + lane,
-      teamName: 'Team ' + name,
-      raceClass: lane % 2 ? 'prototype' : 'gt3',
-      className: lane % 2 ? 'Prototype' : 'GT3'
-    }));
-    const eng = E.createRace({
-      type: scenario === 'laps' ? 'race' : 'timed',
-      laps: 65,
-      duration: 60,
-      firstLap: 'count',
-      minLap: 100,
-      endRule: 'all',
-      trackLength: 20,
-      pitHold: 2000,
-      penalty: { on: true, perPoint: 5 },
-      classPoints: [25, 18, 15],
-      multiclass: dep('multiclass', 'MultiClass').clean({
-        display: 'overall',
-        classes: [
-          { id: 'gt3', name: 'GT3', color: '#63b9db', points: [25, 18, 15] },
-          { id: 'prototype', name: 'Prototype', color: '#c6a5f0', points: [25, 18, 15] }
-        ]
-      }),
-      entries
-    });
-    eng.start(0);
-    const history = scenario === 'history';
-    if (playing) {
-      // every car laps at its own pace with a little wobble; the lane in the pits loses its time there
-      const at = [];
-      for (let lane = 0; lane < n; lane++) {
-        let t = 0;
-        for (let lap = 1; lap < 400; lap++) {
-          t += 9800 + lane * 137 + Math.round(Math.sin(lap * 1.7 + lane * 2.1) * 260);
-          if (t > T || moment === 'lights') break; // (the lights are still counting: nobody has a lap yet)
-          at.push([t, lane]);
-        }
-      }
-      at.sort((a, b) => a[0] - b[0]).forEach(([t, lane]) => eng.cross(lane, t));
-    } else
-      for (let lap = 1; lap <= (history ? 90 : 5); lap++)
-        for (let lane = 0; lane < 8; lane++)
-          eng.cross(lane, lap * (10000 + lane * 73) + (history ? Math.round(Math.sin(lap * 2.4 + lane) * 160) : 0));
-    // (2026-12) sector times for the sector widgets: every lap in three, a little different each lap and lane; the lap being driven is in sector 2
-    eng.cars.forEach((car: SF.Car, lane: number) => {
-      car.sectors = car.laps.map((t: number, k: number) => {
-        const a = Math.round(t * (0.322 + ((k + lane) % 3) * 0.009)),
-          b = Math.round(t * (0.351 - ((k * 2 + lane) % 3) * 0.007));
-        return [a, b, t - a - b];
-      });
-      car.sectorRun = { start: car.last, at: [car.last + Math.round(3300 + lane * 25), null] };
-    });
-    const now = playing ? T : history ? 950000 : 83000;
-    if (playing) {
-      if (moment === 'yellow') eng.setFlag('yellow', Math.max(0, T - 1));
-      if (moment === 'red') eng.setFlag('red', Math.max(0, T - 1));
-      if (moment === 'pit') eng.block(0, Math.max(0, T - 2500));
-      if (moment === 'finished') eng.stop(T);
-    }
-    if (scenario === 'rows') {
-      eng.cars[2].blockAt = 78000;
-      eng.cars[3].pending = [{ name: 'Stop and go', seconds: 5 }];
-      eng.cars[4].retired = true;
-    }
-    if (scenario === 'pit') eng.cars.forEach((_c: SF.Car, i: number) => eng.block(i, 78000));
-    if (scenario === 'red') eng.setFlag('red', 80000);
-    if (scenario === 'finished') eng.stop(80000);
-    eng.tick(now);
-    const heat = {
-      idx: 1,
-      count: 3,
-      before: entries.map((e, i) => [e.participant, 95000 + i * 1000, 95000 + i * 1000]),
-      by: 'points',
-      breakLeft: 90,
-      list: Array.from({ length: 3 }, (_, i) => ({
-        name: 'Heat ' + (i + 1),
-        drivers: entries.map(e => ({ lane: e.lane, name: e.driverName })),
-        rows: i === 0 ? entries.map((e, j) => ({ pos: j + 1, name: e.driverName, points: 10 - j, laps: 10 })) : []
-      }))
-    };
-    return (typeof module !== 'undefined' ? require!('./liveshare.js') : LiveShare).makeShared({
-      eng,
-      now,
-      phase: playing
-        ? ({ lights: 'countdown', red: 'paused', finished: 'finished' } as Record<string, string>)[moment] || 'running'
-        : scenario === 'finished'
-          ? 'finished'
-          : scenario === 'red'
-            ? 'paused'
-            : 'running',
-      lights: playing && moment === 'lights' ? 1 + (Math.floor(T / 800) % 5) : 3,
-      setup: { sessionType: scenario === 'laps' ? 'race' : 'timed', laps: 65, duration: 60 },
-      layout: { widgets: [] },
-      track: { name: 'Preview circuit', targetLap: 10.5, length: 20, lanes: n, laneModifier: 'none', scale: '1:32' },
-      heat,
-      base: { personal: new Map(entries.map((e, i) => [e.driverId, 9800 + i * 73])), track: 9500, trackName: 'James' },
-      flash: new Map(),
-      bestBy: new Map(),
-      bestAll: 10000,
-      bestAllName: 'James',
-      champ: { on: true, list: [25, 18, 15, 12, 10, 8, 6, 4], done: entries.map((e, i) => [e.driverId, 30 - i]) }
-    });
-  }
-  function state(w: any = {}, options: SF.PreviewOptions = {}) {
+  const TYPES = new Set(dep('widgets', 'Widgets').REGISTRY.map((d: SF.WidgetKind) => d.type));
+  // the scenarios of the Widget Studio, as a moment of the sample race
+  const MOMENT: Record<string, string> = { called: 'called', tree: 'tree', running: 'green', red: 'red' };
+  const LONG = { name: 'Alexandria van den Berg-Richardson', car: "1969 Chevrolet Camaro Z/28 'Limited Championship Edition'" };
+  function state(w: any = {}, options: SF.PreviewOptions = {}): SF.TimingFrame {
     // any: a widget, or a preview's copy of one with its preview context and scenario (read as they are)
-    const requested = options.scenario || w.previewScenario;
-    const scenario = ['race', 'laps', 'rows', 'history', 'long', 'pit', 'red', 'finished'].includes(requested)
-      ? requested
-      : ['racelaps', 'lap', 'lapstogo', 'distance', 'distleft', 'info'].includes(w.type)
-        ? 'laps'
-        : w.type === 'leaderboard'
-          ? 'rows'
-          : ['lastlap', 'racechart'].includes(w.type)
-            ? 'history'
-            : 'race';
-    // (2.4.0) a sample race that moves (play) comes in ready, through the options or the editor's preview context
-    const played = options.play || (w.previewContext && w.previewContext.play);
-    if (!played && !scenarios.has(scenario)) scenarios.set(scenario, context(scenario));
-    const base = played || scenarios.get(scenario),
-      assets = w.previewContext || {},
-      layout = options.layout || assets.layout || w.previewLayout || base.layout;
-    const S = {
-      ...base,
-      ...assets,
-      ...options,
-      preview: true,
-      layout,
-      now: base.now + (options.offset || 0),
-      laneColorsOf: (lane: number) => {
-        const lc = layout.laneColors?.[lane] || {};
-        return { bg: lc.bg || '', color: lc.text || '' };
-      }
-    };
-    // (SlotForge Stage) the drag race of the sample: a pair of the quarter-final at its result, or the moment the widget asks for
-    const Dr = dep('dragsample', 'DragSample');
-    if (!S.drag && Dr) S.drag = Dr.frame(w.previewMoment || (w.type === 'drfoul' ? 'red' : 'finish'), '', Dr.kindOf(layout));
-    // A layout preview of a chosen track shows its own number of lanes
-    if (
-      w.type === 'racechart' &&
-      assets.chartPreviewTrack &&
-      (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign)?.style === 'track'
-    ) {
-      S.track = assets.chartPreviewTrack;
-      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: SF.Car) => c.lane < Number(S.track.lanes)) };
+    const assets = w.previewContext || {},
+      layout = options.layout || assets.layout || w.previewLayout || { widgets: [] };
+    // (Try it in the Layout Editor: a sample race that moves comes in ready, through the preview context)
+    const played = options.play || assets.play;
+    if (played) return { ...played, ...assets, ...options, preview: true, layout };
+    const scenario = String(options.scenario || w.previewScenario || ''),
+      Dr: typeof DragSampleLib = dep('dragsample', 'DragSample');
+    // the quarter-final at its result, or the moment that is asked for
+    let f = Dr.frame(w.previewMoment || MOMENT[scenario] || (w.type === 'drfoul' ? 'red' : 'finish'), '', Dr.kindOf(layout));
+    if (scenario === 'long') {
+      const long = (x: SF.DragFrameLane | undefined) => (x ? { ...x, name: LONG.name, nickname: LONG.name, car: LONG.car } : x);
+      f = { ...f, lane: { L: long(f.lane.L), R: long(f.lane.R) } };
     }
-    if (w.type === 'nextheat') S.phase = 'between';
-    // Optional transient state belongs to the preview host, never to saved options.
-    const flag = w.previewState;
-    return flag
-      ? {
-          ...S,
-          phase: flag === 'red' ? 'paused' : flag === 'yellow' ? 'running' : flag,
-          eng: { ...S.eng, flag: ['red', 'yellow'].includes(flag) ? flag : S.eng.flag }
-        }
-      : S;
+    return {
+      ...dep('dragframe', 'DragFrame').shared(f, { ...assets, ...options, layout, nowUs: f.at + (options.offset || 0) * 1000 }),
+      preview: true
+    };
   }
   function content(w: any, options?: SF.PreviewOptions) {
     // any: a widget, or a preview's copy of one with its preview context and scenario (read as they are)
     if (!TYPES.has(w.type)) return null;
     return dep('timing', 'Timing').content({ ...w, lane: w.lane ?? 0 }, state(w, options));
   }
-  function values(scope: string, scenario = 'race', lane = 0) {
+  function values(scope: string, scenario = '', lane = 0) {
     const S = state({}, { scenario }),
-      T = dep('timing', 'Timing'),
-      v = T.composeValues(S, scope === 'lane' ? S.carByLane(lane) : null, S.now);
+      v = dep('timing', 'Timing').composeValues(S, scope === 'lane' ? S.carByLane(lane) : null);
     if (scenario === 'missing') Object.keys(v).forEach(k => (v[k] = null));
     return v;
   }
-  // (2.4.0, "Try It") the sample race at a moment: the shared state the widgets read, and a line for the bar (lap and clock)
+  // (2.4.0, "Try it") the sample race at a moment: the shared state the widgets read, and the words for the bar
   function play(o: SF.PreviewPlay = {}) {
-    if (o.drag) {
-      const Dr = dep('dragsample', 'DragSample'),
-        r = Dr.play({ moment: o.moment, t: Number(o.t) || 0, tree: o.tree, kind: Dr.kindOf(o.layout) });
-      return {
-        shared: dep('dragframe', 'DragFrame').shared(r.frame, {
-          nowUs: r.now,
-          layout: o.layout || { widgets: [] },
-          pics: {},
-          trackName: 'Clubhouse Strip'
-        }),
-        lap: 0,
-        clock: r.state[r.frame.state] || '',
-        left: (r.marks.end - r.now) / 1000
-      };
-    }
-    const S = context('play', o),
-      lead = Math.max(0, ...S.eng.cars.map((c: SF.Car) => c.laps.length)),
-      sec = Math.floor((Number(o.t) || 0) / 1000);
-    return { shared: S, lap: lead, clock: `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` };
+    const Dr: typeof DragSampleLib = dep('dragsample', 'DragSample'),
+      r = Dr.play({ moment: o.moment, t: Number(o.t) || 0, tree: o.tree, kind: Dr.kindOf(o.layout) });
+    return {
+      shared: dep('dragframe', 'DragFrame').shared(r.frame, { nowUs: r.now, layout: o.layout || { widgets: [] }, pics: {} }),
+      clock: r.state[r.frame.state] || '',
+      left: (r.marks.end - r.now) / 1000
+    };
   }
-  const api = { TYPES, context, state, content, values, play };
+  const api = { TYPES, state, content, values, play };
   root.WidgetPreview = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

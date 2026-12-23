@@ -2,69 +2,6 @@
 // heats, Multi-Class, the find index, the report, the rotations, the weather, the charts and the other screens of the set.
 // Each is written from the code that makes it.
 declare namespace SF {
-  /** a class of a Multi-Class System as the race keeps it (multiclass.ts clean; freeze gives it the name, colour and icon of its race class) */
-  interface MultiClassProfileClass {
-    id: string;
-    name: string;
-    color: string;
-    icon: string;
-    /** its own points table (empty: the race's) */
-    points: number[];
-  }
-  /** a Multi-Class System as a race keeps it (multiclass.ts clean, freeze) */
-  interface MultiClassProfile {
-    name: string;
-    classes: MultiClassProfileClass[];
-    /** car, driver, team or roster */
-    assignment: string;
-    driverClasses: { driverId: string; classId: string }[];
-    /** mixed or separate */
-    heats: string;
-    /** overall, class or both */
-    pointsMode: string;
-    display: string;
-    announcements: boolean;
-  }
-  /** an entry of a race as Multi-Class reads it (multiclass.ts resolve, entryIssues): a row of the race setup's grid */
-  interface MultiClassEntry {
-    teamId?: string;
-    driverId?: string;
-    carId?: string;
-    raceClass?: string;
-    absent?: boolean;
-  }
-  /** a car, a driver or a team Multi-Class looks a class up in (multiclass.ts resolve) */
-  interface MultiClassItem {
-    id: string;
-    raceClass?: string;
-  }
-  /** the records Multi-Class looks classes up in (multiclass.ts carsFor, resolve): a team lists its drivers' ids */
-  interface MultiClassLookup<C extends MultiClassItem = MultiClassItem> {
-    cars: C[];
-    drivers?: MultiClassItem[];
-    teams?: (MultiClassItem & { drivers?: string[] })[];
-  }
-  /** a row of a saved race's standings as Find reads it (findindex.ts raceFacts): best is the best lap (ms; 0 or missing reads as none) */
-  interface FindRaceRow {
-    pos?: number;
-    best: number;
-    driverId?: string;
-    carId?: string;
-    driverName?: string;
-    carName?: string;
-    teamName?: string;
-    laps?: number;
-    /** (a driver's or a car's best: the track it was on) */
-    track?: string;
-  }
-  /** the saved races of a driver, a car or a track (findindex.ts build: per) */
-  interface FindStat {
-    races: number;
-    wins: number;
-    best: FindRaceRow | null;
-    /** the date of the newest race */
-    last: string;
-  }
   /** a thing Find can find, as it is given to the index (findindex.ts build add, mainbar.ts pages and actions): its kind, title (t), line
    * (sub) and the facts its preview shows, by name */
   interface FindEntry {
@@ -98,166 +35,18 @@ declare namespace SF {
     setting?: unknown;
     go?: unknown;
   }
-  /** what the index asks the page (mainbar.ts ctxOf): the title of a record, the unit of lengths, a track's lane lengths and a championship's state */
+  /** what the index asks the page (mainbar.ts ctxOf): the title of a record, and how a series stands (with the ids of its events) */
   interface FindContext {
     titleOf?(e: string, x: unknown): string;
-    unit?: string;
-    lengths?: ((t: Track) => unknown[]) | null;
-    champ?(c: unknown): { leader?: string; next?: string; driven?: number } | null | undefined;
+    standing?(series: unknown): { leader?: string; driven?: number; events?: string[] } | null | undefined;
   }
-  /** how Find searches (findindex.ts search): a chip, the keys opened lately, the settings that match, how many, and the thing whose races are listed */
+  /** how Find searches (findindex.ts search): a chip, the keys opened lately, the settings that match, how many, and the thing whose events are listed */
   interface FindSearchOptions {
     kind?: string;
     recent?: (string | FindItem)[];
     settings?: FindItem[];
     max?: number;
     of?: Pick<FindItem, 'id' | 'kind' | 't'> | null;
-  }
-  /** (merged into SF.LapFields, types/shared/results.d.ts) a lap of a heat race carries its heat and the final it was (report.ts lapGroups) */
-  interface LapFields {
-    heat?: number;
-    final?: string;
-  }
-  /** what goes in a race report (report.ts sessionHtml DEFAULT_OPTIONS; database/results.ts): every part is in when it is left out */
-  interface ReportOptions {
-    results?: boolean;
-    heats?: boolean;
-    tyres?: boolean;
-    laps?: boolean;
-    drivers?: boolean;
-    /** colour or mono */
-    mode?: string;
-    /** the keys of the columns of the results (Stats.SESSION_COLUMNS) */
-    columns?: string[];
-    /** the laps on worn out tyres end the tyre bar in red */
-    tyreWorn?: boolean;
-  }
-  /** what the race report, the CSV and the text of a session are made from (report.ts sessionHtml, sessionTable; database/results.ts, race.ts) */
-  interface ReportSessionArgs {
-    session: Session;
-    laps: LapFields[];
-    /** the lists of the database, for the lengths and scales of the speeds */
-    tracks?: unknown[];
-    cars?: unknown[];
-    options?: ReportOptions;
-    columns?: string[];
-    /** kmh or mph; m or ft */
-    unit?: string;
-    distUnit?: string;
-  }
-  /** what a cell of the results table is made from (report.ts cellMaker) */
-  interface ReportCellArgs {
-    session: Session;
-    /** the figures of every row (Stats.forSession) */
-    figs: unknown[];
-    cols: { key: string }[];
-    unit?: string;
-    distUnit?: string;
-    /** how a heat race's result is told (HT.scoreText) */
-    finArg: object;
-  }
-  /** a car a chart draws (chartextras.ts): the engine's car */
-  type ChartCar = Car;
-  /** a lap of a chart's series (chartwidgets.ts): its time (s; null: not counted, and why) */
-  interface ChartPoint {
-    lap: number;
-    value: number | null;
-    reason?: string;
-  }
-  /** a driver's line of a chart (chartwidgets.ts) */
-  interface ChartSeries {
-    name: string;
-    color: string;
-    lane: number;
-    dq?: boolean;
-    points: ChartPoint[];
-  }
-  /** a step of the position chart (chartextras.ts positions): when (race seconds) a car took a place */
-  interface ChartStep {
-    time: number;
-    rank: number;
-  }
-  /** the settings of a chart of the extra styles (chartextras.ts: a chart design as the chart widget gives it) */
-  interface ChartExtraDesign {
-    name: string;
-    /** track, box, hist, position or heat */
-    style: string;
-    whisker?: string;
-    bin?: unknown;
-    heatReference?: string;
-    history: string;
-    trackDrawing?: string;
-    pace?: string;
-    pits?: boolean;
-    legend?: boolean;
-    direction: string;
-    /** the redraws per second of Live Track ('0': none) */
-    motion?: string;
-    frequency?: string;
-    labels?: boolean;
-    excluded?: boolean;
-    thickness?: unknown;
-    patterns?: boolean;
-  }
-  /** what a chart is drawn for (chartwidgets.ts): the track, the race and the time now; preview: the editor's made-up race */
-  interface ChartExtraState {
-    track?: { targetLap?: unknown; lanes?: unknown; name?: string } | null;
-    eng: Race & { rivals?: ChartCar[] };
-    preview?: boolean;
-    now: number;
-  }
-  /** what the earlier rounds of a championship left behind for a participant of the race (season.ts pastFrom): laps, best lap, the lap times
-   * that count, the time raced with (t0) and without (t1) the corrections, and the metres when every lap's lane length is known */
-  interface SeasonPast {
-    p: number;
-    laps: number;
-    best: number | null;
-    valid: (number | null)[];
-    t0: number | null;
-    t1: number | null;
-    dist?: number | null;
-  }
-  /** a driver's or a team's place in a championship's standings, as the leaderboard over the rounds reads it (champpoints.ts standings; season.ts now) */
-  interface SeasonStanding {
-    id: string;
-    pos: number;
-    total: number;
-  }
-  /** a championship's standings, as season.ts now reads them (champpoints.ts standings) */
-  interface SeasonStandings {
-    drivers?: SeasonStanding[];
-    teams?: SeasonStanding[];
-  }
-  /** an option of a Home card (homegrid.ts CARDS): check, select, text, longtext, number or imageset; the fields of its type */
-  interface HomeCardOption {
-    key: string;
-    label: string;
-    type: string;
-    default?: unknown;
-    choices?: string[][];
-    /** number: the limits (text: the longest) */
-    min?: number;
-    max?: number;
-    /** number: temp or speed (it follows the card's units) */
-    unit?: string;
-    input?: string;
-    placeholder?: string;
-    /** longtext: the lines of its box */
-    rows?: number;
-    suffix?: string;
-    /** imageset: the kind of picture set it offers */
-    kind?: string;
-    /** options with the same row sit on one line */
-    row?: string;
-  }
-  /** a card Home can show (homegrid.ts CARDS) */
-  interface HomeCard {
-    key: string;
-    label: string;
-    note: string;
-    /** Start a race: always on Home, never in the grid */
-    fixed?: boolean;
-    options: HomeCardOption[];
   }
   /** a setting a plugin declares (its manifest; pluginsui.ts field draws it): boolean, select, number or text */
   interface PluginSettingField {
@@ -279,17 +68,6 @@ declare namespace SF {
     previousVersion?: string;
     manifest: { name: string; author: string; version: string; license: string; description: string };
   }
-  /** a press of an adjustment pad that Undo can take back (adjustpad.ts history): before is the number it started from, in the unit of the amount */
-  interface AdjustEntry {
-    lane: number;
-    group: string;
-    amount: number;
-    text: string;
-    before: number;
-    at: number;
-    /** the race window has shown what it really changed */
-    settled: boolean;
-  }
   /** a widget, a page or a tool a plugin offers (its manifest's display part): untrusted IPC payload, shown escaped */
   interface PluginDisplayView {
     id: string;
@@ -309,29 +87,5 @@ declare namespace SF {
   interface PluginDisplayPage {
     demand(): void;
     paint(): void;
-  }
-  /** a driver's row of one heat (or the final) as a heat race's overall result is worked out from it (engine/heats.ts overallOf: a heat
-   * result's row with its heat; a saved race's JSON may lack figures): tm and total are null or missing for a heat without a time */
-  interface HeatTallyRow extends HeatResultRow {
-    heat: number;
-    dist?: number;
-    dq?: boolean;
-    pluginPoints?: number;
-  }
-  /** a row of a heat race's overall result before it is placed (engine/heats.ts overallOf acc): the figures the tie-breaks compare */
-  interface HeatOverallTally {
-    participant: number;
-    dq?: boolean;
-    finalName: string | null;
-    finalPos: number | null;
-    scoreLaps: number;
-    scorePoints: number;
-    scoreM: number;
-    timeScore?: number | null;
-    incomplete?: number;
-    counted: number;
-    best: number | null;
-    time: number;
-    [field: string]: unknown;
   }
 }

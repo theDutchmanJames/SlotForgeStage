@@ -111,13 +111,6 @@ declare namespace SF {
   interface JsonDatabaseHandle {
     data: DatabaseFile;
   }
-  /** where a page of the history continues (history-read.ts page: next; options() checks the one a page asks for) */
-  interface HistoryCursor {
-    pool: string;
-    section: string;
-    revision: string;
-    offset: number;
-  }
   // ---- sqlite-client.ts: the SQLite worker's client ----
   /** a request waiting for the SQLite worker's answer (sqlite-client.ts send) */
   interface SqliteJob {
@@ -269,29 +262,6 @@ declare namespace SF {
         display?: Record<string, { id: string; scope?: string; settings: { id: string }[] }[]>;
       };
     };
-  }
-  // ---- car-statistics.ts: a car's statistics, as parts that add up ----
-  /** the statistics of a car from some of its laps (car-statistics.ts contribution; merge adds them up) */
-  interface CarContribution {
-    mileage: { laps: number; distance: number | null };
-    since: { laps: number; distance: number | null };
-    /** when it last drove (ms) */
-    last: number | null;
-    sessions: string[];
-    deslots: number;
-    tracks: CarTrackPart[];
-    /** the number of races (merge) */
-    sessionCount?: number;
-  }
-  /** a car's laps on one track (car-statistics.ts contribution) */
-  interface CarTrackPart {
-    trackId: string | undefined;
-    /** the ordinal of its first lap there */
-    first: number;
-    laps: number;
-    best: number;
-    total: number;
-    count: number;
   }
   // ---- perfstats.ts: the Performance line ----
   /** what the performance collector is given (main.ts: Electron's app and screen, os, process, the storage; the tests give their own) */

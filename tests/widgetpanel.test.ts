@@ -4,7 +4,6 @@ const assert = require('assert/strict');
 const g = globalThis as any; // any: the page's modules, by name
 g.Frame = require('../renderer/frame');
 g.Widgets = require('../renderer/widgets');
-g.AllInOne = require('../renderer/allinone');
 g.WidgetThemes = require('../renderer/widgetthemes');
 g.WidgetDesign = require('../renderer/widgetdesign');
 g.WidgetFonts = require('../renderer/widgetfonts');
@@ -31,7 +30,6 @@ const pieces = {
   glow: { text: '<i>gt</i>', border: '<i>gb</i>', stripe: '<i>gs</i>' },
   slanted: false
 };
-const names = (xs: { name: string }[]) => xs.map(x => x.name);
 
 // every subject names options that exist, and no option is ever lost
 for (const d of g.Widgets.REGISTRY) {
@@ -47,21 +45,11 @@ for (const d of g.Widgets.REGISTRY) {
     if (o.type !== 'note' && !/^(lights|lightcol)_/.test(o.key)) assert.ok(html.includes(`data-opt="${o.key}"`), `${d.type}: ${o.key} has a place`);
 }
 
-// the subjects and what they say
+// a widget with a few options shows them directly, with a short name that keeps the full one as its tooltip
 {
-  const w = make('dlaptime'),
-    c = P.content('dlaptime', items(w), w.opt);
-  assert.deepEqual(names(c.subs), ['Compare', 'Badge', 'Colours']);
-  assert.ok(c.subs[2].main.includes('title="Colour when faster">Faster'), 'the full name stays as the tooltip');
-  const z = P.content('clock', items(make('clock', {}, null)), {});
-  assert.equal(z.subs.length, 0, 'a widget with a few options shows them directly');
-}
-
-// a picture set draws pictures whatever Show says: it can always be chosen and taken off
-for (const opt of [{}, { imageSet: 's1' }, { lightStyle: 'gantry' }, { lightStyle: 'theme' }]) {
-  const w = make('lights', opt, null),
-    c = P.content('lights', items(w), w.opt);
-  assert.ok(c.subs.some((x: any) => (x.main + (x.more || '')).includes('data-opt="imageSet"')), JSON.stringify(opt));
+  const c = P.content('avatar', items(make('avatar')), {});
+  assert.equal(c.subs.length, 0);
+  assert.match(c.quick, /<span title="[^"]+">Mirror the picture</);
 }
 // what stands directly in a folder has its way back too
 {
@@ -76,36 +64,31 @@ for (const opt of [{}, { imageSet: 's1' }, { lightStyle: 'gantry' }, { lightStyl
 
 // what counts for this widget
 {
-  const lane = P.shared([make('lap')], layout(), pieces),
-    race = P.shared([make('fastlap', {}, null)], layout(), pieces),
-    board = P.shared([make('leaderboard', {}, null)], layout(), pieces);
+  const lane = P.shared([make('name')], layout(), pieces),
+    race = P.shared([make('logo', {}, null)], layout(), pieces);
   const stripe = (s: any) => s.look.subs.find((x: any) => x.name === 'Stripe').main;
   assert.ok(stripe(lane).includes('value="lane"') && !stripe(race).includes('value="lane"'), 'no lane colour without a lane');
-  assert.ok(names(lane.states.subs).includes('Flash at every lap') && !names(race.states.subs).includes('Flash at every lap'));
-  assert.ok(names(board.states.subs).includes('Flash at every lap') && names(board.states.subs).includes('Lap time colours'));
-  assert.ok(!names(lane.states.subs).includes('Lap time colours') && names(P.shared([make('sector1')], layout(), pieces).states.subs).includes('Lap time colours'));
-  assert.ok(!names(board.text.subs).includes('Size'), 'the leaderboard sizes its own text');
-  const off = make('lap');
+  const off = make('name');
   off.showTitle = false;
   const title = P.shared([off], layout(), pieces).text.subs[0];
   assert.equal(title.state, 'Off');
   assert.ok(!title.main.includes('<i>title</i>') && !title.more);
-  const two = P.shared([make('lap'), { ...make('lap'), appearance: { border: 'none' } }], layout(), pieces);
+  const two = P.shared([make('name'), { ...make('name'), appearance: { border: 'none' } }], layout(), pieces);
   assert.equal(two.look.subs.find((x: any) => x.name === 'Border').state, 'Different');
 }
 
 // its own, and back to standard
 {
   const L = layout({ widgetAppearance: { borderWidth: 5 } }),
-    w = make('lastlap', { latestLap: 'spotlight' });
+    w = make('carpicture', { carMirror: true });
   w.appearance = { borderWidth: 5, fill: 'gradient' };
   w.textSize = 40;
   w.glow = { text: true };
   assert.equal(P.isOwn(w, 'appearance.borderWidth', L), false, 'as the layout has it');
   assert.equal(P.isOwn(w, 'appearance.fill', L), true);
-  assert.equal(P.isOwn(w, 'opt.columns', L), false, 'as a new widget has it');
-  assert.equal(P.isOwn(w, 'opt.latestLap', L), true);
-  P.reset(w, ['appearance.fill', 'opt.latestLap', 'opt.columns', 'textSize', 'glow', 'effects.trail']);
+  assert.equal(P.isOwn(w, 'opt.frame', L), false, 'as a new widget has it');
+  assert.equal(P.isOwn(w, 'opt.carMirror', L), true);
+  P.reset(w, ['appearance.fill', 'opt.carMirror', 'opt.frame', 'textSize', 'glow', 'effects.trail']);
   assert.deepEqual([w.appearance, w.opt, w.textSize, w.glow], [{ borderWidth: 5 }, {}, '', undefined]);
   for (const d of g.Widgets.REGISTRY) {
     const fresh = make(d.type, {}, d.perLane ? 0 : null),
@@ -117,7 +100,7 @@ for (const opt of [{}, { imageSet: 's1' }, { lightStyle: 'gantry' }, { lightStyl
 
 // the HTML: one open at a time is the editor's; here: the open one, the dot, More settings and Back to standard
 {
-  const w = make('lap');
+  const w = make('name');
   w.appearance = { border: 'none' };
   const html = P.folder('frame', '<b>Look</b>', { subs: [{ name: 'Border', main: 'M', more: '<select></select><button></button>', keys: ['appearance.border'], find: 'Old Name' }] }, [w], layout(), {
     folder: () => true,

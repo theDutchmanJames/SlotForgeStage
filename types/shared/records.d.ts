@@ -56,30 +56,6 @@ declare namespace SF {
     picture?: string;
     /** Notes */
     notes?: string;
-    /** (lap race, until WP5) */
-    length?: Num;
-    /** (lap race, until WP5) */
-    laneModifier?: "none" | "bends" | "measured";
-    /** (lap race, until WP5) */
-    outsideLane?: "last" | "first";
-    /** (lap race, until WP5) */
-    laneSpacing?: Num;
-    /** (lap race, until WP5) */
-    netTurns?: Num;
-    /** (lap race, until WP5) */
-    laneLengths?: string;
-    /** (lap race, until WP5) */
-    sectors?: Num;
-    /** (lap race, until WP5) */
-    sectorNames?: string;
-    /** (lap race, until WP5) */
-    targetLap?: Num;
-    /** (lap race, until WP5) */
-    minLap?: Num;
-    /** (lap race, until WP5) */
-    maxLap?: Num;
-    /** (lap race, until WP5) */
-    deslotTime?: Num;
   }
 
   /** Car (slotcars) */
@@ -166,7 +142,7 @@ declare namespace SF {
     raceClass?: string;
     /** Team name */
     name?: string;
-    /** Drivers of the team */
+    /** Racers of the team */
     drivers?: string[];
     /** Team picture */
     picture?: string;
@@ -177,7 +153,7 @@ declare namespace SF {
     /** Name */
     name?: string;
     /** Session type */
-    sessionType?: "testTune" | "qualifying" | "ladder" | "bracket" | "index" | "koth" | "match" | "proxy" | "program" | "practice" | "race" | "heats" | "shootout" | "solo" | "timed";
+    sessionType?: "testTune" | "qualifying" | "ladder" | "bracket" | "index" | "koth" | "match" | "proxy" | "program";
     /** Strip */
     track?: string;
     /** The program, in this order */
@@ -212,136 +188,6 @@ declare namespace SF {
     layout2?: string;
     /** Audio Set (announcements) */
     audioSet?: string;
-    /** (lap race, until WP5) */
-    shootRounds?: string;
-    /** (lap race, until WP5) */
-    shootLanes?: "keep" | "rotate";
-    /** (lap race, until WP5) */
-    shootBreak?: Num;
-    /** (lap race, until WP5) */
-    shootBreakAuto?: "no" | "yes";
-    /** (lap race, until WP5) */
-    soloSwitch?: "button" | "auto";
-    /** (lap race, until WP5) */
-    rotation?: string;
-    /** (lap race, until WP5) */
-    participants?: "drivers" | "teams";
-    /** (lap race, until WP5) */
-    heatCars?: "driver" | "lanes";
-    /** (lap race, until WP5) */
-    teamDriver?: "order" | "random" | "chosen";
-    /** (lap race, until WP5) */
-    heatPlan?: "manual" | "perdriver" | "roundrobin" | "rotation";
-    /** (lap race, until WP5) */
-    heats?: Num;
-    /** (lap race, until WP5) */
-    heatsEach?: Num;
-    /** (lap race, until WP5) */
-    heatEven?: "no" | "yes" | true | false;
-    /** (lap race, until WP5) */
-    heatSeeding?: "random" | "mixed" | "speed";
-    /** (lap race, until WP5) */
-    breakSeconds?: Num;
-    /** (lap race, until WP5) */
-    breakAuto?: "no" | "yes" | true | false;
-    /** (lap race, until WP5) */
-    raceBy?: "laps" | "time" | "distance";
-    /** (lap race, until WP5) */
-    heatBy?: "laps" | "time" | "distance";
-    /** (lap race, until WP5) */
-    laps?: Num;
-    /** (lap race, until WP5) */
-    distance?: Num;
-    /** (lap race, until WP5) */
-    distanceMode?: "same" | "laps" | "manual";
-    /** (lap race, until WP5) */
-    laneDistances?: string;
-    /** (lap race, until WP5) */
-    distanceRound?: "up" | "nearest";
-    /** (lap race, until WP5) */
-    distanceMax?: Num;
-    /** (lap race, until WP5) */
-    duration?: Num;
-    /** (lap race, until WP5) */
-    compareBy?: "laps" | "distance";
-    /** (lap race, until WP5) */
-    endRule?: "all" | "leader";
-    /** (lap race, until WP5) */
-    resultBy?: "laps" | "points" | "time";
-    /** (lap race, until WP5) */
-    resultByTime?: "lapstime" | "laps" | "points";
-    /** (lap race, until WP5) */
-    unfinished?: "below" | "estimate";
-    /** (lap race, until WP5) */
-    points?: string;
-    /** (lap race, until WP5) */
-    fastestBonus?: Num;
-    /** (lap race, until WP5) */
-    countBy?: "total" | "average" | "best";
-    /** (lap race, until WP5) */
-    bestHeats?: Num;
-    /** (lap race, until WP5) */
-    dropWorst?: "no" | "yes" | true | false;
-    /** (lap race, until WP5) */
-    tieBreak?: "default" | "bestlap" | "wins" | "time";
-    /** (lap race, until WP5) */
-    finals?: "none" | "a" | "ab";
-    /** (lap race, until WP5) */
-    finalMode?: "places" | "added";
-    /** (lap race, until WP5) */
-    finalLaps?: Num;
-    /** (lap race, until WP5) */
-    finalDuration?: Num;
-    /** (lap race, until WP5) */
-    finalDistance?: Num;
-    /** (lap race, until WP5) */
-    lightsMin?: Num;
-    /** (lap race, until WP5) */
-    lightsMax?: Num;
-    /** (lap race, until WP5) */
-    redFlagSeconds?: Num;
-    /** (lap race, until WP5) */
-    restartAfterRed?: "resume" | "countdown";
-    /** (lap race, until WP5) */
-    firstLap?: "skip" | "count";
-    /** (lap race, until WP5) */
-    pitHold?: Num;
-    /** (lap race, until WP5) */
-    trackCallAction?: "yellowred" | "yellow" | "red" | "power" | "none";
-    /** (lap race, until WP5) */
-    trackCallYellowPower?: "on" | "off";
-    /** (lap race, until WP5) */
-    trackCallRedPower?: "on" | "off";
-    /** (lap race, until WP5) */
-    trackcallWindow?: Num;
-    /** (lap race, until WP5) */
-    penaltySystem?: string;
-    /** (lap race, until WP5) */
-    multiClass?: string;
-    /** (lap race, until WP5) */
-    rulePlugin?: string;
-    /** (lap race, until WP5) */
-    startPower?: "on" | "off";
-    /** (lap race, until WP5) */
-    trackCallSummary?: unknown;
-  }
-
-  /** Penalty system (penaltysystems) */
-  interface PenaltySystem extends RecordBase {
-    /** Name */
-    name?: string;
-    /** Point consequences */
-    ruleMode?: "time" | "laps" | "pit" | "custom";
-    /** Penalty ladder */
-    rules?: unknown;
-    /** Special penalties */
-    types?: unknown;
-    /** Disqualify at a point limit */
-    dqOn?: "off" | "on";
-    /** Disqualify at this many points */
-    dqPoints?: Num;
-    /** Disqualify if a mandatory penalty stop is unserved at the finish */
-    dqUnserved?: "off" | "on";
   }
 
   /** Layout (layouts) */
@@ -366,12 +212,6 @@ declare namespace SF {
     icon?: "car" | "driver" | "layers" | "none" | "racesetups";
   }
 
-  /** Multi-Class System (multiclasssystems) */
-  interface MultiClassSystem extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
   /** Audio set (audiosets) */
   interface AudioSet extends RecordBase {
     /** Name */
@@ -386,30 +226,6 @@ declare namespace SF {
 
   /** Image set (imagesets) */
   interface ImageSet extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Rotation setup (rotationsetups) */
-  interface RotationSetup extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Championship (championships) */
-  interface Championship extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Chart design (chartdesigns) */
-  interface ChartDesign extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Row design (rowdesigns) */
-  interface RowDesign extends RecordBase {
     /** Name */
     name?: string;
   }
@@ -465,17 +281,11 @@ declare namespace SF {
     drivers: Driver;
     teams: Team;
     racesetups: RaceSetup;
-    penaltysystems: PenaltySystem;
     layouts: Layout;
     raceclasses: RaceClass;
-    multiclasssystems: MultiClassSystem;
     audiosets: AudioSet;
     customwidgets: CustomWidget;
     imagesets: ImageSet;
-    rotationsetups: RotationSetup;
-    championships: Championship;
-    chartdesigns: ChartDesign;
-    rowdesigns: RowDesign;
     carmakers: CarMaker;
     dragprofiles: RuleProfileRecord;
     tyresystems: TyreSystem;

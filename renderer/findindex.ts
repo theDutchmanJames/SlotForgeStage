@@ -1,11 +1,13 @@
-// (2.4.0, SlotForgeRestyle.md "Find Everything") what Find (Ctrl K) searches, and how: every kind of thing of the app (drivers, cars, tracks, teams,
-// past races, race setups, championships, race systems, layouts and the other Customization items, settings, Help and pages), each with a line of
+// (2.4.0, SlotForgeRestyle.md "Find Everything") what Find (Ctrl K) searches, and how: every kind of thing of the app (racers, cars, strips, teams,
+// events, race setups, series, race systems, layouts and the other Customization items, settings, Help and pages), each with a line of
 // facts and a preview; the best match first (a whole word, the start of a word, a few letters in order, one letter wrong), the things linked to it
-// (the races on a track, of a driver), the count of every kind for the filter chips, and the actions of each (the first one is Enter).
+// (the events on a strip, of a racer), the count of every kind for the filter chips, and the actions of each (the first one is Enter).
 // Pure: mainbar.js reads the lists and draws the panel; tests/findeverything.test.js checks this file in Node.
 const FindIndexLib = (function (root: any) {
   // any: the page's window or Node's globalThis: the module is set on it by name
   'use strict';
+  const St: typeof DragStatsLib = typeof module !== 'undefined' ? require!('./drag/stats.js') : root.DragStats;
+  const U: typeof DragUnitsLib = typeof module !== 'undefined' ? require!('./drag/units.js') : root.DragUnits;
   const norm = (s: unknown) =>
     String(s === null || s === undefined ? '' : s)
       .toLowerCase()
@@ -13,7 +15,7 @@ const FindIndexLib = (function (root: any) {
       .replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9.:]+/g, ' ')
       .trim();
-  const lap = (ms: unknown) => (Number(ms) > 0 ? (Number(ms) / 1000).toFixed(3) : '');
+  const etText = (us: unknown) => (Number(us) > 0 ? U.fmt(Number(us), 3) : '');
   const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const DAY: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
   // (2.4.0 review, speed) the date formats are made once: making one per date was most of the time of building the index (14x faster with 1000 races)
@@ -49,9 +51,9 @@ const FindIndexLib = (function (root: any) {
     ['car', 'Cars'],
     ['track', 'Strips'],
     ['team', 'Teams'],
-    ['race', 'Races'],
+    ['race', 'Events'],
     ['setup', 'Race setups'],
-    ['champ', 'Championships'],
+    ['champ', 'Series'],
     ['system', 'Race systems'],
     ['custom', 'Customization'],
     ['setting', 'Settings'],
@@ -65,9 +67,9 @@ const FindIndexLib = (function (root: any) {
     ['car', 'Cars'],
     ['track', 'Strips'],
     ['team', 'Teams'],
-    ['race', 'Races'],
+    ['race', 'Events'],
     ['setup', 'Race setups'],
-    ['champ', 'Championships'],
+    ['champ', 'Series'],
     ['system', 'Race systems'],
     ['custom', 'Customization'],
     ['page', 'Pages'],
@@ -91,19 +93,6 @@ const FindIndexLib = (function (root: any) {
     do: 'bolt'
   };
 
-  // ---- what every saved race says: the winner, the drivers, the best lap ----
-  function raceFacts(s: { standings?: unknown }) {
-    const st = (Array.isArray(s.standings) ? s.standings : [])
-      .filter(Boolean)
-      .slice()
-      .sort((a: SF.FindRaceRow, b: SF.FindRaceRow) => (a.pos || 99) - (b.pos || 99));
-    let best = null as SF.FindRaceRow | null;
-    st.forEach((r: SF.FindRaceRow) => {
-      if (Number(r.best) > 0 && (!best || r.best < best.best)) best = r;
-    });
-    return { st, winner: st[0] || null, best };
-  }
-
   // an item ready to be searched: its key, its icon, its words
   function prep(it: SF.FindEntry) {
     it.key = it.kind + ':' + (it.id || it.t);
@@ -117,46 +106,39 @@ const FindIndexLib = (function (root: any) {
   }
 
   // ---- the index: one item per thing, with its words, its facts and its links ----
-  // D: { drivers, slotcars, tracks, teams, racesetups, championships, sessions, layouts, rowdesigns, chartdesigns, customwidgets, audiosets, imagesets,
+  // D: { drivers, slotcars, tracks, teams, racesetups, series, events, passes, layouts, customwidgets, audiosets, imagesets,
   //      systems: [{ e, sub, label, list }], help: [{ id, title, note }], pages: [{ t, w, icon, go }], actions: [{ t, w, icon, id, sub }] }
-  // ctx: { titleOf(e, x), unit: 'm' | 'ft', champ(c) -> { next, rounds, leader } }
+  // ctx: { titleOf(e, x), standing(series) -> { leader, driven } }
   function build(D: any = {}, ctx: SF.FindContext = {}) {
     // any: the lists of records by kind (and the systems, Help, pages and actions), read loosely
     const items: SF.FindItem[] = [];
     const titleOf = (e: string, x: { name?: string }) => (ctx.titleOf ? ctx.titleOf(e, x) : x.name) || '';
     const list = (k: string) => (Array.isArray(D[k]) ? D[k].filter(x => x && x.id) : []);
-    const sessions = list('sessions')
+    const events = list('events')
       .slice()
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const passes: SF.DragPassRow[] = Array.isArray(D.passes) ? D.passes.filter(Boolean) : [];
     const add = (it: SF.FindEntry) => {
       if (String(it.t || '').trim() && it.t !== '(unnamed)') items.push(prep(it));
     };
-    // the stats of the saved races, per driver, car and track
-    const per = { driver: new Map(), car: new Map(), track: new Map() };
-    const stat = (m: Map<unknown, SF.FindStat>, id: unknown) =>
-      m.has(id) ? m.get(id)! : m.set(id, { races: 0, wins: 0, best: null, last: '' }).get(id)!;
-    sessions.forEach(s => {
-      const f = raceFacts(s);
-      if (s.trackId) {
-        const t = stat(per.track, s.trackId);
-        t.races++;
-        if (!t.last) t.last = s.date;
-        if (f.best && (!t.best || f.best.best < t.best.best)) t.best = f.best;
+    // the figures of the saved passes, per racer, car, strip and event
+    const by = (k: string) => {
+      const m = new Map<string, SF.DragPassRow[]>();
+      for (const p of passes) {
+        const id = String((p as unknown as Record<string, unknown>)[k] || '');
+        if (!id) continue;
+        const l = m.get(id);
+        if (l) l.push(p);
+        else m.set(id, [p]);
       }
-      f.st.forEach((r: SF.FindRaceRow) => {
-        [
-          ['driver', r.driverId],
-          ['car', r.carId]
-        ].forEach(([k, id]) => {
-          if (!id) return;
-          const x = stat((per as Record<string, Map<unknown, SF.FindStat>>)[k!], id);
-          x.races++;
-          if (r === f.winner && f.st.length > 1) x.wins++;
-          if (!x.last) x.last = s.date;
-          if (Number(r.best) > 0 && (!x.best || r.best < x.best.best)) x.best = { ...r, track: s.trackName };
-        });
-      });
-    });
+      return (id: string) => St.figures(m.get(id) || []);
+    };
+    const per = { driver: by('driverId'), car: by('carId'), track: by('trackId'), event: by('eventId') };
+    const runText = (f: ReturnType<typeof St.figures>) => [
+      f.passes ? plural(f.passes, 'pass', 'passes') : 'no passes yet',
+      f.bestEtUs ? 'best ET ' + etText(f.bestEtUs) : ''
+    ];
+    const strips = (id: unknown) => events.filter(e => e.stripId === id && e.status !== 'planned').length;
     const teamOf = new Map();
     list('teams').forEach(t => (t.drivers || []).forEach((d: string) => teamOf.set(d, t)));
     const nameOf = (k: string, id: unknown) => {
@@ -165,57 +147,50 @@ const FindIndexLib = (function (root: any) {
     };
 
     list('drivers').forEach(d => {
-      const s = per.driver.get(d.id) || { races: 0, wins: 0 },
+      const s = per.driver(d.id),
         team = teamOf.get(d.id);
       add({
         kind: 'driver',
         id: d.id,
         e: 'drivers',
         t: titleOf('drivers', d),
-        sub: [team ? 'Team ' + team.name : '', s.races ? plural(s.races, 'race') : 'no races yet', s.best ? 'best ' + lap(s.best.best) : '']
-          .filter(Boolean)
-          .join(' · '),
+        sub: [team ? 'Team ' + team.name : '', ...runText(s)].filter(Boolean).join(' · '),
         w: 'Racer',
         words: [d.nickname, d.callsign, team && team.name],
         rec: d,
         facts: [
-          ['Races', s.races || 0],
-          ['Wins', s.wins || 0],
-          ['Best lap', s.best ? lap(s.best.best) : '–', 'p'],
+          ['Passes', s.passes],
+          ['Wins', s.wins],
+          ['Best ET', etText(s.bestEtUs) || '–', 'p'],
           ['Team', team ? team.name : '–']
         ],
-        kicker: ['Racer', s.last ? 'last raced ' + dayText(s.last) : ''].filter(Boolean).join(' · ')
+        kicker: ['Racer', s.last ? 'last pass ' + dayText(s.last) : ''].filter(Boolean).join(' · ')
       });
     });
     list('slotcars').forEach(c => {
-      const s = per.car.get(c.id) || { races: 0 };
+      const s = per.car(c.id),
+        best = s.best;
       add({
         kind: 'car',
         id: c.id,
         e: 'slotcars',
         t: titleOf('slotcars', c),
-        sub: [
-          c.brand || c.make,
-          c.raceClass || c.class,
-          s.races ? plural(s.races, 'race') : 'no races yet',
-          s.best ? 'best ' + lap(s.best.best) : ''
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        sub: [c.brand || c.make, c.raceClass || c.class, ...runText(s)].filter(Boolean).join(' · '),
         w: 'Slotcar',
         words: [c.number, c.brand, c.make, c.model],
         rec: c,
         facts: [
-          ['Races', s.races || 0],
-          ['Wins', s.wins || 0],
-          ['Best lap', s.best ? lap(s.best.best) : '–', 'p'],
-          ['By', s.best ? s.best.driverName || '–' : '–']
+          ['Passes', s.passes],
+          ['Wins', s.wins],
+          ['Best ET', etText(s.bestEtUs) || '–', 'p'],
+          ['By', (best && nameOf('drivers', best.driverId)) || '–']
         ],
         kicker: 'Slotcar'
       });
     });
     list('tracks').forEach(t => {
-      const s = per.track.get(t.id) || { races: 0 };
+      const s = per.track(t.id),
+        n = strips(t.id);
       const dist =
         ({ '660': '1/8 mile', '1000': '1000 ft', '1320': '1/4 mile' } as Record<string, string>)[String(t.timedFt || '660')] || '';
       add({
@@ -229,9 +204,10 @@ const FindIndexLib = (function (root: any) {
         facts: [
           ['Lanes', Number(t.lanes) === 1 ? 1 : 2],
           ['Distance', dist || '–'],
-          ['Scale', t.scale || '–']
+          ['Scale', t.scale || '–'],
+          ['Low ET', etText(s.bestEtUs) || '–', 'p']
         ],
-        kicker: ['Strip', s.races ? 'raced on ' + plural(s.races, 'time') : 'not raced on yet'].join(' · ')
+        kicker: ['Strip', n ? plural(n, 'event') : 'no event yet'].join(' · ')
       });
     });
     list('teams').forEach(t => {
@@ -242,14 +218,14 @@ const FindIndexLib = (function (root: any) {
         e: 'teams',
         t: t.name,
         sub: names.length
-          ? plural(names.length, 'driver') + ': ' + names.slice(0, 4).join(', ') + (names.length > 4 ? '…' : '')
-          : 'no drivers yet',
+          ? plural(names.length, 'racer') + ': ' + names.slice(0, 4).join(', ') + (names.length > 4 ? '…' : '')
+          : 'no racers yet',
         w: 'Team',
         words: names,
         rec: t,
         links: t.drivers || [],
         facts: [
-          ['Drivers', names.length],
+          ['Racers', names.length],
           ['Class', t.raceClass || '–']
         ],
         lines: names,
@@ -264,86 +240,73 @@ const FindIndexLib = (function (root: any) {
         id: su.id,
         e: 'racesetups',
         t: su.name,
-        sub: [(SESSION_KIND as Record<string, string>)[su.ofType || su.sessionType] || '', track].filter(Boolean).join(' · '),
+        sub: [(SESSION_KIND as Record<string, string>)[su.sessionType] || '', track].filter(Boolean).join(' · '),
         w: 'Race setup',
         rec: su,
         facts: [
-          ['Kind', (SESSION_KIND as Record<string, string>)[su.ofType || su.sessionType] || '–'],
+          ['Kind', (SESSION_KIND as Record<string, string>)[su.sessionType] || '–'],
           ['Strip', track || '–']
         ],
         kicker: 'Race setup'
       });
     });
-    sessions.forEach(s => {
-      const f = raceFacts(s),
-        kind = (SESSION_KIND as Record<string, string>)[s.sessionType] || 'Race',
-        setup = setups.find(x => x.name === s.setupName);
+    events.forEach(e => {
+      const f = per.event(e.id),
+        kind = (SESSION_KIND as Record<string, string>)[e.kind] || 'Event',
+        strip = nameOf('tracks', e.stripId),
+        entries = (Array.isArray(e.entries) ? e.entries : []).filter(Boolean),
+        results = (Array.isArray(e.results) ? e.results : []).filter(Boolean),
+        won = e.status === 'done' && (e.ladder || e.koth || e.match) ? results[0] : null,
+        planned = e.status === 'planned';
       add({
         kind: 'race',
-        id: s.id,
-        e: 'sessions',
-        t: s.setupName || kind,
+        id: e.id,
+        e: 'dragevents',
+        t: e.name || kind,
         sub: [
-          dayText(s.date),
-          s.trackName,
-          f.winner && f.st.length > 1 ? `${f.winner.driverName || f.winner.teamName || '?'} won` : f.winner ? f.winner.driverName : '',
-          f.st.length ? plural(f.st.length, 'driver') : ''
+          dayText(e.date),
+          strip,
+          won && won.driverName ? won.driverName + ' won' : planned ? 'planned' : '',
+          entries.length ? plural(entries.length, 'entry', 'entries') : ''
         ]
           .filter(Boolean)
           .join(' · '),
-        w: 'Race',
-        date: s.date,
-        words: [
-          dayText(s.date, true),
-          monthText(s.date),
-          kind,
-          ...f.st.map((r: SF.FindRaceRow) => r.driverName),
-          ...f.st.map((r: SF.FindRaceRow) => r.carName),
-          s.champ && s.champ.name
-        ],
-        links: [
-          s.trackId,
-          ...f.st.map((r: SF.FindRaceRow) => r.driverId),
-          ...f.st.map((r: SF.FindRaceRow) => r.carId),
-          s.champ && s.champ.id
-        ].filter(Boolean),
-        setupId: setup ? setup.id : '',
+        w: 'Event',
+        date: e.date,
+        planned,
+        words: [dayText(e.date, true), monthText(e.date), kind, ...entries.flatMap((x: any) => [x.name, x.car])], // any: an entry as the event keeps it
+        links: [e.stripId, e.setupId, ...entries.flatMap((x: any) => [x.driverId, x.carId])].filter(Boolean), // any: as above
+        setupId: setups.some(x => x.id === e.setupId) ? e.setupId : '',
         facts: [
-          ['Winner', f.winner ? f.winner.driverName || f.winner.teamName || '–' : '–'],
-          ['Best lap', f.best ? lap(f.best.best) : '–', 'p'],
-          ['Drivers', f.st.length],
-          ['Laps', f.winner && f.winner.laps !== undefined ? f.winner.laps : '–']
+          ['Winner', (won && won.driverName) || '–'],
+          ['Low ET', etText(f.bestEtUs) || '–', 'p'],
+          ['Entries', entries.length],
+          ['Passes', f.passes]
         ],
-        lines: f.st
-          .slice(0, 6)
-          .map(
-            (r: SF.FindRaceRow) =>
-              `${r.driverName || r.teamName || '?'} · ${r.laps !== undefined ? plural(Number(r.laps) || 0, 'lap') : ''}`
-          ),
-        kicker: [kind, dayText(s.date, true), s.trackName].filter(Boolean).join(' · ')
+        lines: (results.length && !planned ? results.map((r: any) => r.driverName || '?') : entries.map((x: any) => x.name || '?')).slice(
+          0,
+          6
+        ), // any: a row of the results, or an entry
+        kicker: [kind, dayText(e.date, true), strip].filter(Boolean).join(' · ')
       });
     });
-    list('championships').forEach(c => {
-      const x = ctx.champ ? ctx.champ(c) || {} : {};
-      const rounds = Array.isArray(c.rounds) ? c.rounds.length : 0,
-        roster = Array.isArray(c.roster) ? c.roster.length : 0;
+    list('series').forEach(c => {
+      const x = (ctx.standing && ctx.standing(c)) || {};
       add({
         kind: 'champ',
         id: c.id,
-        e: 'championships',
+        e: 'dragseries',
         t: c.name,
-        sub: [plural(rounds, 'round'), plural(roster, 'driver'), x.leader ? x.leader + ' leads' : '', x.next ? 'next ' + x.next : '']
+        sub: [x.driven !== undefined ? plural(x.driven, 'round') + ' raced' : '', x.leader ? x.leader + ' leads' : '']
           .filter(Boolean)
           .join(' · '),
-        w: 'Championship',
-        links: (c.roster || []).map((r: { driver?: string }) => r.driver).filter(Boolean),
+        w: 'Series',
+        links: x.events || [],
         facts: [
-          ['Rounds', x.driven !== undefined ? `${x.driven} of ${rounds}` : rounds],
-          ['Drivers', roster],
-          ['Leader', x.leader || '–'],
-          ['Next', x.next || '–']
+          ['Rounds raced', x.driven !== undefined ? x.driven : '–'],
+          ['Leader', x.leader || '–']
         ],
-        kicker: 'Championship'
+        kicker: 'Series'
       });
     });
     (Array.isArray(D.systems) ? D.systems : []).forEach(
@@ -365,8 +328,6 @@ const FindIndexLib = (function (root: any) {
     );
     [
       ['layouts', 'layouts', 'Layout', 'screen'],
-      ['rowdesigns', 'rows', 'Leaderboard row', 'lines'],
-      ['chartdesigns', 'charts', 'Chart', 'gauge'],
       ['customwidgets', 'widgets', 'Widget', 'layers'],
       ['audiosets', 'audio', 'Audio set', 'say'],
       ['imagesets', 'images', 'Picture set', 'paint']
@@ -467,19 +428,19 @@ const FindIndexLib = (function (root: any) {
       kind = o.kind && o.kind !== 'all' ? o.kind : '';
     const pool = (only ? items.filter((x: SF.FindItem) => x.kind === 'do') : items).concat(only ? [] : o.settings || []);
     const counts = { all: 0 };
-    // "Its races": the races linked to one thing (a track, a driver, a car, a championship), the newest first
+    // "Its events": the events linked to one thing (a strip, a racer, a car, a series), the newest first
     if (o.of && o.of.id) {
       const list = items
-        .filter((x: SF.FindItem) => x.kind === 'race' && (x.links || []).includes(o.of!.id) && (!norm(text) || score(x, text) > 0))
+        .filter((x: SF.FindItem) => x.kind === 'race' && eventOf(items, x, o.of!) && (!norm(text) || score(x, text) > 0))
         .sort((a: SF.FindItem, b: SF.FindItem) => String(b.date || '').localeCompare(String(a.date || '')));
       return {
         best: list[0] || null,
-        list: list.slice(0, o.max || 60).map((x: SF.FindItem) => ({ ...x, g: linkedTitle(o.of) || 'Races' })),
+        list: list.slice(0, o.max || 60).map((x: SF.FindItem) => ({ ...x, g: linkedTitle(o.of) || 'Events' })),
         counts: { all: list.length, race: list.length }
       };
     }
     if (!norm(text)) {
-      // nothing typed: Recent and Do; a chip lists all of its kind (the races newest first)
+      // nothing typed: Recent and Do; a chip lists all of its kind (the events newest first)
       if (kind) {
         const all = pool.filter((x: SF.FindItem) => x.kind === kind);
         all.sort((a: SF.FindItem, b: SF.FindItem) =>
@@ -526,7 +487,7 @@ const FindIndexLib = (function (root: any) {
     const best = shown[0].x;
     const out = [{ ...best, g: 'Best match' }];
     const used = new Set([best.key]);
-    // the things linked to the best match: the races on a track, of a driver or a car, of a championship; the drivers of a team
+    // the things linked to the best match: the events on a strip, of a racer or a car, of a series; the racers of a team
     if (!kind || kind === 'race') {
       const linked = linkedOf(items, best).filter((x: SF.FindItem) => !used.has(x.key));
       if (linked.length) {
@@ -558,42 +519,54 @@ const FindIndexLib = (function (root: any) {
     pool.forEach((x: SF.FindItem) => ((c as Record<string, number>)[x.kind] = ((c as Record<string, number>)[x.kind] || 0) + 1));
     return c;
   };
+  // is this an event of that thing? A series knows its events; an event knows its strip, its race setup, its racers and its cars
+  const eventOf = (items: SF.FindItem[], ev: SF.FindItem, of: Pick<SF.FindItem, 'id' | 'kind'>) => {
+    if (of.kind !== 'champ') return (ev.links || []).includes(of.id);
+    const c = items.find((x: SF.FindItem) => x.kind === 'champ' && x.id === of.id);
+    return !!c && (c.links || []).includes(ev.id);
+  };
   function linkedOf(items: SF.FindItem[], best: SF.FindItem | null | undefined) {
     if (!best) return [];
     if (best.kind === 'team') return items.filter((x: SF.FindItem) => x.kind === 'driver' && (best.links || []).includes(x.id));
     if (best.kind === 'driver') {
       const teams = items.filter((x: SF.FindItem) => x.kind === 'team' && (x.links || []).includes(best.id));
-      const champs = items.filter((x: SF.FindItem) => x.kind === 'champ' && (x.links || []).includes(best.id));
-      return [...teams, ...champs, ...items.filter((x: SF.FindItem) => x.kind === 'race' && (x.links || []).includes(best.id))];
+      return [...teams, ...items.filter((x: SF.FindItem) => x.kind === 'race' && (x.links || []).includes(best.id))];
     }
-    if (['track', 'car', 'champ'].includes(best.kind))
-      return items.filter((x: SF.FindItem) => x.kind === 'race' && (x.links || []).includes(best.id));
+    if (['track', 'car', 'champ', 'setup'].includes(best.kind))
+      return items.filter((x: SF.FindItem) => x.kind === 'race' && eventOf(items, x, best));
     return [];
   }
-  const LINKED = { track: 'Races on ', car: 'Races with ', champ: 'Races of ', driver: 'With ', team: 'Drivers of ' };
+  const LINKED = {
+    track: 'Events on ',
+    car: 'Events with ',
+    champ: 'Events of ',
+    setup: 'Events with ',
+    driver: 'With ',
+    team: 'Racers of '
+  };
   const linkedTitle = (best: Pick<SF.FindItem, 'kind' | 't'> | null | undefined) =>
     best && (LINKED as Record<string, string>)[best.kind] ? (LINKED as Record<string, string>)[best.kind] + best.t : '';
 
   // ---- the actions of an item: [{ id, label, icon }], the first one is Enter ----
   function actionsOf(it: SF.FindItem | null | undefined) {
     if (!it) return [];
-    const races = { id: 'races', label: 'Its races', icon: 'flag' };
+    const races = { id: 'races', label: 'Its events', icon: 'flag' };
     switch (it.kind) {
       case 'driver':
         return [
-          { id: 'edit', label: 'Edit the driver', icon: 'driver' },
-          { ...races, label: 'Their races' },
-          { id: 'book', label: 'The record book', icon: 'star' }
+          { id: 'edit', label: 'Edit the racer', icon: 'driver' },
+          { ...races, label: 'Their events' },
+          { id: 'book', label: 'The Record Book', icon: 'star' }
         ];
       case 'car':
-        return [{ id: 'edit', label: 'Edit the car', icon: 'car' }, races, { id: 'book', label: 'The record book', icon: 'star' }];
+        return [{ id: 'edit', label: 'Edit the car', icon: 'car' }, races, { id: 'book', label: 'The Record Book', icon: 'star' }];
       case 'track':
-        return [{ id: 'edit', label: 'Edit the track', icon: 'pin' }, races, { id: 'book', label: 'The record book', icon: 'star' }];
+        return [{ id: 'edit', label: 'Open the strip', icon: 'pin' }, races, { id: 'book', label: 'The Record Book', icon: 'star' }];
       case 'team':
         return [{ id: 'edit', label: 'Edit the team', icon: 'users' }];
       case 'race':
         return [
-          { id: 'open', label: 'Open in Results', icon: 'flag' },
+          { id: 'open', label: it.planned ? 'Open the event' : 'Open its results', icon: 'flag' },
           ...(it.setupId ? [{ id: 'again', label: 'Race it again: Home', icon: 'lights' }] : [])
         ];
       case 'setup':
@@ -604,9 +577,8 @@ const FindIndexLib = (function (root: any) {
       case 'champ':
         return [
           { id: 'standings', label: 'The standings', icon: 'championship' },
-          { id: 'edit', label: 'Edit the championship', icon: 'setup' },
-          { id: 'home', label: 'Race the next round: Home', icon: 'lights' },
-          { ...races, label: 'Its races' }
+          { id: 'edit', label: 'Edit the series', icon: 'setup' },
+          races
         ];
       case 'system':
       case 'custom':
@@ -636,7 +608,6 @@ const FindIndexLib = (function (root: any) {
     ICON,
     norm,
     prep,
-    lap,
     build,
     score,
     search,
@@ -645,7 +616,6 @@ const FindIndexLib = (function (root: any) {
     linkedOf,
     near,
     inOrder,
-    raceFacts,
     dayText
   };
   root.FindIndex = api;

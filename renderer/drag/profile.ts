@@ -202,7 +202,7 @@ const DragProfileLib = (function (root: any) {
     );
     if (p.handicap === 'dial') out.push('Bracket start: the car with the slower dial-in gets its green earlier by the difference.');
     if (p.handicap === 'index') out.push('Index start: each class gets its green according to its index.');
-    if (p.launch === 'relay') out.push('Relay launch: the tree switches lane power on at green; no driver reaction.');
+    if (p.launch === 'relay') out.push('Relay launch: the tree switches lane power on at green; no racer reaction.');
     out.push(
       p.startBy === 'auto'
         ? `Auto-start: arms when ${p.autoArm === 'threeBulbs' ? 'one car is staged and the other prestaged' : 'both cars are staged'}; the tree starts ${s(Math.max(p.stageHoldMs, p.randomDelayMs[0]))}–${s(Math.max(p.stageHoldMs, p.randomDelayMs[1]))} after both are staged, or after ${s(p.autoTimeoutMs)} anyway.`

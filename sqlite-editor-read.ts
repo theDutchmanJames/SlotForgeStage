@@ -33,15 +33,12 @@ function field(s: WorkingStore, e: string, id: string, key: string, media = fals
   return result;
 }
 function read(s: WorkingStore, kind: string, entity: string, value: unknown) {
-  const history = require('./setup-history-read');
-  if (history.KINDS.includes(kind)) return history.sqlite(s, kind, entity, value);
   return s.transaction(() =>
     E.read(
       {
         mediaSummary: (e: string, id: string) => require('./media-set-read').sqliteSummary(s, e, id),
         revision: () => C.revision(s),
         rows: (e: string, after: number, limit: number) => s.page(e, after, limit),
-        exists: (e: string, id: string) => !!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
         field: (...args: [e: string, id: string, key: string, media?: boolean]) => field(s, ...args),
         count: (e: string, id: string, key: string) =>
           s
@@ -49,12 +46,6 @@ function read(s: WorkingStore, kind: string, entity: string, value: unknown) {
               "SELECT CASE WHEN json_type(json)='array' THEN json_array_length(json) ELSE 0 END n FROM fields WHERE entity=? AND id=? AND path=?"
             )
             .get(e, id, JSON.stringify([key]))?.n || 0,
-        has: (e: string, id: string, key: string) =>
-          !!s
-            .statement(
-              "SELECT 1 FROM records r,json_each(r.shape,'$[1]') m WHERE r.entity=? AND r.id=? AND json_extract(m.value,'$[0]')=? AND (json_extract(m.value,'$[1][0]')='object' OR EXISTS(SELECT 1 FROM fields f WHERE f.entity=r.entity AND f.id=r.id AND f.path=? AND f.json NOT IN ('null','false','0','\"\"'))) LIMIT 1"
-            )
-            .get(e, id, key, JSON.stringify([key])),
         firstPicture: (e: string, key: string) =>
           s
             .statement(

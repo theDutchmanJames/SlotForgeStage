@@ -7,11 +7,11 @@ const W = Wd.U, H = 562;
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 
 // registry
-ok('108 widgets in the register (SlotForge Stage: the 26 of the Drag group, and the 82 from before; the lap ones are not offered)', Wd.REGISTRY.length === 108 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 108);
-ok('the widgets the Layout Editor offers: Drag first, and nothing that counts laps', (() => { const on = Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden && !d.lapOnly); return on[0].group === 'Drag' && on.filter((d: SF.WidgetKind) => d.group === 'Drag').length === 26 && !on.some((d: SF.WidgetKind) => /\blap|sector|pitstop|heat\b/i.test(d.label)) && !on.some((d: SF.WidgetKind) => ['Position and Progress', 'Lap Times and Records', 'Sectors', 'Delta Timers', 'Multi-Class'].includes(d.group)); })());
-ok('every widget has sample content', Wd.REGISTRY.every((d: SF.WidgetKind) => ['gap','logo','lanecolor','carpicture','teampicture','imagelane','imagerace'].includes(d.type) ? true : String(Wd.sampleOf(d, 0)).length > 0));
-ok('lane widgets are marked per lane', Wd.def('bestlap').perLane && !Wd.def('clock').perLane && !Wd.def('start').perLane);
-ok('lap time retains its value hold; colours belong to shared Lap Highlights', Wd.def('laptime').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'holdSeconds');
+const drags = Wd.REGISTRY.filter((d: SF.WidgetKind) => d.group === 'Drag');
+ok('44 widgets in the register, every type once, Drag first with its 26', Wd.REGISTRY.length === 44 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 44 && Wd.REGISTRY[0].group === 'Drag' && drags.length === 26);
+ok('nothing in the register counts laps', !Wd.REGISTRY.some((d: SF.WidgetKind) => /\blap|sector|pit ?stop|heat\b/i.test(d.label + ' ' + Wd.titleOf({ type: d.type, title: '' }))));
+ok('every widget has sample content (the picture widgets need a picture)', Wd.REGISTRY.every((d: SF.WidgetKind) => ['logo','lanecolor','carpicture','teampicture','imagelane','imagerace'].includes(d.type) ? true : String(Wd.sampleOf(d, 0)).length > 0));
+ok('lane widgets are marked per lane', Wd.def('dret').perLane && Wd.def('name').perLane && !Wd.def('drtree').perLane && !Wd.def('logo').perLane);
 
 // moving
 let w = box(100, 100, 100, 50);
@@ -58,19 +58,11 @@ ok('resized edge sticks to a neighbour', r.x + r.w === 300);
 r = Wd.resizeWidget(box(100, 100, 100, 50), 'ne', 0, -44, [], W, H, true);
 ok('resize ne moves the top edge up, the bottom stays put', r.x === 100 && r.y === 55 && r.w === 100 && r.h === 95 && r.y + r.h === 150);
 
-// default layout
-const L = Wd.defaultLayout();
-ok('default layout: 16:9 with ' + L.widgets.length + ' widgets', L.ratioW === 16 && L.ratioH === 9 && L.widgets.length === 4 + 7 + 8 * 8 + 5); // (2.4.0: a header row with the names of the columns, eight lanes of a lane colour and seven cells)
-ok('default layout: everything fits inside the canvas', L.widgets.every((g: WidgetsTestRect) => g.x >= 0 && g.y >= 0 && g.x + g.w <= W && g.y + g.h <= Wd.heightOf(L)));
-const overlap = (a: WidgetsTestRect, b: WidgetsTestRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-let clash = 0; for (let i = 0; i < L.widgets.length; i++) for (let j = i + 1; j < L.widgets.length; j++) if (overlap(L.widgets[i], L.widgets[j])) clash++;
-ok('default layout: no widgets overlap', clash === 0);
-ok('default layout: lane widgets cover lanes 1 to 8, with no title of their own (the header row names the columns)', [...new Set(L.widgets.filter((g: SF.Widget) => g.lane !== null).map((g: SF.Widget) => g.lane))].length === 8 && L.widgets.filter((g: SF.Widget) => g.lane !== null).every((g: SF.Widget) => g.showTitle === false) && L.widgets.filter((g: SF.Widget) => g.type === 'textrace').map((g: SF.Widget) => g.opt.text).join() === 'Pos,Driver,Lap,Lap time,Last lap,Best lap,Gap');
 ok('heightOf follows the proportions', Wd.heightOf({ ratioW: 16, ratioH: 9 }) === 563 || Wd.heightOf({ ratioW: 16, ratioH: 9 }) === 562);
 
 // ---- batch A ----
 ok('grid is 5 units (finer than before)', Wd.GRID === 5);
-ok('lanes go up to 8', Wd.LANES === 8);
+ok('a strip has two lanes', Wd.LANES === 2);
 // guidelines
 let g = Wd.guidesFor(2, 'vertical', 1920, 1080);
 ok('2 lanes: one vertical line in the middle (960 of 1920)', g.v.length === 1 && g.v[0] === 960 && g.h.length === 0);
@@ -163,11 +155,12 @@ ok('tidy: a widget never gets smaller than the smallest size', t[0].w >= Wd.MIN 
 t = Wd.tidy([box(997, 560, 3, 3)], W, H);
 ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0].w >= Wd.MIN && t[0].h >= Wd.MIN && t[0].x + t[0].w <= W && t[0].y + t[0].h <= H && t[0].x >= 0 && t[0].y >= 0);
 {
-  const dl = Wd.defaultLayout(), once = Wd.tidy(dl.widgets, W, Wd.heightOf(dl));
+  const dl = require('../renderer/draglayouts.js').make('bracket'), once = Wd.tidy(dl.widgets, W, Wd.heightOf(dl));
   const twice = Wd.tidy(once, W, Wd.heightOf(dl));
-  ok('tidy on the default layout: every edge is on the grid or the page\'s edge', once.every((q: WidgetsTestRect) => [q.x, q.y, q.x + q.w, q.y + q.h].every((v, i) => v % 5 === 0 || v === (i % 2 ? Wd.heightOf(dl) : W))));
+  ok('tidy on the layout for a bracket race: every edge is on the grid or the page\'s edge', once.every((q: WidgetsTestRect) => [q.x, q.y, q.x + q.w, q.y + q.h].every((v, i) => v % 5 === 0 || v === (i % 2 ? Wd.heightOf(dl) : W))));
   ok('...it stays inside the page, nothing is smaller than the smallest size', once.every((q: WidgetsTestRect) => q.x >= 0 && q.y >= 0 && q.x + q.w <= W && q.y + q.h <= Wd.heightOf(dl) && q.w >= Wd.MIN && q.h >= Wd.MIN));
   ok('...doing it a second time changes nothing', JSON.stringify(once) === JSON.stringify(twice));
+  const overlap = (a: WidgetsTestRect, b: WidgetsTestRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   let clash2 = 0; for (let i = 0; i < once.length; i++) for (let j = i + 1; j < once.length; j++) if (overlap(once[i], once[j])) clash2++;
   ok('...and no widget runs into another one that it did not touch before', clash2 === 0);
 }
@@ -204,18 +197,16 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   mr = Wd.mirrorRects([A, B], 'sel-y', W, H); // box 100..190 down
   ok('flip top to bottom inside the selection (100..190)', mr[0].y === 170 && mr[1].y === 100 && mr[0].x === 100 && mr[1].x === 300);
   // the settings that go with a mirrored widget
-  { const q = { type: 'laptime', title: '', titleAlign: '', valueAlign: '' };
+  { const q = { type: 'dret', title: '', titleAlign: '', valueAlign: '' };
     let ms = Wd.mirrorSettings(q);
     ok('mirrored: a title on the left (the standard) goes right, a text in the center stays', ms.titleAlign === 'right' && ms.valueAlign === undefined);
-    ms = Wd.mirrorSettings({ type: 'laptime', titleAlign: 'right', valueAlign: 'left' });
+    ms = Wd.mirrorSettings({ type: 'dret', titleAlign: 'right', valueAlign: 'left' });
     ok('...right becomes left and left becomes right', ms.titleAlign === 'left' && ms.valueAlign === 'right');
-    ok('...a Leaderboard has only a title alignment', Wd.mirrorSettings({ type: 'leaderboard', valueAlign: 'left' }).valueAlign === undefined && Wd.mirrorSettings({ type: 'leaderboard' }).titleAlign === 'right');
-    ok('...a title or a text in the center gives no key at all (nothing to change)', Wd.mirrorSettings({ type: 'laptime', titleAlign: 'center' }).titleAlign === undefined && Wd.mirrorSettings({ type: 'laptime', valueAlign: 'center' }).valueAlign === undefined);
-    ok('...a button has none of it', Object.keys(Wd.mirrorSettings({ type: 'start' })).length === 0);
+    ok('...a title or a text in the center gives no key at all (nothing to change)', Wd.mirrorSettings({ type: 'dret', titleAlign: 'center' }).titleAlign === undefined && Wd.mirrorSettings({ type: 'dret', valueAlign: 'center' }).valueAlign === undefined);
     ok('...a slotcar picture flips its picture (Mirror on, then off again), without touching its other settings', (() => { const w1: { type: string; opt: Record<string, unknown> } = { type: 'carpicture', opt: { zoom: 3 } }, a = Wd.mirrorSettings(w1), b = Wd.mirrorSettings({ ...w1, ...a }); return a.opt.carMirror === true && a.opt.zoom === 3 && b.opt.carMirror === false && w1.opt.carMirror === undefined; })());
-    ok('...an avatar flips avatarMirror, the race flag flips its flag and its pictures', Wd.mirrorSettings({ type: 'avatar' }).opt.avatarMirror === true && (() => { const o = Wd.mirrorSettings({ type: 'flag' }).opt; return o.flagMirror === true && o.imageMirror === true; })());
-    ok('...a widget with no picture to flip gets no opt', Wd.mirrorSettings({ type: 'laptime' }).opt === undefined);
-    const w2 = { type: 'laptime', titleAlign: 'right' }, once = Wd.mirrorSettings(w2), twice = Wd.mirrorSettings({ ...w2, ...once });
+    ok('...an avatar flips avatarMirror', Wd.mirrorSettings({ type: 'avatar' }).opt.avatarMirror === true);
+    ok('...a widget with no picture to flip gets no opt', Wd.mirrorSettings({ type: 'dret' }).opt === undefined);
+    const w2 = { type: 'dret', titleAlign: 'right' }, once = Wd.mirrorSettings(w2), twice = Wd.mirrorSettings({ ...w2, ...once });
     ok('...mirroring twice reads as it did at the start', Wd.titleAlignOf({ ...w2, ...once, ...twice }) === 'right' && Wd.valueAlignOf({ ...w2, ...once, ...twice }) === 'center');
   }
   // resizing several at once
@@ -235,32 +226,22 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   sg = Wd.scaleGroup([box(900, 500, 100, 50), box(950, 530, 50, 33)], { x: 900, y: 500, w: 100, h: 50 }, { x: 900, y: 500, w: 300, h: 300 }, true, W, H);
   ok('...grown past the page the widgets stop at the page', sg.every((q: WidgetsTestRect) => q.x + q.w <= W && q.y + q.h <= H));
 }
-ok('widget names and folders as chosen (14 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
+ok('widget names and folders as chosen (the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g: Record<string, string[]> = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => (g[d.group] = g[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
   Drag: ['Christmas Tree', 'Staging Lights', 'Reaction Time', 'Scoreboard', 'Running ET', 'Run Bar', 'Split Time', 'Win Light', 'Margin of Victory', 'Pair Card', 'Racer Plate', 'Strip View', 'Dial-in', 'Round Counter', 'Next Pair', 'Ladder', 'Bump Spot', 'Qualifying Order', 'Run History', 'Pass Chart', 'Run Feed', 'Foul Banner', 'Low ET Banner', 'Tyre Life', 'Track & Weather', 'Time Slip'],
-  'All-in-One': ['Lane Card', 'Timing Bar', 'Driver Dashboard', 'Race Overview', 'Head to Head', 'Sector Bar', 'Best Sectors', 'Sector Tower'],
-  Race: ['Race Clock', 'Race Lap Counter', 'Start Lights', 'Race Flag', 'Race Info', 'Race Control Banner', 'Fastest Lap Banner', 'Leaderboard', 'Heat List', 'Next Heat', 'Logo'],
-  Driver: ['Driver Name', 'Driver Nickname', 'Driver Callsign', 'Driver Avatar', 'Driver Flag', 'Lane Colour'],
-  Slotcar: ['Slotcar Picture', 'Car Make Logo', 'Slotcar Name', 'Penalty Points', 'Slotcar Speed'],
-  Team: ['Team Name', 'Team Picture'],
-  'Position and Progress': ['Position in Race', 'Gap to Leader', 'Lap Number', 'Laps To Go', 'Distance Driven', 'Distance To Go', 'Gap Line', 'Championship Points'],
-  'Multi-Class': ['Class', 'Class position', 'Gap to class leader', 'Class points', 'Class best lap'],
-  'Lap Times and Records': ['Current Lap Time', 'Total Time', 'Lap Times List', 'Best Lap (this session)', 'Average Lap', 'Median Lap', 'Pitstop Time', 'Personal Best Lap', 'Session Record Lap', 'Track Record'],
-  Sectors: ['Sector 1', 'Sector 2', 'Sector 3', 'Best Sector 1', 'Best Sector 2', 'Best Sector 3'],
-  'Delta Timers': ['Lap Time Delta', 'Lap to Lap Delta', 'Average Lap Delta', 'Median Lap Delta', 'Best Lap Delta', 'Personal Best Delta', 'Pitstop Time Delta', 'Session Record Delta', 'Track Record Delta'],
-  Charts: ['Race Chart'],
   Plugins: ['Plugin lane widget', 'Plugin race widget'],
-  Controls: ['Start Button', 'Pause / Resume Button', 'Stop Button', 'Yellow Flag Button', 'Red Flag Button'] }); })());
-ok('renamed widgets keep the title they showed in existing layouts', Wd.titleOf({ type: 'bestlap', title: '' }) === 'Best lap' && Wd.titleOf({ type: 'position', title: '' }) === 'Position' && Wd.titleOf({ type: 'sessionrecord', title: '' }) === 'Session record lap');
-ok('1.42.1: the 16 widgets with a new name show the title they showed before (so a saved layout looks the same)', (() => {
-  const want = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', carname: 'Slotcar', lap: 'Lap', laptime: 'Lap time', lastlap: 'Last lap', recordlap: 'Record lap time', dlaptime: 'Laptime delta', racelaps: 'Race laps', start: 'Start', pause: 'Pause / Resume', stop: 'Stop', yellow: 'Yellow flag', red: 'Red flag' };
-  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as Record<string, string>)[t]) && Object.keys(want).length === 16;
+  Custom: ['Logo'],
+  Racer: ['Racer Name', 'Racer Nickname', 'Racer Callsign', 'Racer Avatar', 'Racer Flag', 'Lane Colour'],
+  Slotcar: ['Slotcar Picture', 'Car Make Logo', 'Slotcar Name'],
+  Team: ['Team Name', 'Team Picture'] }); })());
+ok('widgets with a longer name in the list show a short title', (() => {
+  const want: Record<string, string> = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', carname: 'Slotcar', drrt: 'Reaction time', dret: 'Elapsed time' };
+  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === want[t]);
 })());
-ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 108 widgets', (() => {
+ok('every folder of the Add widget list is in the fixed order of the palette (none lands at the end)', (() => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
   const order = (src.match(/const GROUP_ORDER = \[([^\]]*)\]/) || [, ''])[1].split(',').map((x: string) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
-  const groups = [...new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.group))];
-  return Wd.REGISTRY.length === 108 && groups.every(g => order.includes(g)) && order.join() === 'Drag,All-in-One,Race,Driver,Slotcar,Team,Position and Progress,Multi-Class,Lap Times and Records,Sectors,Delta Timers,Charts,Plugins,Custom,Controls'
-    && groups.join() === order.filter((g: string) => groups.includes(g)).join();
+  const groups: string[] = [...new Set<string>(Wd.REGISTRY.map((d: SF.WidgetKind) => d.group))];
+  return groups.every(g => order.includes(g)) && order.every((g: string) => groups.includes(g)) && order.join() === 'Drag,Racer,Slotcar,Team,Plugins,Custom';
 })());
 // groups
 const grp = [box(100, 100, 50, 50), box(300, 200, 100, 80)];
@@ -274,29 +255,27 @@ ok('lane colour applies when the widget has none', JSON.stringify(Wd.colorsOf({ 
 ok('widgets without a lane use the theme', JSON.stringify(Wd.colorsOf({ lane: null, textColor: '', bgColor: '' }, lay)) === JSON.stringify({ color: '', bg: '' }));
 ok('layouts without lane colours still work', Wd.colorsOf({ lane: 0, textColor: '', bgColor: '' }, {}).bg === '' && Wd.colorsOf({ lane: 0, textColor: '', bgColor: '' }, undefined).color === '');
 // titles
-const gw = Wd.newWidget('bestlap', 0, 0, 0);
-ok('new widgets show their name as the title', Wd.showTitleOf(gw) && Wd.titleOf(gw) === 'Best lap');
+const gw = Wd.newWidget('carname', 0, 0, 0);
+ok('new widgets show their name as the title', Wd.showTitleOf(gw) && Wd.titleOf(gw) === 'Slotcar');
 ok('titles can be renamed', Wd.titleOf({ ...gw, title: '  Fastest  ' }) === 'Fastest');
-ok('titles can be hidden; old widgets without the setting still show one', !Wd.showTitleOf({ ...gw, showTitle: false }) && Wd.showTitleOf({ type: 'bestlap', lane: 0 }));
-ok('buttons never show a title', !Wd.showTitleOf(Wd.newWidget('start', null, 0, 0)));
-ok('lap time widget title is short', Wd.titleOf(Wd.newWidget('laptime', 0, 0, 0)) === 'Lap time');
+ok('titles can be hidden; old widgets without the setting still show one', !Wd.showTitleOf({ ...gw, showTitle: false }) && Wd.showTitleOf({ type: 'carname', lane: 0 }));
 // duplicating for the next lane
-const a = { ...Wd.newWidget('bestlap', 2, 100, 100), w: 150, h: 60 };
+const a = { ...Wd.newWidget('dret', 0, 100, 100), w: 150, h: 60 };
 let cp = Wd.duplicateWidgets([a], null, W, H);
-ok('duplicate: next lane, directly below by default', cp.length === 1 && cp[0].lane === 3 && cp[0].x === 100 && cp[0].y === 170 && cp[0].id !== a.id);
-ok('duplicate leaves the original untouched', a.lane === 2 && a.y === 100);
+ok('duplicate: next lane, directly below by default', cp.length === 1 && cp[0].lane === 1 && cp[0].x === 100 && cp[0].y === 170 && cp[0].id !== a.id);
+ok('duplicate leaves the original untouched', a.lane === 0 && a.y === 100);
 const step = Wd.stepFrom(Wd.bbox([a]), [{ ...cp[0], x: 260, y: 100 }]);
 ok('the step is what you moved the copy by', step.x === 160 && step.y === 0);
-cp = Wd.duplicateWidgets([{ ...a, lane: 3 }], step, W, H);
-ok('the next duplicate repeats that step on the next lane', cp[0].lane === 4 && cp[0].x === 260 && cp[0].y === 100);
-cp = Wd.duplicateWidgets([{ ...a, lane: 7 }], null, W, H);
-ok('lane 8 is the last lane', cp[0].lane === 7);
-cp = Wd.duplicateWidgets([Wd.newWidget('clock', null, 10, 10)], null, W, H);
+cp = Wd.duplicateWidgets([{ ...a, x: 160, lane: 0 }], step, W, H);
+ok('the next duplicate repeats that step on the next lane', cp[0].lane === 1 && cp[0].x === 320 && cp[0].y === 100);
+cp = Wd.duplicateWidgets([{ ...a, lane: 1 }], null, W, H);
+ok('the right lane is the last lane', cp[0].lane === 1);
+cp = Wd.duplicateWidgets([Wd.newWidget('drtree', null, 10, 10)], null, W, H);
 ok('widgets without a lane duplicate without one', cp[0].lane === null);
 cp = Wd.duplicateWidgets([{ ...a, y: 520 }], null, W, H);
 ok('a copy never leaves the canvas', cp[0].y + cp[0].h <= H);
-cp = Wd.duplicateWidgets([a, { ...Wd.newWidget('name', 2, 300, 120), w: 100, h: 40 }], null, W, H);
-ok('a group duplicates together, one step below the whole group', cp.length === 2 && cp.every((c: SF.Widget) => c.lane === 3) && cp[0].y === 170 && cp[1].y === 190 && cp[0].x === 100 && cp[1].x === 300);
+cp = Wd.duplicateWidgets([a, { ...Wd.newWidget('name', 0, 300, 120), w: 100, h: 40 }], null, W, H);
+ok('a group duplicates together, one step below the whole group', cp.length === 2 && cp.every((c: SF.Widget) => c.lane === 1) && cp[0].y === 170 && cp[1].y === 190 && cp[0].x === 100 && cp[1].x === 300);
 // picture framing
 ok('default frame is centred, no zoom', JSON.stringify(Wd.frameOf(null)) === '{"zoom":1,"x":0,"y":0}' && Wd.frameTransform(null) === 'translate(0%, 0%) scale(1)');
 ok('zoom is kept between 1 and 4', Wd.zoomFrame(null, 9).zoom === 4 && Wd.zoomFrame(null, 0.2).zoom === 1 && Wd.zoomFrame({ zoom: 2, x: 0.5 }, 3).x === 0.5);
@@ -306,9 +285,6 @@ ok('the picture cannot be dragged past its edge', Wd.panFrame({ zoom: 2, x: 0.9 
 ok('without zoom there is nothing to move', Wd.panFrame({ zoom: 1 }, 0.3, 0.3).x === 0);
 ok('the Avatar widget has a picture position setting', Wd.def('avatar').options.some((o: SF.WidgetOptionSpec) => o.key === 'frame' && o.type === 'frame'));
 ok('colours: plain colours pass, anything that could break out of a style does not', ['#a45cff', 'var(--accent)', 'rgb(1, 2, 3)', 'red', 'transparent'].every(c => Wd.cssVal(c) === c) && ['red" onmouseover="x', 'a;b', 'url(x)', '<b>', 'x}{y', ''].every(c => Wd.cssVal(c) === ''));
-const evil = 'red" onmouseover="alert(1)';
-ok('a damaged colour never reaches the page: leaderboard rows, start lights', !Wd.leaderHtml([{ pos: 1, name: 'A', bg: evil, color: evil }], {}).includes('onmouseover') && !Wd.lightsHtml(5, null, evil).includes('onmouseover'));
-ok('...while a normal colour is still used', Wd.leaderHtml([{ pos: 1, name: 'A', bg: '#112233', color: '#fff' }], {}).includes('background:#112233;color:#fff') && Wd.lightsHtml(5, null, '#00ff00').includes('fill:#00ff00'));
 // the Logo widget and the club logo from App Settings
 {
   const logoW = <T>(opt: T) => ({ type: 'logo', opt });
@@ -317,83 +293,22 @@ ok('...while a normal colour is still used', Wd.leaderHtml([{ pos: 1, name: 'A',
   ok('...its other settings stay', Wd.resolveOpt(logoW({ fit: 'cover' }), [], 'CLUB').fit === 'cover');
   ok('...without a club logo nothing is added', !Wd.resolveOpt(logoW({}), [], '').image && !Wd.resolveOpt(logoW({}), []).image && !Wd.resolveOpt(logoW({}), [], undefined).image);
   ok('the widget\'s own settings are not changed', (() => { const w = logoW({ fit: 'contain' }); Wd.resolveOpt(w, [], 'CLUB'); return !('image' in w.opt); })());
-  ok('only the Logo widget takes the club logo', ['imagelane', 'imagerace', 'flag', 'lights', 'textrace'].every(t => !Wd.resolveOpt({ type: t, opt: {} }, [], 'CLUB').image));
-  ok('picture sets still work, with or without a club logo', Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: { on: 'ON', off: 'OFF' } }], 'CLUB').lightOn === 'ON' && Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: { on: 'ON', off: 'OFF' } }]).lightOff === 'OFF');
+  ok('only the Logo widget takes the club logo', ['imagelane', 'imagerace', 'textrace', 'carpicture'].every(t => !Wd.resolveOpt({ type: t, opt: {} }, [], 'CLUB').image));
   const imgOpt = Wd.def('logo').options.find((o: SF.WidgetOptionSpec) => o.key === 'image');
   ok('the picture setting of the Logo widget says the club logo is the fallback', imgOpt.type === 'image' && imgOpt.fallback === 'clubLogo');
   ok('the layout editor draws a Logo widget without a picture with the club logo', Wd.sampleOf(Wd.def('logo'), 0, { ...logoW({}), opt: Wd.resolveOpt(logoW({}), [], 'CLUB') }).includes('src="CLUB"') && Wd.sampleOf(Wd.def('logo'), 0, { ...logoW({}), opt: Wd.resolveOpt(logoW({}), [], '') }) === '');
 }
-// the picture grid of a Start lights set
+// aligning the title and the text
 {
-  const rows = Wd.LIGHT_ROWS.map((r: string[]) => r[0]), cols = Wd.LIGHT_COLS.map((c: string[]) => c[0]);
-  ok('the lights grid has the rows off, on and the seven race states, and the columns all lights and lights 1 to 5', rows.join() === 'off,on,ready,running,paused,between,finished,yellow,red' && cols.join() === ',1,2,3,4,5' && Wd.LIGHT_ROWS.every((r: string[]) => r[1]) && Wd.LIGHT_COLS[0][1] === 'All lights' && Wd.LIGHT_COLS[3][1] === 'Light 3');
-  ok('a picture is stored under its row, or the row and the number of the light', Wd.lightKey('yellow', '') === 'yellow' && Wd.lightKey('yellow', '3') === 'yellow_3' && Wd.lightKey('on', '1') === 'on_1');
-  ok('for a lit light in a race state the keys run: this state\'s light, this state, and nowhere else (1.28.1: the Countdown pictures are only for the countdown)', Wd.lightKeys('yellow', 1, true).join() === 'yellow_2,yellow' && Wd.lightKeys('red', 4, true).join() === 'red_5,red' && Wd.lightKeys('running', 0, true).join() === 'running_1,running');
-  ok('...for the countdown and for a state that has no row: Light on of the light, Light on', Wd.lightKeys('countdown', 0, true).join() === 'on_1,on' && Wd.lightKeys('somethingelse', 4, true).join() === 'on_5,on');
-  ok('...and for a light that is off: Light off of the light, Light off', Wd.lightKeys('yellow', 4, false).join() === 'off_5,off' && Wd.lightKeys('countdown', 0, false).join() === 'off_1,off');
-  const im = { on: 'ON', off: 'OFF', yellow: 'Y', yellow_2: 'Y2', on_3: 'ON3' };
-  ok('the picture of a light: the first key that has one; a race state with no picture of its own has none (a plain round light), the Countdown one is for the countdown', [0, 1, 2, 3, 4].map(i => Wd.lightPic(im, 'yellow', i, true)).join() === 'Y,Y2,Y,Y,Y' && [0, 1, 2, 3, 4].map(i => Wd.lightPic(im, 'red', i, true)).join() === ',,,,' && [0, 1, 2, 3, 4].map(i => Wd.lightPic(im, 'countdown', i, true)).join() === 'ON,ON,ON3,ON,ON' && Wd.lightPic(im, 'red', 0, false) === 'OFF' && Wd.lightPic({}, 'red', 0, true) === '' && Wd.lightPic(null, 'red', 0, true) === '');
-  ok('what an empty cell of the grid uses (to show it dimmed): the "All lights" picture of its own row, or nothing; no row borrows from another', Wd.lightBehind(im, 'yellow_3') === 'yellow' && Wd.lightBehind(im, 'red_3') === '' && Wd.lightBehind(im, 'red_1') === '' && Wd.lightBehind(im, 'red') === '' && Wd.lightBehind(im, 'on_2') === 'on' && Wd.lightBehind(im, 'off_2') === 'off' && Wd.lightBehind(im, 'on') === '' && Wd.lightBehind({}, 'red') === '' && Wd.lightBehind(im, 'nonsense!') === '');
-  ok('a cell that was emptied (an empty text) counts as no picture: a light falls back to the "All lights" picture of its own row, and a state with none has a plain round light', Wd.lightPic({ on: 'ON', yellow: '', yellow_1: '' }, 'yellow', 0, true) === '' && Wd.lightPic({ yellow: 'Y', yellow_1: '' }, 'yellow', 0, true) === 'Y' && Wd.lightPic({ on: 'ON', on_1: '' }, 'countdown', 0, true) === 'ON' && Wd.lightPic({ off: 'OFF', off_1: '' }, 'yellow', 0, false) === 'OFF' && Wd.lightBehind({ on: 'ON', yellow: '', on_2: '' }, 'yellow_2') === '' && Wd.lightBehind({ on: 'ON', on_2: '' }, 'on_2') === 'on');
-  const r = Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: im }]);
-  ok('a lights set reaches the widget as lightImages, and Light on and off as before', r.lightImages === im && r.lightOn === 'ON' && r.lightOff === 'OFF');
-  ok('lightsHtml: a pick function gives each light its own picture, without one the light stays a circle', (() => { const h = Wd.lightsHtml(2, { pick: (i: number) => (i === 0 ? 'data:A' : i === 3 ? 'data:D' : '') }); return (h.match(/<image/g) || []).length === 2 && h.includes('href="data:A"') && h.includes('href="data:D"') && (h.match(/<circle/g) || []).length === 3 && (h.match(/class="sl on"/g) || []).length === 2; })());
-  { const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
-    ok('the pictures of a lights set are drawn at the size of the light (92 units of the 100 high picture), not at their own pixel size', /\.slsvg image\.sl\{[^}]*width:92px;height:92px/.test(css) && css.indexOf('.slsvg image.sl{') > css.indexOf('.slsvg .sl{')); }
-  ok('...and a picture that is not a safe text cannot break out of the page', (() => { const h = Wd.lightsHtml(1, { pick: () => '"><script>alert(1)</script>' }); return !h.includes('<script>'); })());
-}
-
-// the layout without its buttons (the Live Race pages, the fullscreen view): controls left out, the empty strip they leave at the bottom cut off
-{
-  const wd = (type: string, lane: number | null, o: { y?: number; x?: number; w?: number; h?: number }) => ({ id: type + lane + o.y, type, lane, x: 0, y: 0, w: 100, h: 60, ...o });
-  const L = (widgets: ReturnType<typeof wd>[], rw = 16, rh = 9) => ({ ratioW: rw, ratioH: rh, laneColors: [], widgets });
-  const hOf = (l: unknown) => Wd.heightOf(l);
-  const lay = L([wd('clock', null, { y: 20, w: 300 }), wd('name', 0, { y: 100 }), wd('name', 1, { y: 200 }), wd('start', null, { y: 450, w: 140 }), wd('stop', null, { y: 450, x: 200, w: 120 })]);
-  const r = Wd.withoutControls(lay, 2);
-  ok('buttons at the bottom: the strip below the widgets is cut off, keeping the margin the widgets have at the top (20 above, 20 below)', r.cut > 0 && hOf(r.layout) === 260 + 20 && r.cut === hOf(lay) - 280 && r.layout.ratioW === 16 && r.layout.widgets === lay.widgets);
-  ok('the layout that was passed in is not changed, and the new one has the same width and widgets (only the proportions differ)', lay.ratioH === 9 && hOf(lay) === Math.round(1000 * 9 / 16) && r.layout !== lay && r.layout.widgets.length === 5);
-  ok('the page still has the widgets inside it: nothing that is shown ends below the new bottom', r.layout.widgets.filter((w: ReturnType<typeof wd>) => !Wd.def(w.type).button).every((w: ReturnType<typeof wd>) => w.y + w.h <= hOf(r.layout)));
-  const none = L([wd('clock', null, { y: 20 }), wd('name', 0, { y: 100 })]);
-  ok('a layout without buttons is left as it is (the same object, nothing cut), even with empty space at the bottom', Wd.withoutControls(none, 2).layout === none && Wd.withoutControls(none, 2).cut === 0);
-  const top = L([wd('start', null, { y: 0 }), wd('clock', null, { y: 100 }), wd('name', 0, { y: 520, h: 42 })]);
-  ok('buttons at the top leave nothing to cut at the bottom: the layout stays', Wd.withoutControls(top, 2).layout === top && Wd.withoutControls(top, 2).cut === 0);
-  const onlyBtn = L([wd('start', null, { y: 0 }), wd('pause', null, { y: 100 })]);
-  ok('a layout that is only buttons is left as it is (there is nothing to show instead)', Wd.withoutControls(onlyBtn, 2).layout === onlyBtn);
-  const lanes = L([wd('clock', null, { y: 0 }), wd('name', 0, { y: 100 }), wd('name', 1, { y: 200 }), wd('name', 2, { y: 300 }), wd('name', 3, { y: 400 }), wd('start', null, { y: 500 })]);
-  ok('widgets of lanes the track does not have do not keep the strip: 2 lanes cut more than 4 lanes', hOf(Wd.withoutControls(lanes, 2).layout) === 260 && hOf(Wd.withoutControls(lanes, 4).layout) === 460 && Wd.withoutControls(lanes, 4).cut === hOf(lanes) - 460);
-  const flush = L([wd('clock', null, { y: 0 }), wd('name', 0, { y: 100 }), wd('start', null, { y: 500 })]);
-  ok('widgets that start at the very top get no margin below them', hOf(Wd.withoutControls(flush, 2).layout) === 160);
-  ok('a different shape (4:3) is cut the same way', (() => { const l = L([wd('clock', null, { y: 10 }), wd('name', 0, { y: 100, h: 50 }), wd('stop', null, { y: 700 })], 4, 3); const x = Wd.withoutControls(l, 2); return hOf(l) === 750 && hOf(x.layout) === 150 + 10 && x.cut === 750 - 160; })());
-  ok('the default layout (header, rows and controls at the bottom) gets shorter, and keeps all its widgets', (() => { const d = Wd.defaultLayout(), x = Wd.withoutControls(d, 6); return x.cut > 0 && hOf(x.layout) < hOf(d) && x.layout.widgets.length === d.widgets.length; })());
-  ok('buttons are what the Controls group says: Start, Pause / Resume, Stop, Yellow flag and Red flag', Wd.REGISTRY.filter((d: SF.WidgetKind) => d.button).map((d: SF.WidgetKind) => d.type).join() === 'start,pause,stop,yellow,red');
-  // 1.2.0: the Race Laps widget
-  { const d = Wd.def('racelaps');
-    ok('Race Laps is a widget of the Race group that is for the whole race (not per lane), with a Count choice and a total tick box', d && d.group === 'Race' && !d.perLane && d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'lapCount,lapTotal' && d.options[0].type === 'select' && d.options[0].default === 'up' && d.options[0].choices.map((c: string[]) => c[0]).join() === 'up,down' && d.options[1].type === 'checkbox' && d.options[1].default === true);
-    ok('...the total tick box only shows when counting up, and changing Count redraws the settings', d.options[0].rerender === true && d.options[1].show({}) === true && d.options[1].show({ lapCount: 'up' }) === true && d.options[1].show({ lapCount: 'down' }) === false);
-    ok('lapCountOf and lapTotalOn: up and the total are the standard, anything else is the standard too', Wd.lapCountOf({}) === 'up' && Wd.lapCountOf(undefined) === 'up' && Wd.lapCountOf({ lapCount: 'sideways' }) === 'up' && Wd.lapCountOf({ lapCount: 'down' }) === 'down' && Wd.lapTotalOn({}) === true && Wd.lapTotalOn(undefined) === true && Wd.lapTotalOn({ lapTotal: false }) === false && Wd.lapTotalOn({ lapTotal: 0 }) === true);
-    ok('its production preview: 6/65, 6 without the total, 60 counting down', Wd.sampleOf(d, 0, { opt: {} }) === '6/65' && Wd.sampleOf(d, 0, { opt: { lapTotal: false } }) === '6' && Wd.sampleOf(d, 0, { opt: { lapCount: 'down' } }) === '60' && Wd.sampleOf(d, 0) === '6/65'); }
-  // 1.1.0: aligning the title and the text
-  ok('alignment: nothing is added for the standard (title left, text centred), a wrong word is the standard', Wd.alignClassOf({ type: 'clock' }) === '' && Wd.alignClassOf({ type: 'clock', titleAlign: 'up', valueAlign: 5 }) === '' && Wd.titleAlignOf({ type: 'clock' }) === 'left' && Wd.valueAlignOf({ type: 'clock' }) === 'center');
-  ok('alignment: each title and text alignment gives its own class', Wd.alignClassOf({ type: 'clock', titleAlign: 'center' }) === ' ta-c' && Wd.alignClassOf({ type: 'clock', titleAlign: 'right' }) === ' ta-r' && Wd.alignClassOf({ type: 'clock', valueAlign: 'left' }) === ' va-l' && Wd.alignClassOf({ type: 'clock', valueAlign: 'right' }) === ' va-r' && Wd.alignClassOf({ type: 'clock', titleAlign: 'right', valueAlign: 'left' }) === ' ta-r va-l');
-  ok('alignment: the Leaderboard has only a title alignment (its text is laid out by the board itself), whatever is saved', Wd.valueAlignOf({ type: 'leaderboard', valueAlign: 'right' }) === 'center' && Wd.alignClassOf({ type: 'leaderboard', valueAlign: 'right' }) === '' && Wd.alignClassOf({ type: 'leaderboard', titleAlign: 'center', valueAlign: 'left' }) === ' ta-c');
+  ok('alignment: nothing is added for the standard (title left, text centred), a wrong word is the standard', Wd.alignClassOf({ type: 'textrace' }) === '' && Wd.alignClassOf({ type: 'textrace', titleAlign: 'up', valueAlign: 5 }) === '' && Wd.titleAlignOf({ type: 'textrace' }) === 'left' && Wd.valueAlignOf({ type: 'textrace' }) === 'center');
+  ok('alignment: each title and text alignment gives its own class', Wd.alignClassOf({ type: 'textrace', titleAlign: 'center' }) === ' ta-c' && Wd.alignClassOf({ type: 'textrace', titleAlign: 'right' }) === ' ta-r' && Wd.alignClassOf({ type: 'textrace', valueAlign: 'left' }) === ' va-l' && Wd.alignClassOf({ type: 'textrace', valueAlign: 'right' }) === ' va-r' && Wd.alignClassOf({ type: 'textrace', titleAlign: 'right', valueAlign: 'left' }) === ' ta-r va-l');
 }
 
 { const d = Wd.def('carpicture'), mirror = d.options.find((o: SF.WidgetOptionSpec) => o.key === 'carMirror'); // 1.30.1
   ok('1.30.1: the Slotcar Picture widget has a Mirror tick box (off to begin with), before the position and zoom', d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'carMirror,frame' && mirror.type === 'checkbox' && mirror.default === false && /Mirror the picture/.test(mirror.label) && /left to right/.test(mirror.label));
   ok('...the Avatar keeps its own Mirror setting under its own name (the two are not the same setting)', Wd.def('avatar').options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror') && !d.options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror')); }
 
-// (2026-12) the built-in layouts by the lanes of the track
 {
-  const two = Wd.defaultLayout(2), four = Wd.defaultLayout(4), rows = Wd.defaultLayout(), six = Wd.defaultLayout(6);
-  const kinds = (L: SF.WidgetLayout) => L.widgets.map((w: SF.Widget) => w.type + (Number.isInteger(w.lane) ? w.lane : ''));
-  const inside = (L: SF.WidgetLayout) => L.widgets.every((w: SF.Widget) => w.x! >= 0 && w.y! >= 0 && w.x! + w.w <= W && w.y! + w.h <= H);
-  const apart = (L: SF.WidgetLayout) => L.widgets.every((a: SF.Widget, i: number) => L.widgets.every((b: SF.Widget, j: number) => i === j || a.x! + a.w <= b.x! || b.x! + b.w <= a.x! || a.y! + a.h <= b.y! || b.y! + b.h <= a.y!));
-  ok('two lanes: the Race Overview, the lights, a Driver Dashboard per lane and Head to Head, in Night Race', two.id === 'default-2' && two.widgetTheme === 'nightrace' && kinds(two).join() === 'aiorace,lights,aiodriver0,aiodriver1,aiohead');
-  ok('four lanes: four Driver Dashboards', four.id === 'default-4' && four.widgetTheme === 'nightrace' && kinds(four).filter((k: string) => k.startsWith('aiodriver')).join() === 'aiodriver0,aiodriver1,aiodriver2,aiodriver3' && !kinds(four).includes('aiohead'));
-  ok('one lane takes the two-lane layout, three lanes the four-lane one', Wd.defaultLayout(1).id === 'default-2' && Wd.defaultLayout(3).id === 'default-4');
-  ok('five to eight lanes, or none known, keep the rows of before', rows.id === 'default' && six.id === 'default' && Wd.defaultLayout(8).id === 'default' && !rows.widgetTheme);
-  ok('the built-in lane layouts sit on the page, no widget on another', [two, four].every(L => inside(L) && apart(L)));
-  ok('the lanes of a track: a number, or an older list', Wd.trackLanes({ lanes: 4 }) === 4 && Wd.trackLanes({ lanes: [{}, {}] }) === 2 && Wd.trackLanes({ laneCount: 3 }) === 3 && Wd.trackLanes(null) === 0);
   const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'dragscreen.ts'), 'utf8');
   ok('a race setup without a layout takes the ready-made drag layout of the step that runs', /find\(o\.setup\.layout\) \|\| own\(DragLayouts\.forStep\(stepNow\(\)\)\)/.test(race));
 }

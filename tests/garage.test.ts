@@ -250,7 +250,8 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
     'livery colours and the service log are kept by Timing'
   );
   assert(html.indexOf('garage.js') < html.indexOf('database/manager.js') && html.includes('database/garageactions.js'));
-  assert(has(code('renderer/landing.js'), 'allDrivers.filter(d => !d.retired)'));
+  assert(has(code('renderer/draghome.js'), '!x.retired'), 'a retired racer is not offered on Home');
+  assert(has(code('renderer/eventpages.js'), 'd.racers.filter(r => !r.retired)'), 'nor in the roster of an event');
   const S = require('../schema.js');
   assert.deepEqual(
     S.slotcars.rail.map((r: { id: string }) => r.id),

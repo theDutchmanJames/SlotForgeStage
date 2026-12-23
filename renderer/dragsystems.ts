@@ -65,6 +65,12 @@ const DragSystemsLib = (function (root: any) {
       return { ...r, place };
     });
   }
+  // how a series stands in a few words (Find): the rounds raced, the leader, and its events
+  function summary(d: Data, s: Rec) {
+    const rounds = roundsOf(d, s),
+      top = table(rounds, Number(s.best) || 0)[0];
+    return { driven: rounds.length, leader: top && top.total > 0 ? G.racerName(d, top.id) : '', events: rounds.map(r => r.id) };
+  }
   // the teams: the sum of the points of their racers
   const teamTable = (rows: { id: string; total: number }[], teams: Rec[]) =>
     teams
@@ -733,7 +739,7 @@ const DragSystemsLib = (function (root: any) {
     opened = id;
   };
 
-  const lib = { KINDS, render, edit, reset, openSeries, seriesOf, roundsOf, table, teamTable, tempAt, gripAt, usedBy };
+  const lib = { KINDS, render, edit, reset, openSeries, seriesOf, roundsOf, summary, table, teamTable, tempAt, gripAt, usedBy };
   root.DragSystems = lib;
   if (typeof module !== 'undefined') module.exports = lib;
   return lib;

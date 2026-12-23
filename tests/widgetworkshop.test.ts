@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: the Widget Builder as a Widget Workshop (renderer/widgetlinks.js, widgetworkshop.js, widgetbuilder.js, SlotForgeRestyle.md "Widget Workshop"): where a
-// widget is used, the layouts that follow it when it is saved, Add to a layout…, one editor with a Simple / Canvas switch, eight lanes and Play a race in the
+// widget is used, the layouts that follow it when it is saved, Add to a layout…, one editor with a Simple / Canvas switch, two lanes and Play a race in the
 // preview, and rules with more than one condition.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ const toWidget = (r: WsTestSavedWidget, lane: number) => {
   if (r.composition) g.opt = { composition: r.composition };
   return g;
 };
-const lap = { id: 'cw1', name: 'Lap counter', type: 'textlane', text: 'LAP {laps}', w: 260, h: 70, textSize: 30 };
+const lap = { id: 'cw1', name: 'Lane caption', type: 'textlane', text: 'ET {et}', w: 260, h: 70, textSize: 30 };
 
 test('where a widget is used: copies linked by src, and copies from before 2.4.0 found by their content', () => {
   const linked = { ...toWidget(lap, 2), id: 'a', x: 500, src: 'cw1' };
@@ -70,14 +70,14 @@ test('where a widget is used: copies linked by src, and copies from before 2.4.0
       { id: 'l1', name: 'TV', widgets: [linked, old, other] },
       { id: 'l2', name: 'Empty', widgets: [] }
     ],
-    rowdesigns: [{ id: 'r1', name: '', widgets: [{ ...old, id: 'd' }] }]
+    customs: [{ id: 'r1', name: '', widgets: [{ ...old, id: 'd' }] }]
   };
   const u = L.usage(lap, lists, toWidget);
   assert.deepEqual(u, [
     { id: 'l1', name: 'TV', kind: 'layouts', count: 2 },
-    { id: 'r1', name: 'Leaderboard row', kind: 'rowdesigns', count: 1 }
+    { id: 'r1', name: 'Layout', kind: 'customs', count: 1 }
   ]);
-  assert.equal(L.usedText(u), 'Used in 2 layouts · TV, Leaderboard row');
+  assert.equal(L.usedText(u), 'Used in 2 layouts · TV, Layout');
   assert.equal(L.usedText([]), 'Not in a layout yet');
   assert.equal(L.isCopy({ ...old, src: 'cw9' }, lap, toWidget), false, 'a copy linked to another widget is not this one');
 });
@@ -119,10 +119,10 @@ test('Simple and Canvas: a text widget becomes one text block and back; more tha
   assert.equal(c.composition.root.kind, 'free');
   assert.deepEqual(
     c.composition.root.children.map((k: WsTestBlock) => [k.kind, k.text, k.size]),
-    [['text', 'LAP {laps}', 30]]
+    [['text', 'ET {et}', 30]]
   );
   const s = L.toSimple(c);
-  assert.deepEqual([s.type, s.text, s.textSize, s.w, s.h], ['textlane', 'LAP {laps}', 30, 260, 70]);
+  assert.deepEqual([s.type, s.text, s.textSize, s.w, s.h], ['textlane', 'ET {et}', 30, 260, 70]);
   const two = {
     ...c,
     composition: {
@@ -148,7 +148,7 @@ test('the rules of a simple picture: "and" conditions must all hold', () => {
   assert.equal(L.conditionsOf(r).length, 2);
 });
 
-test('the workshop is wired: the list, the save hook, the switch, eight lanes and Play a race', () => {
+test('the workshop is wired: the list, the save hook, the switch, two lanes and Play a race', () => {
   const wb = code('renderer/widgetbuilder.js'),
     ws = code('renderer/widgetworkshop.js'),
     st = code('renderer/widgetstudio.js'),
@@ -156,9 +156,9 @@ test('the workshop is wired: the list, the save hook, the switch, eight lanes an
   assert(has(wb, 'return wwRenderList(box, list);'));
   assert(has(wb, 'await wwAfterSave({ ...data, id: wbEd.id }, wbEd.saved, msg);'));
   assert(has(st, 'wwAfterSave'));
-  assert(has(wb, 'Array.from({ length: 8 }'), 'eight sample lanes');
+  assert(has(wb, 'Array.from({ length: 2 }'), 'two sample lanes');
   assert(has(wb, 'data-wbplay'));
-  assert(has(wb, 'function wbPlayRace(st, k)'));
+  assert(has(wb, "WidgetPreview.play({ moment: 'prestage', t: (Date.now() - wbPlay) % 20000 })"), 'Play a race runs the sample pair');
   assert(has(ws, 'data-ww-mode="canvas"'));
   assert(has(ws, 'Update ${used.length}'));
   assert(has(code('renderer/editor.js'), 'src: r.id'), 'a widget added from My widgets is linked');

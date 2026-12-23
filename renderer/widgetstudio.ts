@@ -35,8 +35,10 @@ const WidgetStudio = (() => {
       {},
       {
         scenario: ui.scenario,
-        offset: ui.play ? (Date.now() - ui.started) % 6000 : 0,
-        chartDesigns: ed.charts || [],
+        // (Play samples: the pair of the sample event runs again and again)
+        ...(ui.play
+          ? { play: WidgetPreview.play({ moment: ui.scenario === 'red' ? 'red' : 'tree', t: (Date.now() - ui.started) % 12000 }).shared }
+          : {}),
         imageSets: ed.images || [],
         teams: ed.teams || [],
         clubLogo: state.settings?.clubLogo || ''
@@ -53,9 +55,7 @@ const WidgetStudio = (() => {
         rowCell: true, // (a part of a widget: plain text, as in the race)
         opt: node.options
       };
-    return node.component === 'racechart'
-      ? { html: '', state: s, render: (size: unknown) => Timing.content({ ...w, chartSize: size }, s) }
-      : Timing.content(w, s);
+    return Timing.content(w, s);
   }
   const depthOf = (node: any, id: string, level = 0) =>
     // any: a block of the composition (widgetcompose.ts gives it untyped)
@@ -66,7 +66,7 @@ const WidgetStudio = (() => {
     // any: the widget being edited (wbEd)
     if (!ed || !api.getRecord || typeof EditorData === 'undefined' || !Array.isArray(ed.images)) return;
     ed.imgFull ||= new Set();
-    const ids = EditorData.needed({ draft: ed.draft, rowDesigns: ed.rows || [], chartDesigns: ed.charts || [] }).images;
+    const ids = EditorData.needed({ draft: ed.draft });
     for (const id of ids) {
       if (ed.imgFull.has(id) || !ed.images.some((x: { id: string }) => x.id === id)) continue;
       ed.imgFull.add(id);
@@ -100,7 +100,7 @@ const WidgetStudio = (() => {
       ed.composerUI ||
       (ed.composerUI = {
         selected: d.composition.root.id,
-        scenario: 'racing',
+        scenario: '',
         lane: 0,
         previewWidth: d.w || 420,
         search: '',
@@ -116,8 +116,8 @@ const WidgetStudio = (() => {
     if (!ui.multi.includes(ui.selected)) ui.multi = [ui.selected];
     const n = selected.node,
       meta = C.catalog(scope),
-      components = C.components(scope).filter((x: SF.WidgetKind) => !x.lapOnly || x.type === n.component);
-    const opts = meta.filter(v => !v.lap || v.key === n.key).map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
+      components = C.components(scope);
+    const opts = meta.map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
     const vselect = (key: unknown, attr = 'data-cw="key"') => choice(attr, opts, key);
     const field = (key: string, label: string, type = 'text', hint = '') =>
       control(label, `<input data-cw="${key}" type="${type}" value="${E(n[key] ?? '')}"${type === 'number' ? ' step="any"' : ''}>`, hint);
@@ -189,7 +189,6 @@ const WidgetStudio = (() => {
       );
       content += (def?.options || [])
         .filter((o: SF.WidgetOptionSpec) => !o.show || o.show(n.options))
-        .filter((o: SF.WidgetOptionSpec) => !o.when || o.when.includes(Widgets.flagStyleOf(n.options)!))
         .map((o: SF.WidgetOptionSpec) => {
           const value = n.options[o.key] ?? (o.defaultOf ? o.defaultOf(n.options) : o.default);
           if (o.type === 'note') return `<p class="muted">${E(o.label)}</p>`;
@@ -228,21 +227,6 @@ const WidgetStudio = (() => {
                 )
               )
               .join('');
-          }
-          if (['chartdesign', 'rowdesign'].includes(o.type)) {
-            const rows = ed[o.type === 'chartdesign' ? 'charts' : 'rows'] || [];
-            return control(
-              E(o.label),
-              choice(
-                attr,
-                [
-                  ['', 'Choose a saved design'],
-                  ...(value && !rows.some((r: { id: string }) => r.id === value) ? [[value, 'Missing design — choose another']] : []),
-                  ...rows.map((r: { id: string; name?: string }) => [r.id, r.name])
-                ],
-                value
-              )
-            );
           }
           if (['number', 'text', 'color'].includes(o.type))
             return control(
@@ -340,7 +324,7 @@ const WidgetStudio = (() => {
                     ['present', 'Available']
                   ],
                   c.op
-                )}${!['missing', 'present'].includes(c.op) ? `<input aria-label="Compare with" data-condition="${i}:${j}" data-ckey="value" value="${E(c.value)}" placeholder="Value; true/false for In pits">` : ''}<button class="btn" data-cond-del="${i}:${j}">Remove condition</button></div>`
+                )}${!['missing', 'present'].includes(c.op) ? `<input aria-label="Compare with" data-condition="${i}:${j}" data-ckey="value" value="${E(c.value)}" placeholder="A value, or true / false">` : ''}<button class="btn" data-cond-del="${i}:${j}">Remove condition</button></div>`
             )
             .join(
               ''
@@ -380,7 +364,7 @@ const WidgetStudio = (() => {
       cls: 'wc-pitboard',
       back: 'Widgets',
       backId: 'wc-back',
-      eyebrow: 'Canvas widget · ' + (d.type === 'textrace' ? 'the whole race' : 'one driver'),
+      eyebrow: 'Canvas widget · ' + (d.type === 'textrace' ? 'the whole race' : 'one racer'),
       name: `<input type="text" class="pb-name" id="wc-name" maxlength="60" value="${E(d.name)}" aria-label="Name">`,
       msgId: 'wc-status',
       undoId: 'wc-undo',
@@ -393,7 +377,7 @@ const WidgetStudio = (() => {
           `<span class="pb-select">${choice(
             'id="wc-scope"',
             [
-              ['textlane', 'One driver / lane'],
+              ['textlane', 'One racer / lane'],
               ['textrace', 'The whole race']
             ],
             d.type
@@ -401,24 +385,28 @@ const WidgetStudio = (() => {
         ) +
         pbGroup(
           'Start from',
-          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
+          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Racer Card'], ['timing', 'Timing Bar'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
         )
     })}
     <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg((BLOCK_ICONS as Record<string, string>)[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
     <section class="wc-stage"><div class="wc-preview-tools"><strong>Live preview</strong>${choice(
       'id="wc-scenario"',
       [
-        ['racing', 'Racing'],
-        ['pit', 'In pits'],
-        ['red', 'Red flag'],
-        ['finished', 'Finished'],
+        ['', 'Result'],
+        ['called', 'Pair called'],
+        ['tree', 'Tree'],
+        ['running', 'Running'],
+        ['red', 'Red light'],
         ['missing', 'Missing data'],
         ['long', 'Long names']
       ],
       ui.scenario
     )}${choice(
       'id="wc-lane"',
-      Array.from({ length: 8 }, (_, i) => [i, 'Lane ' + (i + 1)]),
+      [
+        [0, 'Left lane'],
+        [1, 'Right lane']
+      ],
       ui.lane
     )}${choice(
       'id="wc-theme"',
@@ -463,7 +451,7 @@ const WidgetStudio = (() => {
       ],
       ui.grid ?? 2
     )}<button class="btn" data-free-action="group"${freeSelection.nodes.length < 2 ? ' disabled' : ''}>Group selection</button><button class="btn" data-free-action="ungroup"${!freeChild || n.kind !== 'free' ? ' disabled' : ''}>Ungroup</button><span>${freeSelection.nodes.length} selected</span></div><div class="wc-preview-scroll"><div id="wc-preview" class="lw live"></div></div><p class="muted">Drag to move · handles to resize · Shift-click to select several · Alt disables snapping or selects inside a group · arrows nudge 1 px, Shift + arrows 10 px. Appearance is inherited from the placed widget.</p><p id="wc-rule-result" class="wc-feedback"></p><p id="wc-fit-warning" class="wc-feedback"></p><details class="wc-folder"><summary>Preview values · change a value to test rules</summary><div class="wc-demo-values">${meta
-      .filter(v => ['name', 'car', 'position', 'laps', 'best', 'inpit', 'flag', 'laptime'].includes(v.key))
+      .filter(v => ['name', 'car', 'status', 'rt', 'et', 'mph', 'result', 'state', 'round', 'mov'].includes(v.key))
       .map(v =>
         control(
           E(v.label),
@@ -489,7 +477,7 @@ const WidgetStudio = (() => {
     };
     function values() {
       const shared = previewShared(ed, ui),
-        m = Timing.composeValues(shared, scope === 'lane' ? shared.carByLane(ui.lane) : null, shared.now);
+        m = Timing.composeValues(shared, scope === 'lane' ? shared.carByLane(ui.lane) : null);
       if (ui.scenario === 'missing') meta.forEach(v => (m[v.key] = null));
       for (const [k, v] of Object.entries(ui.overrides || {})) {
         const f = meta.find(x => x.key === k);
@@ -580,7 +568,7 @@ const WidgetStudio = (() => {
           ' matches → ' +
           (
             {
-              hide: 'hidden during racing',
+              hide: 'hidden during the race',
               text: 'replacement text',
               icon: 'different icon',
               tone: 'changed emphasis'
@@ -887,13 +875,13 @@ const WidgetStudio = (() => {
             id: 'b' + Date.now(),
             key: ['bar', 'ring', 'gauge'].includes(b.dataset.addBlock)
               ? scope === 'lane'
-                ? 'laps'
-                : 'lapsleft'
+                ? 'et'
+                : 'mov'
               : scope === 'lane'
                 ? 'name'
-                : 'clock',
+                : 'round',
             text: 'Your text',
-            component: scope === 'lane' ? 'bestlap' : 'clock',
+            component: scope === 'lane' ? 'avatar' : 'drresult',
             height: b.dataset.addBlock === 'component' ? 120 : 0
           }
         }).root;
@@ -975,9 +963,9 @@ const WidgetStudio = (() => {
           match: 'all',
           conditions: [
             {
-              key: scope === 'lane' ? 'position' : 'flag',
+              key: scope === 'lane' ? 'result' : 'state',
               op: 'eq',
-              value: scope === 'lane' ? '1' : 'Red flag'
+              value: scope === 'lane' ? 'Winner' : DragFrame.STATE.tree
             }
           ],
           action: 'hide',
@@ -1063,10 +1051,8 @@ const WidgetStudio = (() => {
       // (2.4.0) the picture sets and teams as light lists (id, name, kind), as the Layout Editor reads them: a full list of every set failed
       // when one set was very large. The pictures of a set are fetched when the widget uses it (fullImages).
       const light = (entity: SF.Entity) => (typeof EditorData !== 'undefined' ? EditorData.choices(api, entity) : api.list(entity));
-      Promise.all([api.list('chartdesigns'), api.list('rowdesigns'), light('imagesets'), light('teams')])
-        .then(async ([charts, rows, images, teams]) => {
-          ed.charts = charts;
-          ed.rows = rows;
+      Promise.all([light('imagesets'), light('teams')])
+        .then(async ([images, teams]) => {
           ed.images = images;
           if (api.editorRead) {
             const sample = await api.editorRead('sample', 'teams').catch(() => []);
@@ -1107,7 +1093,6 @@ const WidgetStudio = (() => {
           else if (!['missing', 'present'].includes(c.op)) {
             if (f.type === 'number' && (!c.value.trim() || !Number.isFinite(Number(c.value)))) errors.push('numeric rule needs a number');
             if (f.type !== 'number' && ['lt', 'gt', 'le', 'ge'].includes(c.op)) errors.push('ordered comparisons need a numeric value');
-            if (f.type === 'boolean' && !['true', 'false'].includes(c.value)) errors.push('boolean rule needs true or false');
           }
         }
     }

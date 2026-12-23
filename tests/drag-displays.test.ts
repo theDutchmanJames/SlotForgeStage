@@ -94,7 +94,7 @@ test('the six ready-made layouts: on the page, no widget on another, only widget
     const L = Lay.make(id),
       H = W.heightOf(L);
     for (const w of L.widgets) {
-      assert.ok(W.def(w.type) && !W.def(w.type).lapOnly, `${name}: ${w.type}`);
+      assert.ok(W.def(w.type), `${name}: ${w.type}`);
       assert.ok(w.x >= 0 && w.y >= 0 && w.x + w.w <= W.U + 1 && w.y + w.h <= H + 1, `${name}: ${w.type} is on the page`);
       for (const o of L.widgets)
         if (o !== w)
@@ -112,7 +112,7 @@ test('a slip: the low ET takes a run that lost by a foul, never a car that did n
 });
 
 test('the sender: a change once, a heartbeat, the book only when it changed; the viewer asks again after a gap', () => {
-  const s = Share.dragSender({ heartbeat: 1000 }),
+  const s = Share.sender({ heartbeat: 1000 }),
     f = Sample.frame('staged');
   const msg = (o: object = {}) => ({
     raceId: 'r1',
@@ -129,7 +129,7 @@ test('the sender: a change once, a heartbeat, the book only when it changed; the
     ...o
   });
   const a = s.pack(msg(), 0);
-  assert.ok(a.book && a.seq === 1 && Array.isArray(a.cars));
+  assert.ok(a.book && a.seq === 1);
   assert.equal(s.pack(msg(), 500), null, 'nothing changed');
   const b = s.pack(msg({ phase: 'running' }), 600);
   assert.ok(b && !('book' in b));

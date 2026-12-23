@@ -735,12 +735,20 @@ const DragResultLib = (function (root: any) {
     return `<div class="drr-screen drr-wallscr ${o.tv ? 'drr-tv' : ''}"><div class="drr-wall"><header class="drr-head"><div><p class="drr-eyebrow">Event over</p><h2>Race results</h2><p class="drr-muted">${esc([b.name, b.strip.name, S.when((last && last.date) || '').date].filter(Boolean).join(' · '))}</p></div><div class="drr-muted">${f.entrants} racers · ${b.slips.filter(s => !s.rerun).length} runs</div></header><section class="drr-pod ${spots.length === 3 ? 'drr-two' : ''}">${spots.map(spot).join('')}</section><p class="drr-fine">${ladder ? 'The cards show the run that ended the event for each racer (the final for the winner and the runner-up).' : 'The cards show the best figures of each racer.'}</p></div>${bar(o, 'wall')}</div>`;
   }
 
+  // the look of these screens (Customization › Race Results Screen): 'follow' (the standard) takes the theme of the layout the race uses,
+  // 'classic' and a layout theme without a look of its own give the classic one ('')
+  const LOOKS = ['grandprix', 'heritage'];
+  const lookOf = (setting: unknown, layoutTheme: unknown): string => {
+    const s = typeof setting === 'string' && setting ? setting : 'follow';
+    const look = s === 'follow' ? layoutTheme : s;
+    return typeof look === 'string' && LOOKS.includes(look) ? look : '';
+  };
   // the screen: the view that is asked for, or the first one there is
   function html(o: SF.DragResultInput): string {
     const list = views(o),
       v = list.includes(o.view) ? o.view : list[0],
       s = slipOf(o);
-    const look = ['grandprix', 'heritage'].includes(o.look || '') ? ' drr-rot-' + o.look : '';
+    const look = LOOKS.includes(o.look || '') ? ' drr-rot-' + o.look : '';
     let body = '';
     if (v === 'over') body = overView(o);
     else if (v === 'wall') body = wallView(o);
@@ -754,7 +762,7 @@ const DragResultLib = (function (root: any) {
     return `<div class="drr-frame"><div class="drr-host${look}" data-view="${v || ''}">${body}</div></div>`;
   }
 
-  const api = { html, views, rowsOf, facts, TABS, moments, nextPair };
+  const api = { html, lookOf, views, rowsOf, facts, TABS, moments, nextPair };
   root.DragResult = api;
   if (node) module!.exports = api;
   return api;

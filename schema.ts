@@ -198,7 +198,7 @@ module.exports = {
         id: 'basics',
         title: 'The car',
         open: true,
-        ask: 'What it is and how it looks: this is how it shows on the grid and the screens.',
+        ask: 'What it is and how it looks: this is how it shows on its card and the screens.',
         icon: 'car',
         groups: ['basics']
       },
@@ -206,7 +206,7 @@ module.exports = {
         id: 'technical',
         title: 'Motor and gearing',
         open: true,
-        ask: 'What is fitted, and and what it weighs.',
+        ask: 'What is fitted, and what it weighs.',
         icon: 'gauge',
         groups: ['technical']
       },
@@ -275,7 +275,7 @@ module.exports = {
         default: '',
         options: [
           ['', 'Available'],
-          ['Kept for one driver', 'Kept for one driver'],
+          ['Kept for one driver', 'Kept for one racer'],
           ['Out for repair', 'Out for repair']
         ]
       },
@@ -422,7 +422,7 @@ module.exports = {
         id: 'basics',
         title: 'The racer',
         open: true,
-        ask: 'How the name shows on the grid and the timing screens.',
+        ask: 'How the name shows on the card and the timing screens.',
         icon: 'driver',
         groups: ['basics']
       },
@@ -487,7 +487,7 @@ module.exports = {
       { key: 'avatar', group: 'avatar', label: 'Avatar', type: 'image' }
     ]
   },
-  // Teams (1.8.0): a group of drivers with a name and a picture. A driver can be in more than one team. A team races in a lane, or in a heat, instead of a single driver.
+  // Teams (1.8.0): a group of racers with a name and a picture. A racer can be in more than one team.
   teams: {
     label: 'Team',
     plural: 'Teams',
@@ -495,7 +495,7 @@ module.exports = {
     image: 'picture',
     card: ['drivers'],
     groups: [
-      { id: 'basics', title: 'Basics', note: 'The name and the drivers of the team', open: true },
+      { id: 'basics', title: 'Basics', note: 'The name and the racers of the team', open: true },
       { id: 'picture', title: 'Picture', note: 'The team picture on the timing screens' }
     ],
     // (2.4.0, SlotForgeRestyle.md "Team Sheet") the form as a sheet with a rail
@@ -504,7 +504,7 @@ module.exports = {
         id: 'basics',
         title: 'The team',
         open: true,
-        ask: 'The name, the drivers and the class of the team.',
+        ask: 'The name, the racers and the class of the team.',
         icon: 'users',
         groups: ['basics']
       },
@@ -525,16 +525,16 @@ module.exports = {
         type: 'ref',
         ref: 'raceclasses',
         blank: 'Choose on Home',
-        hint: 'Used by Multi-Class Systems that assign classes by team.'
+        hint: 'The class the cars of this team usually race in.'
       },
       { key: 'name', group: 'basics', label: 'Team name', type: 'text' },
       {
         key: 'drivers',
         group: 'basics',
-        label: 'Drivers of the team',
+        label: 'Racers of the team',
         type: 'members',
         ref: 'drivers',
-        hint: 'In the order they take their turn. A driver can be in more than one team.'
+        hint: 'A racer can be in more than one team.'
       },
       { key: 'picture', group: 'picture', label: 'Team picture', type: 'image' }
     ]
@@ -786,118 +786,6 @@ module.exports = {
       { key: 'audioSet', group: 'screens', label: 'Audio Set (announcements)', type: 'ref', ref: 'audiosets', blank: 'No audio' }
     ]
   },
-  // Penalty systems: penalty points unlock consequences. Chosen per race setup.
-  penaltysystems: {
-    label: 'Penalty system',
-    plural: 'Penalty systems',
-    title: ['name'],
-    extra: false,
-    linked: false,
-    list: ['name', 'ruleMode', 'dqPoints'],
-    card: ['ruleMode', 'dqPoints'],
-    // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
-    groups: [
-      { id: 'basics', title: 'Basics', note: 'Name, and what a driver’s growing point total does', open: true },
-      { id: 'special', title: 'Special penalties', note: 'Named penalties the Race Director can give straight away', open: true },
-      { id: 'limits', title: 'Disqualification', note: 'When a driver is out, by points or by penalties left unserved' }
-    ],
-    // The form of a penalty system has a rail, as the form of a race setup has (1.73.0, renderer/railform.js, words in renderer/systemwords.js): a section for every group, in the colour of the system.
-    // See racesetups.rail for what the parts mean; live: the section has a note under its settings that follows what is typed. used: where this system is chosen (the race setups that use it).
-    // 2.4.0 (System Sheet): reworded; three sections.
-    rail: [
-      {
-        id: 'basics',
-        title: 'Points and what they cost',
-        ask: 'What a driver’s growing point total does',
-        icon: 'clock',
-        open: true,
-        live: true,
-        groups: ['basics']
-      },
-      {
-        id: 'special',
-        title: 'Named penalties',
-        ask: 'Buttons the Race Director can give straight away',
-        icon: 'racesetups',
-        open: true,
-        groups: ['special']
-      },
-      {
-        id: 'limits',
-        title: 'Disqualification',
-        ask: 'When a driver is out, by points or by penalties left unserved',
-        icon: 'ban',
-        optional: true,
-        groups: ['limits']
-      }
-    ],
-    used: { entity: 'racesetups', key: 'penaltySystem' },
-    fields: [
-      { key: 'name', group: 'basics', label: 'Name', type: 'text', placeholder: 'Name this penalty system' },
-      {
-        key: 'ruleMode',
-        group: 'basics',
-        label: 'Point consequences',
-        ui: 'cards',
-        type: 'select',
-        default: 'custom',
-        icons: { time: 'clock', laps: 'flag', pit: 'pit', custom: 'sliders' },
-        options: [
-          ['time', 'Add time', 'Set a time total for each point level.'],
-          ['laps', 'Deduct scoring laps', 'Set the scoring-lap total lost at each level.'],
-          ['pit', 'Force pit stops', 'Set the mandatory stop at each level.'],
-          ['custom', 'Custom rules', 'Mix time, scoring laps and mandatory pit stops in one ladder.']
-        ]
-      },
-      {
-        key: 'rules',
-        group: 'basics',
-        label: 'Penalty ladder',
-        type: 'penaltyrules',
-        full: true,
-        hint: 'Each row is the total consequence from that point level onwards. A higher row replaces the earlier total; it does not add it again.'
-      },
-      { key: 'types', group: 'special', label: 'Special penalties', type: 'penaltytypes', optional: true },
-      {
-        key: 'dqOn',
-        group: 'limits',
-        label: 'Disqualify at a point limit',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'off',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ]
-      },
-      {
-        key: 'dqPoints',
-        group: 'limits',
-        label: 'Disqualify at this many points',
-        formLabel: 'Point limit · A driver with this many points is out',
-        type: 'number',
-        min: 1,
-        suffix: 'points',
-        default: 10,
-        showIf: [{ dqOn: ['on'] }]
-      },
-      {
-        key: 'dqUnserved',
-        group: 'limits',
-        label: 'Disqualify if a mandatory penalty stop is unserved at the finish',
-        formLabel: 'Unserved penalty stop · Disqualify a driver who has not served it by the finish',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'off',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ]
-      }
-    ]
-  },
   // Timing page layouts, built in the layout editor (Customization > Layout Editor).
   layouts: { label: 'Layout', plural: 'Layouts', title: ['name'], internal: true, fields: [] },
   raceclasses: {
@@ -946,7 +834,7 @@ module.exports = {
         default: 'car',
         options: [
           ['car', 'Car'],
-          ['driver', 'Driver'],
+          ['driver', 'Racer'],
           ['layers', 'Team'],
           ['none', 'No icon'],
           ['racesetups', 'Flag']
@@ -954,18 +842,10 @@ module.exports = {
       }
     ]
   },
-  multiclasssystems: { label: 'Multi-Class System', plural: 'Multi-Class Systems', title: ['name'], internal: true, fields: [] },
   // Picture sets for the Race flag widgets and the avatars, made in Customization > Image Settings and chosen in the widget.
   audiosets: { label: 'Audio set', plural: 'Audio sets', title: ['name'], internal: true, fields: [] },
   customwidgets: { label: 'Custom widget', plural: 'Custom widgets', title: ['name'], internal: true, fields: [] },
   imagesets: { label: 'Image set', plural: 'Image sets', title: ['name'], internal: true, fields: [] },
-  // Rotation setups (1.6.0): a heat plan made by hand, in Race Setup > Rotation Setups, and chosen in a race setup (see rotation.js).
-  rotationsetups: { label: 'Rotation setup', plural: 'Rotation setups', title: ['name'], internal: true, fields: [] },
-  // Championships (1.55.0): rounds with their sessions, and a roster of drivers, made in Race Setup > Championships (see championship.js). A session that counts for one carries the tag of it (session.champ).
-  championships: { label: 'Championship', plural: 'Championships', title: ['name'], internal: true, fields: [] },
-  // Leaderboard row designs, built in Customization > Leaderboard Editor.
-  chartdesigns: { label: 'Chart design', plural: 'Chart designs', title: ['name'], internal: true, fields: [] },
-  rowdesigns: { label: 'Row design', plural: 'Row designs', title: ['name'], internal: true, fields: [] },
   // (2026-12) one logo per car make (a slotcar's Car make, its manufacturer field): set in the car's form, shown by the Car Make Logo widget and in the Garage (renderer/carmakers.ts).
   // { name, logo }: the make is found by its name, whatever its capitals or spaces.
   carmakers: {
@@ -993,6 +873,6 @@ module.exports = {
   dragseries: { label: 'Series', plural: 'Series', title: ['name'], internal: true, fields: [] },
   laddertemplates: { label: 'Ladder template', plural: 'Ladder templates', title: ['name'], internal: true, fields: [] },
   sessions: { label: 'Session', plural: 'Sessions', title: ['setupName'], internal: true, fields: [] },
-  laps: { label: 'Lap', plural: 'Laps', title: ['lapNumber'], internal: true, fields: [] }
+  laps: { label: 'Pass', plural: 'Passes', title: ['lapNumber'], internal: true, fields: [] }
 };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

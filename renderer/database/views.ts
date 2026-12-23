@@ -10,7 +10,6 @@ const hue = (t: string) => {
 // in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
   racesetups: ['racesetups', 'race'],
-  penaltysystems: ['penalty', 'pen'],
   dragprofiles: ['shield', 'rule']
 };
 const noPicture = (e: string, t: string) => {
@@ -22,14 +21,7 @@ const noPicture = (e: string, t: string) => {
 // The windows that open from a Race Setup page (the form, the extra fields) have the colour of that sub-tab too (1.47.2): the class puts the colour on the folders, the Save button and the options in it (styles.css, .setupform).
 const setupToneClass = (e: string) =>
   (SETUP_LOOK as Record<string, string[]>)[e] ? ` setupform ss-${(SETUP_LOOK as Record<string, string[]>)[e][1]}` : '';
-const VIRTUAL: Record<string, SF.DbVirtualColumn> = { limit: { label: 'Laps / time', get: limitText } };
-const columnOf = (s: { fields: SF.DbField[] }, k: string): any =>
-  // any: a schema field or a virtual column; manager.ts reads both as a schema field
-  k[0] === '@' ? { key: k, label: VIRTUAL[k.slice(1)].label, virtual: VIRTUAL[k.slice(1)] } : s.fields.find((f: SF.DbField) => f.key === k);
-const columnCell = (
-  f: any, // any: a schema field or a virtual column (columnOf), which cell() reads as a schema field
-  i: any // any: dynamic key (a record of any kind, read by its schema's keys)
-) => (f.virtual ? esc(f.virtual.get(i)) : cell(f, i[f.key]));
+const columnOf = (s: { fields: SF.DbField[] }, k: string): any => s.fields.find((f: SF.DbField) => f.key === k); // any: a schema field, or nothing
 
 // ---- folders: the pages that list things in folders (Results and Records) look like the groups of the forms ----
 // A folder is open unless the person closed it; that is remembered while the app runs (key: page + folder), also when the page is drawn again.
@@ -138,7 +130,4 @@ const folderAll = (page: string, ids: string[], open: boolean) =>
 // The Export to PDF button: it fills with the accent colour and has a picture of a page, so it is the first thing the eye finds (Results and Records, Racing Rules)
 const pdfButton = (attrs: string) =>
   `<button class="btn primary pdfbtn" type="button" ${attrs}>${Icons.svg('pdf', { size: 18 })}<span>Export to PDF</span></button>`;
-// (2.3.0) sharing the results of a session: a web page (a club website), a CSV file (a spreadsheet), a text to paste in a chat (WhatsApp)
-const shareButtons = (id: string) =>
-  `<span class="sharebtns" role="group" aria-label="Share the results"><button class="btn" type="button" data-share="html" data-sid="${esc(id)}" title="A page for a club website, readable on a phone">Save as web page</button><button class="btn" type="button" data-share="csv" data-sid="${esc(id)}" title="The results table for a spreadsheet (Excel, Google Sheets)">Save as CSV</button><button class="btn" type="button" data-share="text" data-sid="${esc(id)}" title="The podium, the laps and the fastest lap as a short text, to paste in a chat such as WhatsApp">Copy as text</button></span>`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

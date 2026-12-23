@@ -50,9 +50,6 @@ const PerfLib = (function (root: typeof globalThis) {
   };
   const SLOW_UPDATE = 20,
     SLOW_KEEP = 60; // (an update of this many ms or more keeps its parts and its widgets for a while, so a row of the report can say what its slowest update was)
-  // the reasons a Delta Timer badge is measured (delta.js fitBadge), and how that measure turned out
-  const DELTA_WHY = ['skip', 'first', 'shape', 'recheck', 'again', 'resize'],
-    DELTA_HOW = ['roomy', 'shrunk', 'tight', 'unknown'];
   const outParts = (list: [string, number][] | null) => (list || []).map((x: [string, number]) => ({ name: x[0], ms: r1(x[1]) }));
   const outWidgets = (list: SF.PerfWidgetSum[] | null) =>
     (list || []).map((a: SF.PerfWidgetSum) => ({
@@ -63,17 +60,6 @@ const PerfLib = (function (root: typeof globalThis) {
       write: r1(a.write),
       fit: r1(a.fit)
     }));
-  const geo = (m: any) =>
-    // any: the badge's measure as delta.js tells it, checked below
-    m && typeof m === 'object'
-      ? {
-          boxW: r1(num(m.boxW, 0, 1e5, 0)),
-          boxH: r1(num(m.boxH, 0, 1e5, 0)),
-          w: r1(num(m.w, 0, 1e5, 0)),
-          h: r1(num(m.h, 0, 1e5, 0)),
-          row: m.row === true ? true : m.row === false ? false : null
-        }
-      : null;
   function createMonitor(o: SF.PerfMonitorOptions = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     const wallNow = o.wall || Date.now;
@@ -93,8 +79,7 @@ const PerfLib = (function (root: typeof globalThis) {
       marks: [],
       upd: [],
       updw: [],
-      slowups: [],
-      dlast: Object.create(null)
+      slowups: []
     };
     const prune = (a: [number, ...unknown[]][], t: number, w: number) => {
       while (a.length && t - a[0][0] > w) a.shift();
@@ -109,7 +94,7 @@ const PerfLib = (function (root: typeof globalThis) {
       // (the one-second pile that the times of the parts and of the widgets are added to)
       if (!st.cur || t - st.cur.start >= 1000) {
         if (st.cur) st.buckets.push(st.cur);
-        st.cur = { start: t, parts: Object.create(null), widgets: Object.create(null), deltas: Object.create(null) };
+        st.cur = { start: t, parts: Object.create(null), widgets: Object.create(null) };
       }
       while (st.buckets.length && t - st.buckets[0].start > WINDOW) st.buckets.shift();
       return st.cur;
@@ -199,53 +184,6 @@ const PerfLib = (function (root: typeof globalThis) {
         st.updw.push([type, drawMs, writeMs, fitMs]);
         if (st.updw.length > 300) st.updw.shift();
       },
-      // 1.60.5: a Delta Timer badge was looked at (delta.js fitBadge): r.why = skip (left alone), first, shape (the text changed shape), recheck (every 30th), again (it did not fit with room
-      // to spare the last time), resize (the widget or the window changed size); when it was measured r.how = roomy, shrunk, tight (fitted, but with no room to spare) or unknown, r.steps = how
-      // many times it was made smaller, r.m = the first measure (the badge box and its text, px), r.key / r.prev = the shape of the text now and before (when it changed shape)
-      delta(type: string | number | undefined, r: any, t = clock()) {
-        // any: what delta.js tells (perfui.ts passes it as unknown), checked below
-        begin(t);
-        if (typeof type !== 'string' || !r || typeof r !== 'object' || !DELTA_WHY.includes(r.why)) return;
-        const b = pile(t),
-          a =
-            b.deltas[type] ||
-            (b.deltas[type] = {
-              calls: 0,
-              skip: 0,
-              first: 0,
-              shape: 0,
-              recheck: 0,
-              again: 0,
-              resize: 0,
-              kept: 0,
-              roomy: 0,
-              shrunk: 0,
-              tight: 0,
-              unknown: 0,
-              steps: 0
-            });
-        if (r.why === 'resize') {
-          a.resize++;
-          return;
-        } // (the widget or the window changed size: delta.js fit() measures every badge of the widget again; not one of the calls of the update)
-        a.calls++;
-        a[r.why]++;
-        if (r.why === 'skip') {
-          if (r.how === 'kept') a.kept++;
-          return;
-        } // (1.60.7: left alone, and given the smaller size that was found before)
-        const how = DELTA_HOW.includes(r.how) ? r.how : 'unknown';
-        a[how]++;
-        a.steps += num(r.steps, 0, 10, 0);
-        const d = st.dlast[type] || (st.dlast[type] = { m: null, how: null, steps: 0, from: null, to: null });
-        d.m = geo(r.m);
-        d.how = how;
-        d.steps = num(r.steps, 0, 10, 0);
-        if (r.why === 'shape' && typeof r.key === 'string') {
-          d.from = text(r.prev, 100);
-          d.to = text(r.key, 100);
-        }
-      },
       // a long animation frame (a frame that took over 50 ms; see loafFrom)
       loaf(x: SF.PerfLoaf | null, t = clock()) {
         begin(t);
@@ -317,7 +255,6 @@ const PerfLib = (function (root: typeof globalThis) {
         st.upd = [];
         st.updw = [];
         st.slowups.length = 0;
-        st.dlast = Object.create(null);
       },
       snapshot(t = clock()) {
         [st.frames, st.updates, st.longs, st.skip, st.loafs].forEach(a => prune(a, t, WINDOW));
@@ -346,44 +283,6 @@ const PerfLib = (function (root: typeof globalThis) {
               for (let i = 0; i < 4; i++) a[i] += v[i];
             });
           });
-        const dTot = Object.create(null); // (1.60.5) the Delta Timer badges of the last ten seconds, by widget type
-        st.buckets
-          .concat(st.cur ? [st.cur] : [])
-          .filter((b: SF.PerfBucket) => t - b.start <= WINDOW)
-          .forEach((b: SF.PerfBucket) =>
-            Object.keys(b.deltas).forEach(k => {
-              const a = dTot[k] || (dTot[k] = {});
-              Object.keys(b.deltas[k]).forEach(f => {
-                a[f] = (a[f] || 0) + b.deltas[k][f];
-              });
-            })
-          );
-        const delta = Object.keys(dTot)
-          .map(k => {
-            const a = dTot[k],
-              d = st.dlast[k];
-            return {
-              type: k,
-              calls: a.calls,
-              skipped: a.skip,
-              measured: a.calls - a.skip,
-              first: a.first,
-              shape: a.shape,
-              recheck: a.recheck,
-              again: a.again,
-              resize: a.resize,
-              kept: a.kept || 0,
-              roomy: a.roomy,
-              shrunk: a.shrunk,
-              tight: a.tight,
-              unknown: a.unknown,
-              steps: a.steps,
-              last: d ? { m: d.m, how: d.how, steps: d.steps, from: d.from, to: d.to } : null
-            };
-          })
-          .filter(x => x.calls > 0 || x.resize > 0)
-          .sort((a, b) => b.measured - a.measured || b.calls - a.calls || b.resize - a.resize)
-          .slice(0, 5);
         const per = (v: number) => Math.round((v / ups.length) * 100) / 100; // (only used when there are updates)
         const parts = ups.length
           ? Object.keys(partTot)
@@ -439,7 +338,6 @@ const PerfLib = (function (root: typeof globalThis) {
           skipped: sk === null ? null : Math.max(0, Math.round(sk)),
           parts,
           widgets,
-          delta,
           loaf
         };
         if (st.race) {
@@ -704,57 +602,9 @@ const PerfLib = (function (root: typeof globalThis) {
   const spanText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
   const rowTime = (s: number) => `${Math.floor(s / 60)}:${pad2(s % 60)}`;
   // 1.60.5: the widgets of one update, as in the table of the slowest widgets: 'dlaptime x2: 60 ms (text 0.4, page 0.5, fit 59)'
-  // 1.60.8: the pictures made ready before they were needed (the start lights set, when the race screen was built): how many, how long it took, and how many had no room or still wait
-  const readyText = (r: { made?: unknown; left?: unknown; waiting?: unknown; ms?: unknown } | null | undefined) => {
-    if (!r || typeof r !== 'object') return '';
-    const made = Number(r.made) || 0,
-      left = Number(r.left) || 0,
-      waiting = Number(r.waiting) || 0;
-    if (!made && !left && !waiting) return '';
-    return `; made ready ahead of time: ${f0(made)} (${f1(Number(r.ms) || 0)} ms)${left ? `, ${f0(left)} without room` : ''}${waiting ? `, ${f0(waiting)} still waiting` : ''}`;
-  };
   const widText = (a: SF.PerfWidgetSum) =>
     `${a.type}${a.count > 1 ? ' x' + a.count : ''}: ${f1(a.ms)} ms (text ${f1(a.draw)}, page ${f1(a.write)}, fit ${f1(a.fit)})`;
   const partText = (x: SF.PerfPart) => `${x.name} ${f0(x.ms)} ms`;
-  // the Delta Timer badges of one widget type: how often they were looked at, measured and why (the counts that are not 0)
-  function deltaLines(d: SF.PerfDeltaRow & { span: number }) {
-    const L = [],
-      list = (a: [number, string][]) =>
-        a
-          .filter((x: [number, string]) => x[0] > 0)
-          .map((x: [number, string]) => `${x[0]} ${x[1]}`)
-          .join(', ');
-    L.push(
-      `  ${d.type}: ${d.calls} badge${d.calls === 1 ? '' : 's'} looked at in the last ${f0(d.span)} s, ${d.measured} measured, ${d.skipped} left alone${d.kept ? ` (${d.kept} of them put at the smaller size that was found before)` : ''}${d.resize ? `; the widget or the window changed size ${d.resize} time(s) (each time every badge is measured again)` : ''}`
-    );
-    if (d.measured) {
-      L.push(
-        '    why measured: ' +
-          list([
-            [d.first, 'for the first time'],
-            [d.shape, 'the text changed shape (signs, number of figures, class or style)'],
-            [d.recheck, 'the regular check (every 30th time)'],
-            [d.again, 'it did not fit with room to spare the last time']
-          ])
-      );
-      L.push(
-        '    how it came out: ' +
-          list([
-            [d.roomy, 'fitted with room to spare'],
-            [d.shrunk, `had to be made smaller (${d.shrunk ? Math.round((d.steps / d.shrunk) * 10) / 10 : 0} steps on average)`],
-            [d.tight, 'fitted, but without room to spare'],
-            [d.unknown, 'could not be measured (not on the screen yet)']
-          ])
-      );
-    }
-    const l = d.last;
-    if (l && l.m)
-      L.push(
-        `    last measured: badge box ${f0(l.m.boxW)} x ${f0(l.m.boxH)} px, text ${f1(l.m.w)} x ${f1(l.m.h)} px, ${l.m.row === true ? 'value and badge side by side' : l.m.row === false ? 'badge below the value' : 'layout not known'}`
-      );
-    if (l && l.to) L.push(`    last change of shape: "${l.from || ''}" -> "${l.to}"`);
-    return L;
-  }
   const thin = <T>(a: T[], n: number) =>
     a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))]); // (at most n rows, the first and the last always there)
 
@@ -846,7 +696,7 @@ const PerfLib = (function (root: typeof globalThis) {
         const dfn = m.database.file;
         if (!dfn.on && dfn.maxMs >= 150)
           n.push(
-            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a driver, a car, a race setup or a finished race writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > General > Performance) and the core can go on while the file is written.`
+            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a racer, a car, a race setup or a finished race writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > Performance) and the core can go on while the file is written.`
           );
         if (dfn.on && dfn.bgMaxMs >= 100)
           n.push(
@@ -920,13 +770,6 @@ const PerfLib = (function (root: typeof globalThis) {
             `  ${w.type}${w.count > 1 ? ' x' + w.count : ''}: ${f1(w.avg)} ms (text ${f1(w.draw)}, page ${f1(w.write)}, fit ${f1(w.fit)})`
           )
         );
-      }
-      if (r.delta && r.delta.length) {
-        L.push(
-          '',
-          'Delta Timer badges (the arrow and the number are fitted inside the badge; a badge that fitted with room to spare is left alone while its text keeps the same shape, and one that had to be made smaller is put at the size found before):'
-        );
-        r.delta.forEach((d: SF.PerfDeltaRow) => deltaLines({ ...d, span: Math.min(10, r.seconds) }).forEach(x => L.push(x)));
       }
       if (r.loaf) {
         L.push(
@@ -1028,7 +871,7 @@ const PerfLib = (function (root: typeof globalThis) {
       L.push(`Look: depth ${text(extra.look.depth, 40) || 'unknown'}, widgets on their own layers: ${extra.look.layers ? 'on' : 'off'}`);
     if (extra.links && typeof extra.links === 'object')
       L.push(
-        `Big pictures in the widgets as short links (1.60.6): ${extra.links.on ? 'on' : 'off'}${extra.links.on ? `, ${f0(extra.links.count)} kept, ${f1((Number(extra.links.bytes) || 0) / 1e6)} MB${readyText(extra.links.ready)}` : ''}`
+        `Big pictures in the widgets as short links (1.60.6): ${extra.links.on ? 'on' : 'off'}${extra.links.on ? `, ${f0(extra.links.count)} kept, ${f1((Number(extra.links.bytes) || 0) / 1e6)} MB` : ''}`
       );
     if (extra.race)
       L.push(`Race screen: ${text(extra.race.name, 60) || 'open'}, ${f0(extra.race.widgets)} widgets, ${f0(extra.race.lanes)} lanes`);

@@ -112,96 +112,12 @@ const PicMemoLib = (function (root: any) {
     links.map.clear();
     links.bytes = 0;
     links.gen++;
-    stopReady();
   }
 
-  // 1.60.8: pictures made ready before they are needed.
-  // The first time a picture is used its link has to be made (about 10 ms for 0.5 MB) and the browser has to decode it. For the start lights that was the first light of the countdown. Here a list
-  // of pictures (the start lights set, when the race screen is built) is made ready one picture at a time, each in a moment of its own (setTimeout), so the screen stays free: the link is made, and a
-  // picture that is not on the screen is asked to decode (Image.decode, off the main thread). Never more than three quarters of what the links may hold, so a picture that is in use is not let go for it.
-  const READY_SHARE = 0.75;
-  const ready: { queue: string[]; set: Set<string>; busy: boolean; gen: number; made: number; left: number; ms: number } = {
-    queue: [],
-    set: new Set(),
-    busy: false,
-    gen: 0,
-    made: 0,
-    left: 0,
-    ms: 0
-  };
-  const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-  const soon = (fn: () => void) => {
-    try {
-      return typeof setTimeout === 'function' ? setTimeout(fn, 0) : fn();
-    } catch (x) {
-      return fn();
-    }
-  };
-  const roomFor = (src: string) =>
-    links.map.size + 1 <= api.MAX_LINKS * READY_SHARE && links.bytes + Math.ceil(src.length * 0.75) <= api.MAX_LINK_BYTES * READY_SHARE;
-  function warm(url: string) {
-    // (the browser decodes the picture now, not at the first light; what comes of it is up to the browser)
-    try {
-      if (typeof Image === 'function') {
-        const im = new Image();
-        im.src = url;
-        if (typeof im.decode === 'function') {
-          const p = im.decode();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        }
-      }
-    } catch (x) {
-      /* a picture that cannot be warmed up is made when it is used */
-    }
-  }
-  function stopReady() {
-    ready.gen++;
-    ready.queue.length = 0;
-    ready.set.clear();
-    ready.busy = false;
-  }
-  function readyStep(g: number) {
-    if (g !== ready.gen) return;
-    const src = ready.queue.shift();
-    if (src === undefined) {
-      ready.busy = false;
-      return;
-    }
-    ready.set.delete(src);
-    if (links.on && !links.map.has(src)) {
-      if (roomFor(src)) {
-        const t0 = clock();
-        const url = link(src);
-        ready.ms += clock() - t0;
-        ready.made++;
-        if (url !== src) warm(url);
-      } else ready.left++;
-    }
-    if (ready.queue.length) soon(() => readyStep(g));
-    else ready.busy = false;
-  }
-  // list: pictures (data text), the ones that are needed first at the front. Returns how many were put in the queue (a picture that is small, already a link, or already in the queue is not)
-  function prepare(list: unknown) {
-    if (!links.on || !Array.isArray(list)) return 0;
-    let n = 0;
-    for (const src of list)
-      if (isBig(src) && !links.map.has(src) && !ready.set.has(src)) {
-        ready.queue.push(src);
-        ready.set.add(src);
-        n++;
-      }
-    if (n && !ready.busy) {
-      ready.busy = true;
-      const g = ready.gen;
-      soon(() => readyStep(g));
-    }
-    return n;
-  }
   const linkStats = () => ({
     on: links.on,
     count: links.map.size,
-    bytes: links.bytes,
-    ready: { made: ready.made, left: ready.left, waiting: ready.queue.length, ms: Math.round(ready.ms * 10) / 10 }
+    bytes: links.bytes
   });
 
   const api = {
@@ -211,8 +127,6 @@ const PicMemoLib = (function (root: any) {
     setLinks,
     clearLinks,
     linkStats,
-    prepare,
-    READY_SHARE,
     BIG,
     MAX_ENTRIES,
     MAX_CHARS,

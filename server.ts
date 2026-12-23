@@ -19,66 +19,7 @@ const MIME = {
   '.ico': 'image/x-icon'
 };
 // what other devices may read from the database: no settings (they hold the password), nothing is ever written
-const READABLE = [
-  'drivers',
-  'teams',
-  'slotcars',
-  'tracks',
-  'racesetups',
-  'layouts',
-  'rowdesigns',
-  'chartdesigns',
-  'sessions',
-  'laps',
-  'penaltysystems',
-  'raceclasses',
-  'multiclasssystems'
-];
-// what the Race Director page may send to the race
-const COMMANDS = [
-  'drag',
-  'start',
-  'pause',
-  'stop',
-  'retire',
-  'unretire',
-  'yellow',
-  'red',
-  'penalty',
-  'assign',
-  'review',
-  'call',
-  'callresolve',
-  'pad'
-];
-// The plain buttons of the Race Director page that carry something: a lane is a whole number from 0 to 15, a penalty a number of points, a call has an id and is answered with one word.
-const LANE = (l: any) => Number.isInteger(l) && l >= 0 && l <= 15; // any: wire data (a lane, checked here)
-function plainCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type === 'penalty')
-    return LANE(c.lane) && (c.n === undefined || (typeof c.n === 'number' && Number.isFinite(c.n) && Math.abs(c.n) <= 1000));
-  if (c.type === 'assign') return LANE(c.lane) && Number.isInteger(c.typeIndex) && c.typeIndex >= 0 && c.typeIndex < 100;
-  if (c.type === 'call' || c.type === 'retire' || c.type === 'unretire') return LANE(c.lane);
-  if (c.type === 'callresolve') return Number.isInteger(c.id) && c.id >= 0 && typeof c.how === 'string' && c.how.length <= 30;
-  return true;
-}
-// The command of the adjust pads: a group, a lane (a whole number from 0 to 15) and an amount that is not 0 and not more than 100000 (seconds, laps or points; negative takes off).
-const PAD_GROUPS = ['points', 'time', 'laps', 'champ'];
-function padCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'pad') return true;
-  return (
-    typeof c.group === 'string' &&
-    PAD_GROUPS.includes(c.group) &&
-    Number.isInteger(c.lane) &&
-    c.lane >= 0 &&
-    c.lane <= 15 &&
-    typeof c.amount === 'number' &&
-    Number.isFinite(c.amount) &&
-    c.amount !== 0 &&
-    Math.abs(c.amount) <= 100000
-  );
-}
+const READABLE = ['drivers', 'teams', 'slotcars', 'tracks', 'racesetups', 'layouts', 'sessions', 'laps', 'raceclasses'];
 // The commands of the Race Director page of a drag race (renderer/dragscreen.ts refuse() checks after this that they still fit the race): the
 // operation, and only the fields that belong to it, each of the right kind. A dial-in is a whole number of microseconds, 0.05 to 60 s, or null (none).
 const DRAG_FOULS = ['redLight', 'breakout', 'deslot', 'noShow', 'dq', ''];
@@ -108,82 +49,26 @@ function cleanDial(c: any) {
   if (typeof c.cid !== 'string' || !/^[0-9a-z]{4,24}$/.test(c.cid)) return null;
   return { type: 'dial', entryId: c.entryId, us: c.us, raceId: c.raceId, cid: c.cid };
 }
-// The corrections of the review (renderer/review.js apply): only the known ones, each with only its own fields, all of the right kind.
-// A car, a lap and a penalty (k) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const KEY = (k: unknown) =>
   typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
-const IDX = (v: any) => Number.isSafeInteger(v) && v >= 0, // any: wire data (a field of a command, checked here)
-  OPT = (f: (v: unknown) => boolean) => (v?: string | number | boolean | null) => v === undefined || f(v),
-  BOOL = OPT((v: unknown) => typeof v === 'boolean'),
-  NUM = (max: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
-const DAY_MS = 864e5,
-  CAR = { car: IDX };
-const REVIEW_OPS = {
-  finalize: {},
-  discard: {},
-  nullify: CAR,
-  restorepoints: CAR,
-  dq: CAR,
-  undq: CAR,
-  undnf: CAR,
-  dnf: CAR,
-  adjustreset: CAR,
-  forgive: { car: IDX, k: IDX },
-  addtime: { car: IDX, ms: (v: any) => NUM(DAY_MS)(v) && v > 0 }, // any: wire data (checked here)
-  adjust: { car: IDX, ms: OPT((v: unknown) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
-  invalid: { car: IDX, lap: IDX, on: BOOL },
-  removelap: { car: IDX, lap: IDX, recalc: BOOL },
-  // any: wire data (checked here)
-  sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
-  sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 }
-};
-// the fields every command may carry; whatever else a browser sends is not passed on to the race
-const FIELDS = {
-  retire: ['lane'],
-  unretire: ['lane'],
-  penalty: ['lane', 'n'],
-  assign: ['lane', 'typeIndex'],
-  call: ['lane'],
-  callresolve: ['id', 'how'],
-  pad: ['group', 'lane', 'amount']
-};
-// (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
-const PRIVATE_KEYS = ['hwDiagnostics', 'pluginTiming', 'heatEdits', 'assignments', 'hwIgnored', 'tmDevice', 'abDevice', 'mgDevice'];
+// (follow-up audit) more that a phone never needs: hardware and plugin set-up
+const PRIVATE_KEYS = ['hwDiagnostics', 'pluginTiming', 'assignments', 'hwIgnored', 'tmDevice', 'stageDevice', 'abDevice', 'mgDevice'];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null
 function cleanCommand(c: any) {
   // any: wire data (a Race Director command, checked here)
-  if (!c || typeof c !== 'object' || Array.isArray(c) || !KEY(c.type) || !COMMANDS.includes(c.type)) return null;
-  const out: Record<string, unknown> = { type: c.type };
+  if (!c || typeof c !== 'object' || Array.isArray(c) || c.type !== 'drag') return null;
+  if (!KEY(c.op) || !own(DRAG_OPS, c.op)) return null;
+  const out: Record<string, unknown> = { type: c.type, op: c.op };
   // (audit 2026-11) the race the phone saw: the race window does nothing with a command meant for an earlier heat
   if (typeof c.raceId === 'string' && /^[0-9a-z]{1,40}$/.test(c.raceId)) out.raceId = c.raceId;
   if (typeof c.cid === 'string' && /^[0-9a-z]{4,24}$/.test(c.cid)) out.cid = c.cid; // (2.5.2: the phone's id of the command, for its answer)
-  if (c.type === 'drag') {
-    if (!KEY(c.op) || !own(DRAG_OPS, c.op)) return null;
-    out.op = c.op;
-    for (const f of Object.keys(DRAG_OPS[c.op])) {
-      const v = own(c, f) ? c[f] : undefined;
-      if (!DRAG_OPS[c.op][f](v)) return null;
-      if (v !== undefined) out[f] = v;
-    }
-    return out;
+  for (const f of Object.keys(DRAG_OPS[c.op])) {
+    const v = own(c, f) ? c[f] : undefined;
+    if (!DRAG_OPS[c.op][f](v)) return null;
+    if (v !== undefined) out[f] = v;
   }
-  if (c.type === 'review') {
-    if (!KEY(c.op) || !own(REVIEW_OPS, c.op)) return null;
-    out.op = c.op;
-    const spec = (REVIEW_OPS as Record<string, Record<string, (v: unknown) => boolean>>)[c.op];
-    for (const f of Object.keys(spec)) {
-      const v = own(c, f) ? c[f] : undefined;
-      if (!spec[f](v)) return null;
-      if (v !== undefined) out[f] = v;
-    }
-    if (c.op === 'adjust' && out.ms === undefined && out.laps === undefined && out.points === undefined) return null;
-    return out;
-  }
-  for (const f of (FIELDS as Record<string, string[]>)[c.type] || []) if (own(c, f) && c[f] !== undefined) out[f] = c[f];
-  if (c.type === 'stop' && (c.how === 'heat' || c.how === 'event')) out.how = c.how; // (2.5.2: End this heat or End the event)
-  if (c.type === 'pause' && (c.want === 'pause' || c.want === 'resume')) out.want = c.want; // (audit 2026-11: what the button meant, so a second tap does not undo it)
   return out;
 }
 
@@ -515,9 +400,9 @@ function createServer(o: SF.NetServerOptions) {
         const b: any = await body(req), // any: parsed JSON, checked below
           pw = password();
         if (!pw || !b || !tokenOk(b.token, pw)) return send(res, 401, { error: 'login' });
-        if (!b.cmd || typeof b.cmd !== 'object' || !COMMANDS.includes(b.cmd.type)) return send(res, 400, { error: 'unknown command' });
+        if (!b.cmd || typeof b.cmd !== 'object' || b.cmd.type !== 'drag') return send(res, 400, { error: 'unknown command' });
         const cmd = cleanCommand(b.cmd);
-        if (!cmd || !plainCommand(cmd) || !padCommand(cmd)) return send(res, 400, { error: 'bad command' });
+        if (!cmd) return send(res, 400, { error: 'bad command' });
         if (work.closing) return send(res, 503, { error: 'SlotForge Stage is closing', code: 'APP_CLOSING' });
         await o.onCommand(cmd);
         return send(res, 200, { ok: true });
@@ -611,7 +496,6 @@ module.exports = {
   localHost,
   publicList,
   cleanCommand,
-  cleanDial,
-  padCommand
+  cleanDial
 };
 export type { createServer }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

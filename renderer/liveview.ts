@@ -220,7 +220,7 @@ const LiveView = (() => {
     return false;
   }
 
-  // On another device (a browser) the Race Director page asks for the password that was set in App Settings > Connections > Race Sharing.
+  // On another device (a browser) the Race Director page asks for the password that was set in App Settings > Race Director.
   async function drawLogin(body: HTMLElement, fresh: boolean) {
     if (!fresh && $('lv-login')) return;
     let info = { passwordSet: true };
@@ -230,12 +230,12 @@ const LiveView = (() => {
       /* the host is not reachable: show the form anyway */
     }
     if (!info.passwordSet) {
-      body.innerHTML = `<div id="lv-login" class="card"><p>The Race Director can only be used on the main computer, because no password is set. Set one in App Settings > Connections > Race Sharing.</p></div>`;
+      body.innerHTML = `<div id="lv-login" class="card"><p>The Race Director can only be used on the main computer, because no password is set. Set one in App Settings > Race Director.</p></div>`;
       return;
     }
     body.innerHTML = `<form id="lv-login" class="card" style="max-width:360px"><div class="field"><label for="lv-pass">Password for the Race Director</label><input id="lv-pass" type="password" autocomplete="current-password"></div>
       <div class="row"><button class="btn primary" type="submit">Log in</button><span id="lv-loginmsg" class="error" role="alert">${esc((api.pairError && api.pairError()) || '')}</span></div>
-      <p class="muted">Quicker: in App Settings > Connections on the timing computer, press <em>Pair a phone</em> and scan the QR code.</p></form>`;
+      <p class="muted">Quicker: in App Settings > Race Director on the timing computer, press <em>Pair a phone</em> and scan the QR code.</p></form>`;
     $('lv-login').onsubmit = async (ev: SubmitEvent) => {
       ev.preventDefault();
       try {
@@ -258,7 +258,7 @@ const LiveView = (() => {
     if (!nodes || fresh) {
       LiveCanvas.dispose(nodes);
       body.innerHTML = '<div class="fullview" id="lv-fv"><div class="canvas live" id="lv-canvas"></div></div>';
-      nodes = LiveCanvas.build($('lv-canvas'), Widgets.withoutControls(V.stat().layout, V.stat().lanes).layout, V.stat().lanes, {
+      nodes = LiveCanvas.build($('lv-canvas'), V.stat().layout, V.stat().lanes, {
         maxH: 0,
         imageSets: V.stat().imageSets
       });
@@ -284,7 +284,7 @@ const LiveView = (() => {
     }, 2500);
   };
 
-  // Race Director: the race's buttons and penalty points. The buttons are sent to the race in the main window.
+  // Race Director: the race's buttons. The buttons are sent to the race in the main window.
   // The page is built once and then only updated, so a button never changes under your finger.
   // (audit 2026-11) every command names the race it was meant for, and Pause says which way it goes, so a slow phone or a double tap does no harm
   // (2.5.2) every command gets an id; the race answers in its live messages: the button that sent it shows Sending…, then Done, or a message says why not

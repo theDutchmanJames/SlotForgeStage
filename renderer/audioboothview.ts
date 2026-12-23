@@ -1,8 +1,8 @@
 // The Commentary Booth of the audio set editor (2.4.0, SlotForgeRestyle.md "Commentary Booth"): what its buttons do. The speaker it plays on, a sentence to
-// hear, the presets as cards, how every driver's name is said (written as it sounds, recorded, or a sound file), and a sample race. The editor's draft, undo
+// hear, the presets as cards, how every driver's name is said (written as it sounds, recorded, or a sound file), and a sample run. The editor's draft, undo
 // and save stay in audioedit.js; the words and markup are made by audiobooth.js. Uses the page's globals (Sound, Announcer, audioView, audDrivers, esc).
 let audBooth: SF.AudioBoothEditor | null = null; // { box, d, mark, step, redraw }: the editor that is drawn now
-let audSample: { stop(): void } | null = null; // the sample race that plays: { stop() }
+let audSample: { stop(): void } | null = null; // the sample run that plays: { stop() }
 let audRec: { id: string; recorder: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> | 0 } | null = null; // the name that is being recorded: { id, recorder, stream, timer }
 function audioBoothWire(
   box: HTMLElement & { __abWired?: boolean },
@@ -173,12 +173,12 @@ async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
   recorder.start();
   audRec.timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), 4000);
 }
-// the sample race: the set from the start to the winner, one call after the other, with what was said
+// the sample run: the set from the call of a pair to the winner, one call after the other, with what was said
 function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
   if (audSample) audSample.stop();
   const el = box.querySelector('[data-ab-samplebox]');
   if (!el) return;
-  const drivers = (typeof audDrivers !== 'undefined' ? audDrivers : []).filter(x => x.driverType !== 'virtual').slice(0, 4),
+  const drivers = (typeof audDrivers !== 'undefined' ? audDrivers : []).filter(x => x.driverType !== 'virtual').slice(0, 2),
     steps = AudioBooth.sampleRace(drivers, { names: d.names || {} }),
     said: Record<string, unknown> = {};
   let i = 0,
@@ -186,7 +186,7 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
     timer = 0;
   const draw = () => {
     el.hidden = false;
-    el.innerHTML = `<div class="ab-h"><h3>Sample race${stopped ? '' : ' · playing'}</h3><span>${esc(drivers.map(x => x.name).join(', ') || 'Alex, Sam, Kim and Jo')} · your voice and sounds</span></div><div class="ab-prog"><i style="width:${Math.round((100 * i) / steps.length)}%"></i></div>${AudioBooth.sampleHtml(
+    el.innerHTML = `<div class="ab-h"><h3>Sample run${stopped ? '' : ' · playing'}</h3><span>${esc(drivers.map(x => x.name).join(', ') || 'Alex and Sam')} · your voice and sounds</span></div><div class="ab-prog"><i style="width:${Math.round((100 * i) / steps.length)}%"></i></div>${AudioBooth.sampleHtml(
       steps,
       0,
       said,
@@ -203,29 +203,23 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
       return draw();
     }
     const s = steps[i];
-    const owner =
-      steps
-        .slice(0, i + 1)
-        .reverse()
-        .find(x => x.title) || s; // (the countdown is one row: Start lights)
-    said[owner.id] = 'now';
+    said[s.id] = 'now';
     const what = Sound.say(d, s.id, s.vars, Math.random, () => {
       if (stopped) return;
-      said[owner.id] = true;
+      said[s.id] = true;
       i++;
       draw();
-      timer = setTimeout(next, s.id.startsWith('countdown') ? 250 : 700);
+      timer = setTimeout(next, 700);
     });
     if (!what) {
-      if (owner === s) owner.off = true;
-      said[owner.id] = owner.off ? '' : said[owner.id];
+      s.off = true;
+      said[s.id] = '';
       i++;
       draw();
       timer = setTimeout(next, 150);
       return;
     }
-    if (owner === s) s.text = AudioBooth.plainText(what.text || ((what as SF.SoundWhat).file ? 'a sound file' : ''), d.names);
-    else owner.text = (owner.text ? owner.text + ' · ' : '') + AudioBooth.plainText(what.text || '', d.names);
+    s.text = AudioBooth.plainText(what.text || ((what as SF.SoundWhat).file ? 'a sound file' : ''), d.names);
     draw();
   };
   audSample = {

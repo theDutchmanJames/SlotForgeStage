@@ -23,8 +23,8 @@ const LayoutTry = (() => {
   }
   function compute(ed: SF.LayoutEditing) {
     if (!ed.play || typeof WidgetPreview === 'undefined' || !WidgetPreview.play) return;
-    const r = WidgetPreview.play({ drag: true, t: ed.play.t, moment: ed.play.moment, tree: ed.play.tree, layout: ed.draft });
-    Object.assign(ed.play, { shared: r.shared, lap: r.lap, clock: r.clock, left: r.left });
+    const r = WidgetPreview.play({ t: ed.play.t, moment: ed.play.moment, tree: ed.play.tree, layout: ed.draft });
+    Object.assign(ed.play, { shared: r.shared, clock: r.clock, left: r.left });
   }
   // the shared state the widgets of the canvas read (null: the still sample of before)
   const shared = (ed: SF.LayoutEditing | null) => (ed && ed.play ? ed.play.shared || null : null);
@@ -110,12 +110,12 @@ const LayoutTry = (() => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val'),
         def = w && Widgets.def(w.type);
-      if (!val || !def || def.button) return;
+      if (!val || !def) return;
       // (one content() call gives the words and the colour; previewOf would make the same call for the words alone)
       const o =
           ctx && typeof WidgetPreview !== 'undefined' ? WidgetPreview.content({ ...w, lane: w.lane || 0, previewContext: ctx }) : null,
         html = o ? o.html : previewOf(def, w),
-        look = o ? [o.color, o.bg, o.disabled].join('|') : ''; // (a car in the pits or under a penalty: the colour changes, the text may not)
+        look = o ? [o.color, o.bg].join('|') : ''; // (the colour can change while the text does not)
       if (el._ltHtml === html && el._ltLook === look) return;
       const last = el._ltHtml,
         sameLook = el._ltLook === look;
@@ -280,13 +280,13 @@ const LayoutTry = (() => {
     });
   }
 
-  // (2.4.0) the chart designs and picture sets: the layouts and leaderboard rows that use each, filled in under its card
+  // (2.4.0) the picture sets: the layouts that use each, filled in under its card
   async function uses(box: HTMLElement | null) {
     if (!box || !box.querySelectorAll || typeof LayoutCheck === 'undefined') return;
     const els = [...box.querySelectorAll('[data-lt-uses]')];
     if (!els.length) return;
     const read = (e: SF.Entity) => Promise.resolve(api.list ? api.list(e) : []).catch(() => []);
-    const lists = await Promise.all([read('layouts'), read('rowdesigns')]);
+    const lists = [await read('layouts')];
     els.forEach(el => {
       if (el.isConnected !== false) el.innerHTML = LayoutCheck.usesLine(LayoutCheck.layoutsUsing(el.dataset.ltUses, lists));
     });

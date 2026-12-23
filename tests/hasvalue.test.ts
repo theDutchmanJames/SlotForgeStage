@@ -16,6 +16,6 @@ for (const f of fs.readdirSync(DIR).filter((x: string) => x.endsWith('.css'))) {
   RULE.lastIndex = 0;
   for (const m of css.matchAll(RULE)) bad.push(f + ': ' + m[0]);
 }
-assert(seen > 100, 'the :has() rules were found (' + seen + ')');
+assert(seen > 50, 'the :has() rules were found (' + seen + ')');
 assert.deepEqual(bad, [], 'a :has() rule on a widget styles its value: put the :has() on .lw-val itself\n' + bad.join('\n'));
 console.log('ok   no :has() rule on a widget styles its value (' + seen + ' :has() rules)');

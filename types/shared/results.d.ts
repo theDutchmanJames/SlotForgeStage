@@ -1,11 +1,7 @@
-// The results of the database (docs/typescript-plan.md, phase 1): a saved session with its standings, and a saved lap. Global types: SF.Session,
-// SF.Standing, SF.Lap. Written from what renderer/race.js saves (raceSavedRows, the session it builds when a race ends) and what the results read.
-// Every field may be missing in an older result; the parts with a shape of their own (rules, classes) are `unknown` until a later
-// phase names them.
+// The results of the database: a saved session with its standings, and a saved pass (kept in the lists 'sessions' and 'laps'). Global types: SF.Session,
+// SF.Standing, SF.Lap. Written from what renderer/race.ts saves. Every field may be missing in an older result; the parts with a shape of their own
+// (the event, the profile, the steps, the slip of a pass) are typed in types/renderer/drag.d.ts and read with a check.
 declare namespace SF {
-  /** the kinds of session ('timed': a timed race of an older version, still read) */
-  type SessionType = 'practice' | 'qualifying' | 'race' | 'timed' | 'heats' | 'solo';
-
   /** a row of the standings of a session: a driver (or a team) and their car */
   interface Standing {
     /** the place (1 = first); a number, or the text of one in an older result */
@@ -14,7 +10,7 @@ declare namespace SF {
     driverName?: string;
     carId?: string;
     carName?: string;
-    /** the lane, from 0 (saved since 2.5.4; a heat race and Solo have none). */
+    /** the lane, from 0 */
     lane?: number | null;
     laps?: Num | null;
     /** the best lap (ms) */
@@ -25,9 +21,6 @@ declare namespace SF {
     penalty?: number;
     /** penalty points */
     penaltyPoints?: number;
-    /** a correction after the race (RecordBook.correct): the time added (ms), and the laps taken away as a negative number */
-    adjMs?: number;
-    adjLaps?: number;
     points?: Num | null;
     dq?: boolean;
     retired?: boolean;
@@ -35,73 +28,8 @@ declare namespace SF {
     dnf?: boolean;
     teamId?: string;
     teamName?: string;
-    /** a team that raced as one */
-    asTeam?: boolean;
-    /** a heat race: the number of the participant */
-    participant?: number;
     raceClass?: string;
-    /** a race by distance: the metres driven */
-    meters?: number;
-    sector?: number;
-    sectorName?: string;
-    /** the rest (pit stops, plugin results): read with a check */
-    [extra: string]: unknown;
-  }
-
-  /** a row of the standings of one class (Multi-Class) */
-  interface ClassStanding extends Standing {
-    classPos?: number;
-    className?: string;
-    classColor?: string;
-    classGap?: string;
-  }
-
-  /** a heat of a heat race */
-  interface HeatResult {
-    heat: number;
-    final?: unknown;
-    rows: HeatResultRow[];
-    [extra: string]: unknown;
-  }
-  /** a row of the result of one heat (engine/heats.ts H.record: a result's rows) */
-  interface HeatResultRow {
-    participant: number;
-    pos: number;
-    points: number;
-    laps: number;
-    lane?: number | null;
-    /** the heat time (ms), and whether the driver finished */
-    tm?: number | null;
-    fin?: boolean;
-    driverName?: string;
-    [field: string]: unknown;
-  }
-
-  /** the tag a session of a championship carries (renderer/championship.ts tagOf; champpoints.ts adds off and awarded) */
-  interface ChampTag {
-    /** the championship (a saved one: tagOf copies its id) */
-    id: string;
-    name?: string;
-    round: number;
-    roundId: string;
-    roundName: string;
-    session: number;
-    sessionId: string;
-    kind: string;
-    share: number;
-    off?: boolean;
-    /** when its points were given (an ISO date) */
-    awarded?: string;
-    /** (read by computed key in champpoints.ts) */
-    [extra: string]: unknown;
-  }
-
-  /** a correction of a result after it was saved (Record Book, Correct the result) */
-  interface Correction {
-    date?: string;
-    reason?: string;
-    /** what changed for each driver: the place from and to, the time added (ms), the laps taken away (a negative number), out */
-    changes?: { driverId: string; name: string; from?: Num | null; to: Num; ms?: number; laps?: number; dq?: boolean }[]; // (dq: only ever true when there)
+    /** the rest: read with a check */
     [extra: string]: unknown;
   }
 
@@ -109,7 +37,7 @@ declare namespace SF {
   interface NewSession extends SessionFields {
     id?: string;
   }
-  /** a saved session: a race, a qualifying, a practice or Solo */
+  /** a saved session: of any kind */
   interface Session extends SessionFields {
     id: string;
   }
@@ -118,40 +46,28 @@ declare namespace SF {
     /** the run it was saved from (a second save of the same run is the same session) */
     saveKey?: string;
     setupName?: string;
-    sessionType?: SessionType;
+    sessionType?: string;
     trackId?: string;
     trackName?: string;
     /** when it was raced (ISO) */
     date?: string;
     standings?: Standing[];
-    classStandings?: ClassStanding[];
-    heatResults?: HeatResult[];
-    /** what decides the order: 'laps', 'time' or 'points' (other words in older results) */
-    resultBy?: string;
-    classResultBy?: string;
-    compareBy?: 'distance';
-    endedBy?: string;
-    champ?: ChampTag;
-    correction?: Correction[];
-    solo?: boolean;
     resumed?: number;
     audioSetId?: string;
     /** a result recorded by another source (the shared car library): it cannot be changed here */
     readOnly?: boolean;
-    multiclass?: unknown;
-    rulesSnapshot?: unknown;
     [extra: string]: unknown;
   }
 
-  /** a lap as it is saved, before it has an id (api.saveSession) */
+  /** a pass as it is saved, before it has an id (api.saveSession) */
   interface NewLap extends LapFields {
     id?: string;
   }
-  /** a saved lap */
+  /** a saved pass */
   interface Lap extends LapFields {
     id: string;
   }
-  /** the fields of a lap */
+  /** the fields of a pass */
   interface LapFields {
     sessionId?: string;
     driverId?: string;
@@ -161,13 +77,10 @@ declare namespace SF {
     /** the lane, from 1 */
     lane?: number;
     lapNumber?: number;
-    /** the lap time (ms) */
+    /** its ET (ms) */
     time: number;
     date?: string;
-    pit?: boolean;
-    redFlag?: boolean;
     invalid?: boolean;
-    tooSlow?: boolean;
     /** not counted for the track records, or for the personal bests */
     noTrackRecord?: boolean;
     noPersonalBest?: boolean;

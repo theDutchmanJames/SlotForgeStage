@@ -1,4 +1,4 @@
-// Optional presentation tools. Never write to the timing engine or race data.
+// Optional presentation tools (colour rules, saved styles). Never write to race data.
 const WidgetDesignLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   const frame = () => root.Frame || (typeof require === 'function' ? require('./frame.js') : null);
@@ -8,139 +8,8 @@ const WidgetDesignLib = (function (root: any) {
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
   const finite = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-  const num = (v: number | undefined, min: number, max: number, fallback: number) =>
-    finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback;
-  const FORMAT_TYPES = new Set([
-    'laptime',
-    'lastlap',
-    'bestlap',
-    'sector1',
-    'sector2',
-    'sector3',
-    'bestsector1',
-    'bestsector2',
-    'bestsector3',
-    'avglap',
-    'medlap',
-    'recordlap',
-    'sessionrecord',
-    'trackrecord',
-    'gap',
-    'totaltime',
-    'lap',
-    'racelaps',
-    'lapstogo',
-    'position',
-    'pitstop',
-    'speed',
-    'distance',
-    'distleft',
-    'clock',
-    'champpoints',
-    'classpoints',
-    'classposition',
-    'classgap',
-    'classbest',
-    'aiolane',
-    'aiotiming',
-    'aiodriver',
-    'aiorace',
-    'aiohead',
-    'aiosectors',
-    'aiobestsectors',
-    'aiosectortower'
-  ]);
-  function formatOptions(raw: any = {}) {
-    // any: a number format as stored or as the form gives it (each field is checked here)
-    return {
-      digits: Math.round(num(raw.digits, -1, 3, -1)),
-      units: ['beside', 'below', 'hidden'].includes(raw.units) ? raw.units : 'beside',
-      fraction: Math.round(num(raw.fraction, 50, 100, 100)),
-      sign: raw.sign === true,
-      clock: raw.clock === true
-    };
-  }
-  function formatValue(text: string, raw: any = {}): string | null {
-    // any: a number format as stored or as the form gives it (formatOptions checks it)
-    const f = formatOptions(raw);
-    const ratio = /^(\d+)\/(\d+)$/.exec(String(text).trim());
-    if (ratio) return formatValue(ratio[1], { ...f, clock: false }) + ' / ' + formatValue(ratio[2], { ...f, sign: false, clock: false });
-    const m = /^([+−-]?)(\d+(?::\d{1,2})*(?:\.\d+)?)(\s*(?:%|s|ms|L|l|laps?|m|km|ft|mi|mph|km\/h))?$/.exec(String(text).trim());
-    if (!m) return null;
-    const parts = m[2].split(':'),
-      isClock = parts.length > 1,
-      originalDigits = (parts.at(-1)!.split('.')[1] || '').length;
-    const digits = f.digits < 0 ? Math.min(20, originalDigits) : f.digits;
-    let value = parts.reduce((n, p) => n * 60 + Number(p), 0),
-      body;
-    if (!Number.isFinite(value)) return null;
-    // Round before splitting minutes so 59.999 -> 01:00.00, never 00:60.00.
-    value = Number(value.toFixed(digits));
-    if (isClock || f.clock) {
-      const minutes = Math.floor(value / 60),
-        seconds = (value - minutes * 60).toFixed(digits).padStart(digits ? digits + 3 : 2, '0');
-      body =
-        (parts.length > 2
-          ? String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
-          : String(minutes).padStart(2, '0')) +
-        ':' +
-        seconds;
-    } else body = value.toFixed(digits);
-    const sign = m[1] || (f.sign && value > 0 ? '+' : ''),
-      split = body.split('.');
-    const fraction = split[1] === undefined ? '' : `<span class="wd-fraction" style="font-size:${f.fraction}%">.${split[1]}</span>`;
-    const unit = (m[3] || '').trim();
-    const reading = `<span class="wd-number">${esc(sign + split[0])}${fraction}</span>${unit && f.units !== 'hidden' ? `<span class="wd-unit${f.units === 'below' ? ' wd-unit-below' : ''}">${esc(unit)}</span>` : ''}`;
-    // Keep number and unit in one flex item; display:block on the unit alone
-    // cannot put it below a sibling when the widget value is a flex container.
-    return unit && f.units === 'below' ? `<span class="wd-value">${reading}</span>` : reading;
-  }
-  const formatted = new WeakMap();
-  function formatDOM(el: HTMLElement | null | undefined, w: SF.Widget) {
-    if (!el?.querySelectorAll || !FORMAT_TYPES.has(w.type)) return;
-    // Digital clocks own their segment geometry; their original formatting remains explicit.
-    if (w.type === 'clock' && w.opt?.style && w.opt.style !== 'classic') return;
-    const val = el.querySelector(':scope > .lw-val');
-    if (!val) return;
-    if (w.numberFormat)
-      for (const node of [val, ...val.querySelectorAll('.lli,.aio-cell:not(.aio-place)>b')]) {
-        if (!node.children.length) continue;
-        for (const child of [...node.childNodes])
-          if (child.nodeType === 3 && formatValue(child.textContent, w.numberFormat) !== null) {
-            const span = node.ownerDocument.createElement('span');
-            span.className = 'wd-reading';
-            span.textContent = child.textContent;
-            child.replaceWith(span);
-          }
-      }
-    const targets = [
-      val,
-      ...val.querySelectorAll(
-        '.wd-reading,.record-value,.lli,.llt,.aio-fact b,.aio-cell:not(.aio-place)>b,.ftxt,.fnum,.fg-value,.twpct,.twvalue,.psp'
-      )
-    ];
-    // (the unit of a cell is an element of its own: hidden or below the number as the format says)
-    if (w.numberFormat)
-      for (const unit of val.querySelectorAll('.aio-unit'))
-        unit.style.display = w.numberFormat.units === 'hidden' ? 'none' : w.numberFormat.units === 'below' ? 'block' : '';
-    for (const node of targets) {
-      const old = formatted.get(node),
-        unchanged = old && node.innerHTML === old.html;
-      const source = unchanged ? old.source : node.children.length ? null : node.textContent;
-      if (source === null) continue;
-      if (!w.numberFormat) {
-        if (unchanged) node.textContent = old.source;
-        formatted.delete(node);
-        continue;
-      }
-      const html = formatValue(source, w.numberFormat);
-      if (html === null) continue;
-      if (node.innerHTML !== html) node.innerHTML = html;
-      formatted.set(node, { source, html: node.innerHTML });
-    }
-  }
   const FIELDS = [
-    // (SlotForge Stage) the values of a drag race, as the text variables name them (dragframe.ts values)
+    // the values of a drag race, as the text variables name them (dragframe.ts values)
     ['state', 'State of the strip', 'text'],
     ['result', 'Result of the run (Winner, Runner-up or the foul)', 'text'],
     ['status', 'Staging status', 'text'],
@@ -152,19 +21,8 @@ const WidgetDesignLib = (function (root: any) {
     ['dialdelta', 'ET against the dial-in (seconds)', 'number'],
     ['mov', 'Margin of victory (seconds)', 'number'],
     ['seed', 'Qualifying place', 'number'],
-    ['tyres', 'Tyre life (%)', 'number'],
-    ['penpoints', 'Penalty points', 'number'],
-    ['position', 'Position', 'number'],
-    ['laps', 'Completed laps', 'number'],
-    ['last', 'Last lap (seconds)', 'number'],
-    ['best', 'Best lap (seconds)', 'number'],
-    ['pending', 'Unserved pit penalties', 'number'],
-    ['inpit', 'In pits', 'boolean'],
-    ['driverstatus', 'Driver status', 'text'],
-    ['flag', 'Race flag / state', 'text']
+    ['tyres', 'Tyre life (%)', 'number']
   ];
-  // (the lap race ones stay known, so an older widget keeps its rules; they are not offered)
-  const OFFERED = FIELDS.slice(0, 12);
   const OPS = [
     ['lt', 'Less than'],
     ['lte', 'At most'],
@@ -204,8 +62,7 @@ const WidgetDesignLib = (function (root: any) {
         const a = Number(v),
           b = Number(r.value);
         matches = ({ lt: a < b, lte: a <= b, eq: a === b, gte: a >= b, gt: a > b } as Record<string, boolean>)[r.op];
-      } else if (type === 'boolean' && ['true', 'false'].includes(r.value)) matches = r.op === 'eq' && v === (r.value === 'true');
-      else if (type === 'text') matches = r.op === 'eq' && String(v).toLowerCase() === r.value.toLowerCase();
+      } else if (type === 'text') matches = r.op === 'eq' && String(v).toLowerCase() === r.value.toLowerCase();
       if (matches) return { ...r, index };
     }
     return null;
@@ -227,11 +84,7 @@ const WidgetDesignLib = (function (root: any) {
         node.style.webkitTextStroke = t.outline ? `${t.outline}px ${t.effectColor}` : '';
         node.style.paintOrder = t.outline ? 'stroke fill' : '';
       }
-    formatDOM(el, w);
     const rule = out.designRule;
-    // (a state that colours the whole widget or its text: a card made of cells follows it, not its theme's tiles (allinone.css))
-    if (out.bg || (rule && rule.target !== 'border' && rule.target !== 'accent')) el.dataset.wsFill = '1';
-    else delete el.dataset.wsFill;
     if (!rule) {
       delete el.dataset.designRule;
       return;
@@ -279,11 +132,11 @@ const WidgetDesignLib = (function (root: any) {
   // (2026-12) a saved style holds the whole look, as Copy the look does (widgetsettings.ts lookOf): what the widget has set itself, the look options
   // of its kind (type, opt), and what its layout gave it (from, full), so it looks the same in another layout. Before, it held STYLE_KEYS with the
   // appearance worked out in full: the theme, its touches, the glow, the effects and the slant stayed behind. A style without `from` is an old one.
-  // Never in it: the colour rules, the number format, the size of the picture, a picture set or a row design.
+  // Never in it: the colour rules, the size of the picture or a picture set.
   function snapshot(w: SF.Widget, l: any) {
     // any: the layout (its defaults, read with a check)
     const { look, type, opt, from, full } = settings().lookOf(w, l),
-      { numberFormat: _n, typography, ...rest } = look as Record<string, any>, // any: a widget's look settings, by name
+      { typography, ...rest } = look as Record<string, any>, // any: a widget's look settings, by name
       { iconSize: _i, ...sizes } = typography || {},
       own = Object.fromEntries(Object.entries(opt).filter(([k]) => !settings().NOT_IN_STYLE.has(k)));
     return cleanStyle({ ...rest, ...(Object.keys(sizes).length ? { typography: sizes } : {}), type, opt: own, from, full });
@@ -449,37 +302,12 @@ const WidgetDesignLib = (function (root: any) {
   const select = (data: string, value: string | number, choices: (string | number)[][] | string[][]) =>
     `<select ${data}>${choices.map(([v, n]: (string | number)[]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const field = (label: string, body: string) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
+  const typeOf = (field: string) => (FIELDS.find(f => f[0] === field) || [])[2];
+  const states = (): string[] => Object.values((root.DragFrame || require!('./dragframe.js')).STATE);
   function panels(w: SF.Widget, l: Partial<SF.WidgetLayout> | null | undefined) {
-    const f = formatOptions(w.numberFormat),
-      styles = cleanStyles(l?.widgetStyles),
+    const styles = cleanStyles(l?.widgetStyles),
       r = cleanRules(w.designRules);
     return {
-      format: FORMAT_TYPES.has(w.type)
-        ? field(
-            'Decimal places',
-            select('data-wd-format="digits"', f.digits, [
-              [-1, 'Original'],
-              [0, '0'],
-              [1, '1'],
-              [2, '2'],
-              [3, '3']
-            ])
-          ) +
-          field(
-            'Units',
-            select('data-wd-format="units"', f.units, [
-              ['beside', 'Beside value'],
-              ['below', 'Below value'],
-              ['hidden', 'Hidden']
-            ])
-          ) +
-          field('Fractional digit size (%)', `<input type="number" min="50" max="100" data-wd-format="fraction" value="${f.fraction}">`) +
-          field('Show + for positive values', `<input type="checkbox" data-wd-format="sign" ${f.sign ? 'checked' : ''}>`) +
-          (['clock', 'totaltime', 'pitstop'].includes(w.type)
-            ? field('Leading minutes (00:00)', `<input type="checkbox" data-wd-format="clock" ${f.clock ? 'checked' : ''}>`)
-            : '') +
-          '<p class="muted hint">Presentation only. Stored timing precision stays unchanged. Applies to numeric values, not driver names or chart axes. Digital, Pit Wall and LED board clocks keep their own display.</p><button class="btn" data-wd-action="format-reset">Original formatting</button>'
-        : '',
       styles:
         field(
           'Saved style',
@@ -487,54 +315,39 @@ const WidgetDesignLib = (function (root: any) {
         ) +
         field('Style name (save or rename)', '<input data-wd-name maxlength="80" placeholder="Club timing">') +
         '<div class="row"><button class="btn" data-wd-action="save-style">Save new style</button><button class="btn" data-wd-action="apply-style">Apply copy</button><button class="btn" data-wd-action="link-style">Apply & link</button></div><details class="wd-style-tools"><summary>Manage saved styles</summary><div class="row"><button class="btn" data-wd-action="rename-style">Rename selected style</button><button class="btn" data-wd-action="update-style">Update linked widgets</button><button class="btn" data-wd-action="detach-style">Unlink selection</button><button class="btn danger" data-wd-action="delete-style">Delete style</button><button class="btn" data-wd-action="export-style">Export style</button><label class="btn">Import style<input type="file" data-wd-import accept=".json" hidden></label></div></details>' +
-        `<p class="muted hint">${w.appearanceStyle ? 'Linked to a saved style. Updating that style replaces the appearance of every linked widget in this layout.' : 'Apply a copy for independent editing, or link for shared updates.'} A style holds the whole look: theme, background, border, stripe, shape, fonts and text, glow, effects and slant, and for a widget of the same kind its own colours and style. Never content, picture sets, row designs, number formats, rules, lanes or position. They travel with this layout when exported. Export a style separately to reuse it in another layout. Deleting a style keeps its widgets looking the same.</p>`,
+        `<p class="muted hint">${w.appearanceStyle ? 'Linked to a saved style. Updating that style replaces the appearance of every linked widget in this layout.' : 'Apply a copy for independent editing, or link for shared updates.'} A style holds the whole look: theme, background, border, stripe, shape, fonts and text, glow, effects and slant, and for a widget of the same kind its own colours and style. Never content, picture sets, rules, lanes or position. They travel with this layout when exported. Export a style separately to reuse it in another layout. Deleting a style keeps its widgets looking the same.</p>`,
       rules:
-        '<p class="muted hint">First matching enabled rule wins, from top to bottom. Put urgent thresholds first. These override ongoing state colours; Lap Highlights still pulse above them. Missing values never match. Fuel and tyre rules need their system enabled; recorded points remain available.</p>' +
+        '<p class="muted hint">First matching enabled rule wins, from top to bottom. Put urgent thresholds first. Missing values never match.</p>' +
         r
           .map(
             (rule, i) =>
-              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, OFFERED.some(f => f[0] === rule.field) ? OFFERED : [...OFFERED, ...FIELDS.filter(f => f[0] === rule.field)]))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)![2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
+              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, FIELDS))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, typeOf(rule.field) === 'number' ? OPS : [['eq', 'Equals']]))}${field(
                 'Value',
-                rule.field === 'inpit'
-                  ? select(`data-wd-rule="${i}" data-key="value"`, rule.value, [
-                      ['true', 'Yes'],
-                      ['false', 'No']
-                    ])
-                  : rule.field === 'driverstatus'
-                    ? select(
-                        `data-wd-rule="${i}" data-key="value"`,
-                        rule.value,
-                        ['Ready', 'On track', 'In pits', 'Paused', 'Finished', 'Retired', 'Disqualified'].map(v => [v, v])
-                      )
-                    : rule.field === 'flag'
-                      ? select(
-                          `data-wd-rule="${i}" data-key="value"`,
-                          rule.value,
-                          ['Racing', 'Yellow flag', 'Red flag', 'Finished', 'Ready', 'Paused', 'Countdown', 'Heat finished'].map(v => [
-                            v,
-                            v
-                          ])
-                        )
-                      : `<input data-wd-rule="${i}" data-key="value" type="number" step="any" value="${esc(rule.value)}">`
+                rule.field === 'state'
+                  ? select(
+                      `data-wd-rule="${i}" data-key="value"`,
+                      rule.value,
+                      states().map(v => [v, v])
+                    )
+                  : `<input data-wd-rule="${i}" data-key="value" ${typeOf(rule.field) === 'number' ? 'type="number" step="any"' : 'type="text"'} value="${esc(rule.value)}">`
               )}${field('Apply colour to', select(`data-wd-rule="${i}" data-key="target"`, rule.target, TARGETS))}${field('Colour', `<input type="color" data-wd-rule="${i}" data-key="color" value="${rule.color}">`)}<div class="row"><button class="btn" data-wd-action="rule-up" data-index="${i}" ${!i ? 'disabled' : ''}>Move up</button><button class="btn" data-wd-action="rule-down" data-index="${i}" ${i === r.length - 1 ? 'disabled' : ''}>Move down</button><button class="btn" data-wd-action="rule-preview" data-index="${i}">Preview colour</button><button class="btn" data-wd-action="rule-delete" data-index="${i}">Remove</button></div></fieldset>`
           )
           .join('') +
-        `<button class="btn" data-wd-action="rule-add" ${r.length >= 12 ? 'disabled' : ''}>Add appearance rule</button><div class="wd-rule-preview">Rule colour preview · 10.423</div>`
+        `<button class="btn" data-wd-action="rule-add" ${r.length >= 12 ? 'disabled' : ''}>Add appearance rule</button><div class="wd-rule-preview">Rule colour preview · 1.042</div>`
     };
   }
   function input(w: SF.Widget, t: HTMLInputElement) {
-    if (t.dataset.wdFormat) {
-      w.numberFormat = formatOptions({ ...w.numberFormat, [t.dataset.wdFormat]: t.type === 'checkbox' ? t.checked : t.value });
-      return true;
-    }
     if (t.dataset.wdRule !== undefined) {
       const rules = cleanRules(w.designRules),
         r = rules[Number(t.dataset.wdRule)];
       if (!r) return false;
       (r as Record<string, unknown>)[t.dataset.key!] = t.type === 'checkbox' ? t.checked : t.value;
       if (t.dataset.key === 'field') {
-        r.op = FIELDS.find(f => f[0] === r.field)![2] === 'number' ? 'lt' : 'eq';
-        r.value = r.field === 'inpit' ? 'true' : r.field === 'driverstatus' ? 'Finished' : r.field === 'flag' ? 'Red flag' : '20';
+        r.op = typeOf(r.field) === 'number' ? 'lt' : 'eq';
+        r.value =
+          ({ state: states()[0], result: 'Winner', status: 'Staged', tyres: '20', seed: '4', mph: '20' } as Record<string, string>)[
+            r.field
+          ] || '1';
       }
       w.designRules = cleanRules(rules);
       return true;
@@ -560,7 +373,6 @@ const WidgetDesignLib = (function (root: any) {
     if (name === 'update-style') updateStyle(l, w, id);
     if (name === 'delete-style') deleteStyle(l, id);
     if (name === 'detach-style') sel.forEach((w: SF.Widget) => delete w.appearanceStyle);
-    if (name === 'format-reset') sel.forEach((w: SF.Widget) => delete w.numberFormat);
     if (name.startsWith('rule-'))
       for (const w of sel) {
         const r = cleanRules(w.designRules);
@@ -574,10 +386,6 @@ const WidgetDesignLib = (function (root: any) {
     return 'Widget design updated.';
   }
   const api = {
-    FORMAT_TYPES,
-    formatOptions,
-    formatValue,
-    formatDOM,
     FIELDS,
     OPS,
     TARGETS,

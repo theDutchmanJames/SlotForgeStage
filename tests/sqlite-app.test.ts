@@ -39,9 +39,8 @@ test('test profile selection refuses normal data, unmarked, packaged and invalid
 });
 
 test('application finalization stays idempotent and recovery survives runtime reopen',async (t: import('node:test').TestContext)=>{
- const {runtime:r,profile}=await fixture(t),Engine=require('../renderer/engine');
- const engine=Engine.createRace({type:'race',laps:10,entries:[{lane:0,driverId:'old',carId:'car'}]});engine.start(0);
- const snap={v:1,race:{storageRunId:'app-race',setup:{id:'race'}},eng:engine.snapshot(1000),phase:'paused'};await r.lifecycle.saveResume(snap);await r.lifecycle.shutdown();
+ const {runtime:r,profile}=await fixture(t);
+ const snap={v:1,race:{storageRunId:'app-race',setup:{id:'race'}},eng:{cars:[]},phase:'paused'};await r.lifecycle.saveResume(snap);await r.lifecycle.shutdown();
  const reopened=await Runtime.open(profile);try{
   assert.equal((await reopened.lifecycle.resume()).race.storageRunId,'app-race');
   const ids=await Promise.all([reopened.records.saveSession({saveKey:'app-race',standings:[]},[]),reopened.records.saveSession({saveKey:'app-race',standings:[]},[])]);

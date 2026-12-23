@@ -1,5 +1,4 @@
-// Drag commentary (SlotForge Stage): the calls of a drag session for the announcer (renderer/announcer.ts: they join Announcer.CALLS, group "Drag
-// racing", so audio sets can switch them on and off and change their sentences like every other call) and what to say when. Pure: observe() compares
+// Drag commentary (SlotForge Stage): the calls of a drag session for the announcer (renderer/announcer.ts: they join Announcer.CALLS, so audio sets can switch them on and off and change their sentences like every other call) and what to say when. Pure: observe() compares
 // two run snapshots (DragSession.snapshot().run) and gives the calls that just happened (prestaged, staged, red light); verdictCalls() the calls of a
 // judged run (perfect light, breakout, holeshot win, margin of victory, bye run, the run announce per lane); noteCalls() the calls of the event after
 // an accept (new No. 1 qualifier, bump spot change, round winner, final, on deck). Silent between staged and green: once every lane of the pair is
@@ -8,91 +7,99 @@ const DragCallsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const A = typeof module !== 'undefined' ? require!('./announcer.js') : root.Announcer;
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const G = 'Drag racing';
+  const BEFORE = 'Before the run',
+    RUN = 'The run',
+    EVENT = 'The event';
   const CALLS: SF.AnnouncerCall[] = [
-    { id: 'dragondeck', group: G, label: 'On deck: the next pair', vars: ['driver', 'other'], lines: ['On deck: {driver} and {other}.'] },
-    { id: 'dragprestaged', group: G, label: 'A car is prestaged', vars: ['driver', 'lane'], lines: ['{driver} is prestaged.'] },
+    {
+      id: 'dragondeck',
+      group: BEFORE,
+      label: 'On deck: the next pair',
+      vars: ['driver', 'other'],
+      lines: ['On deck: {driver} and {other}.']
+    },
+    { id: 'dragprestaged', group: BEFORE, label: 'A car is prestaged', vars: ['driver', 'lane'], lines: ['{driver} is prestaged.'] },
     {
       id: 'dragstaged',
-      group: G,
+      group: BEFORE,
       label: 'A car is staged (the first of the pair)',
       vars: ['driver', 'lane'],
       lines: ['{driver} is staged.']
     },
     {
       id: 'dragredlight',
-      group: G,
+      group: RUN,
       label: 'Red light',
       vars: ['driver', 'rt', 'lane'],
       lines: ['Red light! {driver} by {rt}.', '{driver} went red, {rt}.']
     },
     {
       id: 'dragperfect',
-      group: G,
+      group: RUN,
       label: 'A perfect light (reaction under a thousandth)',
       vars: ['driver', 'rt'],
       lines: ['A perfect light for {driver}!']
     },
     {
       id: 'dragbreakout',
-      group: G,
+      group: RUN,
       label: 'Breakout (quicker than the dial-in)',
       vars: ['driver', 'et', 'dial'],
       lines: ['{driver} breaks out: {et} on a {dial} dial.']
     },
     {
       id: 'dragholeshot',
-      group: G,
+      group: RUN,
       label: 'A holeshot win (the slower car wins on the light)',
       vars: ['driver', 'other', 'margin'],
       lines: ['Holeshot! {driver} takes it on the light by {margin}.']
     },
     {
       id: 'dragmov',
-      group: G,
+      group: RUN,
       label: 'The winner and the margin of victory',
       vars: ['driver', 'other', 'margin'],
       lines: ['{driver} wins by {margin}.']
     },
     {
       id: 'dragfoulwin',
-      group: G,
+      group: RUN,
       label: 'A win on a foul of the other car',
       vars: ['driver', 'other', 'reason'],
       lines: ['{driver} wins: {reason} for {other}.']
     },
-    { id: 'dragbye', group: G, label: 'A bye run', vars: ['driver'], lines: ['{driver} takes the bye run.'] },
+    { id: 'dragbye', group: RUN, label: 'A bye run', vars: ['driver'], lines: ['{driver} takes the bye run.'] },
     {
       id: 'dragrun',
-      group: G,
+      group: RUN,
       label: 'The run announce of a lane',
       vars: ['driver', 'rt', 'et', 'speed'],
       lines: ['{driver}: {rt} light, {et} at {speed}.']
     },
     {
       id: 'dragno1',
-      group: G,
+      group: EVENT,
       label: 'A new No. 1 qualifier',
       vars: ['driver', 'et'],
       lines: ['{driver} is the new number one qualifier with a {et}.']
     },
     {
       id: 'dragbump',
-      group: G,
+      group: EVENT,
       label: 'The bump spot changes',
       vars: ['driver', 'et', 'other'],
       lines: ['The bump spot is now {driver} with a {et}.']
     },
     {
       id: 'dragroundwinner',
-      group: G,
+      group: EVENT,
       label: 'A round winner in the ladder',
       vars: ['driver', 'round'],
       lines: ['{driver} goes on from the {round}.']
     },
     {
       id: 'dragfinal',
-      group: G,
+      group: EVENT,
       label: 'The winner of the final (or the match race)',
       vars: ['driver'],
       lines: ['{driver} wins the final!', 'And the winner is {driver}!']
@@ -104,6 +111,7 @@ const DragCallsLib = (function (root: any) {
     speed: 'The trap speed in miles per hour, as spoken',
     margin: 'The margin of victory, as spoken',
     dial: 'The dial-in, as spoken',
+    round: 'The round that was won, for example "semi-final"',
     reason: 'Why the run was won (red light, breakout, deslot …)'
   };
   const SAMPLE: Record<string, string> = {
@@ -112,6 +120,7 @@ const DragCallsLib = (function (root: any) {
     speed: '24.6 miles per hour',
     margin: 'two hundredths',
     dial: '1.090',
+    round: 'semi-final',
     reason: 'red light'
   };
   // join the announcer's list once (a page that loads the module again changes nothing)

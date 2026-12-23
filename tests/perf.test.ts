@@ -10,7 +10,6 @@ interface PerfTestUpdatePart { name: string; ms: number }
 /** A widget type of an update with how often it came (perf.js snapshot race.updateWidgets and the slow update's widgets). */
 interface PerfTestWidgetCount { type: string; count: number }
 /** A widget type of the Delta Timer badges that were measured (perf.js snapshot delta). */
-interface PerfTestDeltaRow { type: string }
 let fails = 0;
 const ok: (m: string, c: unknown, ...more: unknown[]) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const near = (a: unknown, b: number, d: number) => typeof a === 'number' && Math.abs(a - b) <= d;
@@ -141,13 +140,6 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
   ok('...a window that does not know (an older page, an error) gives no such line', !lines({}).some((l: string) => /^Big pictures/.test(l)) && !lines({ links: null }).some((l: string) => /^Big pictures/.test(l)) && !lines({ links: 'on' }).some((l: string) => /^Big pictures/.test(l)));
   ok('...odd figures do not break the line', lines({ links: { on: true, count: 'x', bytes: 'y' } }).includes('Big pictures in the widgets as short links (1.60.6): on, – kept, 0 MB'));
   ok('...a report without figures (the core did not answer) still has it', Perf.report(null, null, { links: { on: true, count: 2, bytes: 2e6 } }).includes('short links (1.60.6): on, 2 kept, 2 MB'));
-  // 1.60.8: and the pictures that were made ready before they were needed
-  const rd = (r: unknown) => lines({ links: { on: true, count: 10, bytes: 4087519, ready: r } }).find((l: string) => /^Big pictures/.test(l));
-  ok('the pictures made ready ahead of time (the start lights, when the race screen was built) are counted in the same line, with the time it took', rd({ made: 10, left: 0, waiting: 0, ms: 62.34 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 10 (62.3 ms)', rd({ made: 10, left: 0, waiting: 0, ms: 62.34 }));
-  ok('...pictures that had no room, and pictures that still wait, are said too', rd({ made: 3, left: 2, waiting: 5, ms: 9 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 3 (9 ms), 2 without room, 5 still waiting', rd({ made: 3, left: 2, waiting: 5, ms: 9 }));
-  ok('...nothing made ready (a race with no lights set), a window that does not know, odd figures: no such part', rd({ made: 0, left: 0, waiting: 0, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB' && rd(undefined) === rd(null) && rd(5) === rd({}) && !String(rd({ made: 'x', left: 'y', waiting: null, ms: 'z' })).includes('ready'));
-  ok('...nothing made yet but pictures that had no room, or that still wait: said too (the figure for "made" is 0, not left out)', rd({ made: 0, left: 2, waiting: 0, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 0 (0 ms), 2 without room' && rd({ made: 0, left: 0, waiting: 4, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 0 (0 ms), 4 still waiting', rd({ made: 0, left: 0, waiting: 4, ms: 0 }));
-  ok('...a time that is not a number counts as 0 ms (never "NaN" or "undefined" in the text)', rd({ made: 2, left: 0, waiting: 0, ms: 'z' }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 2 (0 ms)' && rd({ made: 2, left: 0, waiting: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 2 (0 ms)', rd({ made: 2, left: 0, waiting: 0, ms: 'z' }));
   ok('...switched off, nothing about it', lines({ links: { on: false, count: 0, bytes: 0, ready: { made: 4, left: 0, waiting: 0, ms: 3 } } }).find((l: string) => /^Big pictures/.test(l)) === 'Big pictures in the widgets as short links (1.60.6): off'); }
 { const M = Perf.createMonitor({ now: () => 0, wall: () => 5000 }); M.newRace(1000, 7000);
   M.loaf({ dur: 150, script: 1, render: 1, forced: 0 }, 1700); M.loaf({ dur: 5000, script: 0, render: 0, forced: 0 }, 1800); M.loaf({ dur: 2001, script: 0, render: 0, forced: 0 }, 1850); M.loaf({ dur: 2000, script: 0, render: 0, forced: 0 }, 1900);
@@ -644,75 +636,6 @@ const fillUpdates = (_M: unknown, n: number, f: (t: number) => void) => { for (l
   const Y = Perf.createMonitor({ now: () => 0 }); Y.newRace(0, 1); Y.update(40, 100); Y.sample(Y.snapshot(200), null, {}, 200);
   ok('a slow update whose parts and widgets were not timed (nothing to name) has a row without the extra line', Y.snapshot(200).history[0].slow !== null && Y.snapshot(200).history[0].slow.parts.length === 0 && !Perf.report(Y.snapshot(200), null, {}).includes('its slowest update')); }
 
-{ // the Delta Timer badges
-  const M = Perf.createMonitor({ now: () => 0 });
-  const m = { boxW: 59, boxH: 97, w: 62.34, h: 40.04, row: true };
-  M.delta('dlaptime', { why: 'first', how: 'shrunk', steps: 2, m }, 1000); M.delta('dlaptime', { why: 'again', how: 'shrunk', steps: 1, m }, 1100); M.delta('dlaptime', { why: 'skip' }, 1200); M.delta('dlaptime', { why: 'skip' }, 1200);
-  M.delta('dlaptime', { why: 'shape', how: 'roomy', steps: 0, m, key: '▲ +0.00|dlt-badge up|', prev: '▼ -0.00|dlt-badge down|' }, 1300); M.delta('dlaptime', { why: 'recheck', how: 'tight', steps: 0, m }, 1400); M.delta('dlaptime', { why: 'resize' }, 1500);
-  M.delta('dbestlap', { why: 'skip' }, 1500);
-  const d = M.snapshot(2000).delta;
-  ok('the badges are counted by widget type: looked at, left alone, measured; the one with the most measures first', d.length === 2 && d[0].type === 'dlaptime' && d[0].calls === 6 && d[0].skipped === 2 && d[0].measured === 4 && d[1].type === 'dbestlap' && d[1].measured === 0, JSON.stringify(d));
-  ok('...why they were measured (first, shape, recheck, again) and how it came out (roomy, shrunk, tight), with the steps added up', d[0].first === 1 && d[0].shape === 1 && d[0].recheck === 1 && d[0].again === 1 && d[0].roomy === 1 && d[0].shrunk === 2 && d[0].tight === 1 && d[0].unknown === 0 && d[0].steps === 3);
-  ok('...a resize is counted on its own (the widget or the window changed size), and is not one of the looks of an update', d[0].resize === 1 && d[0].calls === 6);
-  ok('...the last measure is kept (rounded to a tenth), and the last change of shape with what it was before', JSON.stringify(d[0].last) === JSON.stringify({ m: { boxW: 59, boxH: 97, w: 62.3, h: 40, row: true }, how: 'tight', steps: 0, from: '▼ -0.00|dlt-badge down|', to: '▲ +0.00|dlt-badge up|' }), JSON.stringify(d[0].last));
-  ok('...a type that was only left alone has nothing measured to show', d[1].last === null && d[1].skipped === 1);
-  const R = Perf.report(M.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: string) => x.startsWith('Delta Timer badges'));
-  ok('the report has a part for the Delta Timer badges, with the counts that are not zero in plain words', at >= 0 && R[at + 1] === '  dlaptime: 6 badges looked at in the last 1 s, 4 measured, 2 left alone; the widget or the window changed size 1 time(s) (each time every badge is measured again)' &&
-    R[at + 2] === '    why measured: 1 for the first time, 1 the text changed shape (signs, number of figures, class or style), 1 the regular check (every 30th time), 1 it did not fit with room to spare the last time' &&
-    R[at + 3] === '    how it came out: 1 fitted with room to spare, 2 had to be made smaller (1.5 steps on average), 1 fitted, but without room to spare' &&
-    R[at + 4] === '    last measured: badge box 59 x 97 px, text 62.3 x 40 px, value and badge side by side' && R[at + 5] === '    last change of shape: "▼ -0.00|dlt-badge down|" -> "▲ +0.00|dlt-badge up|"' && R[at + 6] === '  dbestlap: 1 badge looked at in the last 1 s, 0 measured, 1 left alone', JSON.stringify(R.slice(at, at + 8)));
-  { const C = Perf.createMonitor({ now: () => 0 }); C.delta('col', { why: 'first', how: 'shrunk', steps: 1, m: { ...m, row: false } }, 1000); C.delta('odd', { why: 'first', how: 'unknown', steps: 0, m: { ...m, row: undefined } }, 1000);
-    const T2 = Perf.report(C.snapshot(2000), null, {}); const lm = T2.split('\n').filter((x: string) => x.includes('last measured'));
-    ok('...a badge below the value, or one whose layout is not known, says so; one that could not be measured says that', lm.length === 2 && lm.some((x: string) => x.endsWith('badge below the value')) && lm.some((x: string) => x.endsWith('layout not known')) && T2.includes('1 could not be measured (not on the screen yet)'), lm.join(' | ')); }
-  const W = Perf.createMonitor({ now: () => 0 }); W.delta('a', { why: 'first', how: 'roomy', steps: 0, m }, 1000);
-  ok('the figures are for the last ten seconds: after that they are forgotten (the last measure is kept for the type)', W.snapshot(20000).delta.length === 0);
-  const B = Perf.createMonitor({ now: () => 0 });
-  B.delta(5, { why: 'first' }); B.delta('a', null); B.delta('a', 'x'); B.delta('a', { why: 'nonsense' }); B.delta('a', { why: 'first', how: 'weird', steps: 'many', m: 'x' }, 100); B.delta('a', { why: 'shape', how: 'roomy', key: 5, prev: 6 }, 110);
-  const b = B.snapshot(200).delta;
-  ok('odd input is made safe: no type or no valid reason counts nothing; a measure that is no measure, a strange "how" and steps count as unknown and 0', b.length === 1 && b[0].calls === 2 && b[0].unknown === 1 && b[0].roomy === 1 && b[0].steps === 0 && b[0].last.m === null && b[0].last.from === null, JSON.stringify(b));
-  const T = Perf.createMonitor({ now: () => 0 }); T.delta('a', { why: 'shape', how: 'roomy', steps: 0, key: 'k'.repeat(500), prev: 'p'.repeat(500) }, 100);
-  ok('a shape of a very long style is cut (100 characters each)', T.snapshot(200).delta[0].last.to.length === 100 && T.snapshot(200).delta[0].last.from.length === 100);
-  const X = Perf.createMonitor({ now: () => 0 }); for (let i = 0; i < 9; i++) X.delta('t' + i, { why: 'first', how: 'roomy', steps: 0 }, 100 + i);
-  ok('at most five types are in the report', X.snapshot(200).delta.length === 5);
-  const Y = Perf.createMonitor({ now: () => 0 }); Y.delta('a', { why: 'first', how: 'roomy', steps: 0 }, 100); Y.reset();
-  ok('when the window figures start again the counts and the last measures go', Y.snapshot(200).delta.length === 0);
-  ok('a report without any Delta Timer badges has no part for them', !Perf.report(Y.snapshot(200), null, {}).includes('Delta Timer badges') && !Perf.report(null, null, {}).includes('Delta Timer badges'));
-  const Z = Perf.createMonitor({ now: () => 0 }); Z.delta('a', { why: 'shape', how: 'roomy', steps: 0, key: 'new', prev: 'old' }, 100); Z.delta('a', { why: 'recheck', how: 'roomy', steps: 0, key: 'new', prev: 'new' }, 200); Z.delta('a', { why: 'again', how: 'tight', steps: 0, key: 'x', prev: 'x' }, 300);
-  ok('only a change of shape sets "the last change of shape" (a recheck or another measure with the same shape leaves it)', Z.snapshot(400).delta[0].last.from === 'old' && Z.snapshot(400).delta[0].last.to === 'new');
-  const Z2 = Perf.createMonitor({ now: () => 0 }); Z2.delta('a', { why: 'first', how: 'roomy', steps: 0, key: 'k', m }, 100);
-  ok('...and a type that never changed shape has no such line, but has its last measure', !Perf.report(Z2.snapshot(200), null, {}).includes('last change of shape') && Perf.report(Z2.snapshot(200), null, {}).includes('last measured: badge box 59 x 97 px'));
-  const Z3 = Perf.createMonitor({ now: () => 0 }); for (let i = 0; i < 10; i++) Z3.delta('quiet', { why: 'skip' }, 100); Z3.delta('busy', { why: 'first', how: 'roomy', steps: 0, m }, 100); Z3.delta('busy', { why: 'again', how: 'roomy', steps: 0, m }, 100);
-  ok('the types are ordered by what was measured, not by how often they were looked at', Z3.snapshot(200).delta.map((x: PerfTestDeltaRow) => x.type).join() === 'busy,quiet');
-  const rz = Perf.report(Z3.snapshot(200), null, {}).split('\n'), qz = rz.findIndex((x: string) => x.startsWith('  quiet:'));
-  ok('...a type that was only left alone has no "why measured" and no "how it came out"', qz > 0 && !rz.slice(qz, qz + 3).some((x: string) => x.includes('why measured') || x.includes('how it came out')));
-  const Z4 = Perf.createMonitor({ now: () => 0 }); Z4.delta('r', { why: 'resize' }, 100); Z4.delta('r', { why: 'resize' }, 100);
-  ok('a type that was only resized (no update looked at it) is in the report with that', Z4.snapshot(200).delta.length === 1 && Z4.snapshot(200).delta[0].calls === 0 && Z4.snapshot(200).delta[0].resize === 2 && Perf.report(Z4.snapshot(200), null, {}).includes('r: 0 badges looked at in the last 0 s, 0 measured, 0 left alone; the widget or the window changed size 2 time(s)'));
-  const Z5 = Perf.createMonitor({ now: () => 0 }); Z5.delta('a', { why: 'shape', how: 'roomy', steps: 0, key: 'new', prev: 'old' }, 100); Z5.reset(); Z5.delta('a', { why: 'skip' }, 200);
-  ok('when the window figures start again the last measure and shape go too (a type that is only left alone afterwards has none)', Z5.snapshot(300).delta[0].last === null); }
-
-// ---- 1.60.7: a badge that was made smaller is left alone with the size that was found before: the report counts those ("kept")
-{ const m = { boxW: 59, boxH: 97, w: 62.34, h: 40.04, row: true };
-  const K = Perf.createMonitor({ now: () => 0 });
-  K.delta('dlaptime', { why: 'first', how: 'shrunk', steps: 2, m }, 1000);
-  for (let i = 0; i < 5; i++) K.delta('dlaptime', { why: 'skip', how: 'kept' }, 1100 + i); K.delta('dlaptime', { why: 'skip' }, 1200);
-  const d = K.snapshot(2000).delta;
-  ok('a badge that is left alone with the smaller size found before is counted as left alone, and as "kept" (a part of the left-alone ones)', d.length === 1 && d[0].calls === 7 && d[0].skipped === 6 && d[0].kept === 5 && d[0].measured === 1, JSON.stringify(d));
-  ok('...it is not a measure: how it came out and the steps are not touched, and the last measure stays what it was', d[0].shrunk === 1 && d[0].steps === 2 && d[0].roomy === 0 && d[0].unknown === 0 && d[0].last && d[0].last.how === 'shrunk' && d[0].last.steps === 2 && d[0].last.m.boxW === 59);
-  const R = Perf.report(K.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: string) => x.startsWith('Delta Timer badges'));
-  ok('the report says it in plain words, after the left-alone count', R[at + 1] === '  dlaptime: 7 badges looked at in the last 1 s, 1 measured, 6 left alone (5 of them put at the smaller size that was found before)', R[at + 1]);
-  ok('...and the heading tells that a badge that had to be made smaller is put at the size found before', R[at].includes('one that had to be made smaller is put at the size found before'));
-  const N = Perf.createMonitor({ now: () => 0 }); N.delta('a', { why: 'first', how: 'roomy', steps: 0, m }, 1000); N.delta('a', { why: 'skip' }, 1100);
-  const Rn = Perf.report(N.snapshot(2000), null, {}).split('\n'), an = Rn.findIndex((x: string) => x.startsWith('Delta Timer badges'));
-  ok('without any kept the line is as before (no clause)', Rn[an + 1] === '  a: 2 badges looked at in the last 1 s, 1 measured, 1 left alone' && N.snapshot(2000).delta[0].kept === 0, Rn[an + 1]);
-  const O = Perf.createMonitor({ now: () => 0 }); O.delta('a', { why: 'first', how: 'kept', steps: 0, m }, 1000); O.delta('a', { why: 'resize', how: 'kept' }, 1000); O.delta('a', { why: 'recheck', how: 'kept', steps: 1 }, 1100);
-  ok('"kept" only means something on a badge that was left alone: on a measure it is an odd answer, counted as unknown; on a resize it is nothing', O.snapshot(2000).delta[0].kept === 0 && O.snapshot(2000).delta[0].unknown === 2 && O.snapshot(2000).delta[0].resize === 1);
-  const W = Perf.createMonitor({ now: () => 0 }); W.delta('a', { why: 'skip', how: 'kept' }, 1000);
-  ok('the figures are for the last ten seconds: after that the kept ones are forgotten too', W.snapshot(20000).delta.length === 0);
-  const Y = Perf.createMonitor({ now: () => 0 }); Y.delta('a', { why: 'skip', how: 'kept' }, 100); Y.reset(); Y.delta('a', { why: 'skip' }, 200);
-  ok('when the window figures start again the kept ones are counted from nothing', Y.snapshot(300).delta[0].kept === 0 && Y.snapshot(300).delta[0].skipped === 1);
-  ok('a report from an older snapshot (no kept in it) prints no clause and no "undefined"', (() => { const sn = K.snapshot(2000); delete sn.delta[0].kept; const t = Perf.report(sn, null, {}); return t.includes('6 left alone') && !t.includes('of them put') && !t.includes('undefined'); })());
-}
-
 // ---- 1.61.0: the database in the report ----
 { const DB = { file: { bytes: 147200000, saves: 12, lastMs: 913.46, maxMs: 1210.4, textMs: 402.2, fileMs: 511.3, failed: 0 }, settings: { bytes: 5120, writes: 9, lastMs: 1.84, maxMs: 6.2, failed: 0 }, tables: [{ name: 'drivers', bytes: 91000000 }, { name: 'laps', bytes: 41500000 }, { name: 'audioSets', bytes: 9300000 }, { name: 'cars', bytes: 800000 }, { name: 'tracks', bytes: 412000 }, { name: 'sixth', bytes: 1 }], total: 147200000 };
   const m = Perf.cleanMain({ database: DB }), rep = Perf.report(R0, m, {}), L = rep.split('\n'), at = (re: RegExp) => L.findIndex((x: string) => re.test(x)), has = (r: unknown, mm: unknown, re: RegExp) => Perf.notes(r, mm).some((x: string) => re.test(x));
@@ -738,7 +661,7 @@ const fillUpdates = (_M: unknown, n: number, f: (t: number) => void) => { for (l
   ok('1.61.2: the last save was in the background: the line says how long the core was busy (the text) and that the file was written in the background, and how many of the saves were', line(mk({ background: true, on: true, bgSaves: 5, bgMaxMs: 12.44 })) === 'Database file (1.61.0): 154.9 MB, 6 saved since the app started, 5 of them in the background, last 12.4 ms in the core (making the text 12.4; the file was written in the background in 480.2 ms), slowest 374.6 ms in the core, 0 failed');
   ok('...switched on but nothing saved in the background yet (only the start): the line says it is on', line(mk({ on: true })) === 'Database file (1.61.0): 154.9 MB, 6 saved since the app started (saving in the background is on), last 12.4 ms (making the text 12.4, writing the file 480.2), slowest 374.6 ms in the core, 0 failed');
   ok('...switched off: the line says it is off', line(mk({ on: false })).includes('(saving in the background is off)') && line(mk({})).includes('(saving in the background is off)'));
-  ok('...switched off and a save of 150 ms or more: the note says how to switch it on', has(mk({ on: false, maxMs: 374.6 }), /Saving the whole database \(154\.9 MB\) took up to 375 ms, and the core waits for it.*Switch on 'Save changes to the database in the background' \(App Settings > General > Performance\)/));
+  ok('...switched off and a save of 150 ms or more: the note says how to switch it on', has(mk({ on: false, maxMs: 374.6 }), /Saving the whole database \(154\.9 MB\) took up to 375 ms, and the core waits for it.*Switch on 'Save changes to the database in the background' \(App Settings > Performance\)/));
   ok('...switched on, the slow save at the start of the program is no note (the core waits for that one in any case)', !has(mk({ on: true, maxMs: 374.6, bgMaxMs: 12.44, background: true, bgSaves: 5 }), /Saving the whole database|took the core/));
   ok('...switched on and making the text took the core 100 ms or more: a note that says when that happens', has(mk({ on: true, background: true, bgSaves: 2, bgMaxMs: 100 }), /^Making the text of a save in the background took the core up to 100 ms\. That happens when everything has to be made again/) && !has(mk({ on: true, background: true, bgSaves: 2, bgMaxMs: 99.9 }), /Making the text/));
   ok('...switched off again, a slow background save from earlier in the session is no note', !has(mk({ on: false, background: false, bgSaves: 3, bgMaxMs: 300, maxMs: 10 }), /Making the text/));

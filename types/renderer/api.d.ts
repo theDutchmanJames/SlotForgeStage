@@ -12,7 +12,6 @@ declare namespace SF {
     | 'saveSession'
     | 'removeSession'
     | 'cataloguePicture'
-    | 'shareSave'
     | 'writeEpoch'
     | 'getSettings'
     | 'setSettings'
@@ -25,7 +24,7 @@ declare namespace SF {
     liveCommand(c: unknown): Promise<boolean> | void;
     /** full screen for the live race: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */
     liveFullscreen(on?: boolean): Promise<boolean>;
-    /** a page of a list for an editor ('track', 'sample', ...); value is what that kind needs, if anything (db:editor-read) */
+    /** a page of a list for an editor ('page', 'sample', 'media'); value is what that kind needs, if anything (db:editor-read) */
     editorRead?(kind: string, entity: string, value?: unknown): Promise<any>; // any: wire data (a page of a list, a record or a sample, by kind)
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */
     web?: boolean;
@@ -55,13 +54,11 @@ declare namespace SF {
     update<E extends Entity>(entity: E, id: string, patch: Partial<Records[E]>): Promise<unknown>;
     /** removes a record (and what depends on it, record-cascades.js) */
     remove(entity: Entity, id: string): Promise<unknown>;
-    /** saves the results of a session with its laps; gives the id of the session */
+    /** saves the results of a session with its passes; gives the id of the session */
     saveSession(session: NewSession, laps: NewLap[]): Promise<string>;
     removeSession(id: string): Promise<unknown>;
-    /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none (not on a phone) */
-    cataloguePicture?(entity: Entity, id: string, revision: unknown): Promise<string | null>;
-    /** saves a text where the user chooses (a web page, a CSV file, a text or a calendar) */
-    shareSave(text: string, name: string, kind: 'html' | 'csv' | 'txt' | 'ics'): Promise<{ saved: boolean; path?: string }>;
+    /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none */
+    cataloguePicture(entity: Entity, id: string, revision: unknown): Promise<string | null>;
     /** counts the writes of this window: a page that read data keeps it while this number is the same (not on a phone) */
     writeEpoch?(): number;
     /** the settings of the app (SF.Settings, types/shared/settings.d.ts) */

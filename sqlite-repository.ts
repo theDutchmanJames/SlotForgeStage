@@ -14,41 +14,8 @@ class SqliteRepository {
   get(entity: string, id: string, includeMedia = false) {
     return this.client.snapshot(entity, id, includeMedia);
   }
-  homeStatistics(options: unknown) {
-    return this.client.homeStatistics(options);
-  }
-  homeSessions(options: unknown) {
-    return this.client.homeSessions(options);
-  }
-  raceSeason(options: unknown) {
-    return this.client.raceSeason(options);
-  }
-  raceCharts(ids: unknown) {
-    return this.client.raceCharts(ids);
-  }
-  raceInputs(options: unknown) {
-    return this.client.raceInputs(options);
-  }
   referencePage(entity: unknown, options: unknown) {
     return this.client.referencePage(entity, options);
-  }
-  referenceDetails(entity: unknown, ids: unknown, revision: unknown) {
-    return this.client.referenceDetails(entity, ids, revision);
-  }
-  historyKnown(ids: unknown) {
-    return this.client.historyKnown(ids);
-  }
-  historyPage(pool: string, options: unknown) {
-    return this.client.historyPage(pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return this.client.historySession(pool, id, options);
-  }
-  carStatistics(id: string) {
-    return this.client.carStatistics(id);
-  }
-  driverProgress(id: unknown) {
-    return this.client.driverProgress(id);
   }
   dragPasses(query: unknown) {
     return this.client.dragPasses(query);

@@ -46,20 +46,6 @@ function openForm(e: string, item?: any, preset?: any) {
   const imgs: Record<string, string> = {},
     frames: Record<string, SF.PictureFrame> = {},
     mainKey = s.image;
-  let pieces = ((item && item.lengthPieces) || (!item && preset && preset.lengthPieces) || []).map(
-    (p: { count: unknown; mm: unknown }) => ({
-      count: p.count,
-      mm: p.mm
-    })
-  );
-  if (!pieces.length) pieces = [{ count: '', mm: 200 }];
-  let types = Array.isArray(item && item.types)
-    ? item.types.map((t: SF.FormDraftRow) => ({ ...t }))
-    : item
-      ? []
-      : PT_DEFAULTS.map(t => ({ ...t }));
-  // A record from before the ladder keeps its old rule until the user deliberately adds a level.
-  let prules = Array.isArray(item && item.rules) ? item.rules.map((r: SF.FormDraftRow) => ({ ...r })) : item ? null : [];
   let gal = Array.isArray(item && item[s.gallery]) ? [...item[s.gallery]] : [],
     galSel: number | null = null;
   const memF = fields.find(f => f.type === 'members');
@@ -84,7 +70,7 @@ function openForm(e: string, item?: any, preset?: any) {
       }
     );
   };
-  // Race Setups (1.70.0): the answers that the Session type used to give at once (kind, format) and the list of the points in boxes
+  // Race Setups (1.70.0): the answers that the Session type used to give at once (the kind)
   const fieldOf = (k: string) => fields.find(f => !f.custom && f.key === k);
   const startParts =
     e === 'racesetups' && fieldOf('sessionType')
@@ -92,27 +78,16 @@ function openForm(e: string, item?: any, preset?: any) {
           sessionType: val(fieldOf('sessionType'))
         })
       : null;
-  const places: Record<string, string[]> = {}; // the numbers of a list that is shown in boxes, by setting
-  fields
-    .filter(f => f.ui === 'boxes')
-    .forEach(f => {
-      const l = FormUI.listOf(val(f));
-      places[f.id] = l.length ? l : FormUI.listOf(f.default);
-    }); // (a setup that has no list yet counts the standard one, as the race does: its boxes show it)
   const valueOf = (k: string) => {
     const g = fieldOf(k);
     const x: unknown = g ? val(g) : '';
     return x === undefined || x === null ? '' : x;
   };
   const one = (f: SF.DbFormField) =>
-    fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
-      pieces,
-      types,
-      prules,
+    fieldHtml(f, val(f), {
       members,
       parts: startParts,
-      value: valueOf,
-      partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
+      value: valueOf
     }) + frameBlock(f);
   // a schema with groups: the fields in collapsible sections with a coloured header, in the order of the groups (fields without a group of their own, such as your own fields, go last)
   const live = fields; // (a retired group's fields are already out of the form, above)
@@ -146,11 +121,7 @@ function openForm(e: string, item?: any, preset?: any) {
   const usedBy = !sections
     ? null
     : e === 'racesetups'
-      ? item && Array.isArray(state.refs.championships)
-        ? state.refs.championships
-            .filter(c => ((c.rounds || []) as SF.ChampRound[]).some(r => (r.sessions || []).some(x => x.setup === item.id)))
-            .map(c => String(c.name || '').trim() || '(unnamed)')
-        : null
+      ? null
       : s.used && Array.isArray(state.refs[s.used.entity])
         ? state.refs[s.used.entity]
             .filter((r: SF.RaceSetup) => item && r[s.used.key] === item.id)
@@ -309,10 +280,6 @@ function openForm(e: string, item?: any, preset?: any) {
       else if (f.type === 'tyresets') v[f.key] = tyreRowsOf(el);
       else if (el) v[f.key] = el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : el.value;
     });
-    if (e === 'penaltysystems') {
-      v.types = types;
-      if (Array.isArray(prules)) v.rules = prules;
-    } // the tables of a system are not fields: the words read their live rows
     return v;
   };
   // the notes and the dots of the rail (1.71.0): worked out in setupwords.js from the values of the form, drawn by railform.js
@@ -320,11 +287,12 @@ function openForm(e: string, item?: any, preset?: any) {
   fields.forEach(f => {
     if (!f.custom) defaultsOf[f.key] = f.default;
   });
+  const availabilityWords = (v: unknown) => String(v || '').replace('one driver', 'one racer'); // (the stored value is older than the word racer)
   // (2.4.0, "Build Sheet") a car in one line: its name, scale, number and gearing; ready to race once it has a name
   const carSheet = (v: SF.SystemFormValues) => {
     const t = titleOf(e, v),
       gear = typeof Garage !== 'undefined' ? Garage.gearing({ gearing: v.gearing }, v.scale as string) : null,
-      pills = [v.scale, v.number ? '#' + v.number : '', gear ? gear.ratioText : '', v.availability || '']
+      pills = [v.scale, v.number ? '#' + v.number : '', gear ? gear.ratioText : '', availabilityWords(v.availability)]
         .filter(Boolean)
         .map(text => ({ text, tone: '' }));
     const say = t
@@ -335,11 +303,11 @@ function openForm(e: string, item?: any, preset?: any) {
               [v.scale ? ', ' + v.scale : '', v.motor ? ', with a ' + v.motor : '', gear ? `, geared ${gear.ratioText}` : ''].join('') + '.'
           }
         ]
-      : [{ t: 'Give the car a brand or a model, so it can be found on the grid.' }];
+      : [{ t: 'Give the car a brand or a model, so it can be found.' }];
     return {
       pills,
       say,
-      ready: t ? { ok: true, text: v.availability ? v.availability : 'Ready to race' } : { ok: false, text: 'Give it a name' },
+      ready: t ? { ok: true, text: availabilityWords(v.availability) || 'Ready to race' } : { ok: false, text: 'Give it a name' },
       notes: {},
       strip: null
     };
@@ -358,11 +326,7 @@ function openForm(e: string, item?: any, preset?: any) {
           })
         : sheet
           ? DbSheet.rail(e, v, sheetCtx)
-          : SystemWords.rail(e, v, {
-              ...rctx,
-              defaults: defaultsOf,
-              lists: { types: PT_DEFAULTS, rules: [] }
-            });
+          : {}; // (the form of a car has no notes in the rail)
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
       visible[x.id] = x.groups.some(g => g.fields.some(f => isShown(f, getValue)));
@@ -397,14 +361,9 @@ function openForm(e: string, item?: any, preset?: any) {
               .filter(Boolean)
           }
         : {};
-    const d =
-      e === 'racesetups'
-        ? SetupWords.describe(v, rctx)
-        : e === 'slotcars'
-          ? carSheet(v)
-          : sheet
-            ? DbSheet.describe(e, v, sheetCtx)
-            : SystemWords.describe(e, v, rctx);
+    const d = (
+      e === 'racesetups' ? SetupWords.describe(v, rctx) : e === 'slotcars' ? carSheet(v) : DbSheet.describe(e, v, sheetCtx)
+    ) as SF.FormWords;
     const pills = byId('rspills'),
       ready = byId('rsready'),
       tile = byId('rstile');
@@ -461,10 +420,10 @@ function openForm(e: string, item?: any, preset?: any) {
     box.innerHTML = `<span class="rsic rssayic">${Icons.svg(e === 'racesetups' ? tileName(v) : 'say', { size: 20, stroke: 1.7 })}</span><div class="rssaytext"><span class="rseye">${e === 'racesetups' ? 'This race in one line' : 'In plain words'}</span><p>${d.say.map((p: { t: string; b?: boolean }) => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('')}</p>${sheetChips()}</div>`;
     railDraw(v, rctx, d.notes);
   };
-  // the buttons, the switches and the cards show what the form holds (1.70.0: they are only a face for the settings, which are kept as before)
+  // the switches and the cards of the kinds show what the form holds (1.70.0: they are only a face for the settings, which are kept as before)
   const syncControls = () => {
     fields.forEach(f => {
-      if (f.ui === 'switch' || f.ui === 'seg' || f.ui === 'cards') FormUI.sync(dlg, f, getValue(f.key));
+      if (f.ui === 'switch') FormUI.sync(dlg, f, getValue(f.key));
     });
     if (fields.some(f => f.ui === 'kind')) FormUI.syncKind(dlg, byId, SetupWords.parts({ sessionType: getValue('sessionType') }));
   };
@@ -521,7 +480,7 @@ function openForm(e: string, item?: any, preset?: any) {
       ...sheetCtx,
       item,
       values: formValues,
-      sessions: () => api.list('sessions'),
+      record: async () => DbSheet.recordOf(e, item!.id, await api.dragPasses({ limit: 20000 }), e === 'teams' ? [item!] : []),
       act: async (act: string) => {
         if (!item) return;
         // (2.4.0 review) the More menu closes the form: what was typed and not saved is asked about first
@@ -647,25 +606,10 @@ function openForm(e: string, item?: any, preset?: any) {
     if (d.pick) {
       setValues({ [d.pick]: d.on !== undefined ? (getValue(d.pick) === d.on ? d.off : d.on) : d.val });
       return;
-    } // (a button of a segmented choice or of cards, or a switch: 1.70.0)
-    if (d.kind !== undefined || d.format !== undefined) {
-      // the picker of a race setup: another kind or format
+    } // (a switch: 1.70.0)
+    if (d.kind !== undefined) {
+      // the picker of a race setup: another kind
       setValues(SetupWords.pick(formValues(), { kind: d.kind }));
-      return;
-    }
-    if (d.pbadd !== undefined || d.pbdrop !== undefined) {
-      // the points of a list in boxes: one place more, or one less
-      const id = d.pbadd !== undefined ? d.pbadd : d.pbdrop,
-        list = places[id],
-        word = byId('pb-' + id)?.dataset.pbword || undefined, // (2.7.1: 'round', the rounds of a Qualy Shootout)
-        max = FormUI.maxOf({ boxWord: word });
-      if (!list) return;
-      places[id] = d.pbadd !== undefined ? (list.length >= max ? list : FormUI.addPlace(list, word)) : FormUI.dropPlace(list);
-      byId('pb-' + id).innerHTML = FormUI.boxRows(id, places[id], word);
-      byId('f-' + id).value = FormUI.joinList(places[id]);
-      byId('pb-add-' + id).disabled = places[id].length >= max;
-      byId('pb-drop-' + id).disabled = places[id].length <= 1;
-      refreshShown();
       return;
     }
     if (d.svcreset) {
@@ -674,7 +618,7 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('f-lapsSinceService').value = 0;
       byId('f-serviceDate').value = plainDate(serviceReset);
       byId('f-servicesDone').value = CarStats.servicesOf(item) + 1;
-      byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
+      byId('f-_mileageSince').value = Speed.distText(0, dUnit());
       syncService();
       return;
     }
@@ -700,62 +644,6 @@ function openForm(e: string, item?: any, preset?: any) {
       }
       byId('mem-box').innerHTML = memRows(members, state.refs[memF.ref] || []);
       if (sheet) sayDraw(); // (2.4.0: the Team Sheet counts the drivers in its header and rail)
-      return;
-    }
-    if (d.ptadd) {
-      types.push({ name: '', points: 0, effect: 'none', amount: 0 });
-      byId('pt-box').innerHTML = ptRows(types);
-      return;
-    }
-    if (d.ptdel !== undefined) {
-      types.splice(Number(d.ptdel), 1);
-      byId('pt-box').innerHTML = ptRows(types);
-      return;
-    }
-    if (d.pradd) {
-      if (!Array.isArray(prules)) prules = [];
-      prules.push({
-        from: prules.length ? Math.max(...prules.map((r: SF.FormDraftRow) => Number(r.from) || 0)) + 1 : 1,
-        time: 0,
-        laps: 0,
-        pit: 0
-      });
-      byId('pr-box').innerHTML = prRows(prules);
-      return;
-    }
-    if (d.prdel !== undefined && Array.isArray(prules)) {
-      prules.splice(Number(d.prdel), 1);
-      byId('pr-box').innerHTML = prRows(prules);
-      return;
-    }
-    if (d.calcopen) {
-      byId('calc').hidden = !byId('calc').hidden;
-      return;
-    }
-    if (d.calcadd) {
-      pieces.push({ count: '', mm: pieces.length ? pieces[pieces.length - 1].mm : 200 });
-      byId('calc-rows').innerHTML = calcRows(pieces);
-      byId('calc-total').textContent = Speed.lengthText(Speed.lengthFromPieces(pieces), dUnit());
-      return;
-    }
-    if (d.calcdel !== undefined) {
-      pieces.splice(Number(d.calcdel), 1);
-      if (!pieces.length) pieces.push({ count: '', mm: 200 });
-      byId('calc-rows').innerHTML = calcRows(pieces);
-      byId('calc-total').textContent = Speed.lengthText(Speed.lengthFromPieces(pieces), dUnit());
-      return;
-    }
-    if (d.calcuse) {
-      const t = Speed.lengthFromPieces(pieces);
-      if (t > 0) {
-        const el = byId('f-length');
-        el.value = Speed.lengthTyped(t, dUnit());
-        if (dUnit() === 'ft' && el.dataset) {
-          el.dataset.du = 'ft';
-          el.dataset.shown = String(el.value);
-          el.dataset.keep = String(t);
-        }
-      }
       return;
     }
     if (d.galview !== undefined) {
@@ -842,43 +730,15 @@ function openForm(e: string, item?: any, preset?: any) {
   const onInput = (ev: { target: SF.DataInput }) => {
     const t = ev.target;
     if (e === 'racesetups') sayDraw(); // (the sentence follows every key that is typed)
-    if (t && t.dataset && t.dataset.pbf !== undefined) {
-      // a box of a list of numbers: the list is kept as text, as it always was ("10, 8, 6")
-      const id = t.dataset.pbf,
-        list = places[id];
-      if (list) {
-        list[Number(t.dataset.pb)] = t.value;
-        byId('f-' + id).value = FormUI.joinList(list);
-        sayDraw();
-      }
-      return;
-    }
     if (t && t.id === 'f-serviceInterval') {
       syncService();
       return;
     }
-    if (t && t.dataset && t.dataset.pt !== undefined) {
-      const ty = types[Number(t.dataset.pt)];
-      if (ty) ty[t.dataset.ptk] = t.value;
-      return;
-    }
-    if (t && t.dataset && t.dataset.pr !== undefined) {
-      const rule = Array.isArray(prules) && prules[Number(t.dataset.pr)];
-      if (rule) rule[t.dataset.prk] = t.value;
-      return;
-    }
-    const c = t && t.classList && t.dataset && t.dataset.i !== undefined;
-    if (!c) return;
-    const p = pieces[Number(t.dataset.i)];
-    if (!p) return;
-    if (t.className.includes('calc-count')) p.count = t.value;
-    else if (t.className.includes('calc-mm')) p.mm = dUnit() === 'ft' && t.value !== '' ? Speed.smallKept(t.value, 'ft') : t.value;
-    byId('calc-total').textContent = Speed.lengthText(Speed.lengthFromPieces(pieces), dUnit());
   };
   dlg.oninput = (ev: { target: SF.DataInput }) => {
     onInput(ev);
     if (sections && e !== 'racesetups') sayDraw();
-  }; // (and a system's words follow every key that is typed, also in a table: the row is changed first)
+  }; // (the words follow every key that is typed)
   dlg.onchange = async (ev: { target: SF.DataInput }) => {
     const t = ev.target;
     refreshShown();
@@ -954,75 +814,15 @@ function openForm(e: string, item?: any, preset?: any) {
         built[f.key] = members.filter((id: string) => (state.refs[f.ref] || []).some(x => x.id === id));
         continue;
       }
-      if (f.type === 'penaltytypes') {
-        built[f.key] = types
-          .filter((t: SF.FormDraftRow) => String(t.name || '').trim())
-          .map((t: SF.FormDraftRow) =>
-            t.effect === undefined
-              ? {
-                  name: String(t.name).trim(),
-                  kind: t.kind === 'drivethrough' ? 'drivethrough' : 'stopgo',
-                  seconds: Number(t.seconds) || 0,
-                  cost: Number(t.cost) || 0,
-                  extra: Number(t.extra) || 0,
-                  unserved: Number(t.unserved) || 0
-                }
-              : {
-                  name: String(t.name).trim(),
-                  points: Math.max(0, Math.floor(Number(t.points) || 0)),
-                  effect: ['time', 'laps', 'pit'].includes(t.effect as string) ? t.effect : 'none',
-                  amount: Math.max(0, Number(t.amount) || 0)
-                }
-          );
-        continue;
-      }
-      if (f.type === 'penaltyrules') {
-        if (Array.isArray(prules))
-          built[f.key] = prules
-            .map(r => ({
-              from: Math.max(1, Math.floor(Number(r.from) || 1)),
-              time: Math.max(0, Number(r.time) || 0),
-              laps: Math.max(0, Math.floor(Number(r.laps) || 0)),
-              pit: Math.max(0, Number(r.pit) || 0)
-            }))
-            .sort((a, b) => a.from - b.from);
-        continue;
-      }
       const el = byId('f-' + f.id);
       let v;
       if (f.type === 'image') {
         v = imgs[f.id];
         if (!f.custom) built[f.key + 'Frame'] = v ? frames[f.id] : null;
-      } else if (f.type === 'number' || f.type === 'tracklength')
-        v = el.value === '' ? '' : el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : Number(el.value);
+      } else if (f.type === 'number') v = el.value === '' ? '' : el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : Number(el.value);
       else {
         v = el.dataset && el.dataset.du === 'ft' ? keptValue(f, el) : el.value.trim();
         if (f.uppercase) v = v.toUpperCase();
-      }
-      if (f.type === 'padlist' && v !== '' && isShown(f, getValue)) {
-        // (the values of an Adjust pad: tidied up - smallest first, no doubles, at most six - or the field is empty, which means the App Settings values)
-        const own = AdjustPad.ownOf({ [AdjustPad.byId(f.pad)!.key]: v }, f.pad);
-        if (!own) {
-          byId('err').textContent =
-            'Please enter numbers above zero, separated by commas, for example 1, 3, 10. Leave the field empty to use the values from App Settings.';
-          return;
-        }
-        v = AdjustPad.listText(own);
-      }
-      if (f.type === 'numberlist' && isShown(f, getValue)) {
-        v = ListNum.tidy(v); // (a decimal comma is made a dot: 15,4 is 15.4 metres)
-        if (!(f.optional && v === '') && !/^\s*\d+(\.\d+)?(\s*,\s*\d+(\.\d+)?)*\s*$/.test(v)) {
-          // (an optional list may stay empty)
-          byId('err').textContent = 'Please enter numbers separated by commas, for example 10, 8, 6.';
-          return;
-        }
-      }
-      if (f.type === 'tracklength') {
-        // keep the pieces only while they still add up to the length
-        const used = pieces
-          .filter((p: { count: unknown; mm: unknown }) => Number(p.count) > 0 && Number(p.mm) > 0)
-          .map((p: { count: unknown; mm: unknown }) => ({ count: Number(p.count), mm: Number(p.mm) }));
-        built.lengthPieces = used.length && Speed.lengthFromPieces(used) === v ? used : [];
       }
       if (f.custom) custom[f.id] = v;
       else built[f.key] = v;
@@ -1058,7 +858,6 @@ function openForm(e: string, item?: any, preset?: any) {
       if (e === 'slotcars' && makeLogo) await makeLogo.save(String(built.manufacturer ?? '')).catch((x: Error) => logoFailed(x)); // (2026-12: the logo of the car make)
       if (e === 'slotcars' && item && serviceReset && typeof GarageLooks !== 'undefined')
         await GarageLooks.log(item.id, { laps: CarStats.sinceOf(item) }).catch(() => {}); // (2.4.0: a line in the service log of the car)
-      if (e === 'drivers' && item && typeof homeAvatarCache !== 'undefined') homeAvatarCache.delete(item.id); // (2.4.0 review: Home reads the avatar again)
       dlg.close();
     } catch (x) {
       byId('err').textContent = 'It could not be saved: ' + (x && (x as Error).message ? (x as Error).message : x);
@@ -1105,7 +904,7 @@ async function openExtra(e: string) {
   const grouped = (s.groups || []).length > 0;
   dlg.innerHTML =
     `<div${setupToneClass(e) ? ` class="${setupToneClass(e).trim()}"` : ''}><h3>Extra fields for ${esc(s.plural.toLowerCase())}</h3>
-    <p class="muted">Extra fields are for your own information. They don't affect lap times or records.</p>` +
+    <p class="muted">Extra fields are for your own information. They don't affect passes or records.</p>` +
     (list.length
       ? `<ul class="xf">${list.map((f: SF.DbFormField) => `<li><span>${esc(f.label)} <span class="muted">(${(XTYPES as Record<string, string>)[f.type]})</span></span>${grouped ? `<select data-grp="${esc(f.id)}" aria-label="Group of ${esc(f.label)}" title="Where this field appears in the form">${groupChoices(e, f.group)}</select>` : ''}${f.shared ? '<span class="muted">Shared field</span>' : `<button class="btn danger" data-rm="${esc(f.id)}">Delete</button>`}</li>`).join('')}</ul>`
       : '<p class="muted">No extra fields yet.</p>') +

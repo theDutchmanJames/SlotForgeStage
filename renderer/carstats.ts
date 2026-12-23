@@ -58,73 +58,11 @@ const CarStatsLib = (function (root: any) {
     if (!Number.isFinite(at)) return true;
     return !(Date.parse(((lap && lap.date) || fallbackDate)!) <= at);
   };
-  const libs = () =>
-    typeof module !== 'undefined' ? { S: require!('./stats.js'), H: require!('./homestats.js') } : { S: root.Stats, H: root.HomeStats };
   // how many times the car was serviced: the count that is kept (Services Done), and for a car that was serviced before the count existed, the one service its date tells of
   const servicesOf = (car: CarStatsCar): number => {
     const n = whole(car && car.servicesDone);
     return n !== null ? Math.max(0, n) : Number.isFinite(Date.parse((car && car.serviceDate)!)) ? 1 : 0;
   };
-  // { laps, distance (metres, or null when no track of a lap has a length) } of a list of laps of one car (the laps that count, as the Car Mileage card of Home does)
-  const mileageOf = (list: SF.LapFields[], tracks: SF.Track[] | null | undefined): { laps: number; distance: number | null } => {
-    const m = list.length ? libs().H.mileage({ laps: list, tracks: tracks || [], carName: () => 'car' }) : [];
-    return m.length ? { laps: m[0].laps, distance: m[0].distance } : { laps: 0, distance: 0 };
-  };
-  const mileage = (laps: SF.LapFields[] | null | undefined, tracks: SF.Track[] | null | undefined, carId?: string) =>
-    mileageOf(carId ? (laps || []).filter(l => l && l.carId === carId) : [], tracks);
-  // Everything the Statistics folder works out from the database for one car (1.33.0). laps, sessions and tracks are the lists of the database.
-  // -> { mileage: { laps, distance }, mileageSince (the same since the last service; all of it for a car that was never serviced), lastDriven (an ISO date, or ''), sessions, wins, deslots,
-  //      fastest: { time, trackId, trackName } or null, tracks: [{ trackId, name, laps, best, avg }] (the tracks with a valid lap, the most laps first) }
-  // A valid lap is one that counts for records and averages: not invalid, not too slow, not late, no pit stop. A deslot is a lap (without a pit stop) slower than the deslot time of its track (Tracks, Lap time limits).
-  function details(
-    car: CarStatsCar,
-    laps: SF.LapFields[] | null | undefined,
-    sessions: SF.Session[] | null | undefined,
-    tracks: SF.Track[] | null | undefined
-  ) {
-    const { S } = libs(),
-      id = car && car.id,
-      sess = new Map<string, Partial<SF.Session>>((sessions || []).filter(Boolean).map(x => [x.id, x]));
-    const mine = id ? (laps || []).filter((l: SF.LapFields) => l && l.carId === id) : [],
-      trackOf = (tid: string): Partial<SF.Track> => (tracks || []).find(t => t.id === tid) || {};
-    const dateOf = (l: SF.LapFields): string => (l.date || (sess.get(l.sessionId!) || {}).date)!;
-    const after = mine.filter(l => afterService(car, l, (sess.get(l.sessionId!) || ({} as Partial<SF.Session>)).date));
-    let last = NaN;
-    mine.forEach(l => {
-      const t = Date.parse(dateOf(l));
-      if (Number.isFinite(t) && (!Number.isFinite(last) || t > last)) last = t;
-    });
-    const timed = mine.filter(l => Number(l.time) > 0),
-      valid = timed.filter(l => !(l.invalid || l.tooSlow || l.late) && !l.pit);
-    const byTrack = new Map<string, SF.LapFields[]>();
-    valid.forEach(l => {
-      if (!byTrack.has(l.trackId!)) byTrack.set(l.trackId!, []);
-      byTrack.get(l.trackId!)!.push(l);
-    });
-    const rows = [...byTrack]
-      .map(([trackId, list]) => ({
-        trackId,
-        name: trackOf(trackId).name || '',
-        laps: list.length,
-        best: Math.min(...list.map(l => Number(l.time))),
-        avg: S.figures(list, trackOf(trackId), '').avg
-      }))
-      .sort((a, b) => b.laps - a.laps || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const fast = rows.length ? rows.reduce((a, b) => (b.best < a.best ? b : a)) : null;
-    return {
-      mileage: mileageOf(mine, tracks),
-      mileageSince: mileageOf(after, tracks),
-      lastDriven: Number.isFinite(last) ? new Date(last).toISOString() : '',
-      sessions: new Set(mine.map(l => l.sessionId).filter(Boolean)).size,
-      wins: id ? (sessions || []).filter(x => x && (x.standings || []).some(r => r && r.carId === id && S.isWinner(x, r))).length : 0,
-      deslots: timed.filter(l => {
-        const d = Number(trackOf(l.trackId!).deslotTime);
-        return !l.pit && d > 0 && Number(l.time) > d * 1000;
-      }).length,
-      fastest: fast ? { time: fast.best, trackId: fast.trackId, trackName: fast.name } : null,
-      tracks: rows
-    };
-  }
   // The slotcars that need servicing, or soon will (1.34.0, the Home card Service Due).
   // ctx: { cars, name(car) -> text, picture(car) -> a picture or '', soon (a percent: 0 = only the cars that are due; otherwise a car with that percent of its interval or less to go is coming up) }
   // -> [{ carId, name, picture, interval, since, left, over (laps past the interval, 0 when not due), due }] the cars that are due first (the most laps over first), then the ones coming up
@@ -168,7 +106,7 @@ const CarStatsLib = (function (root: any) {
         (b.due as any) - (a.due as any) || (a.due ? b.over - a.over : a.left! - b.left!) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) // any: a boolean; any: another (subtracted: a car that is due goes first)
     );
   }
-  const api = { lapsDriven, sinceOf, intervalOf, status, note, afterService, servicesOf, mileage, details, dueList };
+  const api = { lapsDriven, sinceOf, intervalOf, status, note, afterService, servicesOf, dueList };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CarStats = api;
   return api;

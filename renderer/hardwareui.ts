@@ -166,8 +166,7 @@ async function tmPower(on: boolean) {
   }
   return ok;
 }
-// (2.4.0, "Sensor Bench") the Track power tab: the state, the switch, what a race does (the race setup chosen on Home), the relay
-let tmPowerSetup: SF.RaceSetup | null = null;
+// (2.4.0, "Sensor Bench") the Track power tab: the state, the switch, the relay
 function tmPowerDraw() {
   const el = typeof document !== 'undefined' && typeof document.getElementById === 'function' && document.getElementById('tmx-pw');
   if (!el || typeof TmMonitor === 'undefined') return;
@@ -175,29 +174,13 @@ function tmPowerDraw() {
     power: Trackmate.link.connected ? Trackmate.link.power : null,
     at: hw.powerAt,
     relayNC: tmSettings().relayNC,
-    open: hw.open,
-    setupName: tmPowerSetup ? tmPowerSetup.name : '',
-    setup: tmPowerSetup
+    open: hw.open
   });
 }
-async function tmPowerLoad() {
-  try {
-    const id = state.settings && state.settings.lastSetupId,
-      list = id && api.list ? await api.list('racesetups') : [];
-    tmPowerSetup = (list || []).find(x => x.id === id) || null;
-  } catch {
-    tmPowerSetup = null;
-  }
-  tmPowerDraw();
-}
 // the setup the Trackmate needs before it reports sensors: number of lanes, sensor type, debounce, start
-let tmRaceLanes = 0; // the lanes of the race that is open: a reconnect or "Send setup now" during that race tells the interface those, not the Lanes of the settings
-const tmUseLanes = (n: number) => {
-  tmRaceLanes = Number(n) > 0 ? Number(n) : 0;
-};
 const tmSetup: (lanes?: number) => Promise<boolean> = lanes => {
   const t = tmSettings();
-  return tmSend(Hardware.trackmateInit({ lanes: lanes || tmRaceLanes || t.lanes, closed: t.nc, debounce: t.deb }));
+  return tmSend(Hardware.trackmateInit({ lanes: lanes || t.lanes, closed: t.nc, debounce: t.deb }));
 };
 
 // bytes from the port -> whole messages for the monitor, and race events through Trackmate.link
@@ -372,12 +355,11 @@ async function tmClose() {
   tmNote('-- disconnected --');
 }
 // at startup: reconnect to the remembered device if it is plugged in. Never shows a window; quietly does nothing if anything is missing.
-// force: a Connect press (2.4.0 review: the "connect when the app starts" choice is for the start only)
-async function tmAutoConnect(force = false) {
+async function tmAutoConnect() {
   try {
     const t = tmSettings();
     if (
-      (!t.auto && !force) ||
+      !t.auto ||
       !t.device ||
       typeof navigator === 'undefined' ||
       !navigator.serial ||
@@ -474,7 +456,7 @@ function renderHardwareSettings(box: any) {
     );
   }).join('');
   const bauds = [300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1000000];
-  box.innerHTML = `<section class="tm-setup" aria-label="Trackmate Interface setup"><div class="tm-frame"><header class="tm-header"><div class="tm-tile" aria-hidden="true">⌁</div><div class="tm-heading"><div class="tm-eyebrow">Timing interface</div><h2>Trackmate Interface</h2><div class="tm-pills"><span>USB serial</span><span>${esc(t.lanes)} ${t.lanes === 1 ? 'lane' : 'lanes'}</span><span>${t.nc ? 'Normally closed sensors' : 'Normally open sensors'}</span></div></div><div class="tm-headerstate"><i class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></i>${hw.open ? 'Connected' : 'Not connected'}</div></header><div class="tm-body"><nav class="tm-rail" aria-label="Trackmate sections"><div class="tm-railcap">Set up the interface</div><button type="button" class="tm-nav active" data-tm-go="connection"><i aria-hidden="true">⌁</i><span><b>Connection</b><small>${hw.dev ? esc(H.describe(hw.kind, hw.info)) : 'Choose and remember a COM port'}</small></span><em class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="sensors"><i aria-hidden="true">◉</i><span><b>Lane sensors</b><small>${esc(t.lanes)} lanes · ${t.nc ? 'normally closed' : 'normally open'}</small></span><em class="tm-dot on" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="monitor"><i aria-hidden="true">⌁</i><span><b>Live monitor</b><small>${hw.open ? 'Check the sensor lights' : 'Waiting for a connection'}</small></span><em class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></em></button><div class="tm-railcap tm-optional">Only if you need it</div><button type="button" class="tm-nav" data-tm-go="power"><i aria-hidden="true">ϟ</i><span><b>Track power</b><small>Relay control</small></span><em class="tm-dot" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="advanced"><i aria-hidden="true">⚙</i><span><b>Advanced connection</b><small>Serial settings and log</small></span><em class="tm-dot" aria-hidden="true"></em></button><aside class="tm-railhelp"><b>Before connecting</b><p>Connect the Trackmate before a race. Sensor lights let you test cables without recording a lap.</p></aside></nav><main class="tm-main"><div class="tm-say"><i aria-hidden="true">▸</i><div><div class="tm-eyebrow">In plain words</div><p>Plug the Trackmate in, choose its COM port, then tell it how many lane sensors you use. Its Trackcall button follows the behaviour chosen in Race Setup. A car that stands on its sensor for the pit hold time of the race setup is in the pits (where it serves a penalty); it leaves the pits when it drives off the sensor.</p></div></div><details class="tm-section" data-tm-section="connection" open><summary><i aria-hidden="true">⌁</i><strong>Connection</strong><span>Find the interface, then connect</span><b aria-hidden="true">⌃</b></summary><div class="tm-content">
+  box.innerHTML = `<section class="tm-setup" aria-label="Trackmate Interface setup"><div class="tm-frame"><header class="tm-header"><div class="tm-tile" aria-hidden="true">⌁</div><div class="tm-heading"><div class="tm-eyebrow">Timing interface</div><h2>Trackmate Interface</h2><div class="tm-pills"><span>USB serial</span><span>${esc(t.lanes)} ${t.lanes === 1 ? 'lane' : 'lanes'}</span><span>${t.nc ? 'Normally closed sensors' : 'Normally open sensors'}</span></div></div><div class="tm-headerstate"><i class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></i>${hw.open ? 'Connected' : 'Not connected'}</div></header><div class="tm-body"><nav class="tm-rail" aria-label="Trackmate sections"><div class="tm-railcap">Set up the interface</div><button type="button" class="tm-nav active" data-tm-go="connection"><i aria-hidden="true">⌁</i><span><b>Connection</b><small>${hw.dev ? esc(H.describe(hw.kind, hw.info)) : 'Choose and remember a COM port'}</small></span><em class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="sensors"><i aria-hidden="true">◉</i><span><b>Lane sensors</b><small>${esc(t.lanes)} lanes · ${t.nc ? 'normally closed' : 'normally open'}</small></span><em class="tm-dot on" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="monitor"><i aria-hidden="true">⌁</i><span><b>Live monitor</b><small>${hw.open ? 'Check the sensor lights' : 'Waiting for a connection'}</small></span><em class="tm-dot${hw.open ? ' on' : ''}" aria-hidden="true"></em></button><div class="tm-railcap tm-optional">Only if you need it</div><button type="button" class="tm-nav" data-tm-go="power"><i aria-hidden="true">ϟ</i><span><b>Track power</b><small>Relay control</small></span><em class="tm-dot" aria-hidden="true"></em></button><button type="button" class="tm-nav" data-tm-go="advanced"><i aria-hidden="true">⚙</i><span><b>Advanced connection</b><small>Serial settings and log</small></span><em class="tm-dot" aria-hidden="true"></em></button><aside class="tm-railhelp"><b>Before connecting</b><p>Connect the Trackmate before a race. Sensor lights let you test cables without recording a pass.</p></aside></nav><main class="tm-main"><div class="tm-say"><i aria-hidden="true">▸</i><div><div class="tm-eyebrow">In plain words</div><p>Plug the Trackmate in, choose its COM port, then tell it how many lane sensors you use. Lane 1 is the finish on the left, lane 2 on the right. The app runs the tree, so there is no reaction time.</p></div></div><details class="tm-section" data-tm-section="connection" open><summary><i aria-hidden="true">⌁</i><strong>Connection</strong><span>Find the interface, then connect</span><b aria-hidden="true">⌃</b></summary><div class="tm-content">
     <div class="row"><button class="btn primary" id="hw-serial" ${can.serial ? '' : 'disabled'}>Find the Trackmate (COM port)</button>
       <button class="btn" id="hw-virtual" title="Imaginary cars on a virtual Trackmate: for trying the app without the hardware" ${hw.open ? 'disabled' : ''}>Use the virtual Trackmate</button>
       <button class="btn primary" id="hw-conn" ${hw.dev ? '' : 'disabled'}>${hw.open ? 'Disconnect' : 'Connect'}</button>
@@ -493,7 +475,7 @@ function renderHardwareSettings(box: any) {
     <p class="muted">All eight sensors (A to H) are supported. A drag strip uses two: lane 1 is the finish on the left, lane 2 on the right. The others are dimmed.</p>
     <p class="muted">The setup is sent every time the app connects and when a race opens. Change the sensor type if a car at the finish is not seen.</p></div></details>
     <details class="tm-section" data-tm-section="monitor"><summary><i aria-hidden="true">⌁</i><strong>Live monitor</strong><span>Check what each sensor reports</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-mon">${typeof TmMonitor !== 'undefined' && hw.mon ? TmMonitor.html(hw.mon, { lanesOn: t.lanes, open: hw.open, now: performance.now(), wall: hw.wall }) : ''}</div></div></details>
-    <details class="tm-section" data-tm-section="power"><summary><i aria-hidden="true">ϟ</i><strong>Track power</strong><span>Relay control</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-pw">${typeof TmMonitor !== 'undefined' ? TmMonitor.powerHtml({ power: Trackmate.link.connected ? Trackmate.link.power : null, at: hw.powerAt, relayNC: t.relayNC, open: hw.open, setupName: tmPowerSetup ? tmPowerSetup.name : '', setup: tmPowerSetup }) : ''}</div></div></details>
+    <details class="tm-section" data-tm-section="power"><summary><i aria-hidden="true">ϟ</i><strong>Track power</strong><span>Relay control</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-pw">${typeof TmMonitor !== 'undefined' ? TmMonitor.powerHtml({ power: Trackmate.link.connected ? Trackmate.link.power : null, at: hw.powerAt, relayNC: t.relayNC, open: hw.open }) : ''}</div></div></details>
     <details class="tm-section" data-tm-section="advanced"><summary><i aria-hidden="true">⚙</i><strong>Advanced connection</strong><span>Serial settings and data log</span><b aria-hidden="true">⌄</b></summary><div class="tm-content">
       <div class="row"><button class="btn" id="hw-hid" ${can.hid ? '' : 'disabled'}>Find a USB (HID) device</button>
         <label>Speed (baud) <select id="hw-baud">${bauds.map(b => `<option${b === hw.baud ? ' selected' : ''}>${b}</option>`).join('')}</select></label>
@@ -571,7 +553,7 @@ function renderHardwareSettings(box: any) {
       tmMsg((x as Error).name === 'NotFoundError' ? 'No device chosen.' : 'Could not find a device: ' + (x as Error).message);
     }
   };
-  // (audit 2026-11) while a race is open the Trackmate keeps its connection, sensors and lanes: a change would end the race or count laps for the wrong car
+  // (audit 2026-11) while a race is open the Trackmate keeps its connection, sensors and lanes: a change would end the race or time the wrong lane
   const tmLocked = () => typeof raceKept === 'function' && raceKept();
   const lockedSay = () => (tmMsg('Finish or leave the race before changing the Trackmate.'), true);
   if (tmLocked()) {
@@ -630,7 +612,6 @@ function renderHardwareSettings(box: any) {
   // (2.4.0, "Sensor Bench") the Live monitor and the Track power tab: drawn now, then by themselves
   tmMonDraw();
   tmMonTick();
-  tmPowerLoad();
   if (box.addEventListener && !box._tmx) {
     box._tmx = true;
     box.addEventListener('click', async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {

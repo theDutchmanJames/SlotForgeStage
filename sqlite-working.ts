@@ -14,7 +14,6 @@ const { openCopy } = require('./sqlite-migration');
 const CarStats = require('./renderer/carstats');
 const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
-const History = require('./sqlite-history');
 const schema = require('./schema');
 const DragPasses = require('./drag-passes');
 
@@ -137,6 +136,30 @@ function upgradeFormat1(s: WorkingStore) {
   });
 }
 
+// The indexes the lap racing pages read from (made again from the records at every start before): a database that still has them loses them once.
+const LAP_INDEXES = [
+  'history_sessions',
+  'history_wins',
+  'history_laps',
+  'history_details',
+  'history_detail_laps',
+  'history_detail_refs',
+  'home_totals',
+  'home_dates',
+  'home_laps',
+  'car_stat_laps',
+  'car_stat_parts',
+  'car_stat_refs',
+  'car_stat_totals'
+];
+function dropLapIndexes(s: SqliteStoreClass) {
+  s.transaction(() => {
+    LAP_INDEXES.forEach(name => s.db!.exec(`DROP TABLE IF EXISTS ${name}`));
+    s.statement("UPDATE info SET value='4' WHERE key='workingFormat' AND value='3'").run(); // (format 4 was these indexes)
+    // (what said they were up to date goes with them, so an older version of the app makes them again)
+    s.statement("DELETE FROM info WHERE key LIKE 'history%Version' OR key LIKE 'homeIndex%' OR key LIKE 'carStatistics%'").run();
+  });
+}
 class WorkingStore extends SqliteStore {
   // (TypeScript: the fields the constructor and the commands set, type-only)
   declare checkpoint: (stage: string) => void;
@@ -155,12 +178,9 @@ class WorkingStore extends SqliteStore {
       upgradeFormat1(this);
       Catalogue.upgrade(this);
       require('./sqlite-editor-generation').initialize(this);
-      History.upgrade(this);
+      dropLapIndexes(this);
       require('./sqlite-finalization').upgrade(this);
-      require('./sqlite-home').upgrade(this);
       require('./sqlite-media').upgrade(this);
-      require('./sqlite-history-detail').upgrade(this);
-      require('./sqlite-car-statistics').upgrade(this);
       require('./sqlite-lookup-indexes').ensure(this);
       this.transaction(() => require('./sqlite-media').prune(this));
     } catch (error) {
@@ -168,61 +188,11 @@ class WorkingStore extends SqliteStore {
       throw error;
     }
   }
-  homeStatistics(options: unknown) {
-    return require('./sqlite-dashboard').home(this, options);
-  }
-  homeSessions(options: unknown) {
-    return require('./sqlite-dashboard').navigation(this, options);
-  }
-  raceSeason(options: unknown) {
-    return require('./sqlite-dashboard').season(this, options);
-  }
-  raceCharts(ids: string[]) {
-    return require('./sqlite-dashboard').charts(this, ids);
-  }
-  raceInputs(options: unknown) {
-    return require('./sqlite-dashboard').race(this, options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
     return require('./sqlite-editor-read').read(this, kind, entity, value);
   }
   referencePage(entity: string, options: unknown) {
     return require('./sqlite-references').page(this, entity, options);
-  }
-  referenceDetails(entity: string, ids: string[], revision: string) {
-    return require('./sqlite-references').details(this, entity, ids, revision);
-  }
-  historyReferences(rows: unknown) {
-    return this.transaction(() =>
-      require('./history-read').noMedia(
-        require('./history-read')
-          .referenceRequest(rows)
-          .map((r: { entity: string; id: string }) =>
-            History.selected(this, r.entity, r.id, r.entity === 'tracks' ? require('./history-read').TRACK : require('./history-read').CAR)
-          )
-      )
-    );
-  }
-  // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids: unknown) {
-    const asked = require('./history-read').knownRequest(ids);
-    return this.transaction(() =>
-      this.statement('SELECT id FROM history_sessions WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id')
-        .all(JSON.stringify(asked))
-        .map((r: { id: string }) => r.id)
-    );
-  }
-  historyPage(pool: string, options: unknown) {
-    return History.page(this, pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return History.session(this, pool, id, options);
-  }
-  carStatistics(id: string) {
-    return History.car(this, id);
-  }
-  driverProgress(id: string) {
-    return require('./driver-progress').sqliteDriver(this, id);
   }
   dragPasses(query: unknown) {
     return DragPasses.sqlitePasses(this, query);
@@ -310,7 +280,6 @@ class WorkingStore extends SqliteStore {
     this.statement('INSERT OR IGNORE INTO roots VALUES(?,(SELECT COALESCE(MAX(ordinal),-1)+1 FROM roots),?)').run(entity, kind);
   }
   insert(entity: string, row: SF.RecordBase) {
-    if (entity === 'laps') require('./sqlite-lap-effects').remember(this, row.id, true);
     this.root(entity);
     this.putRecord(entity, row.id, this.nextOrdinal(entity), row);
     if (entity === 'laps') this.indexLap(row);
@@ -331,7 +300,6 @@ class WorkingStore extends SqliteStore {
     );
   }
   erase(entity: string, id: string) {
-    if (entity === 'laps') require('./sqlite-lap-effects').remember(this, id);
     if (entity === 'laps') this.statement('DELETE FROM lap_index WHERE id=?').run(id);
     for (const table of ['fields', 'assets', 'records']) this.statement(`DELETE FROM ${table} WHERE entity=? AND id=?`).run(entity, id);
     this.touch(entity, id); // Keep revision tombstones after deletion.
@@ -431,10 +399,6 @@ class WorkingStore extends SqliteStore {
           else throw Error('Unsupported storage command.');
       }
       Catalogue.sync(this);
-      History.sync(this);
-      require('./sqlite-history-detail').sync(this);
-      require('./sqlite-home').sync(this);
-      require('./sqlite-car-statistics').sync(this);
       this.checkpoint('domain-written');
       this.statement('INSERT INTO command_receipts VALUES(?,?,?)').run(input.id, fingerprint, JSON.stringify(result));
       // A large result must not turn a 200-entry journal page into millions of IDs.
@@ -448,9 +412,6 @@ class WorkingStore extends SqliteStore {
       const changed = { records, counts, requiresRefresh: this.changed.size > records.length };
       this.statement('INSERT INTO changes(commandId,kind,changed) VALUES(?,?,?)').run(input.id, input.type, JSON.stringify(changed));
       if (Number(this.statement('SELECT last_insert_rowid() n').get().n) % 128 === 0) require('./sqlite-media').prune(this);
-      require('./sqlite-home').stamp(this);
-      require('./sqlite-history-detail').stamp(this);
-      require('./sqlite-car-statistics').stamp(this);
       this.checkpoint('before-commit');
       return result;
     });

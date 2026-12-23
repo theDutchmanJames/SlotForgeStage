@@ -119,7 +119,7 @@ declare namespace SF {
     over?: boolean;
     canUndo?: boolean;
   }
-  /** what the race window gives to LiveShare.dragSender (the moving part of the live race) */
+  /** what the race window gives to LiveShare.sender (the moving part of the live race) */
   interface DragLiveInput {
     raceId: string;
     phase: string;
@@ -133,5 +133,7 @@ declare namespace SF {
     /** what the race window says under its state */
     notice: string;
     acks: [string, boolean, string][];
+    /** what the running plugins show in their widgets (plugindisplayclient.ts raceViews) */
+    pluginViews?: unknown;
   }
 }

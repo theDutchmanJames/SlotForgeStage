@@ -1,5 +1,5 @@
 'use strict';
-// The renderer's scripts as renderer/index.html loads them. Screen tests name the scripts they need ('engine.js', ...);
+// The renderer's scripts as renderer/index.html loads them. Screen tests name the scripts they need ( ...);
 // expand() puts in front of each one the parts that index.html loads from the folder of the same name (renderer/engine/ for
 // engine.js), so a file split into parts needs no change in the tests that use it.
 const fs = require('node:fs'),
@@ -36,17 +36,32 @@ const NEEDS: Record<string, string[]> = {
     'dragslipui.js',
     'dragresult.js',
     'picmemo.js',
-    'delta.js',
-    'boardorder.js',
-    'engine.js',
-    'distance.js',
-    'allinone.js',
     'widgets.js',
     'dragwidgets.js',
     'draglayouts.js',
     'liveshare.js',
     'dragscreen.js'
   ],
+  // Home, and the pages of the Database and Race Setup tabs
+  'landing.js': ['dragdata.js', 'dragui.js', 'dragcards.js', 'draghome.js'],
+  'database.js': [
+    'drag/units.js',
+    'drag/profile.js',
+    'drag/strip.js',
+    'drag/judge.js',
+    'drag/event.js',
+    'drag/records.js',
+    'drag/slip.js',
+    'drag/stats.js',
+    'dragdata.js',
+    'dragui.js',
+    'dragslipui.js',
+    'eventpages.js',
+    'recordpage.js',
+    'statspage.js',
+    'strippage.js'
+  ],
+  'editor.js': ['ruleprofiles.js', 'dragsystems.js', 'eventpages.js', 'dragsample.js', 'layoutcheck.js', 'layouttry.js'],
   // the Drag widgets, and the pages of a drag race
   'widgets.js': ['drag/units.js', 'drag/tree.js', 'dragframe.js', 'dragwidgets.js'],
   'liveview.js': ['drag/units.js', 'drag/tree.js', 'dragframe.js', 'dragslipui.js', 'dragresult.js', 'dragphone.js']

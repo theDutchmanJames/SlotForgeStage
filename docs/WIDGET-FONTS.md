@@ -1,6 +1,6 @@
 # Widget fonts — 27 October 2026
 
-Widget font choices are available under Layout Editor → Title & text → Fonts. Layout-wide choices are under the toolbar's Widget appearance → Fonts. Leaderboard Editor cells also offer font controls. Title, primary value and supporting text have independent families and weights; resetting an override restores inheritance. Existing layouts do not acquire new font styles automatically.
+Widget font choices are available under Layout Editor → Title & text → Fonts. Layout-wide choices are under the toolbar's Widget appearance → Fonts. Title, primary value and supporting text have independent families and weights; resetting an override restores inheritance. Existing layouts do not acquire new font styles automatically.
 
 ## Included choices
 
@@ -15,7 +15,7 @@ High Visibility fonts selects Inter Black for titles and primary values, with In
 
 ## Rendering and persistence
 
-`WidgetFonts` sanitizes stored references and resolves `layout.widgetFonts` with `widget.fonts`. The same roles reach ordinary widgets, All-in-One cards, Builder content and leaderboard cells. Title-only changes do not override value lettering. Digital clock segments and artwork keep their existing design. Primary numbers use tabular digits where supported.
+`WidgetFonts` sanitizes stored references and resolves `layout.widgetFonts` with `widget.fonts`. The same roles reach ordinary widgets and Builder content. Title-only changes do not override value lettering. Artwork keeps its existing design. Primary numbers use tabular digits where supported.
 
 Font loading triggers another fitting pass after fonts and layout settle. The live canvas defers resize fitting until the next animation frame to avoid ResizeObserver delivery loops. This is presentation work only; timing, sensors, race calculations and scoring are unchanged.
 
@@ -23,11 +23,4 @@ Local Font Access enumerates installed families only after the user requests it.
 
 ## Verification
 
-- Full `npm test`: all 156 commands passed.
-- New font unit tests cover sanitization, inheritance, available weights, reset, persistence, appearance-copy isolation, safe HTML and all ten font-file hashes/licenses.
-- Real Electron controls: saved/reopened fonts; layout defaults and individual overrides; title/value separation; All-in-One and Builder roles; leaderboard headers/values; native enumeration (333 families on this PC); an available Windows font and a deliberately missing family; denied enumeration; unchanged Digital segments.
-- Actual shared-view data rendered at 1540, 800 and 600 px in dark and light themes. Screenshots were inspected. The cramped 600 px All-in-One card uses its existing “Enlarge widget” message instead of shrinking every label.
-- Separate Electron window independently loaded Inter Black. Local web-server checks verify font binaries and CSS are available to remote displays.
-- Targeted live-view, frame, row, settings and widget-polish tests cover the later fitting and role refinements.
-
-(The real-app check of the widget fonts was out of date and has been removed.)
+`tests/widgetfonts.test.ts` covers sanitization, inheritance, available weights, reset, persistence, appearance-copy isolation, safe HTML and the font-file hashes and licenses.

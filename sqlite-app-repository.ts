@@ -146,25 +146,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
     });
   }
 }
-for (const name of [
-  'homeStatistics',
-  'homeSessions',
-  'raceSeason',
-  'raceCharts',
-  'raceInputs',
-  'editorRead',
-  'referencePage',
-  'referenceDetails',
-  'historyReferences',
-  'historyKnown',
-  'historyPage',
-  'historySession',
-  'carStatistics',
-  'driverProgress',
-  'dragPasses',
-  'catalogue',
-  'cataloguePicture'
-])
+for (const name of ['editorRead', 'referencePage', 'dragPasses', 'catalogue', 'cataloguePicture'])
   SqliteAppRepository.prototype[name] = function (...args: unknown[]) {
     return this.client[name](...args);
   };

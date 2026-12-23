@@ -1,7 +1,7 @@
 // The checks before a race (2.4.0, SlotForgeRestyle.md "Status Lights"): what the three lights of the main menu say and what their drop-down shows.
-// Three subjects, each a light: Timing (the timing hardware), Next race (the race setup on Home: what must be fixed before Start, what is good to know,
-// what is ready) and Sharing (the network, the backup). Red: must be put right (for the race: Start stays off); amber: good to
-// know; green: ready; grey: off. Pure: Home gives it what it knows (landing.js), the main menu draws it (mainbar.js).
+// Three subjects, each a light: Timing (the timing hardware), Next pair (the race setup on Home: what must be fixed before Start, what is good to know,
+// what is ready) and Network (sharing, the backup). Red: must be put right (for the race: Start stays off); amber: good to
+// know; green: ready; grey: off. Pure: Home gives it what it knows (draghome.ts), the main menu draws it (mainbar.ts).
 const RaceCheckLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): RaceCheck is set on it
   const esc = (s: string | null | undefined) =>
@@ -17,24 +17,45 @@ const RaceCheckLib = (function (root: any) {
     ); // (only things that are off: grey)
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
-  // what to do about a problem of the race, from its words: the button and where it goes (Home has the row, the plan, the setup)
-  function fixOf(text: string | null | undefined) {
-    const t = String(text || '');
-    if (/no track|number of lanes|length of the lanes|lane lengths/i.test(t)) return { go: 'setup', label: 'Open the race setup' };
-    if (/heat plan|every heat|each heat/i.test(t)) return { go: 'home', label: 'Adjust the plan' };
-    if (/\bcar\b|cars?\b.*(used|choose)|slotcar/i.test(t)) return { go: 'home', label: 'Choose a car' };
-    if (/team/i.test(t)) return { go: 'home', label: 'Choose the teams' };
-    if (/driver/i.test(t)) return { go: 'home', label: 'Choose the drivers' };
-    if (/class/i.test(t)) return { go: 'home', label: 'Choose the classes' };
-    return { go: 'home', label: 'Show on Home' };
+  // what the lights are made of: [{ key, text, state }]  state: 'on' (green), 'off' (grey), 'warn' (red or amber), '' (no light)
+  // timing: the source in use ({ name, ready, retired: the name of one that cannot time a pass any more }), unused: the names of what is connected but not in use
+  function chips(ctx: SF.StatusChipsContext) {
+    const t = ctx.timing,
+      out: SF.StatusChip[] = [
+        t
+          ? {
+              key: 'tm',
+              state: t.ready && !t.retired ? 'on' : 'warn',
+              text: t.retired ? `${t.retired} cannot time a pass` : t.ready ? t.name : `${t.name} is not connected`
+            }
+          : { key: 'tm', state: 'off', text: 'No timing hardware chosen' }
+      ];
+    if (ctx.unused && ctx.unused.length)
+      out.push({
+        key: 'unused',
+        text: ctx.unused.join(' and ') + (ctx.unused.length > 1 ? ' are' : ' is') + ' connected but not in use',
+        state: 'warn'
+      });
+    if (ctx.backupFailed) out.push({ key: 'backup', text: 'The automatic backup failed', state: 'warn' });
+    out.push({ key: 'net', text: ctx.netOn ? 'Shared on the network' : 'Not shared on the network', state: ctx.netOn ? 'on' : 'off' });
+    out.push({
+      key: 'count',
+      text: [
+        plural(ctx.drivers || 0, 'racer', 'racers'),
+        plural(ctx.cars || 0, 'car', 'cars'),
+        plural(ctx.tracks || 0, 'strip', 'strips')
+      ].join(' · '),
+      state: ''
+    });
+    return out;
   }
 
-  // o = { hasSetup, setupName, issues: [text], raceOn, entries (filled rows), lanes, trackName, systems: [names], layoutName, audioName, chips: HomeStats.chips }
+  // o = { hasSetup, setupName, raceOn, stale, items (the checks of the drag Home, draghome.ts), chips (above) }
   function build(o: SF.RaceCheckInput = {}) {
     const chips = o.chips || [],
       chip = (k: string) => chips.find((c: SF.RaceCheckChip) => c.key === k);
-    // ---- the next race ----
-    const race = [];
+    // ---- the next pair ----
+    const race: SF.RaceCheckItem[] = [];
     if (o.raceOn)
       race.push({
         level: 'ok',
@@ -42,63 +63,16 @@ const RaceCheckLib = (function (root: any) {
         sub: 'Finish it on the Race tab before the next one',
         fix: { go: 'race', label: 'Open the race' }
       });
-    else if (o.stale && o.hasSetup)
-      race.push({
-        level: 'warn',
-        title: 'Open Home to check the next pair again',
-        sub: 'Racers, cars or setups may have changed since',
-        fix: { go: 'home', label: 'Open Home' }
-      });
-    if (o.raceOn) {
-      /* (said above) */
-    } else if (o.items && o.hasSetup)
-      race.push(...o.items); // (the drag Home says it itself, draghome.ts)
-    else if (!o.hasSetup)
-      race.push({ level: 'warn', title: 'No race setup chosen', sub: 'Pick one on Home', fix: { go: 'home', label: 'Choose one' } });
     else {
-      const issues = (o.issues || []).filter(Boolean);
-      issues.forEach((t: string) => race.push({ level: 'bad', title: String(t), fix: fixOf(t) }));
-      const rowsBad = issues.some((t: string) => /driver|car|team|class/i.test(t));
-      if (!rowsBad && o.entries)
+      if (o.stale && o.hasSetup)
         race.push({
-          level: 'ok',
-          // (audit 2026-11) said for the kind of race: a heat race has participants (or teams), not lanes; Solo is one driver and one car
-          title:
-            o.kind === 'solo'
-              ? 'Driver and car ready'
-              : o.kind === 'teams'
-                ? `${plural(o.entries, 'team', 'teams')} with a car`
-                : o.kind === 'seats'
-                  ? `${plural(o.entries, 'participant', 'participants')}, a car on every lane`
-                  : o.kind === 'heats'
-                    ? `${plural(o.entries, 'participant', 'participants')} with a car`
-                    : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
-          sub: o.names || ''
+          level: 'warn',
+          title: 'Open Home to check the next pair again',
+          sub: 'Racers, cars or setups may have changed since',
+          fix: { go: 'home', label: 'Open Home' }
         });
-      if (o.trackName && !issues.some((t: string) => /track|lanes/i.test(t)))
-        race.push({ level: 'ok', title: `${o.trackName} · ${plural(o.lanes || 0, 'lane', 'lanes')}` });
-      race.push(
-        o.systems && o.systems.length
-          ? { level: 'ok', title: 'Race systems ready', sub: o.systems.join(' · ') }
-          : { level: 'ok', title: 'No race systems', sub: 'Laps and time only' }
-      );
-      if (o.layoutName) race.push({ level: 'ok', title: 'Race screen', sub: o.layoutName });
-      // (2.5.2) a layout, audio set or system the setup names that was deleted
-      (o.missing || []).forEach((m: string) =>
-        race.push({ level: 'warn', title: 'About the race setup', sub: m, fix: { go: 'setup', label: 'Open the setup' } })
-      );
-      if (!(o.missing || []).some((m: string) => /audio set was deleted/.test(m)))
-        // (review: said once)
-        race.push(
-          o.audioName
-            ? { level: 'ok', title: 'Audio set', sub: o.audioName }
-            : {
-                level: 'warn',
-                title: 'No audio set',
-                sub: 'Nothing is announced during the race',
-                fix: { go: 'setup', label: 'Choose one' }
-              }
-        );
+      if (o.hasSetup) race.push(...(o.items || []));
+      else race.push({ level: 'warn', title: 'No race setup chosen', sub: 'Pick one on Home', fix: { go: 'home', label: 'Choose one' } });
     }
     // (what must be fixed first, then what is good to know, then what is ready)
     race.sort((a, b) => (RANK as Record<string, number>)[b.level] - (RANK as Record<string, number>)[a.level]);
@@ -204,7 +178,7 @@ const RaceCheckLib = (function (root: any) {
       )}${c.foot || o.live ? `<div class="mbs-foot"><span>${esc(c.foot || '')}</span>${o.live ? `<span>${esc(o.live)}</span>` : ''}</div>` : ''}`;
   }
 
-  const api = { build, fixOf, lightsHtml, panelHtml, COLOR, worst };
+  const api = { chips, build, lightsHtml, panelHtml, COLOR, worst };
   root.RaceCheck = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

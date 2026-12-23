@@ -84,6 +84,20 @@ const TimingDeskLib = (function (root: any) {
     f.at[lane].push(at);
     return true;
   }
+  // ---- devices set aside as "not timing hardware" ----
+  // keys like "2341:0043" (USB vendor:product); names: the USB names known for them
+  function forgottenHtml(keys: unknown, nameOf: (key: string) => string = () => '') {
+    const list = (Array.isArray(keys) ? keys : []).filter(Boolean);
+    if (!list.length)
+      return `<div class="gx-empty small"><div><h3>No forgotten devices</h3><p>When a USB device is plugged in, SlotForge Stage asks if it is timing hardware. A device you answer "Not timing hardware" for is listed here, so you can change your mind.</p></div></div>`;
+    return `<div class="hd-forgot">${list
+      .map(
+        k =>
+          `<div class="hd-fr"><span><b>${esc(nameOf(k) || 'USB device')}</b><small>USB ${esc(k)} · set aside as not timing hardware</small></span><button type="button" class="btn sm" data-hd-unforget="${esc(k)}">Ask again</button></div>`
+      )
+      .join('')}</div>`;
+  }
+
   const finderDone = (f: Finder) => LANES.every(l => f.pins[l].length === f.roles[l].length);
   // the layout with the inputs as they were found; the settings of a beam (polarity, time to ignore) stay with its role
   function finderLayout(f: Finder, lay: Layout, board: Board): Layout {
@@ -471,11 +485,12 @@ const TimingDeskLib = (function (root: any) {
         }).join('')}</div>`;
     };
     if (sub === 'trackmate') {
+      body.id = 'hwbox'; // (hardwareui.ts draws it again under this name when the Trackmate connects or its cable is pulled)
       hero.innerHTML = heroHtml(id, strip, rec);
       renderHardwareSettings(body);
     } else if (sub === 'plugin') renderPluginTimingSettings(body);
     else if (sub === 'forgotten') {
-      body.innerHTML = `<h3 class="drp-h2">Forgotten devices</h3><p class="drp-line" style="margin:6px 0 12px">USB devices you said are not timing hardware. SlotForge Stage does not ask about them again until you choose Ask again.</p>${HwDesk.forgottenHtml(state.settings.hwIgnored, (k: string) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`; // any: HwDetect has no nameOf (yet), read only when it is there
+      body.innerHTML = `<h3 class="drp-h2">Forgotten devices</h3><p class="drp-line" style="margin:6px 0 12px">USB devices you said are not timing hardware. SlotForge Stage does not ask about them again until you choose Ask again.</p>${forgottenHtml(state.settings.hwIgnored, (k: string) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`; // any: HwDetect has no nameOf (yet), read only when it is there
     } else draw();
 
     // the link of the source in use: the live strip, the pins that light, a wire that is looked for

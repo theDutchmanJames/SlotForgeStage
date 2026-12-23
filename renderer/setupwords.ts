@@ -164,7 +164,6 @@ const SetupWordsLib = (function (root: any) {
     const ok = !!tn;
     return {
       kind,
-      format: '',
       limit: r.limit,
       place,
       pills,
@@ -190,7 +189,6 @@ const SetupWordsLib = (function (root: any) {
       ['proxy', 'Proxy', 'Mailed-in cars, often a relay launch.'],
       ['program', 'Club event', 'Test & Tune, qualifying and eliminations in one.']
     ],
-    formats: [] as string[][],
     icons: {
       testTune: 'car',
       qualifying: 'timing',
@@ -203,10 +201,10 @@ const SetupWordsLib = (function (root: any) {
       program: 'racesetups'
     }
   };
-  // the answers of a setup: { kind, format } (a drag setup has no format)
-  const parts = (s: any) => ({ kind: kindId(s), format: '' }); // any: as above
+  // the answer of a setup: { kind }
+  const parts = (s: any) => ({ kind: kindId(s) }); // any: as above
   // what to store when the kind changes
-  const pick = (_s: unknown, change: { kind?: string; format?: string } | null | undefined, _memory?: unknown) => ({
+  const pick = (_s: unknown, change: { kind?: string } | null | undefined, _memory?: unknown) => ({
     sessionType: change && change.kind && IDS.includes(change.kind) ? change.kind : 'testTune'
   });
 

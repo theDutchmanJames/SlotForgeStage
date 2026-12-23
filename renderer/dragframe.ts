@@ -161,7 +161,7 @@ const DragFrameLib = (function (root: any) {
             : ''),
         flag: str(drv.flag),
         car: e ? e.car || '' : '',
-        carMake: str(car.make),
+        carMake: str(car.manufacturer) || str(car.make),
         cls: str(cls.name),
         team: str(byId(teams, drv.team).name),
         owner: e ? e.ownerName || '' : '',
@@ -659,7 +659,7 @@ const DragFrameLib = (function (root: any) {
 
   // ---- the words of the text widgets ----
   const LANE_VARS: [string, string][] = [
-    ['name', 'Driver name'],
+    ['name', 'Racer name'],
     ['nickname', 'Nickname'],
     ['callsign', 'Callsign'],
     ['team', 'Team name'],
@@ -706,11 +706,11 @@ const DragFrameLib = (function (root: any) {
     ['rules', 'Rule profile'],
     ['tree', 'Tree (Full or Pro)'],
     ['lowet', 'Low ET of the event'],
-    ['lowetby', 'Low ET driver'],
+    ['lowetby', 'Low ET racer'],
     ['topspeed', 'Top speed (mph)'],
-    ['topspeedby', 'Top speed driver'],
+    ['topspeedby', 'Top speed racer'],
     ['bestrt', 'Best reaction time'],
-    ['bestrtby', 'Best reaction driver'],
+    ['bestrtby', 'Best reaction racer'],
     ['bump', 'Bump spot ET'],
     ['trackc', 'Track temperature'],
     ['airc', 'Air temperature'],
@@ -876,14 +876,13 @@ const DragFrameLib = (function (root: any) {
   }
 
   // ---- what the widgets are drawn from ----
-  // o: { layout, rowDesigns ... } as liveshare.ts packs it; the lap engine's place is taken by a small stand-in with the two racers, which is all the
-  // name, picture and logo widgets ask for
-  function shared(f0: SF.DragFrame, o: any): any {
-    // any: the static part of the race screen (layout, picture sets, teams), wire data; any: the widgets' shared state (Timing's frame, untyped)
+  // o: the static part of the race screen (layout, picture sets, teams, the pictures of the racers); with the frame, all the widgets ask for
+  function shared(f0: SF.DragFrame, o: SF.DragSharedInput): SF.TimingFrame {
     const nowUs = o.nowUs ?? f0.at,
       f = at(f0, nowUs),
-      layout = o.layout || { widgets: [] };
-    const carsOf: any[] = f.laneIds // any: stand-ins for the lap engine's cars, only the fields the identity widgets read
+      layout = o.layout || { widgets: [] },
+      start = f.tree.startAt;
+    const cars: SF.TimingCar[] = f.laneIds
       .filter(l => f.lane[l] && f.lane[l]!.entryId)
       .map(l => {
         const x = f.lane[l]!,
@@ -899,58 +898,25 @@ const DragFrameLib = (function (root: any) {
           carName: x.car,
           carPicture: pic.car || '',
           carMake: x.carMake,
-          className: x.cls,
+          makeLogo: pic.make || '',
           teamName: x.team,
-          participant: x.entryId,
-          laps: [],
-          bad: [],
-          pits: [],
-          pending: [],
-          served: [],
-          best: Infinity,
-          points: 0
+          teamPicture: pic.team || ''
         };
       });
-    const rows = carsOf.map((car, i) => ({ car, pos: i + 1 }));
-    const start = f.tree.startAt;
     return {
       ...o,
       drag: f,
-      dragOnly: true,
       nowUs,
       now: nowUs / 1000,
+      elapsedMs: start === null ? 0 : Math.max(0, (nowUs - start) / 1000),
       layout,
       phase: f.state === 'done' ? 'finished' : ['idle', 'between', 'called'].includes(f.state) ? 'between' : 'running',
-      eng: {
-        cars: carsOf,
-        cfg: { entries: carsOf },
-        type: 'drag',
-        status: 'running',
-        flag: null,
-        t0: 0,
-        endAt: null,
-        calls: [],
-        events: [],
-        elapsed: () => (start === null ? 0 : Math.max(0, (nowUs - start) / 1000)),
-        standings: () => rows,
-        lapElapsed: () => 0
-      },
-      setup: o.setup || {},
-      track: { name: f.strip.name, lanes: f.laneIds.length },
-      heat: null,
-      lights: 0,
-      champ: { on: false, list: [], done: new Map() },
-      carByLane: (n: number) => carsOf.find(c => c.lane === n) || null,
-      rowOf: (c: unknown) => rows.find(r => r.car === c),
-      flashOf: () => undefined,
-      standings: () => rows,
-      laneColorsOf: (n: number) => {
+      trackName: f.strip.name,
+      carByLane: n => cars.find(c => c.lane === n) || null,
+      laneColorsOf: n => {
         const lc = (layout.laneColors || [])[n] || {};
         return { color: lc.text || '', bg: lc.bg || '' };
-      },
-      sessionRecord: () => null,
-      trackRecord: () => null,
-      personalBest: () => Infinity
+      }
     };
   }
 

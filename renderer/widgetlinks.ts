@@ -19,13 +19,13 @@ const WidgetLinksLib = (function (root: any) {
     const c = contentOf(r, toWidget);
     return w.type === c.type && same(w.opt, c.opt) && (w.title || '') === (c.title || '');
   }
-  // where a saved widget is used: [{ id, name, kind ('layouts' | 'rowdesigns'), count }]
+  // where a saved widget is used: [{ id, name, kind ('layouts'), count }]
   function usage(r: SF.SavedWidget, lists: Record<string, unknown> | null | undefined, toWidget: SF.SavedWidgetToWidget) {
     const out: SF.WidgetLinkUse[] = [];
     for (const [kind, list] of Object.entries(lists || {}))
       for (const l of Array.isArray(list) ? list : []) {
         const n = (Array.isArray(l.widgets) ? l.widgets : []).filter((w: SF.Widget) => isCopy(w, r, toWidget)).length;
-        if (n) out.push({ id: l.id, name: l.name || (kind === 'rowdesigns' ? 'Leaderboard row' : 'Layout'), kind, count: n });
+        if (n) out.push({ id: l.id, name: l.name || 'Layout', kind, count: n });
       }
     return out;
   }

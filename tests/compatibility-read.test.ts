@@ -60,9 +60,9 @@ test('network routes await worker reads and keep private endpoints and commands 
  assert.equal((await fetch(url+'/api/list/settings')).status,404);assert.equal((await fetch(url+'/api/list/@meta')).status,404);
  assert(!JSON.stringify(await (await fetch(url+'/api/settings')).json()).includes('private'));
  const post=(route: string,b: unknown): Promise<Response>=>fetch(url+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
- assert.equal((await post('/api/command',{cmd:{type:'start'}})).status,401);
- const {token}=(await (await post('/api/auth',{password:'private'})).json()) as { token: string };assert.equal((await post('/api/command',{token,cmd:{type:'pause'}})).status,200);assert.equal(commands.length,1);
- settings={...settings,netPassword:'changed'};assert.equal((await post('/api/command',{token,cmd:{type:'start'}})).status,401);
+ assert.equal((await post('/api/command',{cmd:{type:'drag',op:'call'}})).status,401);
+ const {token}=(await (await post('/api/auth',{password:'private'})).json()) as { token: string };assert.equal((await post('/api/command',{token,cmd:{type:'pause'}})).status,400,'only the commands of a drag session');assert.equal((await post('/api/command',{token,cmd:{type:'drag',op:'call'}})).status,200);assert.equal(commands.length,1);
+ settings={...settings,netPassword:'changed'};assert.equal((await post('/api/command',{token,cmd:{type:'drag',op:'call'}})).status,401);
  await sql.client.close();assert.equal((await fetch(url+'/api/list/drivers')).status,400);
 });
 test('production list IPC awaits an asynchronous repository before measuring and returning rows',async()=>{
@@ -75,11 +75,11 @@ test('Content Pack bridge works without a JSON database using SQLite reads and b
  const bulk=new(require('../bulk-storage').SqliteBulkStorage)(client),lifecycle=await new(require('../storage-lifecycle').StorageLifecycle)(new(require('../storage-lifecycle').SqliteLifecycleBackend)(client)).initialize();
  const file=path.join(dir,'created.slotforge-pack'),store=require('../packipc').register({ipcMain:{handle:(n: string,f: PackIpcHandler)=>handlers[n]=f},dialog:{showSaveDialog:async()=>({filePath:file,canceled:false})},BrowserWindow:{fromWebContents:()=>win},records:sql,bulk,lifecycle,packFile:path.join(dir,'packs.json'),waitStorage:async()=>{waited=true;await lifecycle.idle();},getMain:()=>win,isRacing:()=>racing,appVersion:'2.0.0'});
  const call=(n: string,...args: unknown[])=>handlers['packs:'+n]({sender,senderFrame:sender.mainFrame},...args);
- const pack={format:Packs.FORMAT,apiVersion:1,manifest:{id:'test.compat',name:'Test',author:'Test',license:'CC0',version:'1.0.0',minAppVersion:'2.0.0'},items:{chartdesigns:[{id:'ch',name:'Shared chart',style:'bars'}]}};
- store.install(pack);await call('copy','test.compat');assert(waited);assert.equal((await sql.list('chartdesigns')).length,1);
+ const pack={format:Packs.FORMAT,apiVersion:1,manifest:{id:'test.compat',name:'Test',author:'Test',license:'CC0',version:'1.0.0',minAppVersion:'2.0.0'},items:{layouts:[{id:'ch',name:'Shared layout',widgets:[]}]}};
+ store.install(pack);await call('copy','test.compat');assert(waited);assert.equal((await sql.list('layouts')).length,1);
  const choices=await call('list');assert.deepEqual(choices.choices.imagesets.items,[{id:'images',name:'Artwork'}]);
  await call('create',{imagesets:['images']},pack.manifest,[]);assert.equal(Packs.validate(JSON.parse(fs.readFileSync(file)),'2.0.0').items.imagesets[0].images[0],'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
- racing=true;await assert.rejects(call('copy','test.compat'),/Finish/);assert.equal((await sql.list('chartdesigns')).length,1);
+ racing=true;await assert.rejects(call('copy','test.compat'),/Finish/);assert.equal((await sql.list('layouts')).length,1);
  await assert.rejects(handlers['packs:list']({sender:{}}),/main app/);
 });
 

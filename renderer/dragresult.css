@@ -1732,3 +1732,132 @@ html[data-theme='light'] .drr-spot {
 .drr-bar .btn {
   padding-inline: max(6px, calc(15 * var(--u)));
 }
+/* Customization › Race Results Screen: the looks to choose, and a preview */
+.rlk-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.rlk-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.rlk-pick:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.rlk-pick.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.rlk-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rlk-pick b {
+  font-size: 14px;
+  padding: 10px 12px 2px;
+}
+.rlk-pick small {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 12px 12px;
+}
+.rlk-th {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  position: relative;
+  overflow: hidden;
+  font:
+    700 12px/1.3 'SF Inter',
+    sans-serif;
+  color: var(--muted);
+  text-align: center;
+  padding: 8px;
+}
+.rlk-th::before,
+.rlk-th::after {
+  content: '';
+  position: absolute;
+}
+.rlk-th-follow {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ink) 10%, var(--panel)), var(--panel));
+}
+.rlk-th-classic {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg) 70%);
+}
+.rlk-th-classic::before {
+  left: 10px;
+  top: 16px;
+  width: 64px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.rlk-th-classic::after {
+  left: 10px;
+  right: 10px;
+  top: 40px;
+  height: 42px;
+  background: repeating-linear-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 0 9px, transparent 9px 12px);
+}
+.rlk-th-grandprix {
+  background: #14161c;
+}
+.rlk-th-grandprix::before {
+  left: 10px;
+  top: 14px;
+  width: 60px;
+  height: 12px;
+  background: #fff;
+  box-shadow: inset 4px 0 0 #e10600;
+}
+.rlk-th-grandprix::after {
+  left: 10px;
+  right: 10px;
+  top: 38px;
+  height: 46px;
+  background: repeating-linear-gradient(rgba(255, 255, 255, 0.14) 0 9px, transparent 9px 12px);
+  box-shadow: inset 14px 0 0 -4px #fff;
+}
+.rlk-th-heritage {
+  background: #efe5cf;
+}
+.rlk-th-heritage::before {
+  left: 12px;
+  top: 12px;
+  width: 72px;
+  height: 16px;
+  background: #c8322b;
+  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+}
+.rlk-th-heritage::after {
+  left: 10px;
+  right: 10px;
+  top: 38px;
+  height: 46px;
+  background: repeating-linear-gradient(transparent 0 10px, #9a8f78 10px 11px);
+  border: 2px solid #1d2a44;
+}
+.rlk-note {
+  margin: 0 0 14px;
+  max-width: 900px;
+}
+.rlk-prev {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-width: 1280px;
+}

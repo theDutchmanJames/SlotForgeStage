@@ -1,5 +1,5 @@
 // Network access, hardened: password guessing is slow, only this computer's own names are answered, POSTs must be JSON from the same page,
-// review commands are checked field by field (and every command loses fields it does not know), live updates refuse instead of evicting, tokens expire.
+// commands are checked field by field (and every command loses fields it does not know), live updates refuse instead of evicting, tokens expire.
 const http = require('http'), net = require('net'), path = require('path'), os = require('os');
 const { createServer, localHost, cleanCommand } = require('../server.js');
 let fails = 0;
@@ -24,18 +24,17 @@ const call = (port: number, url: string, data: unknown, headers: Record<string, 
   ok('...a public name that starts with this computer\'s name, other local-looking names and public TLDs are refused', !['evil.com', me + '.attacker.com', me + '.attacker.com:8787', me + '.box', 'racepc.fritz.box', 'other.local', 'other', me + 'x.local', 'a.' + me + '.local', '1.2.3', '[evil.com]:80', me + '.local.evil.com'].some(localHost));
   ok('...this computer\'s own name behind a home router (.fritz.box, .localdomain, .home, .internal) is answered, other names there are not', [me + '.fritz.box', me.toUpperCase() + '.FRITZ.BOX:8787', me + '.localdomain', me + '.home', me + '.internal'].every(localHost) && !['evil.fritz.box', 'x.' + me + '.fritz.box', 'fritz.box', 'other.localdomain'].some(localHost));
 
-  // ---- 4. commands: review checked strictly, unknown fields stripped ----
-  const rv = (c: object) => cleanCommand({ type: 'review', ...c });
-  ok('known review corrections pass with only their own fields', JSON.stringify(rv({ op: 'dq', car: 2, sid: undefined, on: false, recalc: false, evil: 1 })) === '{"type":"review","op":"dq","car":2}'
-    && JSON.stringify(rv({ op: 'invalid', car: 0, lap: 3, on: true, recalc: false })) === '{"type":"review","op":"invalid","car":0,"lap":3,"on":true}'
-    && rv({ op: 'finalize' }) && rv({ op: 'addtime', car: 1, ms: 5000 }) && rv({ op: 'adjust', car: 1, ms: -3000 }) && rv({ op: 'adjust', car: 1, points: 1.5 }) && rv({ op: 'sector', car: 1, sector: null }) && rv({ op: 'sectormove', car: 1, dir: -1 }) && rv({ op: 'tkremove', sid: 4, lap: 0, recalc: true }) === null && rv({ op: 'forgive', car: 0, k: 1 }));
-  ok('...unknown ops and prototype names are refused', [{ op: 'explode' }, { op: '__proto__' }, { op: 'constructor' }, { op: 'prototype' }, { op: 'toString', car: 0 }, { op: 'hasOwnProperty' }, {}, { op: 7 }].every(c => rv(c) === null));
-  ok('...cars, laps and penalties must be whole numbers from 0', [{ op: 'dq', car: -1 }, { op: 'dq', car: 1.5 }, { op: 'dq', car: '1' }, { op: 'dq' }, { op: 'dq', car: 2 ** 60 }, { op: 'invalid', car: 0, lap: -1, on: true }, { op: 'forgive', car: 0, k: 'x' }, { op: 'tkinvalid', sid: null, lap: 0 }].every(c => rv(c) === null));
-  ok('...time must be finite, above 0 and at most a day; other fields of the right kind', [{ op: 'addtime', car: 0, ms: 0 }, { op: 'addtime', car: 0, ms: -5 }, { op: 'addtime', car: 0, ms: 864e5 + 1 }, { op: 'addtime', car: 0, ms: Infinity }, { op: 'addtime', car: 0, ms: NaN }, { op: 'addtime', car: 0, ms: '5' },
-    { op: 'adjust', car: 0 }, { op: 'adjust', car: 0, ms: 1e12 }, { op: 'adjust', car: 0, laps: 1e9 }, { op: 'sectormove', car: 0, dir: 2 }, { op: 'sector', car: 0, sector: 'x' }, { op: 'invalid', car: 0, lap: 0, on: 'yes' }].every(c => rv(c) === null));
-  const polluted = JSON.parse('{"type":"start","__proto__":{"x":1},"constructor":1,"lane":3}');
-  ok('every command loses the fields it does not have', JSON.stringify(cleanCommand(polluted)) === '{"type":"start"}' && JSON.stringify(cleanCommand({ type: 'penalty', lane: 1, n: 2, extra: 'x' })) === '{"type":"penalty","lane":1,"n":2}'
-    && cleanCommand({ type: 'system', key: '__proto__', enabled: true }) === null && cleanCommand([]) === null && cleanCommand({ type: 'nope' }) === null && Object.getPrototypeOf(cleanCommand(polluted)) === Object.prototype);
+  // ---- 4. commands: checked strictly, unknown fields stripped ----
+  const dc = (c: object) => cleanCommand({ type: 'drag', ...c }), text = (c: object) => JSON.stringify(dc(c));
+  ok('the commands of the Race Director pass with only their own fields', text({ op: 'foul', run: 'q1-3', lane: 'R', foul: 'redLight', evil: 1 }) === '{"type":"drag","op":"foul","run":"q1-3","lane":"R","foul":"redLight"}'
+    && text({ op: 'dial', entryId: 'e1', us: 1090000, raceId: 'abc1', cid: 'zz99', lane: 'L' }) === '{"type":"drag","op":"dial","raceId":"abc1","cid":"zz99","entryId":"e1","us":1090000}'
+    && ['call', 'next', 'undo', 'arm', 'abort', 'accept', 'rerun'].every(op => dc({ op })) && dc({ op: 'bye', lane: 'L' }) && dc({ op: 'dial', entryId: 'e1', us: null }) && dc({ op: 'foul', lane: 'L', foul: '' }));
+  ok('...unknown ops and prototype names are refused', [{ op: 'explode' }, { op: '__proto__' }, { op: 'constructor' }, { op: 'prototype' }, { op: 'toString' }, { op: 'hasOwnProperty' }, {}, { op: 7 }].every(c => dc(c) === null));
+  ok('...a lane is L or R, a foul one of the list, a run a short id', [{ op: 'foul', foul: 'deslot' }, { op: 'foul', lane: 0, foul: 'deslot' }, { op: 'foul', lane: 'L', foul: 'x' }, { op: 'foul', lane: 'L' }, { op: 'bye', lane: 'X' }, { op: 'accept', run: 7 }, { op: 'accept', run: '<b>' }, { op: 'accept', run: 'x'.repeat(81) }].every(c => dc(c) === null));
+  ok('...a dial-in is whole microseconds between 0.05 and 60 seconds, of an entry', [0, -5, 1.5, 49999, 60000001, Infinity, NaN, '1090000', undefined].every(us => dc({ op: 'dial', entryId: 'e1', us }) === null) && dc({ op: 'dial', us: 1090000 }) === null && dc({ op: 'dial', entryId: '', us: 1090000 }) === null);
+  const polluted = JSON.parse('{"type":"drag","op":"call","__proto__":{"x":1},"constructor":1,"lane":3}');
+  ok('every command loses the fields it does not have, and the commands of lap racing are not known', JSON.stringify(cleanCommand(polluted)) === '{"type":"drag","op":"call"}' && Object.getPrototypeOf(cleanCommand(polluted)) === Object.prototype
+    && cleanCommand([]) === null && ['nope', 'start', 'stop', 'penalty', 'review', 'pad', 'system'].every(type => cleanCommand({ type, op: 'call', lane: 0, n: 1 }) === null));
 
   // ---- 1. password guessing ----
   {
@@ -67,14 +66,14 @@ const call = (port: number, url: string, data: unknown, headers: Record<string, 
     ok('a login sent as text/plain (a cross-site form or fetch without a preflight) is refused', r.code === 415 && !r.json.token);
     r = await call(port, '/api/auth', JSON.stringify({ password: '1234' }), {}); ok('...and so is one without a Content-Type', r.code === 415);
     const token = (await call(port, '/api/auth', { password: '1234' })).json.token;
-    r = await call(port, '/api/command', JSON.stringify({ token, cmd: { type: 'stop' } }), { 'Content-Type': 'text/plain;charset=UTF-8' }); ok('...a command too', r.code === 415 && cmds.length === 0);
-    r = await call(port, '/api/command', { token, cmd: { type: 'stop' } }, { 'Content-Type': 'application/json', Origin: 'http://evil.example.com' }); ok('a command from a page of another site is refused', r.code === 403 && cmds.length === 0);
+    r = await call(port, '/api/command', JSON.stringify({ token, cmd: { type: 'drag', op: 'call' } }), { 'Content-Type': 'text/plain;charset=UTF-8' }); ok('...a command too', r.code === 415 && cmds.length === 0);
+    r = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'call' } }, { 'Content-Type': 'application/json', Origin: 'http://evil.example.com' }); ok('a command from a page of another site is refused', r.code === 403 && cmds.length === 0);
     r = await call(port, '/api/auth', { password: '1234' }, { 'Content-Type': 'application/json', Origin: 'null' }); ok('...as is a login from a sandboxed page', r.code === 403);
-    r = await call(port, '/api/command', { token, cmd: { type: 'stop' } }, { 'Content-Type': 'application/json; charset=utf-8', Origin: `http://127.0.0.1:${port}` }); ok('...but one from the page itself goes through', r.code === 200 && cmds.length === 1);
-    r = await call(port, '/api/command', { token, cmd: { type: 'review', op: 'removelap', car: 1, lap: 2, recalc: true, on: false, __x: 1 } });
-    ok('a review correction reaches the race with only its own fields', r.code === 200 && JSON.stringify(cmds[1]) === '{"type":"review","op":"removelap","car":1,"lap":2,"recalc":true}');
-    r = await call(port, '/api/command', { token, cmd: { type: 'review', op: 'addtime', car: 0, ms: 1e15 } }); ok('...and a wrong one is refused', r.code === 400 && cmds.length === 2);
-    r = await call(port, '/api/command', '{"token":"' + token + '","cmd":{"type":"review","op":"__proto__","car":0}}'); ok('...also a prototype name', r.code === 400 && cmds.length === 2);
+    r = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'call' } }, { 'Content-Type': 'application/json; charset=utf-8', Origin: `http://127.0.0.1:${port}` }); ok('...but one from the page itself goes through', r.code === 200 && cmds.length === 1);
+    r = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'foul', lane: 'L', foul: 'breakout', on: false, __x: 1 } });
+    ok('a ruling reaches the race with only its own fields', r.code === 200 && JSON.stringify(cmds[1]) === '{"type":"drag","op":"foul","lane":"L","foul":"breakout"}');
+    r = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'dial', entryId: 'e', us: 1e15 } }); ok('...and a wrong one is refused', r.code === 400 && cmds.length === 2);
+    r = await call(port, '/api/command', '{"token":"' + token + '","cmd":{"type":"drag","op":"__proto__"}}'); ok('...also a prototype name', r.code === 400 && cmds.length === 2);
     // the Host guard over a real connection
     const raw = (text: string) => new Promise<string>(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: Buffer[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
     r = await raw(`GET /api/live HTTP/1.1\r\nHost: ${me}.attacker.com:${port}\r\nConnection: close\r\n\r\n`); ok('a page reached by a public name that starts with this computer\'s name is refused', r.startsWith('HTTP/1.1 421'));
@@ -86,12 +85,12 @@ const call = (port: number, url: string, data: unknown, headers: Record<string, 
   {
     const { srv, cmds } = make({ tokenMs: 200 }), port = await srv.listen(0, '127.0.0.1');
     const token = (await call(port, '/api/auth', { password: '1234' })).json.token;
-    let r: HttpReply = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('a fresh token works', r.code === 200);
-    await wait(260); r = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('...and has expired after its lifetime', r.code === 401 && cmds.length === 1);
+    let r: HttpReply = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'call' } }); ok('a fresh token works', r.code === 200);
+    await wait(260); r = await call(port, '/api/command', { token, cmd: { type: 'drag', op: 'call' } }); ok('...and has expired after its lifetime', r.code === 401 && cmds.length === 1);
     await srv.close();
     const b = make(), p2 = await b.srv.listen(0, '127.0.0.1'), many = [];
     for (let i = 0; i < 33; i++) many.push((await call(p2, '/api/auth', { password: '1234' })).json.token);
-    r = await call(p2, '/api/command', { token: many[0], cmd: { type: 'start' } }); const last: HttpReply = await call(p2, '/api/command', { token: many[32], cmd: { type: 'start' } });
+    r = await call(p2, '/api/command', { token: many[0], cmd: { type: 'drag', op: 'call' } }); const last: HttpReply = await call(p2, '/api/command', { token: many[32], cmd: { type: 'drag', op: 'call' } });
     ok('at most 32 tokens are kept: the oldest is dropped', r.code === 401 && last.code === 200);
     await b.srv.close();
   }

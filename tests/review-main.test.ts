@@ -25,7 +25,7 @@ test('F1: an import checks every item to replace first, and is not pending any m
   assert(imported > 0 && cleared > imported && replaced > 0 && replaced < imported, 'replaced, then the copies, then the pending file cleared');
 });
 
-test('F2: merging drivers relabels team members, best lap by, class and heat rows', () => {
+test('F2: merging racers relabels the rows of the results and their members', () => {
   const RC = require('../record-cascades');
   const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []])); // any: the database as JSON (a list for every kind of record), given its records below
   d.drivers = [
@@ -36,17 +36,14 @@ test('F2: merging drivers relabels team members, best lap by, class and heat row
   d.sessions = [
     {
       id: 's',
-      standings,
-      classStandings: [{ driverId: 'a' }],
-      heatResults: [{ rows: [{ driverId: 'a' }] }]
+      standings
     }
   ];
   RC.merge(d, 'a', 'b', () => {});
-  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[]; heatResults: { rows: { driverId: string }[] }[] } = d.sessions[0];
+  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[] } = d.sessions[0];
   assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
   assert.equal(s.standings[0].drivers[0].driverId, 'b');
   assert.equal(s.standings[0].bestBy, 'b');
-  assert.equal(s.heatResults[0].rows[0].driverId, 'b');
   assert.equal(standings[0].drivers[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
 });
 
@@ -78,28 +75,19 @@ test('F3: a save in the program’s own time tries the rename again when the fil
   assert(has(code('db.js'), 'renameSyncWithRetry(tmp, file);'));
 });
 
-test('F4: driver progress works for a driver with very many laps on one track', () => {
-  const P = require('../driver-progress');
-  const laps = Array.from({ length: 200000 }, (_, i) => ({ trackId: 't', time: 5000 + (i % 300), date: '2025-03-01' }));
-  const r = P.progress(laps);
-  assert.equal(r.tracks[0].best, 5000);
-  assert.equal(r.tracks[0].months[0].best, 5000);
-});
 
-test('F6: a replaced team or championship keeps no empty drivers', () => {
+test('F6: a replaced team keeps no empty racers', () => {
   const T = require('../transfer');
   const bundle = {
     format: T.FORMAT,
     fileVersion: 1,
     items: {
-      teams: [{ id: 'ft', name: 'Team X', drivers: ['fd1', 'fd2'] }],
-      championships: [{ id: 'fc', name: 'Cup', roster: [{ driver: 'fd1', team: '' }] }]
+      teams: [{ id: 'ft', name: 'Team X', drivers: ['fd1', 'fd2'] }]
     }
   };
-  const list = T.matches(bundle, { teams: [{ id: 'mine', name: 'Team X' }], championships: [{ id: 'cup', name: 'Cup' }] });
-  const p = T.plan(bundle, list, { 'teams:ft': 'replace', 'championships:fc': 'replace' });
+  const list = T.matches(bundle, { teams: [{ id: 'mine', name: 'Team X' }] });
+  const p = T.plan(bundle, list, { 'teams:ft': 'replace' });
   assert.deepEqual(p.replace.find((r: { e: string }) => r.e === 'teams').row.drivers, []);
-  assert.deepEqual(p.replace.find((r: { e: string }) => r.e === 'championships').row.roster, []);
 });
 
 test('F7: a network server that could not start is closed again', async () => {

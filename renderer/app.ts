@@ -66,20 +66,6 @@ async function readReferenceSet(entity: string): Promise<any> {
   }
 }
 const referenceList = async (entity: string) => (await readReferenceSet(entity))!.items;
-async function readReferenceGroups(entities: string[]): Promise<SF.HomeReferenceGroup[]> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const groups = await Promise.all(entities.map(readReferenceSet));
-    const scopes = new Map();
-    for (const g of groups)
-      if (g.revision) {
-        const k = g.scope || 'timing';
-        if (!scopes.has(k)) scopes.set(k, new Set());
-        scopes.get(k).add(g.revision);
-      }
-    if ([...scopes.values()].every(revisions => revisions.size <= 1)) return groups;
-  }
-  throw Error('The catalogue changed while loading choices. Please refresh the page.');
-}
 
 const DEFAULT_NAME = 'SlotForge Stage';
 const DEFAULT_WELCOME = 'Welcome to SlotForge Stage!';
@@ -170,7 +156,7 @@ function renderTabs(el: HTMLElement, items: string[][], current: string, onPick:
 }
 
 // ---- the race that keeps running ----
-// The race screen lives in its own place on the page (#racehost, see race.js), so another tab can be shown while the race goes on: it keeps timing, counting laps and sharing
+// The race screen lives in its own place on the page (#racehost, see race.js), so another tab can be shown while the race goes on: it keeps timing and sharing
 // to the Live Race pages. While another tab is shown the race is "parked" (out of sight, but still laid out and drawn). A red Race tab takes you back to it.
 // A race that has not started yet (or is over and was left with the Back button) is not kept: leaving it closes it, as it always did.
 const raceKept = () => !!state.race && typeof live !== 'undefined' && !!live && !!live.alive;
@@ -179,8 +165,8 @@ const RACE_WORDS = {
   countdown: 'starting',
   running: 'running',
   paused: 'paused',
-  between: 'waiting for the next heat',
-  review: 'waiting for you to check the laps',
+  between: 'waiting for the next pair',
+  review: 'ready to save',
   finished: 'finished'
 };
 const raceTabTitle = () =>
@@ -401,8 +387,8 @@ function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch) and a timing plugin.
-// At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
+// Timing Hardware has a page per kind of hardware: the SlotForge Stage board, the Trackmate Interface and a timing plugin.
+// At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, times the passes of a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
 async function setTimingHw(id: string): Promise<boolean | void> {
   // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
@@ -412,15 +398,6 @@ async function setTimingHw(id: string): Promise<boolean | void> {
     return false;
   }
   state.settings = await api.setSettings({ timingHw: id });
-  {
-    const sel = document.getElementById('hw-use'),
-      n = document.getElementById('hwnote'); // (the page may be on screen: it follows)
-    if (sel) sel.value = id;
-    if (n && state.hwSub === id) {
-      n.hidden = true;
-      n.innerHTML = '';
-    }
-  }
   if (old !== id) {
     try {
       if (old === 'trackmate' && typeof hw !== 'undefined' && hw.open && typeof tmClose === 'function') await tmClose();
@@ -428,28 +405,24 @@ async function setTimingHw(id: string): Promise<boolean | void> {
       /* already gone */
     }
     try {
-      if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
+      if (old === 'stage' || old === 'virtual') await Devices.get(old)?.close?.();
     } catch (x) {
       /* already gone */
     }
     if (old === 'plugin' && typeof ptClose === 'function') await ptClose();
   }
 }
-// Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
+// Timing hardware that is connected but is not the one in use: it can be tested, but it never times a race.
 // (Connecting an interface on its own page does not make it the one in use; that was easy to miss and cost whole races.)
 const TIMING_NAMES = {
+  stage: 'SlotForge Stage board',
   trackmate: 'Trackmate Interface',
-  get mega() {
-    return typeof Hardware !== 'undefined' ? Hardware.megaName(state.settings) : 'SlotForge Mega';
-  },
-  plugin: 'Plugin interface',
-  none: 'None (keys or simulated cars)'
+  plugin: 'Plugin interface'
 };
-const timingConnectedNow = () => ({
-  trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link?.connected,
-  mega: typeof SlotMega !== 'undefined' && !!SlotMega.link?.connected,
-  plugin: typeof pt !== 'undefined' && !!pt.link?.connected
-});
+const timingConnectedNow = () => {
+  const on = Devices.connectedNow();
+  return Object.fromEntries(Object.keys(TIMING_NAMES).map(id => [id, !!on[id]]));
+};
 function unusedTimingConnected(settings = state.settings) {
   const chosen = Hardware.timingChosen(settings),
     on = timingConnectedNow();
@@ -457,39 +430,9 @@ function unusedTimingConnected(settings = state.settings) {
 }
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
-  trackmate: (p: unknown) => tmUsePort(p),
-  mega: (p: unknown) => mgUsePort(p)
+  stage: async () => !!(await Devices.get('stage')?.connect?.(false)), // (the port is the one that was just found: dragsources.ts opens it)
+  trackmate: (p: unknown) => tmUsePort(p)
 };
-// (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
-// remembered device. { ok, why }
-async function reconnectTiming(id: string) {
-  if ((id === 'trackmate' && hw.open) || (id === 'mega' && mg.open)) return { ok: true };
-  if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
-    return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
-  const serial = typeof navigator !== 'undefined' && navigator.serial;
-  let ports = [];
-  try {
-    ports = serial ? await serial.getPorts() : [];
-  } catch (x) {
-    /* none */
-  }
-  const cur = id === 'trackmate' ? hw.dev : id === 'mega' ? mg.dev : null;
-  try {
-    if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : await mgOpen())) return { ok: true };
-    const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
-      port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
-        const i = x.getInfo ? x.getInfo() : {};
-        return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
-      });
-    if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
-  } catch (x: unknown) {
-    return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${(x as Error).message || x}` };
-  }
-  return {
-    ok: false,
-    why: `${(TIMING_NAMES as Record<string, string>)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
-  };
-}
 function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;
   // (2.4.0, SlotForgeRestyle.md "Plugged In") the card says why it asks, keeps a failed connect on the card, and can undo "Not timing hardware"
@@ -547,7 +490,7 @@ SlotForge Stage will not ask about it again. You can bring it back under App Set
     open(id: string) {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
-      state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(id, state.settings) : id; // (SlotForge Nano and Uno are entries of their own)
+      state.hwSub = id;
       render();
     },
     forgotten() {
@@ -598,16 +541,8 @@ function startHwDetect() {
     changed: () => mountHwDetect()
   });
 }
-function unusedTimingText(settings = state.settings) {
-  const ids = unusedTimingConnected(settings);
-  if (!ids.length) return '';
-  const chosen = Hardware.timingChosen(settings);
-  return `${ids.map(id => (TIMING_NAMES as Record<string, string>)[id]).join(' and ')} ${ids.length > 1 ? 'are' : 'is'} connected but not the timing hardware in use (${(TIMING_NAMES as Record<string, string>)[chosen] || chosen}), so ${ids.length > 1 ? 'their' : 'its'} laps are not counted. Press Connect & use on its card in App Settings, Timing Hardware.`;
-}
 function renderHardwareArea(box: HTMLElement) {
-  // (2.4.0, SlotForgeRestyle.md "Timing Desk": hwdesk.js and hwdeskview.js) the overview, the interfaces as cards, every interface under one big card
-  if (typeof TimingDesk !== 'undefined') return TimingDesk.render(box); // (SlotForge Stage: what times the passes, timingdesk.ts)
-  return renderTimingDesk(box);
+  TimingDesk.render(box); // (what times the passes, timingdesk.ts)
 }
 
 const GENERAL_FOLDERS = ['display', 'names', 'header', 'logo', 'pictures', 'performance', 'updates'];
@@ -619,7 +554,7 @@ const applyUiScale = () => {
 // Updates in App Settings; elsewhere only an error, as a message window
 const UPDATE_UI = {
   appName: 'SlotForge Stage',
-  keeps: 'your races, drivers and cars stay where they are',
+  keeps: 'your events, racers and cars stay where they are',
   say: (message: string, isError?: boolean) => {
     const line = document.getElementById('updatesay');
     if (line && line.isConnected) {
@@ -764,7 +699,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'pictures',
       'Pictures',
       (Picture.LEVELS.find(l => l[0] === pq) || [0, ''])[1],
-      `<div class="field" style="max-width:480px"><label for="picq">Quality of the pictures you upload (drivers, slotcars, widgets, picture sets, logo, header)</label>
+      `<div class="field" style="max-width:480px"><label for="picq">Quality of the pictures you upload (racers, slotcars, widgets, picture sets, logo, header)</label>
       <select id="picq">${Picture.LEVELS.map(([k, t]) => `<option value="${k}"${k === pq ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">Original keeps a picture exactly as you uploaded it, with its transparency (only a picture over 4000 px or 12 MB is made smaller). Pictures are saved inside the database file, so many large originals make the database bigger and the app slower to open, especially on a small computer such as a Raspberry Pi: choose High or Standard then. This applies to pictures you upload from now on; pictures that are already saved stay as they are.</span></div>`
     ) +
@@ -775,7 +710,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       `<div class="field" style="max-width:640px"><label class="inline"><input id="layerswitch" type="checkbox"${Depth.layersOn(S) ? ' checked' : ''}> Draw the changing text of each widget on its own layer</label>
       <span class="muted hint">Makes the race screen much lighter for the graphics card, most of all on a slow computer such as a Raspberry Pi: when a number changes, only that number is drawn again, not the whole page with every shadow. The look stays the same, but text can be a little softer on some Windows computers: switch this off if you see that. It applies to the race screen and the Live Race pages.</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="bgsave" type="checkbox"${S.backgroundSave === false ? '' : ' checked'}> Save changes to the database in the background</label>
-      <span class="muted hint">When you save a driver, a slotcar, a race setup or a finished race, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
+      <span class="muted hint">When you save a racer, a slotcar, a race setup or a finished race, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="perfswitch" type="checkbox"${S.perfLine ? ' checked' : ''}> Show the Performance line on the race screen</label>
       <span class="muted hint">A small line under the buttons of the race screen: how many frames a second the window draws, how long a screen update takes, the CPU the app uses (window, graphics and the core of the app) and how long the core was stuck. Nothing is measured while it is off.</span></div>
       <div class="field"><label for="perfout">Report (updated every second while this folder is open)</label>
@@ -791,7 +726,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <div class="field" style="max-width:640px"><label>Diagnostics</label>
       <span class="muted hint">Saves one text file that helps with a bug report: the app and system versions, the timing hardware and connections, the storage, the settings (without passwords, names or pictures) and recent errors. Look it over before you send it to anyone.</span>
       <div class="row"><button type="button" class="btn" id="diagsave">Save diagnostics…</button></div><p class="muted" id="diagmsg" role="status"></p>
-      <div class="field" style="max-width:560px"><label>Setup guide</label><div class="row"><button type="button" class="btn" id="guiderun">Start the setup guide again</button></div><span class="muted hint">Walks through a track, drivers, cars, the timing hardware, a sensor test and a 3-lap test race, on Home. What you already have stays.</span></div></div>`
+      <div class="field" style="max-width:560px"><label>Setup guide</label><div class="row"><button type="button" class="btn" id="guiderun">Start the setup guide again</button></div><span class="muted hint">Walks through a strip, racers, cars, the timing hardware, a beam test and a test pass, on Home. What you already have stays.</span></div></div>`
     );
   // (2.4.0) General has a second side list with its topics and a canvas of its own (generalpage.js), not the sheet of the other pages
   if (typeof GeneralPage !== 'undefined') GeneralPage.build(box, only);
@@ -1059,7 +994,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
 // (2.4.0, Settings Hub) the password, pairing a phone and the warning: a part of the Race Director page ("Phones and tablets")
 function netAccessHtml() {
   const S = state.settings || {};
-  return `<section data-settings-group="phones"><h3>Phones and tablets</h3><p class="muted">The Race Director page on a phone or tablet: the same pads, penalties and review as on this computer. Sharing must be on, under Share the race: it is ${S.netOn ? `on, port ${esc(S.netPort || 8787)}` : 'off'}.</p>
+  return `<section data-settings-group="phones"><h3>Phones and tablets</h3><p class="muted">The Race Director page on a phone or tablet: the same buttons, dial-ins and fouls as on this computer. Sharing must be on, under Share the race: it is ${S.netOn ? `on, port ${esc(S.netPort || 8787)}` : 'off'}.</p>
     ${netAccessBody()}</section>`;
 }
 function netAccessBody() {
@@ -1360,10 +1295,7 @@ async function render() {
   renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS);
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
-    if (state.tab === 'home') {
-      if (typeof resetHome === 'function') resetHome();
-      await renderHome();
-    } // (the laps for the cards on Home are fetched again every time Home is shown)
+    if (state.tab === 'home') await renderHome();
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
@@ -1440,7 +1372,6 @@ function bootFailed(e?: Error) {
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
   if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
-  if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()
   .catch(bootFailed)

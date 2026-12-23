@@ -1,16 +1,15 @@
 'use strict';
 import type { Database } from './db.ts';
-// Layout editing needs choices, one framing sample and the selected track,
+// Layout editing needs choices, and one framing sample,
 // never complete photo-heavy car/driver/track collections.
 const C = require('./catalogue-read');
-const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
+const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], teams: ['name'], imagesets: ['name', 'kind'] };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
-const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap'];
 function read(
   source: any, // any: a store of the records (jsonSource below, or the SQLite one; fields read by name)
   kind: string,
   entity: string,
-  value: any = {} // any: untrusted IPC payload (a cursor or a track id, checked here)
+  value: any = {} // any: untrusted IPC payload (a cursor, checked here)
 ) {
   if (kind === 'media') {
     require('./media-set-read').check(entity);
@@ -65,16 +64,6 @@ function read(
       id = source.firstPicture(entity, key);
     return id ? [{ id, [key]: source.field(entity, id, key, true) }] : [];
   }
-  if (kind === 'track') {
-    if (entity !== 'tracks' || typeof value !== 'string') throw Error('Invalid editor track.');
-    if (!source.exists(entity, value)) return null;
-    const item: Record<string, unknown> = { id: value };
-    for (const key of TRACK_KEYS) {
-      const v = source.field(entity, value, key, true);
-      if (v !== undefined) item[key] = v;
-    }
-    return item;
-  }
   throw Error('Unsupported editor read.');
 }
 function jsonSource(db: Database) {
@@ -87,10 +76,8 @@ function jsonSource(db: Database) {
         .list(e)
         .map((r: SF.RecordBase, ordinal: number) => ({ id: r.id, ordinal }))
         .slice(after + 1, after + 1 + limit),
-    exists: (e: string, id: string) => !!row(e, id),
     field: (e: string, id: string, key: string) => structuredClone(row(e, id)?.[key]),
     count: (e: string, id: string, key: string) => (Array.isArray(row(e, id)?.[key]) ? row(e, id)[key].length : 0),
-    has: (e: string, id: string, key: string) => !!row(e, id)?.[key],
     firstPicture: (e: string, key: string) => db.list(e).find((r: SF.RecordBase) => r[key])?.id
   };
 }

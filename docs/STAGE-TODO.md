@@ -11,7 +11,7 @@ Found while building Stage; each needs a decision or a later step. Newest at the
   `sqlite-bulk.ts`, `sqlite-store.ts`).
 - **Words the rename left alone on purpose:** `docs/update-check-handoff.md` (the family's shared doc) and the shared `update-check.cts` /
   `renderer/update-ui.ts` code, which keep Circuit's defaults by the handoff's "copy as they are" rule (Stage passes its own names: `main.ts`
-  `startUpdateCheck`, `renderer/app.ts` `UPDATE_UI`); `docs/screenshots/README.md` (the pictures are still Timing's; new ones at release);
+  `startUpdateCheck`, `renderer/app.ts` `UPDATE_UI`);
   `SlotForgeRestyle.md` (history); `CHANGELOG.md` / code comments that say where something came from; the Timing hardware / Timing Desk /
   Timing Colours / Timing Bar names and the `Timing` renderer global (not the app's name).
 
@@ -23,15 +23,10 @@ Found while building Stage; each needs a decision or a later step. Newest at the
   always 1. Decided in the rename step: Stage does not import Timing data (backups and exports are refused), so these tolerances can go with the next clean-up.
 - **Car "archived" state.** Only the shared library archived cars. The Garage still has an "Archived" filter/badge for `archived` cars
   (`renderer/garage.ts`, `garageContext`; tested in `tests/garage.test.ts`); nothing sets it now. Remove it or give it a local meaning.
-- **`readOnly` sessions/laps** ("Recorded by another source", `renderer/database/results.ts`, `recordbook.ts`, `recordbookview.ts`) came from the
-  shared library; nothing sets them now. Remove with the Results rework.
-- **Live Track chart is oval-only now** (Circuit designs removed). It will be replaced by the drag strip view; the `direction` option of the chart
-  ("Clockwise") makes no sense for a strip.
-- **Layout Editor "Preview track" select** for the Race Chart widget now only changes the number of sample lanes.
 - **Update check**: now points at `theDutchmanJames/SlotForgeStage` releases and `SlotForgeStage-…` files (no releases exist yet, so a
   check finds nothing until the first one).
-- **QA tools that write outside the repo** (`tools/qa/*`, default output `../outputs/...`, some folders still named `paddock-followup`). Many
-  `tools/qa` Electron checks are Timing-specific and were not run; review which ones Stage keeps.
+- **QA tools that write outside the repo** (`tools/qa/*`, default output `../outputs/...`). The Electron checks that are left were not run; review
+  which ones Stage keeps.
 - **README** is a short placeholder now; the full README (pictures, features, install) comes with the first release.
 - **SlotForgeRestyle.md** still describes the removed Paddock screens (Pit Lane, Parc Fermé, Build Sheet, Review Sheet, Dealership Sheet). Some CSS
   of the Build Sheet (`.bs-*`) is still used by the database sheets.
@@ -105,7 +100,6 @@ header comment repeats the ones that concern it. Every time is an integer number
 
 ## Open (engine)
 
-- The engine is not wired into the UI or `renderer/index.html` yet (next step). Load order: units, profile, strip, tree, judge, run, event, records, sim, slip.
 - TrackMate drag protocol: needs a capture before a device adapter can feed `sensor()` / `treeGreen()`.
 
 ## Stage board firmware (firmware/SlotForgeStage)
@@ -116,12 +110,9 @@ header comment repeats the ones that concern it. Every time is an integer number
   scenarios pass against the TypeScript port of the logic (`tests/stagesim.test.ts`). Check the first CI run.
 - **Timing bench test** (PLAN.md §8): measure edge accuracy and green-to-output latency with a signal generator or a second Arduino, per board; compare
   with Drag RC on the same strip (reference only).
-- **Sketch download from the app**: a `tools/pack-stage-sketch.ts` + `renderer/stagesketch.js` (like the Mega's `megasketch.js`) when the hardware page
-  is built.
 - **Uno / Nano flash**: about 25 KB of 32 KB (77% / 81%). Room is fine for now; the 64-bit microsecond printing costs some (`fmtU64`).
 - The engine's DragTree (renderer/drag/tree.ts) should use the same rules as the board: full tree ambers 500 ms apart, green at 3 × amber; with
   "ambers stay lit" they add up; in both modes the ambers go out at the green; a red-light lane shows only its red (PROTOCOL.md, "The tree").
-- The app side (`renderer/stagelink.ts`, `renderer/stagesim.ts`) is not wired into the UI yet (device registry, hardware page, race glue).
 
 ## Left after removing the game systems and the unsupported hardware (clean-up step 2)
 
@@ -131,56 +122,41 @@ pit hold / service stop / pit sensors / box lane power / mandatory stops, tyre w
 Rival, the race-system live toggles, the Engineer's Bench formula library; DS Electronics, the parallel port (+ native helper), serial-line
 sensors and the oXigen placeholder.
 
-- **Pits now only serve penalties.** The penalty system stays (points, time, laps, Drivethrough / Stop-and-Go). Its Drivethrough and Stop-and-Go
-  are served by standing on the lap sensor, so the engine keeps a minimal "car on the sensor" stop (`R.block` / `unblock`, `pitCheck`, the
-  setup's `pitHold` seconds, read with `RaceEngine.pitHoldOf`) and the screens keep the Pit button, the 'pit' row state, Pit stops / Pit time
-  result columns and the pit-stop announcer calls. All of it goes with the lap engine when the drag race replaces it.
-- **The Weather and Tyres Available Home cards are kept as cards** (user decision): they show what is typed under Customize (homecards.ts draws its
-  own icons; no weather or tyre system behind them). To feed them later from the new tyre-set / track-conditions data (CONCEPT-tyres-weather.md).
+- **The Weather and Tyres Available Home cards are kept** (user decision): draghome.ts draws them, from the presets of Race Setup and the conditions you type.
 - **Car fields kept, unused:** `tyreCompound` (its options are now a fixed list in schema.ts), `damageFactor`, `failureFactor` stay in the car form
   and data (user decision, PLAN.md §10); no race reads them. Labels say "Kept from SlotForge Timing; not used by a race yet".
-- **App Settings › Calculations** is a shell that names the coming drag calculators (calculationsui.ts); the drag calculators are a later step.
-- **Rule plugins** (ruleplugin.ts, pluginrulehost.ts): the rules API still offers `fuel`/`tyreLife` variables (now always 0 / 100) and fuel / tyre
-  multiplier outputs that nothing reads. Redo with the drag rules API (inventory pl02).
-- **Plugin timing** keeps its separate pit-sensor inputs (`pitMode` / `pitMap` in timingplugin.ts and main-side plugintiming.ts): the plugin
-  contract, left alone. A car standing on a pit input still serves a penalty. Decide with the drag plugin API (inventory hw16).
+- **Rule plugins need a drag rules API** (ruleplugin.ts, pluginrulehost.ts, `pluginRulePrepare` / `pluginRuleCatalog`; inventory pl02). They can be
+  installed, checked and tested, but no session asks for one: rules API 1 speaks of laps, fuel and tyres. The Plugins page says so.
+- **Timing plugins need a drag contract** (timingplugin.ts, plugintiming.ts; inventory hw16). What works: the `lap` inputs of lane 1 and 2 are the
+  finish beams. What a session does not use: the `pit` and `call` inputs, the outputs (`pluginTimingOutputs`: lights, lane power), the race lease
+  (`pluginTimingRace`), and there is no start, stage or trap beam in the contract.
+- **Display plugins** work (widgets, pages, tools); API 1 still has the lap lists of a lane, always empty here.
 - **Storage tolerances:** the SQLite history tables keep their `token` column (always 0, reads filter `token = 0`); a working copy made before
   this step keeps an unused `resource_sessions` table and `resourceLedger` record; an old JSON database keeps its unused system arrays
   (fuelrules, ...), which are ignored. No migration (Stage refuses Timing data anyway).
-- **Random Flags** were part of the Safety Car system and went with it. The plain yellow flag (and `cfg.yellow`'s lap target, now always 0 for
-  a new race) stays.
-- **`onSensor` / `sensorLevels`** (beam presence) in megalink / trackmate / digitalinputs stay without a listener; useful for "staged = beam
-  held" (inventory en15).
-- **Help, Find and the settings search** were cut to match; the help articles about the removed systems are gone and the help groups were
-  re-made. Screenshots in docs/ still show Timing.
-- **Old types:** the type sets in types/renderer were pruned of every unused declaration; some header comments of those files still name
-  screens that no longer exist.
-- **tools/qa**: the widget lists of widget-memory, widget-options-visual, layout-editor-performance and lap-highlights were switched to kept
-  widgets (not run). Still written for the removed systems and not run: comparison-rows-electron.cts (the race-system strip of the setup cards),
-  database-actions-electron.cts (copies a Fuel System), audio-navigation-electron.cts (the "Fuel Systems" call category), media-read-benchmark /
-  media-reads-electron / widget-options-probe (picture sets of the removed kinds fuel, tyres, weather, conditions). Review or drop them with
-  the rest of the Timing-specific QA tools.
-- **Timing hardware chosen before** as `ds`, `parallel` or `serlines` now reads as "None" (`Hardware.timingChosen`).
+- **Timing hardware chosen before** that Stage has no source for (`ds`, `parallel`, `serlines`, the lap boards `mega`, `megab`, `nano`, `uno`, `esp32`): the app falls
+  back to the virtual strip and asks at every start until another source is chosen.
 
-## Left after removing the lap race window (WP5a)
+## Left after removing the lap race (WP5b)
 
-Removed: `renderer/racecontrol.ts` (the lap bar; `dragcontrol.ts` replaced it, the `.rc-` classes it shares stay), `renderer/linkrace.ts` (a timing
-plugin in a lap race; `dragsources.ts` replaced it), the CSS of the lane buttons, tokens, heat list, final picks and next-heat box, and the tests of
-heats, laps, pits and pads on the race window. What the drag window guarantees is in `tests/drag-window.test.ts`.
+The lap engine and everything only it used is gone: engine, heats, shootout, rotation, race limit, championships, sectors, pads, live grid, lap widgets
+and charts, the lap Home, Results, Record Book and Statistics pages, the lap boards (SlotForge Mega / Nano / Uno), their sketch and tools, the lap
+report and the Results Wall, the lap history reads of the main side.
 
-**Modules of the lap race window that other files still use**
-- `racedeck.ts`, `lanecards.ts`, `adjustui.ts`, `penaltyui.ts`, `dirfolder.ts`, `drivergrid.ts`: removed with their CSS and tests (WP3; the Race
-  Director page is `dragphone.ts` now).
-- `adjustpad.ts`: `review.ts`, `padui.ts`, `database.ts`, `landing.ts`.
-- `review.ts`, `raceover.ts`, `racereport.ts`, `laphighlights.ts`: Results, Customization and the Live Race pages.
-- `racelimit.ts` (Home, main side), `season.ts` (main side; its script tag in `index.html` has no reader any more), `racecheck.ts` (main menu).
-- `megarace.ts` (the SlotForge Mega in a lap race): only its tests run it. SlotForge Mega, Nano and Uno can still be chosen under Timing Hardware
-  but have no drag source, so a race can not use them. Decide: a drag source for them (then this file goes), or take them off that page.
+**Kept, and why**
+- **Names of the store.** A pass is still saved in `laps` and a session in `sessions`; `lap_index`, `linkedLaps`, `lapsDriven`, `lapsSinceService`, `noTrackRecord`
+  and the entity names `drivers` and `tracks` are data names. Renaming them would need a migration.
+- **SQLite write side** (`sqlite-records.ts`, `sqlite-derived.ts`, `sqlite-working.ts`, `record-cascades.ts`): `setChampionshipAwards`, `awards`,
+  the `classStandings` / `heatResults` / `multiclass` keys in the cascades and the derived lap tables are still there. No page calls them; they are
+  part of the store's own format and of the checks that a copy is whole. Take them out with a schema version of its own.
+- **Car fields** (user decision): `tyreCompound`, `damageFactor`, `failureFactor`.
+- `renderer/digitalinputs.ts` / `timingplugin.ts` keep `pit` and `call` (the plugin contract), `trackmate.ts` keeps its track call.
+- `tools/gen-borrowed-css.cts`, the four widget themes and their touches: they dress the drag widgets too.
 
-**Open in the drag window**
-- `live.strip` (the race in the main menu while another tab is open) is not filled.
-- Home, `landing.ts` `timingReady()`: knows only the lap devices, so it calls the virtual strip, the Stage board, tree only, typed slips and the
-  judge "not connected" and asks to start anyway. Home and Race Setup still have the heat plan of the removed setup kinds.
+**Open**
+- Some border, title and follow settings of the Layout Editor (`s-bmode`, `s-bshade`, `s-bcolor`, `s-bwidth`, `s-radius`, `s-tbold`, `s-vbold`,
+  `s-transfollow`) have handlers without a control. They came like this from Timing.
+- **Connect on the Timing Hardware page** (`boardConnect`) opens the first serial port that answers, not the one that is offered.
 - A device that comes back in the middle of a race keeps the lane power it has; the next run sets it again. Check on real hardware.
 
 ## Left after WP4 (pages)
@@ -197,12 +173,6 @@ heats, laps, pits and pads on the race window. What the drag window guarantees i
 - **Mockup speeds**: home.html and race-control.html show about 24.6 mph at 1.07 s on 1/8 mile in 1/24, which does not fit their own splits (the average
   is already 17.4 mph and the splits give about 38 mph in the trap). The app calculates; its virtual cars run 36-40 mph.
 - **Rain delay** (Track & weather preset): Home asks "Start anyway?" while it rains. A session that is already running is not paused by it.
-- **Old lap code that no page opens any more**: renderer/database/recordbookview.ts, statisticsview.ts and results.ts (replaced by recordpage.ts,
-  statspage.ts and eventpages.ts), the lap Home in landing.ts and homecards.ts, championshipui.ts, padui's pads (adjustpad.ts), hwdeskview.ts. Take them out
-  with their tests (recordbook, clubstats, homestats, hwdesk, startcard, homecards, championship*) after the merge.
-- **Help** about widgets, charts and the Live Race names the screens as they are in this branch; check those articles after the merge with WP3.
-- **A device that was taken out** (SlotForge Mega / Nano / Uno of the lap app, serial lines): the app falls back to the virtual strip and asks at every
-  start until another source is chosen.
 - **Not tried on real hardware**: Find the beams, the pin map and the sketch were tried with the simulated board only.
 - **The board sketch in the app** is a generated copy: run `node tools/pack-stage-sketch.ts` after a change in firmware/SlotForgeStage
   (tests/timingdesk.test.ts fails when they differ).
@@ -219,11 +189,3 @@ result screens (`dragresult.ts`), the one publisher and the commands (`dragscree
 - **Phones do not say** how many minutes until your pair, and give no dial-in advice. No honest figure is there for it yet.
 - **Swap lanes** is not a Race Director command: the session has no method for it.
 - **Championship points** are not awarded by the drag window, so the result screens show none.
-- **Lap widgets** are hidden (`lapOnly`), not deleted: some 60 tests and saved layouts still use them, and the lap engine draws them. They go with
-  the engine.
-- **App Settings › Race Director** (`padui.ts`: pads, lane cards or folders) sets things no drag page reads. The Help topic "Lane cards" and the
-  Help names of the Live Race tiles still describe the lap pages. Both for WP4.
-- **Customization › Race Results Screen** (`resultsview.ts`) does not steer the drag result screens, except the look.
-- `livegrid.ts` is only there for the Home grid (`homegrid.ts`); its `.lv-grid…` CSS in `styles.css` can go with the Leaderboard page settings.
-- Comments in `types/renderer/r2.d.ts`, `r6`, `r7`, `state.d.ts` still name the removed modules.
-- `tests/live.test.ts` still shares a lap race to test the wire format of the lap sender (`LiveShare.sender`). It goes with the engine.

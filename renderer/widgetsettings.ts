@@ -44,17 +44,6 @@ const WidgetSettings = (() => {
     [90, '→ Left → right']
   ];
   const resetKeys = {
-    'lap-highlights': [
-      'lapEnabled',
-      'lapAppearance',
-      'lapSource',
-      'lapKeepRecords',
-      'lapIntensity',
-      'lapDuration',
-      'lapColor',
-      'lapPbColor',
-      'lapRecordColor'
-    ],
     background: [
       'fill',
       'source',
@@ -66,7 +55,6 @@ const WidgetSettings = (() => {
       'angle',
       'surfaceOpacity'
     ],
-    'timing-colours': ['tcSource', 'tcBestColor', 'tcPbColor', 'tcSlowColor', 'tcNoneColor'],
     border: ['border', 'borderColor', 'borderShade', 'borderWidth', 'borderOpacity'],
     accent: ['accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity']
   };
@@ -93,10 +81,6 @@ const WidgetSettings = (() => {
   // Removing a group only clears its new overrides. Original widget fields and
   // layout defaults stay intact, as do every other appearance group and content.
   function resetGroup(w: SF.FrameWidget, name: string) {
-    if (name === 'lap-highlights' && w.opt) {
-      delete w.opt.pbColor;
-      delete w.opt.recordColor;
-    }
     if (!Object.hasOwn(resetKeys, name) || !w.appearance) return;
     const next = { ...w.appearance };
     for (const key of (resetKeys as Record<string, string[]>)[name]) delete (next as Record<string, unknown>)[key];
@@ -109,7 +93,7 @@ const WidgetSettings = (() => {
     w: any, // any: a widget, or the draft of a layout's defaults
     layout: Partial<SF.WidgetLayout> & SF.WidgetFontLayout,
     selection = [w],
-    a: any = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout), // any: read by key
+    a: any = Frame.appearance(w, layout), // any: read by key
     t: any = Frame.typography(w), // any: read by key
     bare = false
   ) {
@@ -131,10 +115,7 @@ const WidgetSettings = (() => {
         field = `<output>${mixed ? '–' : v + '%'}</output><input type="range" ${data} min="0" max="100" step="5" value="${v}">`;
       else if (typeof v === 'boolean') field = `<input type="checkbox" ${data} ${v ? 'checked' : ''}>`;
       else if (key.endsWith('Color')) field = `<input type="color" ${data} value="${esc(v)}">`;
-      else if (['lapIntensity', 'lapDuration'].includes(key)) {
-        const [min, max, step] = (Frame.APP_NUMBERS as Record<string, number[]>)[key];
-        field = `<output>${v}${key === 'lapDuration' ? ' ms' : '%'}</output><input type="range" ${data} min="${min}" max="${max}" step="${step}" value="${v}">`;
-      } else {
+      else {
         const [min, max, step = 1] = ((scope === 'appearance' ? Frame.APP_NUMBERS : Frame.TYPE_NUMBERS) as Record<string, number[]>)[key];
         field = `<input type="number" ${data} min="${min}" max="${max}" step="${step}" value="${mixed || v == null ? '' : esc(v)}" placeholder="${mixed ? (bare ? 'differ' : 'Different values') : bare ? 'auto' : 'Original'}">`;
       }
@@ -171,13 +152,10 @@ const WidgetSettings = (() => {
     selection = [w],
     { defaults = false } = {}
   ) {
-    const design: { format?: string; styles?: string; rules?: string } =
-      typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
-    const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
+    const design: { styles?: string; rules?: string } = typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
+    const a = Frame.appearance(w, layout) as Record<string, unknown>,
       t = Frame.typography(w);
-    const composite = /^aio/.test(w.type),
-      picture = composite || ['avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
-      special = ['racechart', 'leaderboard'].includes(w.type);
+    const picture = ['avatar', 'carpicture', 'teampicture', 'image'].includes(w.type);
     const { ap, ty } = tools(w, layout, selection, a, t);
     const colours = (key: string, label: string) =>
       ap(key, label, (Frame.APP_CHOICES as Record<string, string[]>)[key]) +
@@ -188,7 +166,7 @@ const WidgetSettings = (() => {
           : '') +
       (a[key] !== 'none' ? ap(key + 'Width', 'Thickness (layout units)') : '');
     const reset = (name: string) =>
-      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as Record<string, string[]>)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name === 'timing-colours' ? 'Timing Colours' : name}</button>`;
+      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as Record<string, string[]>)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name}</button>`;
     const background =
       ap('fill', 'Fill style', Frame.APP_CHOICES.fill) +
       (a.fill !== 'none'
@@ -215,39 +193,31 @@ const WidgetSettings = (() => {
         section(
           'sizing',
           'Text sizing',
-          (special
-            ? '<p class="muted hint">Chart and leaderboard contents use their own saved designs and sizing controls.</p>'
-            : ty('mode', 'Text sizing', ['auto', 'manual']) +
-              (t.mode === 'manual'
-                ? ty('valueSize', 'Primary value size') +
-                  (composite ? ty('supportSize', 'Supporting text size') : '') +
-                  (composite ? ty('labelSize', 'Label size') : '')
-                : '') +
-              (t.mode === 'manual' ? ty('shrink', 'Shrink to fit') : '') +
-              ty(
-                'minSize',
-                'Minimum value size',
-                null,
-                'Screen-pixel floor for automatic sizing and shrink-to-fit. Supporting text can shrink with it, down to 6px. A smaller manual value size is respected. Enlarge the widget or show fewer fields when it cannot fit.'
-              )) +
-            (!special ? ty('longText', 'Long names and descriptions', ['wrap', 'fit', 'ellipsis']) : '') +
-            '<p class="muted hint">Manual sizes use a 1000-unit layout width. Automatic fits the available space; lists use one consistent size and cards preserve their text hierarchy.</p>',
+          ty('mode', 'Text sizing', ['auto', 'manual']) +
+            (t.mode === 'manual' ? ty('valueSize', 'Primary value size') + ty('shrink', 'Shrink to fit') : '') +
+            ty(
+              'minSize',
+              'Minimum value size',
+              null,
+              'Screen-pixel floor for automatic sizing and shrink-to-fit. A smaller manual value size is respected. Enlarge the widget or show fewer fields when it does not fit.'
+            ) +
+            ty('longText', 'Long names and descriptions', ['wrap', 'fit', 'ellipsis']) +
+            '<p class="muted hint">Manual sizes use a 1000-unit layout width. Automatic fits the available space.</p>',
           'text'
         ) +
         (picture
           ? section(
               'pictures',
-              'Pictures and gauges',
+              'Pictures',
               ty(
                 'iconSize',
-                'Picture / avatar / gauge size',
+                'Picture / avatar size',
                 null,
-                'Layout units; scales with the page. Overrides the picture or gauge size under Content once changed.'
+                'Layout units; scales with the page. Overrides the picture size under Content once changed.'
               ),
               'screen'
             )
           : '') +
-        section('format', 'Number formatting', design.format || '', 'text') +
         section(
           'effects',
           'Text outline & shadow',
@@ -309,7 +279,7 @@ const WidgetSettings = (() => {
             (a.spacing === 'custom' ? ap('padding', 'Padding (layout units)') : '') +
             ap('separatePadding', 'Set each side separately') +
             (a.separatePadding ? ['Top', 'Right', 'Bottom', 'Left'].map(side => ap('padding' + side, side + ' padding')).join('') : '') +
-            ap('contentGap', 'Space between card items', null, 'Applies to All-in-One card rows and icon spacing; uses layout units.'),
+            ap('contentGap', 'Space between parts', null, 'Between the parts of a Widget Studio widget; uses layout units.'),
           'sliders'
         ) +
         (defaults ? '' : section('styles', 'Saved appearance styles', design.styles || '', 'layers')) +
@@ -321,85 +291,7 @@ const WidgetSettings = (() => {
               '<div class="row"><button type="button" class="btn" data-ws-action="copy">Copy appearance</button><button type="button" class="btn" data-ws-action="paste">Paste appearance</button><button type="button" class="btn" data-ws-action="reset">Reset appearance overrides</button></div><p class="muted hint">Copies everything under Text, Look, Effects and Race states, and between two widgets of the same kind also its colours and style. The lane, the place and size, the title text and what the widget shows stay as they are.</p>',
               'layers'
             )),
-      status:
-        (defaults ? '' : section('rules', 'Custom appearance rules', design.rules || '', 'flag')) +
-        section(
-          'lap-highlights',
-          'Lap Highlights',
-          ap(
-            'lapEnabled',
-            'Enable Lap Highlights',
-            null,
-            'A single inward pulse on this lane’s widgets when a lap is recorded. Race-wide widgets stay steady; leaderboards highlight the driver’s row.'
-          ) +
-            (a.lapEnabled
-              ? ap('lapAppearance', 'Appearance', [
-                  ['both', 'Surface illumination + Border glow'],
-                  ['surface', 'Surface illumination'],
-                  ['glow', 'Border glow']
-                ]) +
-                ap('lapIntensity', 'Intensity') +
-                ap('lapDuration', 'Duration') +
-                ap('lapSource', 'Colour source', [
-                  ['event', 'Event colours'],
-                  ['lane', 'Lane colour']
-                ]) +
-                (a.lapSource === 'lane' ? ap('lapKeepRecords', 'Keep event colours for best laps & records') : '') +
-                (a.lapSource === 'event' ? ap('lapColor', 'Lap recorded colour') : '') +
-                (a.lapSource === 'event' || a.lapKeepRecords
-                  ? ap('lapPbColor', 'Personal best colour') + ap('lapRecordColor', 'Track record colour')
-                  : '')
-              : '') +
-            `<div class="lap-settings-preview" style="position:relative;isolation:isolate;border-radius:14px;padding:14px;background:var(--panel);border:1px solid var(--line)"><b>8.402</b><span class="muted"> · Preview</span></div><div class="lap-preview-controls"><button type="button" class="btn" data-lap-preview="lap">Lap recorded</button><button type="button" class="btn" data-lap-preview="pb">Personal best</button><button type="button" class="btn" data-lap-preview="record">Track record</button></div>`,
-          'sparkles',
-          reset('lap-highlights')
-        ) +
-        // (2026-12) Timing Colours: the sector widgets and the last-laps bars colour a time against the others
-        section(
-          'timing-colours',
-          'Timing Colours',
-          ap(
-            'tcSource',
-            'Colours',
-            [
-              ['theme', 'Theme colours'],
-              ['custom', 'My colours']
-            ],
-            "Purple for the fastest of all, green for a personal best, yellow for slower: in the sector widgets and the last-laps bars. Theme colours: each widget theme's own shades. My colours: the four below, in every theme."
-          ) +
-            (a.tcSource === 'custom'
-              ? ap('tcBestColor', 'Fastest of all') +
-                ap('tcPbColor', 'Personal best') +
-                ap('tcSlowColor', 'Slower') +
-                ap('tcNoneColor', 'Not driven yet')
-              : ''),
-          'paint',
-          reset('timing-colours')
-        ) +
-        section(
-          'warnings',
-          'Race-state colours',
-          ap(
-            'highlights',
-            'Show race-state colours',
-            null,
-            'Highlights ongoing race states and warnings. Lap Highlights above are independent. Values, state badges and warning icons remain visible when this is off.'
-          ) +
-            ap(
-              'highlightTarget',
-              'Apply state colours to',
-              [
-                ['background', 'Background'],
-                ['text', 'Text'],
-                ['text-border', 'Text + Border']
-              ],
-              a.highlightTarget === 'background'
-                ? 'Temporarily replaces the background, as before.'
-                : 'Keeps your background and gradient. State text temporarily overrides your text colour and adjusts for contrast.' +
-                    (a.highlightTarget === 'text-border' ? ' Also shows a visible state border, even when the normal border is off.' : '')
-            ),
-          'flag'
-        )
+      status: defaults ? '' : section('rules', 'Custom appearance rules', design.rules || '', 'flag')
     };
   }
   function change(w: SF.FrameWidget & SF.WidgetFontOwner, scope: string, key: string, value: string | number) {
@@ -455,20 +347,13 @@ const WidgetSettings = (() => {
     'borderWidth',
     'radius',
     'transparency',
-    'laneColorStyle',
-    'numberFormat'
+    'laneColorStyle'
   ];
   // the widget's own options that are look, not content (besides every colour and every size slider); only from a widget of the same kind
-  const LOOK_OPTS = new Set(
-    (
-      'style lightStyle flagStyle imageSet flagMirror imageMirror avatarMirror carMirror dir direction arrow ' +
-      'badgeBold badgeItalic lapColours columnDivider rowGap columnGap latestLap flagColour arrangement iconLayout layout tone fit ' +
-      'design fill'
-    ).split(' ')
-  );
-  // what a saved style leaves to the widget: the size of the picture, and the choice of a picture set or a row design (a link to something else of this
+  const LOOK_OPTS = new Set('style imageSet avatarMirror carMirror dir direction arrow arrangement layout tone fit fill'.split(' '));
+  // what a saved style leaves to the widget: the size of the picture, and the choice of a picture set (a link to something else of this
   // computer: it would point at nothing after an import)
-  const NOT_IN_STYLE = new Set(['gaugeScale', 'pictureScale', 'imageSet', 'design']);
+  const NOT_IN_STYLE = new Set(['imageSet']);
   const plain = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   // what a layout gives a widget that has no setting of its own
   const layoutLook = (l: any) => ({
@@ -562,13 +447,8 @@ const WidgetSettings = (() => {
     const W = typeof Widgets !== 'undefined' ? Widgets : null,
       own = w.typography?.iconSize;
     for (const k of LOOK_KEYS) {
-      if (style && k === 'numberFormat') continue;
-      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number; the lane colours of the Leaderboard are
-      // those of its rows
+      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number
       if (k === 'showTitle' && W && (W.def(type)?.noTitle || W.def(w.type)?.noTitle)) continue;
-      if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(w.type)) continue;
-      if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(type)) continue;
-      if (k === 'laneColorStyle' && (type === 'leaderboard') !== (w.type === 'leaderboard')) continue;
       if (next[k] === undefined) delete w[k];
       else w[k] = plain(next[k]);
     }

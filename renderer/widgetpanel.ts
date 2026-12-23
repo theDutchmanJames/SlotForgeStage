@@ -1,4 +1,4 @@
-// (2026-12) The settings of a widget in the Layout Editor: main folders (Arrange, Content, Text, Look, Effects, Race states, Saved styles) with
+// (2026-12) The settings of a widget in the Layout Editor: main folders (Arrange, Content, Text, Look, Effects, Rules, Saved styles) with
 // subfolders of one line inside. A line says how its subject is set; one subfolder is open at a time; a rare setting waits behind "More
 // settings"; a setting that depends on another shows when that one is on; a setting that does nothing for the widget is left out.
 // Pure functions that make HTML. Every control keeps its id and its data attributes, so the editor's handlers (editor.ts) work as they did.
@@ -16,135 +16,21 @@ const WidgetPanel = (() => {
   // [name, the options, the rare ones (behind More settings)]; a subject without a name stands directly in the folder, above the others. A kind
   // that is not here shows its options directly. An option no subject names is shown directly too, so none is ever lost.
   type Subject = [string, string, string?];
-  const LAYOUT: Subject = ['Layout', 'preset arrangement'];
-  const DELTA: Subject[] = [
-    ['Compare', 'measure compare targetLane leftShows showName'],
-    ['Badge', 'direction style badgeScale arrow decimals', 'badgeOutline badgeBold badgeItalic holdSeconds'],
-    ['Colours', 'fasterColor slowerColor equalColor']
-  ];
   const SUBJECTS: Record<string, Subject[]> = {
-    aiolane: [['Values', 'cell1 cell2'], ['Driver', 'avatar iconLayout car', '@iconSize'], LAYOUT],
-    aiotiming: [['Values', 'cell0 cell1 cell2 last'], LAYOUT],
-    aiodriver: [
-      ['Values', 'cell0 cell1 cell2 cell3 cell4 cell5 cell6'],
-      ['Driver', 'avatar iconLayout car', '@iconSize'],
-      ['Extra lines', 'last history'],
-      LAYOUT
-    ],
-    aiorace: [['What it shows', 'tags track leader fastest progress'], LAYOUT],
-    aiohead: [['Who', 'pair laneA laneB'], ['What it shows', 'avatar trend catch', '@iconSize'], LAYOUT],
-    aiobestsectors: [['Values', 'cell0 cell1 cell2'], LAYOUT],
-    lights: [
-      ['Style', 'lightStyle imageSet'],
-      ['Lights per race state', '@lights']
-    ],
-    leaderboard: [
-      ['Columns', 'colLaps colBest colGap colLast colCurrent colHead'],
-      ['Driver', 'driverBy colFlag', 'colCallsign colNickname'],
-      ['Which cars', 'from to orderBy orderDir countOver'],
-      ['Row design', 'design scale gaps fill']
-    ],
-    nextheat: [
-      ['Heats', 'howmany title countdown'],
-      ['Drivers', 'layout lanes']
-    ],
-    lastlap: [
-      ['Laps', 'columns lapsPerColumn lapNumbers lapColours latestLap'],
-      ['Space between the laps', 'rowGap columnGap columnDivider']
-    ],
     avatar: [['', 'imageSet avatarMirror frame @iconSize']],
     carpicture: [['', 'carMirror frame @iconSize']],
     teampicture: [['', 'team frame @iconSize']]
-  };
-  for (const t of ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dpitstop', 'dsessionrecord', 'dtrackrecord'])
-    SUBJECTS[t] = DELTA;
-
-  // a setting that only counts when another is so (besides the option's own `show`)
-  const WHEN: Record<string, (o: Opt) => boolean> = {
-    'aiolane.iconLayout': o => o.avatar !== false,
-    'aiodriver.iconLayout': o => o.avatar !== false,
-    'aiolane.@iconSize': o => o.avatar !== false,
-    'aiodriver.@iconSize': o => o.avatar !== false,
-    'aiohead.@iconSize': o => o.avatar !== false,
-    'aiohead.laneA': o => o.pair === 'lanes',
-    'aiohead.laneB': o => o.pair === 'lanes',
-    'lastlap.columnGap': o => Number(o.columns) > 1,
-    'lastlap.columnDivider': o => Number(o.columns) > 1
   };
 
   // a shorter name for an option; the full one stays as its tooltip, and Find knows both
   const NAMES: Record<string, string> = {
     imageSet: 'Picture set',
-    'avatar.imageSet': 'Picture when a driver has none',
-    preset: 'Start from',
-    arrangement: 'Shape',
-    iconLayout: 'Picture place',
-    avatar: 'Picture of the driver',
-    car: 'Car under the name',
-    history: 'Last five laps as coloured bars',
-    catch: 'Laps until the car behind is there',
-    laneA: 'First lane',
-    laneB: 'Second lane',
-    sectorlast: 'Last lap and its gap to the best',
-    'aiobestsectors.cell2': 'Third value',
-    'clock.countdown': 'Count down in a race by time',
-    flagColour: 'Green, yellow and red with the flag',
-    lapTotal: 'With the laps of the race (7/20)',
-    flagMirror: 'Mirror the flag',
-    imageMirror: 'Mirror the pictures',
+    'avatar.imageSet': 'Picture when a racer has none',
     avatarMirror: 'Mirror the picture',
     carMirror: 'Mirror the picture',
-    quiet: 'Only when the race is not green',
-    code: 'Three-letter code (SVE)',
-    recent: 'Only for 15 seconds after a new one',
-    countOver: 'Count',
-    colCurrent: 'Current lap',
-    colHead: 'Names above the columns',
-    colFlag: 'Flag',
-    driverBy: 'Name',
-    colCallsign: 'Callsign in a column of its own',
-    colNickname: 'Nickname in a column of its own',
-    'heatlist.detail': 'Of a finished heat',
-    'heatlist.lanes': 'Lane number of each driver',
-    figures: 'Points, laps or time of the result',
-    'nextheat.title': 'Name of the heat',
-    'nextheat.lanes': 'Lane number of each driver',
-    'nextheat.countdown': 'Countdown of the break',
-    arrows: 'Arrow for places won or lost',
-    'lapstogo.lastLap': 'Say "Last lap" at the end',
-    battle: 'Mark a battle below (seconds; 0: never)',
-    live: 'Count the heat being driven',
-    words: 'With "to go" behind it',
-    lapNumbers: 'Lap numbers',
-    rowGap: 'Between the rows',
-    columnGap: 'Between the columns',
-    columnDivider: 'Line between the columns',
-    lapColours: 'Colour the fast laps',
-    latestLap: 'Newest lap',
-    compare: 'With',
-    targetLane: 'Lane',
-    measure: 'What',
-    leftShows: 'Left value',
-    direction: 'Place',
-    'dlaptime.style': 'Look',
-    badgeScale: 'Size',
-    arrow: 'Arrow',
-    decimals: 'Decimals',
-    badgeOutline: 'Outline thickness',
-    badgeBold: 'Bold',
-    badgeItalic: 'Italic',
-    holdSeconds: 'Keep a finished lap for (seconds)',
-    fasterColor: 'Faster',
-    slowerColor: 'Slower',
-    equalColor: 'Equal',
-    design: 'Design',
-    scale: 'Size of the rows',
-    gaps: 'Between the columns'
+    code: 'Three-letter code (SVE)'
   };
-  const nameOf = (type: string, key: string) => {
-    if (DELTA === SUBJECTS[type] && key === 'style') return 'Look';
-    return NAMES[type + '.' + key] || (type === 'aiohead' && key === 'avatar' ? 'Pictures of the drivers' : NAMES[key]) || '';
-  };
+  const nameOf = (type: string, key: string) => NAMES[type + '.' + key] || NAMES[key] || '';
   const renamed = (type: string, it: Item) => {
     const short = nameOf(type, it.key),
       html = it.html.replace(/>The widget theme(?:'|&#39;)s own</g, '>As the theme<');
@@ -260,46 +146,13 @@ const WidgetPanel = (() => {
         .replace(/^The widget theme's own$/, 'As the theme');
     return opt[key] === undefined ? '' : String(opt[key]);
   };
-  function subjectState(name: string, keys: string[], items: Item[], opt: Opt) {
-    const on = (k: string) => items.some(i => i.key === k && i.type === 'checkbox' && /\schecked/.test(i.html)),
-      checks = keys.filter(k => items.some(i => i.key === k && i.type === 'checkbox'));
-    if (name === 'Values') return keys.filter(k => /^cell/.test(k) && word(items, k, opt) !== 'Nothing').length + ' shown';
-    if (name === 'Columns') return checks.filter(k => k !== 'colHead' && on(k)).length + ' shown';
-    if (name === 'Which cars') {
-      const a = Number(opt.from) || 1,
-        b = Number(opt.to) || 0;
-      return b ? `P${a} to P${b}` : a > 1 ? `From P${a}` : 'All';
-    }
-    if (name === 'Lights per race state') return '7 states';
-    if (name === 'Row design') return word(items, 'design', opt) || 'Standard table';
-    if (name === 'Extra lines') return String(checks.filter(on).length || 'None');
-    if (name === 'Layout' && keys.includes('preset')) return word(items, 'preset', opt);
-    if (name === 'Compare') return word(items, items.some(i => i.key === 'compare') ? 'compare' : 'measure', opt);
-    if (name === 'Badge') return word(items, 'style', opt);
-    if (name === 'Driver' && keys.includes('avatar')) return on('avatar') ? 'With picture' : 'Name only';
-    if (name === 'What it shows') return checks.filter(on).length + ' of ' + checks.length;
-    if (name === 'Laps') return `${opt.columns ?? 1} × ${opt.lapsPerColumn ?? 1}`;
-    const first = keys.find(k => items.some(i => i.key === k && ['select', 'imageset', 'rowdesign'].includes(i.type)));
+  function subjectState(keys: string[], items: Item[], opt: Opt) {
+    const first = keys.find(k => items.some(i => i.key === k && ['select', 'imageset'].includes(i.type)));
     return first ? word(items, first, opt) : '';
-  }
-  // the Start Lights: one line per race state, with the lights that are on and their colour
-  function lightsTable(items: Item[]) {
-    const by = (k: string) => items.find(i => i.key === k)?.html || '',
-      pick = (html: string, re: RegExp) => re.exec(html)?.[0] || '';
-    return items
-      .filter(i => /^lights_/.test(i.key))
-      .map(i => {
-        const st = i.key.slice(7),
-          name = i.label.replace(/: lights on$/, '').replace(/^Pre-Race$/, 'Before the race');
-        const n = pick(i.html, /<select[\s\S]*<\/select>/).replace('<select', `<select data-noseg aria-label="${esc(name)}: lights on"`),
-          c = pick(by('lightcol_' + st), /<input[^>]*type="color"[^>]*>/).replace('<input', `<input aria-label="${esc(name)}: colour"`);
-        return `<div class="field sub-state"><span class="lbl" title="${esc(i.label)}">${esc(name)}</span>${n}${c}</div>`;
-      })
-      .join('');
   }
   /** the Content folder: the widget's options in their subjects. extra: controls from elsewhere (@iconSize) */
   function content(type: string, items: Item[], opt: Opt, extra: Record<string, string> = {}) {
-    const shown = items.filter(i => i.key !== 'sizeNote' && i.key !== 'lightsnote' && (WHEN[type + '.' + i.key]?.(opt) ?? true)),
+    const shown = items.filter(i => i.key !== 'sizeNote'),
       left = new Set(shown),
       subs: Sub[] = [];
     let quick = '',
@@ -309,22 +162,7 @@ const WidgetPanel = (() => {
         .split(' ')
         .filter(Boolean)
         .map(k => {
-          if (k === '@lights') {
-            const rows = shown.filter(i => /^light(s|col)_/.test(i.key));
-            rows.forEach(i => left.delete(i));
-            return (
-              lightsTable(rows) +
-              (rows.length
-                ? '<p class="muted hint">During the countdown the lights come on one by one. A picture set shows its own picture for each state.</p>'
-                : '')
-            );
-          }
-          if (k === '@own') {
-            const rows = shown.filter(i => i.key.startsWith('own'));
-            rows.forEach(i => left.delete(i));
-            return rows.map(i => i.html).join('');
-          }
-          if (k[0] === '@') return (WHEN[type + '.' + k]?.(opt) ?? true) ? extra[k] || '' : '';
+          if (k[0] === '@') return extra[k] || '';
           const it = shown.find(i => i.key === k);
           if (!it) return '';
           left.delete(it);
@@ -335,15 +173,7 @@ const WidgetPanel = (() => {
       list
         .split(' ')
         .filter(Boolean)
-        .flatMap(k =>
-          k === '@lights'
-            ? items.filter(i => /^light(s|col)_/.test(i.key)).map(i => 'opt.' + i.key)
-            : k === '@own'
-              ? items.filter(i => i.key.startsWith('own') && i.type !== 'note').map(i => 'opt.' + i.key)
-              : k === '@iconSize'
-                ? ['typography.iconSize']
-                : ['opt.' + k]
-        );
+        .flatMap(k => (k === '@iconSize' ? ['typography.iconSize'] : ['opt.' + k]));
     for (const [name, main, more] of SUBJECTS[type] || []) {
       const m = take(main),
         r = take(more),
@@ -357,7 +187,7 @@ const WidgetPanel = (() => {
           main: m,
           more: r,
           keys,
-          state: subjectState(name, main.split(' '), shown, opt),
+          state: subjectState(main.split(' '), shown, opt),
           find: 'what to show'
         });
     }
@@ -369,24 +199,6 @@ const WidgetPanel = (() => {
   }
 
   // ---- the folders every widget shares ----
-  // the kinds that colour a time against the others (Lap time colours)
-  const TIMED = new Set([
-    ...['sector1', 'sector2', 'sector3', 'bestsector1', 'bestsector2', 'bestsector3'],
-    ...['aiosectors', 'aiobestsectors', 'aiosectortower', 'leaderboard']
-  ]);
-  const timed = (w: SF.Widget) => {
-    const o = (w.opt || {}) as Opt;
-    if (TIMED.has(w.type)) return true;
-    if (w.type === 'lastlap') return o.lapColours === true;
-    if (!['aiolane', 'aiotiming', 'aiodriver'].includes(w.type)) return false;
-    // (a card: its best lap is purple when it is the fastest of all, and the last laps as bars)
-    const cells = (G.Widgets?.def?.(w.type)?.options || []).filter((x: { key: string }) => /^cell/.test(x.key));
-    return o.history === true || cells.some((x: { key: string; default?: unknown }) => (o[x.key] ?? x.default) === 'best');
-  };
-  // the kinds made of tiles with room between them
-  const TILES = new Set(
-    ('info heatlist nextheat leaderboard rcbanner trackrecord ' + 'classposition start pause stop yellow red').split(' ')
-  );
   const ap = (...keys: string[]) => keys.map(k => 'appearance.' + k),
     ty = (...keys: string[]) => keys.map(k => 'typography.' + k);
   const button = (action: string, label: string, scope = 'ws') =>
@@ -395,7 +207,7 @@ const WidgetPanel = (() => {
   type Pair = [string, string];
   /** the pieces the editor draws itself (editor.ts sideHtml), by name */
   type Pieces = Record<
-    'title' | 'titleAlign' | 'showTitle' | 'italic' | 'align' | 'theme' | 'touches' | 'borrowed' | 'slant' | 'angle' | 'laneStyle' | 'fx',
+    'title' | 'titleAlign' | 'showTitle' | 'italic' | 'align' | 'theme' | 'touches' | 'borrowed' | 'slant' | 'angle' | 'fx',
     string
   > & { glow: Record<string, string>; slanted: boolean };
   function shared(sel: SF.Widget[], layout: SF.WidgetLayout, p: Pieces) {
@@ -408,9 +220,6 @@ const WidgetPanel = (() => {
       t = c.t,
       every = (f: (x: SF.Widget) => boolean) => sel.every(f),
       some = (f: (x: SF.Widget) => boolean) => sel.some(f),
-      card = every(x => /^aio/.test(x.type)),
-      buttons = every(x => !!G.Widgets.def(x.type).button),
-      special = every(x => ['racechart', 'leaderboard'].includes(x.type)),
       // (a widget for the whole race has no lane colour; one that has it from before keeps the choice)
       laned = some(x => x.lane !== null && x.lane !== undefined),
       lane = (key: string): Pair[] => (laned || a[key] === 'lane' ? [['lane', 'Lane colour']] : []),
@@ -424,55 +233,41 @@ const WidgetPanel = (() => {
     // Text
     const shown = some(x => x.showTitle !== false),
       tf = fonts('title', 'Font', 'Weight', w.titleBold ? 700 : null),
-      vf = fonts('value', 'Font', 'Weight', card ? null : w.valueBold === false ? 400 : null),
+      vf = fonts('value', 'Font', 'Weight', w.valueBold === false ? 400 : null),
       sf = fonts('support', 'Small text', 'Its weight'),
-      small = card,
-      n = G.WidgetDesign?.formatOptions?.(w.numberFormat),
-      numbers = !!n && every(x => G.WidgetDesign.FORMAT_TYPES.has(x.type)),
-      pick = (key: string, label: string, v: unknown, list: Pair[]) =>
-        `<label class="ws-control ws-line"><span>${esc(label)}</span><select data-wd-format="${key}">${list.map(([k, l]) => `<option value="${k}"${k === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`,
-      tick = (key: string, label: string, v: boolean) =>
-        `<label class="ws-control ws-line"><span>${esc(label)}</span><input type="checkbox" data-wd-format="${key}"${v ? ' checked' : ''}></label>`,
       family = String((w.fonts as Opt | undefined)?.value || ''),
       text: Sub[] = [];
-    if (!buttons)
-      text.push({
-        name: 'Title',
-        main: p.showTitle + (shown ? p.title + p.titleAlign + c.ty('titleSize', 'Size') : ''),
-        more: shown ? tf.font + tf.weight + tf.note : '',
-        state: say(x => [x.showTitle !== false, x.title], shown ? w.title || 'Standard' : 'Off'),
-        keys: ['title', 'showTitle', 'titleAlign', 'titleSize', 'titleBold', ...ty('titleSize'), 'fonts.title', 'fonts.titleWeight'],
-        find: 'widget title title alignment title in bold title font title weight title size'
-      });
-    if (!special)
-      text.push({
-        name: 'Size',
-        main:
-          c.ty('mode', '', [
-            ['auto', 'Fits by itself'],
-            ['manual', 'My size']
-          ]) +
-          (t.mode === 'manual'
-            ? c.ty('valueSize', small ? 'Large value' : 'Size') +
-              (small ? c.ty('supportSize', 'Small text') : '') +
-              (card ? c.ty('labelSize', 'Names of the values') : '') +
-              c.ty('shrink', 'Smaller when it does not fit')
-            : '') +
-          c.ty('longText', 'Long names', [
-            ['wrap', 'On two lines'],
-            ['fit', 'Smaller'],
-            ['ellipsis', 'Cut off with …']
-          ]),
-        more: c.ty(
-          'minSize',
-          'Never smaller than (pixels)',
-          null,
-          'The least size on the screen. Make the widget larger, or show less, when it does not fit.'
-        ),
-        state: say(x => F.typography(x).mode, t.mode === 'manual' ? 'My size' : 'Fits by itself'),
-        keys: ['textSize', ...ty('mode', 'valueSize', 'supportSize', 'labelSize', 'shrink', 'longText', 'minSize')],
-        find: 'text sizing minimum value size primary value size supporting text size label size shrink to fit long names and descriptions'
-      });
+    text.push({
+      name: 'Title',
+      main: p.showTitle + (shown ? p.title + p.titleAlign + c.ty('titleSize', 'Size') : ''),
+      more: shown ? tf.font + tf.weight + tf.note : '',
+      state: say(x => [x.showTitle !== false, x.title], shown ? w.title || 'Standard' : 'Off'),
+      keys: ['title', 'showTitle', 'titleAlign', 'titleSize', 'titleBold', ...ty('titleSize'), 'fonts.title', 'fonts.titleWeight'],
+      find: 'widget title title alignment title in bold title font title weight title size'
+    });
+    text.push({
+      name: 'Size',
+      main:
+        c.ty('mode', '', [
+          ['auto', 'Fits by itself'],
+          ['manual', 'My size']
+        ]) +
+        (t.mode === 'manual' ? c.ty('valueSize', 'Size') + c.ty('shrink', 'Smaller when it does not fit') : '') +
+        c.ty('longText', 'Long names', [
+          ['wrap', 'On two lines'],
+          ['fit', 'Smaller'],
+          ['ellipsis', 'Cut off with …']
+        ]),
+      more: c.ty(
+        'minSize',
+        'Never smaller than (pixels)',
+        null,
+        'The least size on the screen. Make the widget larger, or show less, when it does not fit.'
+      ),
+      state: say(x => F.typography(x).mode, t.mode === 'manual' ? 'My size' : 'Fits by itself'),
+      keys: ['textSize', ...ty('mode', 'valueSize', 'shrink', 'longText', 'minSize')],
+      find: 'text sizing minimum value size primary value size shrink to fit long names and descriptions'
+    });
     text.push({
       name: 'Font and colour',
       main:
@@ -509,25 +304,6 @@ const WidgetPanel = (() => {
       ],
       find: 'fonts text colour automatic contrast value styling and alignment value in bold value in italic text alignment value font value weight supporting text font browse installed fonts'
     });
-    if (numbers)
-      text.push({
-        name: 'Numbers',
-        main:
-          pick('digits', 'Decimals', n.digits, [['-1', 'Standard'], ...['0', '1', '2', '3'].map((x): Pair => [x, x])]) +
-          pick('units', 'Unit', n.units, [
-            ['beside', 'Beside'],
-            ['below', 'Below'],
-            ['hidden', 'Hidden']
-          ]) +
-          (['clock', 'totaltime', 'pitstop'].includes(w.type) ? tick('clock', 'Always with minutes (00:00)', n.clock) : ''),
-        more:
-          `<label class="ws-control ws-line"><span>Size of the decimals (%)</span><input type="number" min="50" max="100" data-wd-format="fraction" value="${n.fraction}"></label>` +
-          tick('sign', 'A + before positive numbers', n.sign),
-        state: say(x => x.numberFormat, n.digits < 0 ? 'Standard' : n.digits + (n.digits === 1 ? ' decimal' : ' decimals')),
-        keys: ['numberFormat'],
-        find: 'number formatting decimal places units fractional digit size leading minutes'
-      });
-
     // Look
     const theme = T ? named(T.THEMES, T.of(w, layout)) : '',
       source = (key: string): Pair[] => [['theme', 'As the theme'], ...lane(key), ['custom', 'My own']],
@@ -546,7 +322,7 @@ const WidgetPanel = (() => {
         ['custom', 'My own']
       ],
       SHADE = 'Below 0 is darker, above 0 is lighter.',
-      tiles = every(x => /^aio/.test(x.type) || TILES.has(x.type)),
+      tiles = every(x => !!(x.opt as Opt | undefined)?.composition),
       turns = S.directions as [number, string][];
     const look: Sub[] = [
       {
@@ -626,21 +402,10 @@ const WidgetPanel = (() => {
               c.ap('accentOpacity', 'Opacity')
             : ''),
         state: say(x => A(x).accent, named(STRIPE, a.accent)),
-        keys: [
-          ...(p.laneStyle ? [] : ['laneColorStyle']),
-          ...ap('accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity')
-        ],
+        keys: ['laneColorStyle', ...ap('accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity')],
         find: 'accent stripe accent colour accent position accent opacity'
       }
     ];
-    if (p.laneStyle)
-      look.push({
-        name: 'Lane colour of the rows',
-        main: p.laneStyle,
-        state: say(x => x.laneColorStyle, named([...F.LANE_STYLES, ['none', 'None']], F.laneStyle(w, layout))),
-        keys: ['laneColorStyle'],
-        find: 'leaderboard row lane colours lane colour style'
-      });
     look.push(
       {
         name: 'Shape',
@@ -668,11 +433,11 @@ const WidgetPanel = (() => {
           (a.separatePadding
             ? c.ap('separatePadding', 'Each side by itself') + ['Top', 'Right', 'Bottom', 'Left'].map(s => c.ap('padding' + s, s)).join('')
             : c.ap('spacing', 'Space', SPACE) + (a.spacing === 'custom' ? c.ap('padding', 'All sides') : '')) +
-          (tiles ? c.ap('contentGap', 'Between the tiles') : ''),
+          (tiles ? c.ap('contentGap', 'Between the parts') : ''),
         more: a.separatePadding ? '' : c.ap('separatePadding', 'Each side by itself'),
         state: say(x => [A(x).spacing, A(x).separatePadding], a.separatePadding ? 'Each side' : named(SPACE, a.spacing)),
         keys: ap(...['spacing', 'padding', 'separatePadding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'contentGap']),
-        find: 'content spacing padding space between card items'
+        find: 'content spacing padding space between parts'
       }
     );
 
@@ -722,73 +487,8 @@ const WidgetPanel = (() => {
       }
     ];
 
-    // Race states
-    const flashes = laned || some(x => x.type === 'leaderboard'),
-      byLap = a.lapSource === 'event',
-      TARGET: Pair[] = [
-        ['background', 'Background'],
-        ['text', 'Text'],
-        ['text-border', 'Text and border']
-      ],
-      states: Sub[] = [];
-    if (flashes)
-      states.push({
-        name: 'Flash at every lap',
-        main:
-          c.ap('lapEnabled', 'Flash when a lap is driven') +
-          (a.lapEnabled
-            ? c.ap('lapAppearance', 'What flashes', [
-                ['both', 'Widget and border'],
-                ['surface', 'Widget'],
-                ['glow', 'Border']
-              ]) +
-              c.ap('lapSource', 'Colour', [
-                ['event', 'By the lap time'],
-                ['lane', 'Lane colour']
-              ]) +
-              '<div class="lap-settings-preview"><b>8.402</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls"><button type="button" class="btn" data-lap-preview="lap">Lap</button><button type="button" class="btn" data-lap-preview="pb">Personal best</button><button type="button" class="btn" data-lap-preview="record">Record</button></div>'
-            : ''),
-        more: a.lapEnabled
-          ? c.ap('lapIntensity', 'Brightness') +
-            c.ap('lapDuration', 'Length') +
-            (byLap ? c.ap('lapColor', 'Ordinary lap') : c.ap('lapKeepRecords', 'Best laps and records in their own colour')) +
-            (byLap || a.lapKeepRecords ? c.ap('lapPbColor', 'Personal best') + c.ap('lapRecordColor', 'Track record') : '')
-          : '',
-        state: say(x => A(x).lapEnabled, a.lapEnabled ? 'On' : 'Off'),
-        keys: [
-          'opt.pbColor',
-          'opt.recordColor',
-          ...ap('lapEnabled', 'lapAppearance', 'lapSource', 'lapKeepRecords', 'lapIntensity', 'lapDuration'),
-          ...ap('lapColor', 'lapPbColor', 'lapRecordColor')
-        ],
-        find: 'lap highlights enable lap highlights intensity duration colour source event colours'
-      });
-    if (some(timed))
-      states.push({
-        name: 'Lap time colours',
-        main:
-          c.ap('tcSource', '', [
-            ['theme', 'As the theme'],
-            ['custom', 'My own']
-          ]) +
-          (a.tcSource === 'custom'
-            ? c.ap('tcBestColor', 'Fastest of all') +
-              c.ap('tcPbColor', 'Personal best') +
-              c.ap('tcSlowColor', 'Slower') +
-              (some(x => /^aio.*sector/.test(x.type)) ? c.ap('tcNoneColor', 'Not driven yet') : '')
-            : ''),
-        state: say(x => A(x).tcSource, a.tcSource === 'custom' ? 'My own' : 'As the theme'),
-        keys: ap('tcSource', 'tcBestColor', 'tcPbColor', 'tcSlowColor', 'tcNoneColor'),
-        find: 'timing colours theme colours purple green yellow'
-      });
-    states.push({
-      name: 'Warnings',
-      main:
-        c.ap('highlights', 'Colour the widget for a warning') + (a.highlights ? c.ap('highlightTarget', 'What is coloured', TARGET) : ''),
-      state: say(x => [A(x).highlights, A(x).highlightTarget], a.highlights ? named(TARGET, a.highlightTarget) : 'Off'),
-      keys: ap('highlights', 'highlightTarget'),
-      find: 'race-state colours show race-state colours apply state colours to'
-    });
+    // My own rules
+    const states: Sub[] = [];
     const design: { styles?: string; rules?: string } = G.WidgetDesign?.panels(w, layout) || {},
       rules = G.WidgetDesign?.cleanRules(w.designRules) || [];
     if (design.rules)
@@ -829,16 +529,16 @@ const WidgetPanel = (() => {
         main:
           `<div class="row">${button('copy', 'Copy the look')}${button('paste', 'Paste the look')}${button('reset', 'Back to standard')}</div>` +
           hint(
-            'Copies everything under Text, Look, Effects and Race states, and between two widgets of the same kind also its colours and style. The lane, the place and size, the title text and what the widget shows stay as they are.'
+            'Copies everything under Text, Look, Effects and Rules, and between two widgets of the same kind also its colours and style. The lane, the place and size, the title text and what the widget shows stay as they are.'
           ),
         find: 'reuse appearance copy appearance paste appearance reset appearance overrides'
       }
     ];
     return {
-      text: { subs: text, state: special ? '' : text.find(s => s.name === 'Size')?.state || '' },
+      text: { subs: text, state: text.find(s => s.name === 'Size')?.state || '' },
       look: { subs: look, state: look[0].state },
       effects: { subs: effects, state: lit ? lit + ' on' : 'None' },
-      states: { subs: states, state: flashes ? say(x => A(x).lapEnabled, a.lapEnabled ? 'Flash on' : 'Flash off') : '' },
+      states: { subs: states, state: states[0]?.state || '' },
       styles: { subs: styles, state: styles[0].state }
     };
   }

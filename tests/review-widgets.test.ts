@@ -1,7 +1,6 @@
 'use strict';
-// 2.4.0 review: the fixes of the widgets, the layouts and their editors (styles that pinned sizes, Undo of the Simple / Canvas switch, the points of a
-// composed widget beside a virtual rival, widgets of another version kept on save, widgets that stay on the page, group resize, keys behind a dialog,
-// duplicates beside the originals, the words of a virtual rival, the Theme box, the titles of linked copies, one ResizeObserver per editor).
+// 2.4.0 review: the fixes of the widgets, the layouts and their editors (styles that pinned sizes, Undo of the Simple / Canvas switch, widgets of another version kept on save, widgets that stay on the page, group resize, keys behind a dialog,
+// duplicates beside the originals, the Theme box, the titles of linked copies, one ResizeObserver per editor).
 const test = require('node:test'),
   assert = require('node:assert/strict');
 global.Frame = require('../renderer/frame.js');
@@ -45,28 +44,14 @@ test('F2: the Simple / Canvas switch is a step of Undo, and Undo draws the edito
   );
 });
 
-test('F3: the live championship points of a composed widget count the place without a virtual rival', () => {
-  assert(has(code('renderer/timing.js'), 'pts += ch.list[(S0.rowOf(c.real || c).physicalPos || S0.rowOf(c.real || c).pos) - 1] || 0;'));
-  const T = require('../renderer/timing.js'),
-    c = { driverId: 'd', laps: [1000] };
-  const S = {
-    eng: { cars: [c] },
-    phase: 'running',
-    champ: { on: true, done: new Map(), list: [25, 18, 15] },
-    rowOf: () => ({ pos: 2, physicalPos: 1 }) // (a rival leads: this car is first of the real cars)
-  };
-  assert.equal(T.orderValue('champ', { virtual: true, real: c, driverId: 'd', laps: [] }, S, 0), 25);
-});
-
 test('F4: widgets this version does not know are kept aside and written back on save', () => {
   const e = code('renderer/editor.js');
   assert(has(e, 'const unknownWidgets = list => (Array.isArray(list) ? list : []).filter(w => w && !Widgets.def(w.type));'));
-  assert.equal((e.match(/unknown: unknownWidgets\(draft\.widgets\)/g) || []).length, 2, 'the layout and the row design editor');
+  assert.equal((e.match(/unknown: unknownWidgets\(draft\.widgets\)/g) || []).length, 1, 'the layout editor');
   assert(has(e, 'widgets: [...d.widgets, ...(ed.unknown || [])], //'));
-  assert(has(e, "kind: 'row', widgets: [...d.widgets, ...(ed.unknown || [])] });"));
 });
 
-test('F5: an added widget stays on the page (or in the row)', () => {
+test('F5: an added widget stays on the page', () => {
   const e = code('renderer/editor.js');
   assert(has(e, 'g.x = Math.max(0, Math.min(g.x, U - g.w)); g.y = Math.max(0, Math.min(g.y, H - g.h)); d.widgets.push(g);'));
 });
@@ -85,7 +70,7 @@ test('F7: the keys of a dialog do not delete or select the widgets behind it', (
   assert(has(code('renderer/editor.js'), "if (dlg.open === true || (e.target && e.target.closest && e.target.closest('dialog'))) return;"));
 });
 
-test('F9: a duplicate with no room below goes beside the originals; a row design keeps its lanes', () => {
+test('F9: a duplicate with no room below goes beside the originals', () => {
   const bottom = [{ x: 100, y: 500, w: 200, h: 60, lane: 0 }];
   const [c] = W.duplicateWidgets(bottom, null, 1000, 562);
   assert(c.x !== 100 || c.y !== 500, 'not exactly on the original');
@@ -93,7 +78,6 @@ test('F9: a duplicate with no room below goes beside the originals; a row design
   assert.equal(c.x, 310);
   const [d] = W.duplicateWidgets([{ x: 0, y: 100, w: 100, h: 60, lane: 0 }], null, 1000, 562);
   assert.deepEqual([d.x, d.y], [0, 170], 'with room below: below, as before');
-  assert(has(code('renderer/editor.js'), 'if (row) copies.forEach((g, i) => (g.lane = src[i].lane));'));
 });
 
 
@@ -121,8 +105,4 @@ test('F12: updating the copies keeps a title the layout gave a copy', () => {
 
 test('F13: one ResizeObserver per editor, the one before disconnected', () => {
   assert(has(code('renderer/widgetbuilder.js'), 'wbPrevRO?.disconnect(); wbPrevRO = null;'));
-  assert(has(code('renderer/editor.js'), 'rvObserver?.disconnect(); rvObserver = null;'));
-  const ce = code('renderer/charteditor.js');
-  assert(has(ce, 'chartListObserver?.disconnect(); chartListObserver = null;'));
-  assert(!has(ce, 'new ResizeObserver(fit).observe(el)'));
 });

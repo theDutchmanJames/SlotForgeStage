@@ -1,6 +1,5 @@
 // database: pictures of the cars in the lists, loaded when they come into view
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
-let slotcarSource = 'local';
 const cataloguePages = new Map();
 let stopCataloguePictures = () => {};
 let cataloguePictureActive = 0,
@@ -32,9 +31,9 @@ function loadCataloguePictures(box: HTMLElement, entity: SF.Entity, revision: un
       const img = queue.shift()!;
       cataloguePictureActive++;
       (typeof CatalogueThumbnails === 'undefined'
-        ? api.cataloguePicture!(entity, img.dataset.cataloguePicture!, revision)
+        ? api.cataloguePicture(entity, img.dataset.cataloguePicture!, revision)
         : CatalogueThumbnails.get(JSON.stringify([entity, img.dataset.cataloguePicture, revision]), () =>
-            api.cataloguePicture!(entity, img.dataset.cataloguePicture!, revision)
+            api.cataloguePicture(entity, img.dataset.cataloguePicture!, revision)
           )
       )
         .then((src: string | null) => {

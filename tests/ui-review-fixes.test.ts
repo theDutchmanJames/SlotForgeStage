@@ -1,30 +1,12 @@
-// UI review fixes: unsaved editor drafts on window close, Average lap without pit laps, and a hardened PDF export window.
+// UI review fixes: unsaved editor drafts on window close, and a hardened PDF export window.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const R = path.join(__dirname, '..'), read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
-global.RaceEngine = require('../renderer/engine.js');
-global.Stats = require('../renderer/stats.js');
 /** The close handler that closeGuard (main.js) puts on the window. */
 type UiTestCloseHandler = (event: { preventDefault(): void }) => void;
 let groups = 0; const group = (_name: string, fn: () => unknown) => { fn(); groups++; };
 
-group('Race Results: Average lap leaves pit laps out, as Help and Statistics.figures say', () => {
-  const Results = require('../renderer/resultsview.js');
-  const car = { laps: [10000, 12000, 40000, 8000, 7000], pitLaps: [2], invalid: [3], bad: [false, false, false, false, true], removed: [] };
-  assert.equal(Results.value(null, car, 'average'), 11000, 'pit, invalid and bad laps are not in the average');
-  const saved = [{ time: 10000 }, { time: 12000 }, { time: 40000, pit: true }];
-  assert.equal(Results.value(null, { laps: [10000, 12000, 40000], pitLaps: [2] }, 'average'), Stats.figures(saved, {}).avg, 'live and saved averages agree');
-  assert.equal(Results.value(null, { laps: [40000], pitLaps: [0] }, 'average'), null, 'only a pit lap: no average');
-  assert.equal(Results.value(null, car, 'pit'), 1, 'pit laps are still counted as pit laps');
-});
 
-group('Multi-Class event rows: Average lap leaves pit laps out', () => {
-  const MC = require('../renderer/multiclass.js');
-  const H = { overall: () => [{ participant: 0, pos: 1, score: 3, laps: 3, best: 10000 }], classOverall: () => [], kind: () => 'laps' };
-  const laps = [{ driverId: 'a', time: 10000 }, { driverId: 'a', time: 12000 }, { driverId: 'a', time: 40000, pit: true }, { driverId: 'a', time: 5000, invalid: true }];
-  const [row] = MC.eventRows(H, [{ driverId: 'a', driverName: 'Alex' }], laps, [[0, 67000]]);
-  assert.equal(row.resultStats.average, 11000); assert.equal(row.resultStats.pit, 1); assert.equal(row.resultStats.invalid, 1);
-});
 
 
 group('PDF reports escape single quotes and need no script', () => {
@@ -32,8 +14,6 @@ group('PDF reports escape single quotes and need no script', () => {
   const html = Report.qrHtml({ title: "O'Brien <x> \"q\"", url: "http://h/?a='b'", svg: '' });
   assert.ok(!html.includes("O'Brien") && html.includes('O&#39;Brien'), 'a single quote is escaped');
   assert.ok(!/<script/i.test(html), 'the report has no script (the PDF window runs none)');
-  const sheet = Report.heatSheetHtml({ title: "Kim's race", subtitle: '', list: [], lanes: 2 });
-  assert.ok(!sheet.includes("Kim's") && !/<script/i.test(sheet));
 });
 
 group('PDF export window: no JavaScript, guarded, may load only its own file', () => {
@@ -57,12 +37,12 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
   assert.match(main, /'Quit without saving', 'Cancel'/); assert.match(main, /setTimeout\(\(\) => done\(\[\]\), 2000\)/);
   assert.match(pre, /onUnsavedQuery:/); assert.match(pre, /ipcRenderer\.send\('app:unsaved-reply', token, list\)/);
   assert.match(app, /api\.onUnsavedQuery\(/);
-  for (const n of ['state.editing', 'audEd', 'imgEd', 'wbEd', 'chartEd', 'rotEd', 'chEd', 'multiEditor']) assert.ok(ed.slice(ed.indexOf('function unsavedDrafts'), ed.indexOf('function editorLeave')).includes(n), 'unsavedDrafts checks ' + n);
+  for (const n of ['state.editing', 'audEd', 'imgEd', 'wbEd']) assert.ok(ed.slice(ed.indexOf('function unsavedDrafts'), ed.indexOf('function editorLeave')).includes(n), 'unsavedDrafts checks ' + n);
   // the renderer side: which drafts are dirty
-  const ctx = vm.createContext({ state: { editing: { dirty: true } }, audEd: { dirty: true }, imgEd: null, wbEd: { dirty: false }, chartEd: null, rotEd: null, chEd: { dirty: true }, multiEditor: null });
+  const ctx = vm.createContext({ state: { editing: { dirty: true } }, audEd: { dirty: true }, imgEd: null, wbEd: { dirty: false } });
   vm.runInContext(ed.slice(ed.indexOf('function unsavedDrafts'), ed.indexOf('function editorLeave')), ctx);
-  assert.equal(vm.runInContext('JSON.stringify(unsavedDrafts())', ctx), JSON.stringify(['Layout editor', 'Audio set', 'Championship']));
-  vm.runInContext('state.editing=null;audEd=null;chEd=null', ctx); assert.equal(vm.runInContext('unsavedDrafts().length', ctx), 0);
+  assert.equal(vm.runInContext('JSON.stringify(unsavedDrafts())', ctx), JSON.stringify(['Layout editor', 'Audio set']));
+  vm.runInContext('state.editing=null;audEd=null', ctx); assert.equal(vm.runInContext('unsavedDrafts().length', ctx), 0);
 });
 
 (async () => {
@@ -83,8 +63,8 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
   let t = make({ answer: [] }); await wait(30); assert.ok(t.prevented && t.log.quits === 1 && t.log.dialogs === 0, 'nothing unsaved: quits without asking');
   t = make({ answer: ['Layout editor'], response: 0 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 1, 'unsaved + Quit without saving: quits');
   t = make({ answer: ['Layout editor'], response: 1 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'unsaved + Cancel: stays open');
-  t = make({ answer: ['Chart'], quitWaiting: true }); await wait(30); assert.ok(t.log.dialogs === 0 && t.log.quits === 1, 'a quit already on its way is not asked about');
+  t = make({ answer: ['Widget'], quitWaiting: true }); await wait(30); assert.ok(t.log.dialogs === 0 && t.log.quits === 1, 'a quit already on its way is not asked about');
   const start = Date.now(); t = make({ answer: null }); await wait(2100); assert.ok(t.log.quits === 1 && t.log.dialogs === 0 && Date.now() - start >= 2000, 'a page that does not answer does not block quitting');
   groups++;
-  console.log(`PASS ${groups} UI review fix groups: unsaved drafts on close, average without pit laps, PDF export hardening`);
+  console.log(`PASS ${groups} UI review fix groups: unsaved drafts on close, PDF export hardening`);
 })().catch(e => { console.error(e); process.exit(1); });

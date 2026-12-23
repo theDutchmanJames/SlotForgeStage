@@ -28,7 +28,7 @@ function applyTheme() {
   if (custom && Theme.isLight(c.panel)) root.dataset.tone = 'light';
   else delete root.dataset.tone; // (light panels get the softer shadows of the depth, styles.css; the ready-made light themes say it there)
 }
-// the depth of the cards, buttons and widgets (App Settings > General > Display): the style sheet works with one number
+// the depth of the cards, buttons and widgets (App Settings > Display and units): the style sheet works with one number
 function applyDepth() {
   document.documentElement.style.setProperty('--depth', String(Depth.factorOf(state.settings && state.settings.depth)));
 }

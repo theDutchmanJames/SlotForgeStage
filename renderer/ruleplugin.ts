@@ -1,5 +1,18 @@
 // Bounded, data-only race programs. No eval, plugin callbacks or asynchronous work
 // runs in the timing engine. The executable plugin prepares this plan before racing.
+/** what the rules API reads of a car */
+interface RulePluginCar {
+  lane?: number;
+  laps?: number[];
+  bad?: boolean[];
+  invalid?: number[];
+  removed?: number[];
+  pitLaps?: number[];
+  total?: number;
+  points?: number;
+  dq?: boolean;
+  retired?: boolean;
+}
 const RulePluginLib = (function (root: typeof globalThis) {
   const ok = (v: unknown, m: string) => {
       if (!v) throw Error(m);
@@ -130,7 +143,7 @@ const RulePluginLib = (function (root: typeof globalThis) {
     ok(obj(v.settings) && JSON.stringify(v.settings).length <= 32000, 'Invalid rule settings snapshot.');
     return frozen({ ...copy(v), plan: plan(v.plan) });
   }
-  function context(c: SF.Car, lapMs = 0, extra: Record<string, number> = {}) {
+  function context(c: RulePluginCar, lapMs = 0, extra: Record<string, number> = {}) {
     const laps = c.laps || [],
       bad = c.bad || [],
       invalid = new Set(c.invalid || []),
@@ -161,22 +174,11 @@ const RulePluginLib = (function (root: typeof globalThis) {
       ...extra
     };
   }
-  const multiplier = (p: SF.RulePluginSnapshot, key: string, ctx: Record<string, unknown>) =>
-    Math.max(0, Math.min(10, evaluate(p.plan[key], ctx)));
-  // Read-only viewers receive the authoritative aggregate, not another growing lap ledger.
-  function timeOf(c: SF.Car) {
-    if (!Array.isArray(c.pluginLaps)) return Number.isFinite(c.pluginTimeMs) ? Math.max(0, c.pluginTimeMs!) : 0;
-    const skip = new Set([...(c.invalid || []), ...(c.removed || [])]);
-    return c.pluginLaps.reduce(
-      (n: number, x: { timeMs?: number } | null | undefined, i: number) => n + (skip.has(i) ? 0 : x?.timeMs || 0),
-      0
-    );
-  }
-  function points(p: SF.RulePluginSnapshot | null, c: SF.Car, position: number) {
+  function points(p: SF.RulePluginSnapshot | null, c: RulePluginCar, position: number) {
     if (!p || c.dq || c.retired || !c.laps?.length) return 0;
     return Math.round(Math.max(-10000, Math.min(10000, evaluate(p.plan.points, context(c, 0, { position })))) * 100) / 100;
   }
-  const api = { VARS, OPS, descriptor, expression, plan, evaluate, snapshot, context, multiplier, timeOf, points };
+  const api = { VARS, OPS, descriptor, expression, plan, evaluate, snapshot, context, points };
   root.RulePlugin = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

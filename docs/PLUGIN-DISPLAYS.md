@@ -58,11 +58,11 @@ Widget/page functions must be fast, read-only and safe to repeat. They may retur
 
 - `api`, `session`, `preview`, `phase`, `elapsedMs`, `track`.
 - `race`: the scalar values available to the built-in Widget Builder.
-- `lanes`: up to eight objects with zero-based `lane`, scalar `values`, the last 100 `lapTimesMs`, their absolute zero-based `lapStartIndex`, and up to 100 `invalidLapIndices` within that sample (absolute indices). For sample element `i`, its original lap index is `lapStartIndex + i`. Do not infer the origin from `values.laps`, which can include scoring adjustments. Older API 1 senders may omit `lapStartIndex`; in that case the origin is unknown.
+- `lanes`: up to eight objects with zero-based `lane`, scalar `values`, and `lapTimesMs`, `lapStartIndex` and `invalidLapIndices`. Those three belong to lap races: in SlotForge Stage they are always empty (`[]`, `0`, `[]`), kept so that an API 1 plugin still loads.
 
-Builder timing values such as `last`, `best`, `median`, `avg` and `total` use **seconds**. `elapsedMs` and `lapTimesMs` use **milliseconds**. `null` means unavailable; do not replace it with zero. Lane values include driver/car identity text, position, laps, fuel/tyre information, pit/service, penalty and pace values when available. Use the public catalog in `renderer/widgetcompose.js` as the list of Builder value keys. Raw device handles, database access, personal file paths and engine functions are not passed through this API. Snapshot size is limited to 64 KB.
+`elapsedMs` uses **milliseconds**. `null` means unavailable; do not replace it with zero. Use the public catalog in `renderer/widgetcompose.js` as the list of Builder value keys. Raw device handles, database access, personal file paths and engine functions are not passed through this API. Snapshot size is limited to 64 KB.
 
-Snapshots are informational, not a lossless event stream. Do not use this API to count laps, implement penalties or control hardware. Virtual rivals retain the same unavailable-system values as ordinary built-in displays.
+Snapshots are informational, not a lossless event stream. Do not use this API to time passes, judge a race or control hardware.
 
 ## Display blocks
 

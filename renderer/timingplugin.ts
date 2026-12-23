@@ -114,19 +114,7 @@ const TimingPluginLib = (function (root: any) {
       rearm: c.rearm
     };
   }
-  const provenance = (
-    i: { id: string; version: string; digest: string; settingsDigest: string; configuration: unknown } | null | undefined
-  ) =>
-    i
-      ? {
-          id: i.id,
-          version: i.version,
-          digest: i.digest,
-          settingsDigest: i.settingsDigest,
-          configuration: JSON.parse(JSON.stringify(i.configuration))
-        }
-      : null;
-  const api = { roles, descriptor, config, validateConfig, channels, channelKey, address, sensorConfig, provenance };
+  const api = { roles, descriptor, config, validateConfig, channels, channelKey, address, sensorConfig };
   root.TimingPlugin = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

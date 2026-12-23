@@ -40,7 +40,6 @@ const HelpViewLib = (function (root: any) {
         'widgetcomposer',
         'widgetfreecanvas',
         'widgetcomposeroptions',
-        'charteditor',
         'widgetappearance',
         'widgetfonts',
         'widgetlocalfonts',
@@ -84,11 +83,8 @@ const HelpViewLib = (function (root: any) {
     ['setup/series', 'series', 'Open Series'],
     ['setup/ladders', 'ladders', 'Open Ladder templates'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
-    ['custom/rows', 'custom', 'Open the Leaderboard Editor'],
-    ['custom/charts', 'charteditor', 'Open the Chart Editor'],
     ['custom/widgets', 'widgetcomposer', 'Open the Widget Builder'],
     ['custom/resultscreen', 'custom', 'Open Race Results Screen'],
-    ['custom/results', 'custom', 'Open Results Wall'],
     ['custom/audio', 'audio', 'Open Audio sets'],
     ['custom/images', 'look', 'Open Picture sets'],
     ['custom/pluginpages', 'plugindisplays', 'Open Plugin Pages & Tools'],
@@ -114,7 +110,7 @@ const HelpViewLib = (function (root: any) {
       [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as Record<string, string>)[tab]]: sub
     };
   };
-  // a page as a key: "setup/penalties", "database/drivers", "rules"
+  // a page as a key: "setup/series", "database/drivers", "rules"
   const pageKey = (st: SF.HelpPageState | null | undefined) =>
     !st || !st.tab
       ? ''
@@ -235,7 +231,7 @@ const HelpViewLib = (function (root: any) {
         const hits = search(q);
         const sets = source.settings ? source.settings(q).slice(0, 4) : [];
         state.settings = sets;
-        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “penalty”, “sensor” or “layout”.</p>'}${
+        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “dial-in”, “sensor” or “layout”.</p>'}${
           sets.length
             ? `<h4>Settings</h4><div class="help-sets">${sets.map((e: SF.SettingsHit, i: number) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
             : ''

@@ -30,20 +30,11 @@
 #settingstabs [data-id="transfer"]{--tab-colour:#6baebc}
 #settingstabs [data-id="help"]{--tab-colour:#9bbd7d}
 #subtabs [data-id="tracks"]{--tab-colour:#91b867}
-#subtabs [data-id="drivers"],#chs-which [data-id="drivers"]{--tab-colour:#66a9d7}
-#subtabs [data-id="teams"],#chs-which [data-id="teams"]{--tab-colour:#b896ec}
+#subtabs [data-id="drivers"]{--tab-colour:#66a9d7}
+#subtabs [data-id="teams"]{--tab-colour:#b896ec}
 #subtabs [data-id="slotcars"]{--tab-colour:#cd8e9f}
 #subtabs [data-id="results"]{--tab-colour:#d2af63}
-#chs-which [data-id="rounds"]{--tab-colour:var(--c-ch,#ec5f9a)}
-#respool [data-id="racing"]{--tab-colour:var(--accent)}
-#respool [data-id="tokens"]{--tab-colour:#1fb5ad}
-#respool [data-id="champs"]{--tab-colour:#ec5f9a}
-#hwtabs [data-id="trackmate"]{--tab-colour:#70a9d1}
-#hwtabs [data-id="arduino"]{--tab-colour:#63b5a9}
-#hwtabs [data-id="parallel"]{--tab-colour:#cfaa6e}
-#hwtabs [data-id="ds"]{--tab-colour:#b896ec}
-#hwtabs [data-id="oxigen"]{--tab-colour:#cd8e9f}
-#hwtabs [data-id="other"]{--tab-colour:#93a9be}
+
 [data-audio-tab="calls"]{--tab-colour:#cd8e9f}
 [data-audio-tab="mix"]{--tab-colour:#999cda}
 [data-audio-tab="ambient"]{--tab-colour:#63b5a9}

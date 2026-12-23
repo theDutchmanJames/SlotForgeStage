@@ -208,47 +208,11 @@ class SqliteClient {
   changes(after: unknown, limit: unknown) {
     return this.request('changes', after, limit);
   }
-  homeStatistics(options: unknown) {
-    return this.request('homeStatistics', options);
-  }
-  homeSessions(options: unknown) {
-    return this.request('homeSessions', options);
-  }
-  raceSeason(options: unknown) {
-    return this.request('raceSeason', options);
-  }
-  raceCharts(ids: unknown) {
-    return this.request('raceCharts', ids);
-  }
-  raceInputs(options: unknown) {
-    return this.request('raceInputs', options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
     return this.request('editorRead', kind, entity, value);
   }
   referencePage(entity: unknown, options: unknown) {
     return this.request('referencePage', entity, options);
-  }
-  referenceDetails(entity: unknown, ids: unknown, revision: unknown) {
-    return this.request('referenceDetails', entity, ids, revision);
-  }
-  historyReferences(rows: unknown) {
-    return this.request('historyReferences', rows);
-  }
-  historyKnown(ids: unknown) {
-    return this.request('historyKnown', ids);
-  }
-  historyPage(pool: string, options: unknown) {
-    return this.request('historyPage', pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return this.request('historySession', pool, id, options);
-  }
-  carStatistics(id: string) {
-    return this.request('carStatistics', id);
-  }
-  driverProgress(id: unknown) {
-    return this.request('driverProgress', id);
   }
   dragPasses(query: unknown) {
     return this.request('dragPasses', query);

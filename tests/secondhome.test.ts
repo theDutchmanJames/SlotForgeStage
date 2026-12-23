@@ -6,20 +6,20 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('Home can be drawn read-only into another element, with nothing that acts', () => {
-  const L = code('renderer/landing.js');
-  assert(has(L, 'async function renderHome(opts = {}) {'));
-  assert(has(L, 'const hv = display ? {} : view; // (the second screen: no handlers on its page)'), 'no handlers');
-  for (const guard of [
-    'if (!display && api.homeChanged) api.homeChanged();',
-    "if (!display && typeof mountHwDetect === 'function') mountHwDetect();",
-    'if (champAuto && !display) {',
-    'if (api.autoBackupStatus && !display)'
+  const H = code('renderer/draghome.js');
+  for (const s of [
+    'const display = !!opts.into,',
+    'const resume = !display && !v.live && api.getResume ?',
+    'if (!display && !v.live && typeof SetupWizard',
+    "${display ? '' : `<button type=\"button\" class=\"btn drh-custom\" data-h-custom>",
+    'if (display) return;'
   ])
-    assert(has(L, guard), guard);
-  assert(/if \(!display\)\s+api\.setSettings\(\{ heatSeeds: seeds \}\)/.test(L), 'no heat seed saved by the second screen');
-  assert(has(L, "${display ? 'Next race' : 'Start a race'}") && has(L, '${display ? waitHtml : lightsHtml}'));
-  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
-  assert(css.includes('.hm-display #hmc-start>.hm-go>:not(.hm-wait){display:none!important}'), 'no Start race on the second screen');
+    assert(has(H, s), s);
+  // nothing is wired before the second screen's Home returns, and the race computer says when its Home changed
+  const stop = H.indexOf('if (display) return;'),
+    draw = H.lastIndexOf('box.innerHTML =', stop);
+  assert(draw > 0 && !/onclick|addEventListener/.test(H.slice(draw, stop).replace(/`[^`]*`/g, '')), 'no handlers');
+  assert(H.includes('api.homeChanged'), 'the race computer says that its Home changed');
 });
 
 test('the second screen: Home first, Race timing on a new race, Home again when the race is left', () => {

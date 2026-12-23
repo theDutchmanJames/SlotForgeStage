@@ -7,7 +7,7 @@ const R = path.join(__dirname, '..');
 let settings: Record<string, unknown> = { theme: 'midnight', netPassword: 'secret', rules: 'Be kind.', tmDevice: { vid: 1, pid: 2 }, mgDevice: { vid: 3, pid: 4 } };
 const live = { stat: { raceId: 'r1', title: 'Test' }, dyn: { raceId: 'r1', phase: 'running' } };
 /** a command a remote page sent the race (server.js hands it to onCommand once it is checked), the fields the test reads */
-interface RemoteCommand { type: string; lane?: number; how?: string }
+interface RemoteCommand { type: string; op?: string; lane?: string; foul?: string; us?: number }
 /** the server's reply to a request of the test (call below) */
 interface ServerReply {
   code: number | undefined;
@@ -27,7 +27,7 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: unknown) => call(port, 'POST', u, d);
   let r = await get('/');
   ok('the app page is served', r.code === 200 && r.type!.includes('text/html') && r.text.includes('<main id="view">'));
-  r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('createRace'));
+  r = await get('/dragscreen.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('refuseDial'));
   r = await get('/styles.css'); ok('...and styles', r.code === 200 && r.type!.includes('css'));
   for (const asset of ['inter/Inter[opsz,wght].ttf','barlowcondensed/BarlowCondensed-Black.ttf','robotomono/RobotoMono[wght].ttf']) {
     r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type!.includes('font/') && r.text.length > 1000);
@@ -49,16 +49,16 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   r = await post('/api/auth', { password: 'nope' }); ok('a wrong password is refused', r.code === 401 && !r.json.token);
   r = await post('/api/auth', {}); ok('...and a missing one', r.code === 401);
   r = await post('/api/auth', { password: 'secret' }); const token = r.json.token; ok('the right password gives a token', r.code === 200 && typeof token === 'string' && token.length >= 32);
-  r = await post('/api/command', { token, cmd: { type: 'start' } }); ok('...which can send commands to the race', r.code === 200 && cmds.length === 1 && cmds[0].type === 'start');
-  r = await post('/api/command', { token, cmd: { type: 'penalty', lane: 1, n: 1 } }); ok('...including penalties', r.code === 200 && cmds[1].lane === 1);
-  r = await post('/api/command', { token, cmd: { type: 'call', lane: 0 } }); ok('...a call from a lane', r.code === 200 && cmds.length === 3 && cmds[2].type === 'call' && cmds[2].lane === 0);
-  r = await post('/api/command', { token, cmd: { type: 'callresolve', id: 1, how: 'dismiss' } }); ok('...and the decision about a call', r.code === 200 && cmds.length === 4 && cmds[3].how === 'dismiss');
-  r = await post('/api/command', { token, cmd: { type: 'penalty', lane: 99, n: 1 } }); const n0 = cmds.length; ok('a penalty for a lane that does not exist is refused (1.39.1)', r.code === 400);
-  r = await post('/api/command', { token, cmd: { type: 'penalty', lane: 1, n: 'lots' } }); ok('...and so is a penalty of "lots"', r.code === 400);
-  r = await post('/api/command', { token, cmd: { type: 'call' } }); ok('...a call without a lane', r.code === 400);
-  r = await post('/api/command', { token, cmd: { type: 'callresolve', id: 1, how: { x: 1 } } }); ok('...a decision that is not a word', r.code === 400);
-  r = await post('/api/command', { token, cmd: { type: 'assign', lane: 0, typeIndex: -3 } }); ok('...a penalty type that does not exist', r.code === 400 && cmds.length === n0);
-  r = await post('/api/command', { token, cmd: { type: 'delete everything' } }); ok('unknown commands are refused', r.code === 400 && cmds.length === 4);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'call' } }); ok('...which can send commands to the race', r.code === 200 && cmds.length === 1 && cmds[0].type === 'drag' && cmds[0].op === 'call');
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'foul', run: 'E1-1', lane: 'L', foul: 'redLight', extra: 'x' } }); ok('...including a foul for a lane, with only the fields that belong to it', r.code === 200 && cmds[1].lane === 'L' && cmds[1].foul === 'redLight' && !('extra' in cmds[1]));
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'dial', entryId: 'e1', us: 1100000 } }); ok('...and a dial-in', r.code === 200 && cmds.length === 3 && cmds[2].us === 1100000);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'foul', lane: 'X', foul: 'redLight' } }); const n0 = cmds.length; ok('a foul for a lane that does not exist is refused', r.code === 400);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'foul', lane: 'L', foul: 'lots' } }); ok('...and so is a foul that does not exist', r.code === 400);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'foul', foul: 'dq' } }); ok('...a foul without a lane', r.code === 400);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'accept', run: { x: 1 } } }); ok('...a run that is not a word', r.code === 400);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'dial', entryId: 'e1', us: -3 } }); ok('...a dial-in that cannot be', r.code === 400);
+  r = await post('/api/command', { token, cmd: { type: 'penalty', lane: 1, n: 1 } }); ok('...a command of a lap race', r.code === 400 && cmds.length === n0);
+  r = await post('/api/command', { token, cmd: { type: 'drag', op: 'delete everything' } }); ok('unknown commands are refused', r.code === 400 && cmds.length === 3);
   cmds.length = 2;
   r = await get('/api/director'); ok('the page can ask whether a password is set', r.json.passwordSet === true);
   settings = { ...settings, netPassword: 'changed' };

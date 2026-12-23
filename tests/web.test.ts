@@ -44,30 +44,21 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
   ok('live messages arrive in the browser', seen.some(x => x.s && x.s.raceId === 'r2') && seen.some(x => x.n === 5));
   off(); offS();
   ok('the Race Director asks for a login first', api.directorAuthed() === false && (await api.directorInfo()).passwordSet === true);
-  await api.liveCommand({ type: 'start' }); ok('commands are refused before logging in', cmds.length === 0);
+  await api.liveCommand({ type: 'drag', op: 'call' }); ok('commands are refused before logging in', cmds.length === 0);
   let code = ''; try { await api.directorLogin('wrong'); } catch (e: unknown) { code = (e as Error & { code: string }).code; } ok('a wrong password is refused', code === 'wrong' && !api.directorAuthed());
   await api.directorLogin('pw'); ok('the right password logs in', api.directorAuthed() === true);
-  await api.liveCommand({ type: 'pause' }); await api.liveCommand({ type: 'penalty', lane: 0, n: 1 }); await new Promise(r => setTimeout(r, 50));
-  ok('commands reach the race', cmds.length === 2 && cmds[0].type === 'pause' && cmds[1].lane === 0);
-  { // (SlotForge Stage) the commands of the removed race systems (Time Tokens, Balance of Power, weather, tyres, swaps, damage, failures, pit release, system toggles) never reach the race
+  await api.liveCommand({ type: 'drag', op: 'call' }); await api.liveCommand({ type: 'drag', op: 'foul', lane: 'L', foul: 'deslot' }); await new Promise(r => setTimeout(r, 50));
+  ok('commands reach the race', cmds.length === 2 && cmds[0].op === 'call' && cmds[1].lane === 'L' && cmds[1].foul === 'deslot');
+  { // the commands of lap racing, and drag commands that are not right, never reach the race
     const before = cmds.length;
-    for (const c of [{ type: 'addtime', lane: 1, minutes: 10 }, { type: 'bop', lane: 0, how: 'hinder' }, { type: 'weather', state: 'wet' }, { type: 'tyre', lane: 0, tyre: 'S' }, { type: 'tyrenext', lane: 0, tyre: 'S' }, { type: 'swap', lane: 0 }, { type: 'damage', lane: 0, n: 2 }, { type: 'failure', lane: 0, k: 1 }, { type: 'pitrelease', lane: 0 }, { type: 'system', key: 'fuel', enabled: false }]) {
+    for (const c of [{ type: 'start' }, { type: 'pause' }, { type: 'stop' }, { type: 'penalty', lane: 0, n: 1 }, { type: 'pad', group: 'time', lane: 1, amount: 10 }, { type: 'review', op: 'finalize' }, { type: 'system', key: 'fuel', enabled: false }, { type: 'drag' }, { type: 'drag', op: 'explode' }, { type: 'drag', op: 'foul', lane: 2, foul: 'deslot' }]) {
       try { await api.liveCommand(c); } catch { /* refused */ }
       await new Promise(r => setTimeout(r, 15));
     }
-    ok('the commands of the removed race systems are refused by the server and never reach the race', cmds.length === before);
+    ok('the commands of lap racing and wrong drag commands are refused by the server and never reach the race', cmds.length === before);
   }
-  { // 1.12.0: the adjust pads of the Race Director page (a group, a lane and an amount that is not 0)
-    const before = cmds.length, send = async (c: unknown) => { await api.liveCommand(c); await new Promise(r => setTimeout(r, 15)); };
-    for (const c of [{ type: 'pad', group: 'time', lane: 1, amount: 10 }, { type: 'pad', group: 'laps', lane: 0, amount: -2 }, { type: 'pad', group: 'champ', lane: 15, amount: 2.5 }, { type: 'pad', group: 'points', lane: 3, amount: -1 }]) await send(c);
-    ok('the pad commands (time, laps, championship points and penalty points, added or taken off) reach the race after the login', cmds.slice(before).map(c => c.group + c.lane + ':' + c.amount).join() === 'time1:10,laps0:-2,champ15:2.5,points3:-1');
-    const n = cmds.length;
-    for (const bad of [{ type: 'pad' }, { type: 'pad', group: 'time', lane: 0 }, { type: 'pad', group: 'time', lane: 0, amount: 0 }, { type: 'pad', group: 'x', lane: 0, amount: 1 }, { type: 'pad', lane: 0, amount: 1 }, { type: 'pad', group: 'time', lane: -1, amount: 1 }, { type: 'pad', group: 'time', lane: 16, amount: 1 }, { type: 'pad', group: 'time', lane: 1.5, amount: 1 }, { type: 'pad', group: 'time', lane: '1', amount: 1 }, { type: 'pad', group: 'time', lane: 1, amount: '5' }, { type: 'pad', group: 'time', lane: 1, amount: 100001 }, { type: 'pad', group: 'time', lane: 1, amount: -100001 }, { type: 'pad', group: 'time', lane: 1, amount: null }, { type: 'pad', group: ['time'], lane: 1, amount: 1 }, { type: 'pad', group: 'damage', lane: 1, amount: 2 }, { type: 'pad', group: 'damage', lane: 1, amount: -21 }, { type: 'pad', group: 'damage', lane: 1, amount: 1.5 }]) await send(bad);
-    ok('...a group that is not one of the four, a lane that is not a whole number from 0 to 15, or an amount that is not a number, zero or enormous is refused by the server and never reaches the race (17 tries; damage points are no pad any more)', cmds.length === n);
-    const S = require('../server.js');
-    ok('...the check itself is exported, and looks only at the pad command', S.padCommand({ type: 'pad', group: 'laps', lane: 2, amount: 1 }) && !S.padCommand({ type: 'pad', group: 'laps', lane: 99, amount: 1 }) && S.padCommand({ type: 'start' }) && S.padCommand({ type: 'damage', lane: 99 })); }
-  settings.netPassword = 'new'; await api.liveCommand({ type: 'stop' });
-  ok('after the password changes the login is gone', cmds.length === 2 + 4 && api.directorAuthed() === false);
+  settings.netPassword = 'new'; await api.liveCommand({ type: 'drag', op: 'next' });
+  ok('after the password changes the login is gone', cmds.length === 2 && api.directorAuthed() === false);
   await srv.close();
   console.log(fails ? fails + ' WEB TESTS FAILED' : 'ALL WEB TESTS PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.stack); process.exit(1); });

@@ -161,7 +161,7 @@ function sqlitePasses(s: SF.SqliteWorkSession, value: unknown) {
     const rows: SF.DragPassRow[] = [];
     for (const r of s
       .statement(
-        `SELECT f.json FROM lap_index l JOIN records r ON r.entity='laps' AND r.id=l.id JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]'${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY r.ordinal`
+        `SELECT f.json FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]'${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY r.ordinal`
       )
       .iterate(...args)) {
       const row = JSON.parse(r.json);
