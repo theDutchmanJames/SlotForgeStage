@@ -46,7 +46,7 @@ The board sketch is now 1.1.0: upload it once more, then press **Put these pins 
 - **A better wiring guide:** resistors against motor noise, the 5 V supply, lamps, light on the sensors, and a Mega that is still wired for SlotForge Timing.
 - The logic test of the sketch now also runs with the C++ build tools of Visual Studio.
 
-## 0.9.0 — first test version
+## 0.9.0 — first version
 
 SlotForge Stage, forked from SlotForge Timing 2.12.2, becomes a slot car drag racing app.
 

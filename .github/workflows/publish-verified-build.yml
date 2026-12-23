@@ -1,0 +1,48 @@
+name: Publish a verified build
+
+# Adds the downloads of an earlier "Desktop builds" run that passed on every platform to an existing release, without building them again.
+# tools/ci/publish-desktop.cts checks that they were built from the commit of the release tag, and checks every file.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing release tag, for example v0.10.0'
+        required: true
+        type: string
+      run_id:
+        description: 'Number of the Desktop builds run that passed'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag }}
+
+jobs:
+  publish:
+    name: Add the verified downloads
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_tag }}
+          persist-credentials: false
+      - name: The run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.conclusion + " " + .path')" = "success .github/workflows/desktop-builds.yml"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: native-downloads
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            await require('./tools/ci/publish-desktop.cts')({github, context, core});

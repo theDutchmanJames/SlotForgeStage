@@ -12,7 +12,7 @@ SlotForge Stage is a desktop app for slot car **drag racing**. It runs the Chris
 
 Use it for a few passes at home or a full club event, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the race follows your rules.
 
-> **Version 0.10.0 is a test version.** It is tested with simulated hardware. The timing board and the TrackMate units have not been tried on a real strip yet. Test your wiring, and above all the stop button and the lane power, before you race with it.
+> **Before you connect a strip:** version 0.10.0 is tested with simulated hardware. The timing board and the TrackMate units have not been tried on a real strip yet. Test your wiring, and above all the stop button and the lane power, before you race with it.
 
 [Download Stage](https://github.com/theDutchmanJames/SlotForgeStage/releases/latest) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
