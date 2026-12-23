@@ -3,7 +3,7 @@ import type { WorkingStore } from './sqlite-working.ts';
 const crypto = require('node:crypto');
 const schema = require('./schema');
 const { encode, object } = require('./sqlite-store');
-const CarStats = require('./renderer/carstats');
+const CarStats = require('../renderer/carstats');
 const Cascades = require('./record-cascades');
 
 function entity(name: string, history = false) {

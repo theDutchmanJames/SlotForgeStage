@@ -2,10 +2,10 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
-const { SqliteStore, hash } = require('../sqlite-store');
-const { migrateCopy, openCopy } = require('../sqlite-migration');
-const Client = require('../sqlite-client');
-const Database = require('../db');
+const { SqliteStore, hash } = require('../main/sqlite-store');
+const { migrateCopy, openCopy } = require('../main/sqlite-migration');
+const Client = require('../main/sqlite-client');
+const Database = require('../main/db');
 function setup(t: import('node:test').TestContext, data: unknown) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-copy-'));
   const clients: { close(): Promise<unknown> }[] = [];

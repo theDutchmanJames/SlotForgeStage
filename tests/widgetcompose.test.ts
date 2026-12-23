@@ -41,18 +41,18 @@ test('empty icon text can be supplied by a matching rule',()=>{
   assert(html.includes('WINNER'));
 });
 test('saved picture sets and teams travel with custom widgets and layouts',()=>{
-  const Transfer=require('../transfer'),doc={root:{kind:'row',children:[{kind:'component',component:'avatar',options:{imageSet:'none'}},{kind:'component',component:'imagelane',options:{imageSet:'pics'}},{kind:'component',component:'teamname',options:{team:'team'}}]}};
+  const Transfer=require('../main/transfer'),doc={root:{kind:'row',children:[{kind:'component',component:'avatar',options:{imageSet:'none'}},{kind:'component',component:'imagelane',options:{imageSet:'pics'}},{kind:'component',component:'teamname',options:{team:'team'}}]}};
   const data={imagesets:[{id:'pics',name:'Avatars',kind:'avatars'}],teams:[{id:'team',name:'Blue',drivers:[]}],customwidgets:[{id:'custom',name:'Custom',composition:doc}],layouts:[{id:'layout',widgets:[{type:'textlane',opt:{composition:doc}}]}]};
   for(const entity of ['customwidgets','layouts']){
     const bundle=Transfer.collect(data,{[entity]:[(data as Record<string, { id: string }[]>)[entity][0].id]});assert.equal(bundle.items.imagesets.length,1);assert.equal(bundle.items.teams.length,1);
-    const DB=require('../db'),fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'composer-refs-'));
+    const DB=require('../main/db'),fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'composer-refs-'));
     try{const db=new DB(path.join(dir,'db.json'));Transfer.apply(db,bundle);const row=db.list(entity)[0],copied=entity==='customwidgets'?row.composition:row.widgets[0].opt.composition;
       assert.equal(copied.root.children[0].options.imageSet,'none');assert.equal(copied.root.children[1].options.imageSet,db.list('imagesets')[0].id);assert.equal(copied.root.children[2].options.team,db.list('teams')[0].id);
     }finally{fs.rmSync(dir,{recursive:true,force:true});}
   }
 });
 test('free canvas geometry, locks and groups survive database export and import',()=>{
-  const DB=require('../db'),Transfer=require('../transfer'),fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'free-transfer-'));
+  const DB=require('../main/db'),Transfer=require('../main/transfer'),fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'free-transfer-'));
   try{const a=new DB(path.join(dir,'a.json')),b=new DB(path.join(dir,'b.json')),doc=C.freeTemplate('timing');doc.root.children[0].locked=true;doc.root.children[1].frame.x=34.1234;
     const row=a.add('customwidgets',{name:'Free timing',type:'textlane',composition:doc});Transfer.apply(b,Transfer.collect(a.data,{customwidgets:[row.id]}));assert.deepEqual(b.list('customwidgets')[0].composition,doc);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}

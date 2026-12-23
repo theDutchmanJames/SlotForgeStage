@@ -22,4 +22,4 @@ try{
  assert.deepEqual(await run('return qaErrors'),[]);
  fs.writeFileSync(path.join(out,'electron-results.json'),JSON.stringify({passed:true,checks:['virtual Trackmate connection and crossings','SlotForge Nano and Uno pages at every width']},null,2));console.log('INTERFACE PAGES ELECTRON PASS');clearTimeout(timer);app.quit();
 }catch(e){console.error(e);console.error(await run('return qaErrors'));fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

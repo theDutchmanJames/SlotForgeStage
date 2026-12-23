@@ -31,4 +31,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Feature-specific installed shortcuts','Widget-only plugin excludes Pages & Tools','All four real navigation routes','No hardware/settings changes or automatic plugin starts','Update defaults and recovery explained','Five readable feature groups','No Content Packs references','No renderer errors']},null,2));
   console.log('PLUGIN GUIDANCE ELECTRON PASSED');app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

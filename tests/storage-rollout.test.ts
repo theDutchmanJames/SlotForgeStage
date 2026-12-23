@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
-const Rollout=require('../storage-rollout'),Activation=require('../storage-activation'),Runtime=require('../sqlite-runtime'),D=require('../db');
+const Rollout=require('../main/storage-rollout'),Activation=require('../main/storage-activation'),Runtime=require('../main/sqlite-runtime'),D=require('../main/db');
 function profile(t: import('node:test').TestContext,json=false){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-rollout-'));if(json){const d=new D(path.join(dir,'slotforge-stage.json'));d.data.drivers=[{id:'kept',name:'Original'}];d.saveNow();}t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
 const noPrompt=()=>{throw Error('Unexpected prompt');};
 test('fresh installation uses SQLite defaults, persists writes and reopens without JSON or a prompt',async (t: import('node:test').TestContext)=>{
@@ -24,7 +24,7 @@ test('conversion prompt migrates the current settings and records while preservi
 });
 for(const phase of ['before-copy','copy-verified','fork-created','working-verified','before-publish','after-publish'])test('fresh installation recovers an abrupt exit at '+phase,async (t: import('node:test').TestContext)=>{
  const p=profile(t),script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).catch(e=>{console.error(e);process.exit(1)});";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-rollout'),p,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));assert.equal(Activation.canCancel(p),false);
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../main/storage-rollout'),p,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));assert.equal(Activation.canCancel(p),false);
  const published=Activation.selected(p),chosen=await Rollout.startup(p,{ask:noPrompt});if(published)assert.equal(chosen.generation,published.generation);assert(!fs.existsSync(path.join(p,'slotforge-stage.json')));
  const r=await Runtime.open(chosen.directory,{profileRoot:p});await r.lifecycle.shutdown();
 });

@@ -15,7 +15,7 @@ const LAP_FILES = [
 
 test('the passes of a session, a racer or a strip are found through the lap index first', () => {
   for (const f of LAP_FILES) {
-    const S = code(f);
+    const S = code('main/' + f);
     assert.ok(!S.includes('FROM lap_index l JOIN records r'), f + ' still lets SQLite walk every lap in order');
     assert.ok(S.includes('FROM lap_index l CROSS JOIN records r'), f);
   }
@@ -79,7 +79,7 @@ test('the opening screen shows a new status line and title, the newest replacing
     }
     destroy() {}
   }
-  const f = require('../startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
+  const f = require('../main/startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
   f.status('Copying your cars into the car library: 10 of 800');
   await new Promise(r => setImmediate(r));
   f.status('Copying your race history into the car library: 5 of 2,500 races');

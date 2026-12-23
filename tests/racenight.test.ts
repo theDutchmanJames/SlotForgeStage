@@ -2,7 +2,7 @@
 // Phase 2 (race night, 2.3.0): the sensor test, timing hardware that is found when it is plugged in, and the setup guide of a fresh install.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
-const HD = require('../renderer/hwdetect.js'), WZ = require('../renderer/setupwizard.js'), SCHEMA = require('../schema.js');
+const HD = require('../renderer/hwdetect.js'), WZ = require('../renderer/setupwizard.js'), SCHEMA = require('../main/schema.js');
 
 
 

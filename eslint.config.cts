@@ -142,9 +142,9 @@ module.exports = [
   {
     // the main process, preload, tests and tools: CommonJS in node
     files: [
-      '*.js',
       '*.cjs',
-      '*.ts/*.js', // (a main-process .ts file, linted as the JavaScript it becomes: see the .ts block above)
+      'main/**/*.js', // (also a main-process .ts file, linted as the JavaScript it becomes: see the .ts block above)
+      'main/**/*.cjs',
       '*.cts/*.cjs',
       'tests/**/*.js',
       'tests/**/*.cjs',

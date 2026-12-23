@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working'),{SqliteStore}=require('../sqlite-store'),Structure=require('../sqlite-structure');
+const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),{SqliteStore}=require('../main/sqlite-store'),Structure=require('../main/sqlite-structure');
 /** a row as node:sqlite reads it */
 type HardRow = Record<string, import('node:sqlite').SQLOutputValue>;
 /** the working store (sqlite-working.ts WorkingStore) as these tests use it */

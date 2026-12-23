@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const Database=require('../db'),Repository=require('../data-repository'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),UI=require('../renderer/editordata');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),UI=require('../renderer/editordata');
 /** A page of an editor read (editorRead('page', ...) of data-repository.js and sqlite-working.js): its records, its revision, the cursor of the next page. */
 interface LayoutReadPage { items: unknown[]; revision?: unknown; next?: { revision?: unknown } | null }
 const picture='data:image/png;base64,AQID',gallery='data:image/png;base64,BAUG';

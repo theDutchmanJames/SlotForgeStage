@@ -1,7 +1,7 @@
 // Network access, hardened: password guessing is slow, only this computer's own names are answered, POSTs must be JSON from the same page,
 // commands are checked field by field (and every command loses fields it does not know), live updates refuse instead of evicting, tokens expire.
 const http = require('http'), net = require('net'), path = require('path'), os = require('os');
-const { createServer, localHost, cleanCommand } = require('../server.js');
+const { createServer, localHost, cleanCommand } = require('../main/server.js');
 let fails = 0;
 /** what the server answered to a POST (call below): the status, the JSON of the answer (an empty object when it was not JSON), and Retry-After */
 interface HttpReply {

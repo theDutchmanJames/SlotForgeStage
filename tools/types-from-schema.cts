@@ -127,7 +127,7 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
 
 module.exports = { render, typeOf, NAMES, ALSO, file };
 if (require.main === module) {
-  const text = render(require(path.join(root, 'schema.js')));
+  const text = render(require(path.join(root, 'main', 'schema.js')));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
   console.log('types/shared/records.d.ts: ' + text.split('\n').length + ' lines');

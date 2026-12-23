@@ -26,5 +26,5 @@ if(!process.versions.electron){
   const report={platform:process.platform,electron:process.versions.electron,choicesBytes:bytes,images:choices.imagesets.length,audio:choices.audiosets.length,sessions:choices.sessions.length,firstChoicesMs,warmChoicesMs,transferMs:Date.now()-started,startupAndCheckMs:Date.now()-start,fullCollectionReads:fullLists,status:'passed'};
   fs.writeFileSync(path.join(dir,'app-result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));clearTimeout(timer);app.exit(0);
  }catch(e: unknown){console.error((e as Error).stack||e);app.exit(1);}
- });});require('../../main');
+ });});require('../../main/main');
 }

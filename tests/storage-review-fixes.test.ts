@@ -8,8 +8,8 @@ interface StorageReviewData {
 // field/name matching, backup identities,
 // the old-name migration of race-resume.json and generic session removal.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Transfer=require('../transfer'),Packs=require('../contentpacks');
-const Backup=require('../backup'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
+const Transfer=require('../main/transfer'),Packs=require('../main/contentpacks');
+const Backup=require('../main/backup'),Database=require('../main/db'),Repository=require('../main/data-repository'),schema=require('../main/schema');
 const empty=()=>{const d: StorageReviewData={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
 
 test('a top-level layout widget fixed to a team exports and remaps that team',()=>{

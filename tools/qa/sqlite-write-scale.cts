@@ -1,13 +1,13 @@
 // Disposable synthetic workload. Not an application startup or hardware timing benchmark.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
-const Client = require('../../sqlite-client');
-const { hash } = require('../../sqlite-store');
+const Client = require('../../main/sqlite-client');
+const { hash } = require('../../main/sqlite-store');
 async function main() {
   const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion'); fs.mkdirSync(out, { recursive: true });
   const dir = fs.mkdtempSync(path.join(out, 'writes-')), source = path.join(dir, 'source.json'), copy = path.join(dir, 'copy'), work = path.join(dir, 'work');
-  const files = ['sqlite-store.js', 'sqlite-working.js', 'sqlite-worker.js', 'sqlite-client.js', 'resource-checkpoint.js'];
-  const hashes = Object.fromEntries(files.map(file => [file, hash(fs.readFileSync(path.resolve(__dirname, '../..', file)))]));
+  const files = ['sqlite-store.js', 'sqlite-working.js', 'sqlite-worker.js', 'sqlite-client.js'];
+  const hashes = Object.fromEntries(files.map(file => [file, hash(fs.readFileSync(path.resolve(__dirname, '../../main', file)))]));
   // Decodable PCM WAV media: 64 unique 256 KiB files.
   const sounds = Array.from({ length: 64 }, (_, i) => {
     const b = Buffer.alloc(44 + 256 * 1024, i); b.write('RIFF'); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8);
@@ -40,7 +40,7 @@ async function main() {
     assert.deepEqual(await reopened.receipt(command.id), result);
     assert.equal((await reopened.field('drivers', 'driver', ['custom', 'club'])).value, 'Club 99');
     await reopened.close(); assert.equal(hash(fs.readFileSync(source)), originalHash);
-    for (const file of files) assert.equal(hash(fs.readFileSync(path.resolve(__dirname, '../..', file))), hashes[file], 'Code changed during workload');
+    for (const file of files) assert.equal(hash(fs.readFileSync(path.resolve(__dirname, '../../main', file))), hashes[file], 'Code changed during workload');
     const report = { dir, hashes, node: process.versions.node, existingLaps: lapCount, newLaps: 10000, audioAssets: 64,
       audioBytes: 64 * (44 + 256 * 1024), finalizeMs, edit100Ms, maxMainThreadTimerGapMs: maxGapMs,
       sourceUnchanged: true, receiptSurvivedReopen: true, unchangedMediaVerified: true };

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const P=require('../contentpacks'),D=require('../db'),W=require('../renderer/widgets'),Theme=require('../renderer/theme');
+const P=require('../main/contentpacks'),D=require('../main/db'),W=require('../renderer/widgets'),Theme=require('../renderer/theme');
 /** A widget of a layout in a content pack (P.create), as the invalid-pack cases change it. */
 interface PackTestWidget { type: string; opt: Record<string, unknown> }
 /** A layout in a content pack (P.create), as the invalid-pack cases change it. */
@@ -47,7 +47,7 @@ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAA
 const media={...pack,items:{audiosets:[{id:'sound',...require('../renderer/sound').defaultSet('Club calls')}],imagesets:[{id:'lights',name:'Club lights',kind:'lights',images:{on:png,off:null}}],customwidgets:[{id:'custom',name:'Custom timing',type:'textlane',composition:require('../renderer/widgetcompose').freeTemplate('timing')}]}};
 assert.equal(P.validate(media,'1.99.2').items.customwidgets.length,1);
 const presetDb=new D(path.join(tmp,'presets.json'));
-for(const entity of P.ENTITIES.filter((e: string)=>require('../schema')[e].fields.length)){
+for(const entity of P.ENTITIES.filter((e: string)=>require('../main/schema')[e].fields.length)){
  const preset=presetDb.add(entity,{name:'Shared '+entity});
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }

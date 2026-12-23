@@ -2,7 +2,7 @@
 const { app } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = process.argv[2] || path.resolve(__dirname, '../..');
-const Client = require(path.join(root, 'sqlite-client.js'));
+const Client = require(path.join(root, 'main', 'sqlite-client.js'));
 const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion');
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(out, 'runtime-'));
@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     await client.close();
     const work = path.join(dir, 'working');
     await writer.forkCopy(destination, work); await writer.openWorking(work);
-    const Repository=require(path.join(root,'sqlite-repository.js')),repository=new Repository(writer);
+    const Repository=require(path.join(root,'main', 'sqlite-repository.js')),repository=new Repository(writer);
     await repository.update('drivers','d',{name:'Updated runtime'},{commandId:'edit-driver',expectedRevision:0});
     const command = { id: 'runtime-finalize', type: 'finalizeSession', session: { setupName: 'Runtime test', standings: [] },
       laps: [{ carId:'car',driverId: 'd',lane:1,lapNumber:1,time: 10000 }] };
@@ -31,8 +31,8 @@ app.whenReady().then(async () => {
     assert.equal((await reopened.sessionLaps(result.sessionId)).length, 1);
     assert.equal((await reopened.changes()).length, 2);
     assert.equal((await reopened.get('drivers','d')).value.name,'Updated runtime');
-    const compat=new(require(path.join(root,'compatibility-read')).SqliteCompatibilityReads)(reopened);
-    const appRecords=new(require(path.join(root,'sqlite-app-repository')))(reopened);
+    const compat=new(require(path.join(root,'main', 'compatibility-read')).SqliteCompatibilityReads)(reopened);
+    const appRecords=new(require(path.join(root,'main', 'sqlite-app-repository')))(reopened);
     const appTrack=await appRecords.add('tracks',{name:'Packaged editor track',lanes:2});
     assert.equal((await appRecords.update('tracks',appTrack.id,{name:'Edited packaged track'})).name,'Edited packaged track');
     await appRecords.remove('tracks',appTrack.id);assert.equal(await appRecords.get('tracks',appTrack.id),null);
@@ -59,7 +59,7 @@ app.whenReady().then(async () => {
     await resources.save({v:1,race:{resources:resource},eng:{v:1}});
     assert.equal((await resources.read()).checkpoint.race.resources.runId,'packaged-run');
     await resources.clear();assert.equal((await resources.read()).checkpoint,null);
-    const Life=require(path.join(root,'storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
+    const Life=require(path.join(root,'main', 'storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
     await lifecycle.updateSettings({theme:'light',packagedLifecycle:true});
     await lifecycle.saveResume({v:1,race:{name:'Packaged ordinary race'},eng:{v:1,laps:[10,11]}});
     assert.equal((await lifecycle.resume()).race.name,'Packaged ordinary race');
@@ -69,8 +69,8 @@ app.whenReady().then(async () => {
     const restoredClient=new Client();try{await restoredClient.openWorking(restore);assert.equal((await restoredClient.get('drivers','d')).value.name,'Updated runtime');const restoredLife=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(restoredClient)).initialize();assert.equal(restoredLife.settings().packagedLifecycle,true);assert.equal((await restoredLife.resume()).race.name,'Packaged ordinary race');await restoredLife.shutdown();}finally{await restoredClient.close();}
     await lifecycle.shutdown();
     const activeProfile=path.join(dir,'activation-profile');fs.mkdirSync(activeProfile);fs.copyFileSync(source,path.join(activeProfile,'slotforge-stage.json'));
-    const Activation=require(path.join(root,'storage-activation'));Activation.request(activeProfile);const selection=await Activation.startup(activeProfile);
-    const activated=await require(path.join(root,'sqlite-runtime')).open(selection.directory,{profileRoot:activeProfile});
+    const Activation=require(path.join(root,'main', 'storage-activation'));Activation.request(activeProfile);const selection=await Activation.startup(activeProfile);
+    const activated=await require(path.join(root,'main', 'sqlite-runtime')).open(selection.directory,{profileRoot:activeProfile});
     try{
       assert.equal((await activated.records.get('drivers','d')).name,'Runtime');await activated.records.update('drivers','d',{name:'Activated in ASAR'});
       const intent={id:'packaged-editor-retry',scope:await activated.records.editorScope(),operation:'add',args:['drivers',{name:'Packaged retry'}]};
@@ -78,7 +78,7 @@ app.whenReady().then(async () => {
       assert.equal(first.value.id,again.value.id);assert.equal((await activated.records.list('drivers')).filter((d: { name: string })=>d.name==='Packaged retry').length,1);
     }finally{await activated.lifecycle.shutdown();}
     // Verify repair modules and schema preflight from the packaged dependency graph.
-    const {WorkingStore}=require(path.join(root,'sqlite-working'));
+    const {WorkingStore}=require(path.join(root,'main', 'sqlite-working'));
     let repaired=new WorkingStore(path.join(selection.directory,'working'));
     repaired.db.exec('DROP TABLE home_totals; DROP TABLE car_stat_totals; DROP TABLE history_details');repaired.close();
     repaired=new WorkingStore(path.join(selection.directory,'working'));

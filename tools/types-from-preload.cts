@@ -152,8 +152,9 @@ function channels(preloadSrc: string) {
 function handled() {
   const handle = new Set(),
     on = new Set();
-  for (const f of fs.readdirSync(root).filter((f: string) => /\.(c?js|c?ts)$/.test(f))) {
-    const src = fs.readFileSync(path.join(root, f), 'utf8');
+  const dir = path.join(root, 'main');
+  for (const f of fs.readdirSync(dir).filter((f: string) => /\.(c?js|c?ts)$/.test(f))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
     for (const m of src.matchAll(/\b(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)) handle.add(m[1]);
     for (const m of src.matchAll(/\bipcMain\.(?:on|once)\(\s*'([^']+)'/g)) on.add(m[1]);
     // pluginipc and packipc name their channels with a prefix: handle('list', ...) is 'plugins:list' / 'packs:list' (an ipcMain.handle)
@@ -165,7 +166,7 @@ function handled() {
 
 module.exports = { methods, render, channels, handled, guarded, webMethods, optional, file };
 if (require.main === module) {
-  const text = render(methods(fs.readFileSync(path.join(root, 'preload.js'), 'utf8')), optional());
+  const text = render(methods(fs.readFileSync(path.join(root, 'main', 'preload.js'), 'utf8')), optional());
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
   console.log('types/renderer/api-generated.d.ts: ' + (text.match(/^    \w+\(/gm) || []).length + ' methods');

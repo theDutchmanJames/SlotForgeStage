@@ -1,6 +1,6 @@
 // The browser side of network access (renderer/webapi.js) against a real server on this computer.
 const vm = require('vm'), fs = require('fs'), http = require('http'), path = require('path');
-const { createServer } = require('../server.js');
+const { createServer } = require('../main/server.js');
 /** A command the race gets from a Live Race page through the server: its type and the fields of that command. */
 interface WebTestCommand {
   type: string;

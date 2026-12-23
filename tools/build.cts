@@ -11,12 +11,11 @@ const fs = require('node:fs'),
 const root = path.join(__dirname, '..'),
   out = path.join(root, 'app');
 // the sources: [folder or file, recursive], as package.json build.files has them (the vendor folder without the merge contract and the notes)
-const SOURCES: [string, boolean | string][] = [
+const SOURCES: [string, boolean][] = [
   ['package.json', false],
   ['LICENSE', false],
-  ['update-check.cjs', false],
   ['build/icon.png', false],
-  ['.', 'top'], // the main process: *.js and *.ts in the project root
+  ['main', true], // the main process
   ['renderer', true],
   ['vendor', true],
   ['node_modules/flag-icons', true]
@@ -24,7 +23,6 @@ const SOURCES: [string, boolean | string][] = [
 const SKIP = (rel: string) =>
   /\.d\.(c|m)?ts$/.test(rel) || // (types only)
   /(^|\/)\.DS_Store$/.test(rel);
-const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cts and the other tools stay out)
 
 // the name a source has in app/: x.ts is x.js (x.cts x.cjs, x.mts x.mjs)
 const outName = (rel: string) =>
@@ -44,21 +42,9 @@ function plan() {
     files.set(to, { rel, to, strip });
   };
   for (const [src, deep] of SOURCES) {
-    // a single file that became TypeScript is its twin (update-check.cjs → update-check.cts)
-    // (whether the file is really there: under the tests' hook (tools/ts-sources.cts) a missing x.cjs "exists" as its x.cts)
-    const there = (f: string) => {
-      try {
-        fs.statSync(f);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const twin = deep === false && !there(path.join(root, src)) && /\.(c|m)?js$/.test(src) ? src.replace(/js$/, 'ts') : null,
-      abs = path.join(root, twin || src);
+    const abs = path.join(root, src);
     if (!fs.existsSync(abs)) continue;
-    if (deep === false) add(twin || src);
-    else if (deep === 'top') for (const f of fs.readdirSync(root)) TOP.test(f) && fs.statSync(path.join(root, f)).isFile() && add(f);
+    if (deep === false) add(src);
     else
       for (const f of fs.readdirSync(abs, { recursive: true }).map(String)) {
         const rel = path.posix.join(src, f.split(path.sep).join('/'));
@@ -171,7 +157,7 @@ function build({ check = false, quiet = false } = {}) {
   return { files: files.size, written, removed, stale };
 }
 
-module.exports = { build, plan, strip, appPackage, outName, isTs, walk, SOURCES, TOP, SKIP, root, out };
+module.exports = { build, plan, strip, appPackage, outName, isTs, walk, SOURCES, SKIP, root, out };
 if (require.main === module) {
   const r = build({ check: process.argv.includes('--check') });
   if (process.argv.includes('--check') && r.stale.length) process.exit(1);

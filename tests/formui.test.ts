@@ -2,7 +2,7 @@
 // kept in the form as a hidden select, so what is stored does not depend on them.
 const F = require('../renderer/formui.js'),
   W = require('../renderer/setupwords.js'),
-  schema = require('../schema.js');
+  schema = require('../main/schema.js');
 /** a field of a kind of record in schema.js, with the parts of a form control (formui.js) that these tests read */
 interface FormSchemaField extends SF.SchemaPickFieldDef {
   ask?: string;

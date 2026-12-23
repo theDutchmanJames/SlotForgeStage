@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const Database = require('./db'),
   Transfer = require('./transfer'),
-  Theme = require('./renderer/theme');
+  Theme = require('../renderer/theme');
 const Schema = require('./schema');
 const FORMAT = 'slotforge-content-pack',
   API = 1,
@@ -186,8 +186,8 @@ function validate(raw: any, appVersion?: string) {
             'Missing dependency: ' + ref.entity + ' / ' + id + '. Include it, or remove the link before exporting.'
           );
       }
-  const Widgets = require('./renderer/widgets'),
-    Compose = require('./renderer/widgetcompose');
+  const Widgets = require('../renderer/widgets'),
+    Compose = require('../renderer/widgetcompose');
   function composition(doc: any) {
     // any: imported file, checked below
     assert(object(doc) && object(doc.root), 'Invalid widget composition.');

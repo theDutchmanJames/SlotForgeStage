@@ -1,5 +1,5 @@
 const P = require('./pluginpackage'),
-  Rules = require('./renderer/ruleplugin');
+  Rules = require('../renderer/ruleplugin');
 class RuleHost {
   // (TypeScript: the fields the methods set, type-only)
   declare runtime: any; // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field

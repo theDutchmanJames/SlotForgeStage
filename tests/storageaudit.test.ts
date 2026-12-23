@@ -3,9 +3,9 @@
 // storage does, and a confirmed editor save lets go of a stale retry identity of the same record.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const R = path.join(__dirname, '..') + path.sep;
-const Database = require(R + 'db'), Repo = require(R + 'data-repository');
-const { migrateCopy } = require(R + 'sqlite-migration'), { forkCopy, WorkingStore } = require(R + 'sqlite-working');
-const Client = require(R + 'sqlite-client'), Life = require(R + 'storage-lifecycle'), { SqliteCompatibilityReads } = require(R + 'compatibility-read');
+const Database = require(R + 'main/db'), Repo = require(R + 'main/data-repository');
+const { migrateCopy } = require(R + 'main/sqlite-migration'), { forkCopy, WorkingStore } = require(R + 'main/sqlite-working');
+const Client = require(R + 'main/sqlite-client'), Life = require(R + 'main/storage-lifecycle'), { SqliteCompatibilityReads } = require(R + 'main/compatibility-read');
 /** A save the editor sent to the main process through preload.js (db:editor-save): its retry identity and what it asked for. */
 interface StorageAuditSave { id: string; args: unknown }
 /** The database api preload.js puts in the page (contextBridge), the calls this test makes. */
@@ -139,7 +139,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     store.command({ id: 'edit-direct', type: 'updateRecord', entity: 'tracks', recordId: 't6', patch: { name: 'Again' }, expectedRevision: store.revision('tracks', 't6') });
     assert.throws(() => store.compatibilityRead('page', 'tracks', { mode: 'full', cursor: p1.next }), (e: NodeJS.ErrnoException) => e.code === 'CATALOGUE_CHANGED');
     done('...a page cursor is only stale when its own collection changed (checked page by page, without a retry)');
-    const Cat = require('../sqlite-catalogue');
+    const Cat = require('../main/sqlite-catalogue');
     const c1 = store.catalogue('tracks', { limit: 10 }), rev1 = c1.revision;
     store.command({ id: 'resume-cat', type: 'setRaceResume', snapshot: { v: 1, race: { name: 'z' }, eng: { v: 1 } }, expectedRevision: store.revision('@meta', 'raceResume') });
     assert.ok(store.catalogue('tracks', { limit: 10, cursor: c1.next }).items.length === 10);
@@ -178,7 +178,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     const ipcRenderer = { invoke: async (ch: string, ...a: StorageAuditSave[]) => { if (ch === 'db:editor-scope') return 'scope'; if (ch === 'db:editor-save') { sent.push(a[0]); if (hold && JSON.stringify(a[0].args).includes('slow')) { const h = hold; hold = null; await h.wait; throw Error('lost'); } if (lose) throw Error('lost'); return { ok: true, value: a[0].args }; } return null; }, send() {}, on() {}, removeListener() {} };
     const ctx = { require: (m: string) => m === 'electron' ? { contextBridge: { exposeInMainWorld: (_n: string, v: unknown) => Object.assign(api, v) }, ipcRenderer, webUtils: {} } : require(m), localStorage, crypto: require('crypto').webcrypto, TextEncoder, console, setTimeout, clearTimeout, Promise, structuredClone, process: { platform: process.platform } };
     ctx.crypto.randomUUID = () => require('crypto').randomUUID();
-    vm.createContext(ctx); vm.runInContext(fs.readFileSync(R + 'preload.js', 'utf8'), ctx);
+    vm.createContext(ctx); vm.runInContext(fs.readFileSync(R + 'main/preload.js', 'utf8'), ctx);
     lose = true; await assert.rejects(api.update('drivers', 'd1', { flag: true })); lose = false;
     const retained = sent.at(-1)!.id;
     await api.update('drivers', 'd1', { flag: true });

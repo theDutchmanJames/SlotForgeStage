@@ -1,6 +1,6 @@
 // Explicit developer tool. The normal application does not select this backend.
 const path = require('node:path');
-const Client = require('../sqlite-client');
+const Client = require('../main/sqlite-client');
 async function main() {
   const [source, destination, ...extra] = process.argv.slice(2);
   if (!source || !destination || extra.length) throw Error('Usage: node tools/sqlite-copy.cts <offline-database-copy.json> <new-output-directory>');

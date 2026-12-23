@@ -1,7 +1,7 @@
 // 1.60.0: the race save is written in the background (db.js saveResumeAsync / clearResumeAsync / resumeIdle): one at a time, in the order they came, only the newest of a few that
 // pile up, a clear is never undone by an earlier save, and a slow disk does not make the program wait.
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
-const Database = require('../db.js');
+const Database = require('../main/db.js');
 let fails = 0;
 /** what main.js hands app.on('before-quit') (the stand-in app below) */
 type ResumeQuitHandler = (e: { preventDefault(): void }) => void;
@@ -85,19 +85,19 @@ const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.re
     st.writes = 99; st.maxMs = 99999; ok('...and the figures that are given out are a copy (changing them changes nothing)', db.resumeStats().writes === 3 && db.resumeStats().maxMs < 99999); }
 
   { // the files that use it
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
     ok('main.js uses the shared lifecycle for ordinary/resource recovery', main.includes('return lifecycle.saveResume(snap)') && main.includes('return lifecycle.clearResume()') && main.includes("'resume:get', () => lifecycle.resume()"));
   }
 
   { // closing the program (the real lines of main.js, with a stand-in for the app and the database)
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), code = main.slice(main.search(/const shutdown\s*=\s*new Shutdown\(/));
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8'), code = main.slice(main.search(/const shutdown\s*=\s*new Shutdown\(/));
     const setup = (
       pending: () => boolean,
       idle: () => Promise<unknown>,
       pluginHost: { shutdown(): Promise<unknown> } | null = null
     ) => {
       const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: { f: () => void; ms: number }[] = [];
-      const {Shutdown,WorkGate}=require('../work-gate');
+      const {Shutdown,WorkGate}=require('../main/work-gate');
       vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: ResumeQuitHandler) => { (handlers as Record<string, ResumeQuitHandler>)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: () => void, ms: number) => { timers.push({ f, ms }); return timers.length; } });
       return { calls, timers, fire() { (handlers as Record<string, ResumeQuitHandler>)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
     };

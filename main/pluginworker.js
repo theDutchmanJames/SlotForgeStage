@@ -75,14 +75,14 @@ listen(async (/** @type {any} */ message) => {
       send({ type: 'ready' });
     } else if (message?.type === 'rule-prepare' && plugin && !stopping) {
       try {
-        const result = require(/** @type {any} */ ('./renderer/ruleplugin')).plan(await plugin.rules(context));
+        const result = require(/** @type {any} */ ('../renderer/ruleplugin')).plan(await plugin.rules(context));
         send({ type: 'result', request: message.request, result });
       } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message || e) });
       }
     } else if (message?.type === 'display' && display && !stopping) {
       try {
-        const D = require(/** @type {any} */ ('./renderer/plugindisplay')), // (the path as any: a renderer page script is no module to checkJs, though Node loads it as one)
+        const D = require(/** @type {any} */ ('../renderer/plugindisplay')), // (the path as any: a renderer page script is no module to checkJs, though Node loads it as one)
           p = message.payload;
         const freeze = (/** @type {any} */ v) => {
           if (v && typeof v === 'object') {

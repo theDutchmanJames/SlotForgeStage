@@ -481,7 +481,7 @@ test('TrackMate: a sensor counts for the lane chosen on its page', async () => {
 });
 
 test('what the window sends as its recovery is taken by the real storage, and a refusal is shown', async () => {
-  const { validResume } = require('../storage-lifecycle.js');
+  const { validResume } = require('../main/storage-lifecycle.js');
   const p = page();
   await open(p);
   runPair(p);

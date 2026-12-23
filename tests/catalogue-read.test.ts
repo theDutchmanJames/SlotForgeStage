@@ -15,8 +15,8 @@ interface CataloguePage { items: CatalogueItem[]; next: string | null }
 /** The callback an IntersectionObserver is made with (database.js loadCataloguePictures), with what the test hands it. */
 type CatalogueObserverCallback = (entries: { target: unknown; isIntersecting: boolean }[]) => void;
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 function fixture(t: import('node:test').TestContext,mutate: (db: CatalogueDb)=>void=()=>{}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-')),db: CatalogueDb=new Database(path.join(dir,'source.json'));

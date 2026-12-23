@@ -6,7 +6,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 (global as typeof globalThis & { Speed: unknown }).Speed = require('../renderer/speed.js');
 const S = require('../renderer/database/sheets.js');
-const schema = require('../schema.js');
+const schema = require('../main/schema.js');
 const { code, has } = require('./source.cjs');
 
 const strip = {

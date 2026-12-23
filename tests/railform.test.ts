@@ -1,6 +1,6 @@
 // The frame of the Race Setup form with a rail (1.71.0, renderer/railform.js): the header, the rail with a note and a dot for every section, the sections that fold, the box Used by and the bar with Cancel and Save.
 // Pure functions that make HTML and draw the notes and the dots, so they are tested here without a screen. The settings in the sections are not part of it: the form passes them in as HTML.
-const R = require('../renderer/railform.js'), Icons = require('../renderer/icons.js'), schema = require('../schema.js');
+const R = require('../renderer/railform.js'), Icons = require('../renderer/icons.js'), schema = require('../main/schema.js');
 let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const icon = (n: string) => '<svg data-icon="' + n + '"></svg>';
 const IDS = 'session,heats,length,endurance,start,rules,screens,advanced'.split(',');

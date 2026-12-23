@@ -1,6 +1,6 @@
 const crypto = require('node:crypto'),
   { performance } = require('node:perf_hooks');
-const C = require('./renderer/timingplugin');
+const C = require('../renderer/timingplugin');
 const ok = (v: unknown, m: string) => {
     if (!v) throw Error(m);
   },

@@ -48,7 +48,7 @@ test('the guide shows on an empty app, and keeps its place', () => {
 });
 
 test('the test pass is a Test & Tune session on the strip; its racers keep their cars', () => {
-  const r = WZ.setupRecord(require('../schema.js'), 's1');
+  const r = WZ.setupRecord(require('../main/schema.js'), 's1');
   assert.equal(r.name, 'Test pass');
   assert.equal(r.sessionType, 'testTune');
   assert.equal(r.track, 's1');

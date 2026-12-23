@@ -13,7 +13,7 @@ function create({ BrowserWindow, quit }: { BrowserWindow: typeof import('electro
     show: false,
     autoHideMenuBar: true,
     title: 'Opening SlotForge Stage',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#171c23',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -54,7 +54,7 @@ function create({ BrowserWindow, quit }: { BrowserWindow: typeof import('electro
   win.once('closed', () => settle(false));
   // A feedback-page failure must not turn a successful database open into an
   // unhandled rejection. The main window remains the authority for startup.
-  win.loadFile(path.join(__dirname, 'renderer', 'startup.html')).catch(() => settle(false));
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'startup.html')).catch(() => settle(false));
   // (2.4.0) a long step says how far it is: the status line and the window title. The page stays script-free: the words are set with a
   // style from outside (the newest replaces the one before), and the title is the window's own.
   let shownCss: string | null = null,

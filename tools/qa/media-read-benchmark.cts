@@ -2,7 +2,7 @@
 // Synthetic databases only. Compare the previous overview read with the new
 // projection, including serialization, separately from full selected-set reads.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
-const Database=require('../../db'),Repository=require('../../data-repository'),{migrateCopy}=require('../../sqlite-migration'),{forkCopy,WorkingStore}=require('../../sqlite-working'),{SqliteCompatibilityReads}=require('../../compatibility-read'),UI=require('../../renderer/editordata');
+const Database=require('../../main/db'),Repository=require('../../main/data-repository'),{migrateCopy}=require('../../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../../main/sqlite-working'),{SqliteCompatibilityReads}=require('../../main/compatibility-read'),UI=require('../../renderer/editordata');
 const out=path.resolve(__dirname,'../../../outputs/media-read-review');fs.mkdirSync(out,{recursive:true});
 const median=(a: number[])=>a.toSorted((a: number,b: number)=>a-b)[Math.floor(a.length/2)];
 async function measure(fn: () => unknown,repetitions: number){

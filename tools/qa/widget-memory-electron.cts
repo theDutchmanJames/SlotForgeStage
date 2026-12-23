@@ -22,4 +22,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   for(let cycle=1;cycle<=300;cycle++){await run('soakCycle();');await wait(1000);if(cycle%60===0){measures.push(await measure(cycle));fs.writeFileSync(path.join(out,'memory-soak.json'),JSON.stringify({cycles:cycle,widgets:cycle*40,elapsedMs:Date.now()-begin,measures},null,2));}}
   console.log(JSON.stringify({cycles:300,elapsedMs:Date.now()-begin,measures}));app.exit(0);
  }catch(e){console.error(e);app.exit(1);}
-});});require('../../main.js');
+});});require('../../main/main.js');

@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),P=require('../pluginpackage');
+const assert=require('node:assert/strict'),{TimingHost}=require('../main/plugintiming'),C=require('../renderer/timingplugin'),P=require('../main/pluginpackage');
 const {make}=require('../tools/fixtures/timing-plugin.cjs');
 const pack=P.validate(make(),'1.99.2'),d=pack.manifest.timing,c=C.config({id:d?'example.simulated-timing':'',outputsOn:true});
 /** A call the stand-in runtime got for the plugin's hardware (runtime.hardware): the operation and its payload. */

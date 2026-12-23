@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),crypto=require('node:crypto');
-const Database=require('../db'),Runtime=require('../sqlite-runtime'),{migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
+const Database=require('../main/db'),Runtime=require('../main/sqlite-runtime'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 /** A save request the preload's editor journal sends over IPC (preload.js editorSave). */
 interface EditorTestRequest { id: string; scope: string; operation: string; args: unknown[] }
 /** A record the editor bridge hands back after a save. */
@@ -16,7 +16,7 @@ interface EditorTestApi {
 }
 function storage(){const map=new Map();return {map,get length(){return map.size;},key:(n: number)=>[...map.keys()][n],getItem:(k: string)=>map.get(k)||null,setItem:(k: string,v: string)=>map.set(k,v),removeItem:(k: string)=>map.delete(k)};}
 function bridge(invoke: (channel: string,...args: never[])=>unknown,localStorage=storage()): EditorTestApi | undefined{
-  let api: EditorTestApi | undefined;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../preload.js'),'utf8'),{require:(name: string)=>{assert.equal(name,'electron');return {contextBridge:{exposeInMainWorld:(_name: string,value: EditorTestApi)=>api=value},ipcRenderer:{on(){},invoke},webFrame:{}};},localStorage,crypto:crypto.webcrypto,TextEncoder});
+  let api: EditorTestApi | undefined;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../main/preload.js'),'utf8'),{require:(name: string)=>{assert.equal(name,'electron');return {contextBridge:{exposeInMainWorld:(_name: string,value: EditorTestApi)=>api=value},ipcRenderer:{on(){},invoke},webFrame:{}};},localStorage,crypto:crypto.webcrypto,TextEncoder});
   return api;
 }
 async function fixture(t: import('node:test').TestContext){
@@ -125,7 +125,7 @@ test('save snapshots are immutable while scope lookup is pending',async()=>{
 });
 test('failed transaction rolls back the editor record and receipt together, then same ID can succeed',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t);await f.runtime.lifecycle.shutdown();let fail=true;
-  const s=new(require('../sqlite-working').WorkingStore)(path.join(f.profile,'working'),{checkpoint:(phase: string)=>{if(fail&&phase==='before-commit')throw Error('simulated disk failure');}});
+  const s=new(require('../main/sqlite-working').WorkingStore)(path.join(f.profile,'working'),{checkpoint:(phase: string)=>{if(fail&&phase==='before-commit')throw Error('simulated disk failure');}});
   try{
     const input={id:crypto.randomUUID(),scope:s.editorScope(),type:'editorSave',operation:'add',args:['drivers',{name:'Atomic'}]};
     assert.throws(()=>s.command(input),/disk failure/);assert.equal(s.receipt(input.id),null);assert.equal(s.statement("SELECT COUNT(*) n FROM records WHERE entity='drivers'").get().n,1);

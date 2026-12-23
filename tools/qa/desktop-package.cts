@@ -25,4 +25,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     }catch(e){console.error(e);app.exit(1);}
   });
 });
-require(path.join(asar,'main.js'));
+require(path.join(asar,'main/main.js'));

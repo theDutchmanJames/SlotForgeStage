@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Client=require('../sqlite-client'),{WorkingStore,forkCopy}=require('../sqlite-working'),{migrateCopy}=require('../sqlite-migration');
-const {StorageLifecycle,JsonLifecycleBackend,SqliteLifecycleBackend}=require('../storage-lifecycle');
+const Database=require('../main/db'),Client=require('../main/sqlite-client'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),{migrateCopy}=require('../main/sqlite-migration');
+const {StorageLifecycle,JsonLifecycleBackend,SqliteLifecycleBackend}=require('../main/storage-lifecycle');
 const snap=(name: string)=>({v:1,race:{name,setup:{extra:[{},[]]}},eng:{v:1,laps:[10,11],best:Infinity},phase:'paused'});
 async function fixture(t: import('node:test').TestContext,kind='sqlite'){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-lifecycle-')),file=path.join(dir,'source.json'),db=new Database(file);

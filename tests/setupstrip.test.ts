@@ -84,7 +84,7 @@ ok('the buttons can be reached with the keyboard and show where they are (a focu
 }
 
 // SlotForge Stage: no Fuel Systems (and no other removed race system) in the side list
-ok('no Fuel, Damage, Tyre Wear, Safety Car, Push and Save, Balance of Power, Time Token, Virtual Rival or Resource page in the side list', ['fuel', 'damage', 'tyrewear', 'safetycar', 'pushsave', 'bop', 'tokens', 'virtualrivals', 'resources'].every(id => !html('setups').includes('data-id="' + id + '"')) && !require(path.join(R, '..', 'schema.js')).fuelrules);
+ok('no Fuel, Damage, Tyre Wear, Safety Car, Push and Save, Balance of Power, Time Token, Virtual Rival or Resource page in the side list', ['fuel', 'damage', 'tyrewear', 'safetycar', 'pushsave', 'bop', 'tokens', 'virtualrivals', 'resources'].every(id => !html('setups').includes('data-id="' + id + '"')) && !require(path.join(R, '..', 'main', 'schema.js')).fuelrules);
 
 if (fails) { console.log(fails + ' SETUP STRIP TESTS FAILED'); process.exit(1); }
 console.log('ALL SETUP STRIP TESTS PASSED');

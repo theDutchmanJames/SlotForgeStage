@@ -10,11 +10,11 @@ const Session = require('../renderer/drag/session.js'),
   S = require('../renderer/drag/strip.js'),
   P = require('../renderer/drag/profile.js'),
   E = require('../renderer/drag/event.js');
-const Database = require('../db'),
-  Repository = require('../data-repository');
-const { StorageLifecycle, JsonLifecycleBackend, validResume } = require('../storage-lifecycle');
-const { migrateCopy } = require('../sqlite-migration'),
-  { forkCopy, WorkingStore } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Repository = require('../main/data-repository');
+const { StorageLifecycle, JsonLifecycleBackend, validResume } = require('../main/storage-lifecycle');
+const { migrateCopy } = require('../main/sqlite-migration'),
+  { forkCopy, WorkingStore } = require('../main/sqlite-working');
 type T = import('node:test').TestContext;
 
 const strip = S.create({ id: 's1', name: 'Clubhouse Strip', scale: 24, timedFt: 660 });
@@ -262,8 +262,8 @@ test('the recovery of a drag race is kept and read back by both storages', async
 });
 
 test('results that were saved to a file come back with their event', (t: T) => {
-  const Transfer = require('../transfer'),
-    Passes = require('../drag-passes');
+  const Transfer = require('../main/transfer'),
+    Passes = require('../main/drag-passes');
   const { ses, run, accept } = make('match', 2, { bestOf: 1 });
   run(FAIR);
   accept();

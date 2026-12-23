@@ -10,10 +10,10 @@ const C = require('../renderer/drag/correct.js'),
   Sim = require('../renderer/drag/sim.js'),
   E = require('../renderer/drag/event.js'),
   S = require('../renderer/drag/strip.js');
-const Database = require('../db'),
-  Repository = require('../data-repository'),
-  { migrateCopy } = require('../sqlite-migration'),
-  { forkCopy, WorkingStore } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Repository = require('../main/data-repository'),
+  { migrateCopy } = require('../main/sqlite-migration'),
+  { forkCopy, WorkingStore } = require('../main/sqlite-working');
 const strip = S.create({ id: 'clubhouse', name: 'Clubhouse Strip', scale: 24, timedFt: 660 });
 
 // a whole event: left is quicker unless fixed says otherwise. n: the entrants, stop: the runs after which it is saved halfway

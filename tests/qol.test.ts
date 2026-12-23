@@ -5,11 +5,11 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('A1: the computer stays awake while a race is on, and is let go when the race is left', () => {
-  const main = code('main.js');
+  const main = code('main/main.js');
   assert(has(main, "awakeId = powerSaveBlocker.start('prevent-display-sleep');"));
   assert(has(main, 'if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);'));
   assert(has(main, "wc.on('render-process-gone', off);") && has(main, "wc.on('did-start-navigation', nav);"), 'a reload or a crash of the window lets go too');
-  assert(has(code('preload.js'), "raceAwake: on => call('race:awake', !!on),"));
+  assert(has(code('main/preload.js'), "raceAwake: on => call('race:awake', !!on),"));
   // (when the race window asks for it, and lets go: drag-window.test.ts runs it)
 });
 

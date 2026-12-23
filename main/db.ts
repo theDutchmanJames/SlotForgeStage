@@ -5,7 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const schema = require('./schema');
 const DragPasses = require('./drag-passes'); // the drag passes and events in storage
-const CarStats = require('./renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
+const CarStats = require('../renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
 
 const VERSION = 1;
 

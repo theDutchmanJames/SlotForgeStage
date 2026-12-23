@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const vm = require('node:vm');
-const Database = require('../db');
-const Repository = require('../data-repository');
+const Database = require('../main/db');
+const Repository = require('../main/data-repository');
 
 function fixture(t: import('node:test').TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-'));
@@ -20,7 +20,7 @@ function fixture(t: import('node:test').TestContext) {
   return { db, records: new Repository(db) };
 }
 function handlers(records: unknown, paddock: unknown = null) {
-  const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../main/main.js'), 'utf8');
   const all = source.split('\n'), lines: string[] = [];
   // each matching handler, with the lines that follow until its statement is complete (a handler may span several lines)
   all.forEach((line: string, i: number) => {

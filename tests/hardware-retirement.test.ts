@@ -3,7 +3,7 @@ const H=require('../renderer/hardware'),T=require('../renderer/trackmate'),D=req
 test('removed hardware is unavailable and legacy selection cannot auto-connect another interface',()=>{
   assert(!H.TIMING.some((x: string[])=>x[0]==='phidget'));
   for(const extra of [{},{abVirtual:true},{abDevice:{vid:1}},{tmDevice:{vid:1}}])assert.equal(H.timingChosen({...extra,timingHw:'phidget'}),'none');
-  for(const file of ['main.js','preload.js','renderer/index.html','renderer/app.js','renderer/race.js','renderer/help.js'])assert(!/phidget/i.test(fs.readFileSync(path.join(__dirname,'..',file),'utf8')),file);
+  for(const file of ['main/main.js','main/preload.js','renderer/index.html','renderer/app.js','renderer/race.js','renderer/help.js'])assert(!/phidget/i.test(fs.readFileSync(path.join(__dirname,'..',file),'utf8')),file);
   assert(!JSON.stringify(require('../package.json')).includes('phidget'));
 });
 test('Track Call uses real W packets, expires, retriggers and clears on disconnect without affecting laps',async()=>{

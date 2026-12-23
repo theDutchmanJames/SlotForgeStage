@@ -1,4 +1,4 @@
-const D = require('./renderer/plugindisplay');
+const D = require('../renderer/plugindisplay');
 class DisplayHost {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare busy: boolean;

@@ -46,8 +46,8 @@ test('stripping: the types become spaces, so every line and column stays; TypeSc
   assert.ok(!/number|string|Speed|type T/.test(js), js);
   assert.throws(() => B.strip('enum E { A }\n', 'e.ts'), 'an enum is not erasable');
   assert.equal(B.outName('renderer/race.ts'), 'renderer/race.js');
-  assert.equal(B.outName('update-check.cts'), 'update-check.cjs');
-  assert.ok(B.isTs('main.ts') && !B.isTs('types/main/x.d.ts') && !B.isTs('types/main/x.d.cts'));
+  assert.equal(B.outName('main/update-check.cts'), 'main/update-check.cjs');
+  assert.ok(B.isTs('main/main.ts') && !B.isTs('types/main/x.d.ts') && !B.isTs('types/main/x.d.cts'));
 });
 
 test('the build: app/ holds what the installer packs (package.json build.files), and nothing of the tools, the tests or the notes', () => {
@@ -57,9 +57,9 @@ test('the build: app/ holds what the installer packs (package.json build.files),
     'package.json',
     'LICENSE',
     'build/icon.png',
-    'main.js',
-    'preload.js',
-    'update-check.cjs',
+    'main/main.js',
+    'main/preload.js',
+    'main/update-check.cjs',
     'renderer/index.html',
     'renderer/startup.html'
   ])
@@ -74,12 +74,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
   // every file pattern of the installer has its files in app/ (electron-builder reads them there: build.directories.app)
   const pkg = json('package.json');
   for (const p of pkg.build.files.filter((p: string) => !p.startsWith('!'))) {
-    const hit =
-      p === '*.js'
-        ? names.some(n => !n.includes('/') && n.endsWith('.js'))
-        : p.endsWith('/**')
-          ? names.some(n => n.startsWith(p.slice(0, -2)))
-          : files.has(p);
+    const hit = p.endsWith('/**') ? names.some(n => n.startsWith(p.slice(0, -2))) : files.has(p);
     assert.ok(hit, 'app/ has ' + p);
   }
   const app = JSON.parse(B.appPackage(read('package.json')));
@@ -150,11 +145,12 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     for (const t of ['build.cts', 'quiet-strip.cts']) fs.copyFileSync(path.join(root, 'tools', t), path.join(tmp, 'tools', t));
     fs.writeFileSync(
       path.join(tmp, 'package.json'),
-      JSON.stringify({ name: 'x', version: '1.0.0', main: 'main.js', build: { files: [] } })
+      JSON.stringify({ name: 'x', version: '1.0.0', main: 'main/main.js', build: { files: [] } })
     );
-    fs.writeFileSync(path.join(tmp, 'main.js'), 'module.exports = 1;\n');
+    fs.mkdirSync(path.join(tmp, 'main'));
+    fs.writeFileSync(path.join(tmp, 'main', 'main.js'), 'module.exports = 1;\n');
     fs.writeFileSync(path.join(tmp, 'renderer', 'race.js'), 'var race = 1;\n');
-    fs.writeFileSync(path.join(tmp, 'update-check.cts'), 'const u: number = 1;\nmodule.exports = u;\n');
+    fs.writeFileSync(path.join(tmp, 'main', 'update-check.cts'), 'const u: number = 1;\nmodule.exports = u;\n');
     fs.writeFileSync(path.join(outside, 'precious.txt'), 'keep me');
     const run = () => {
       const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cts')], { cwd: tmp, encoding: 'utf8' });
@@ -164,9 +160,9 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     run();
     assert.ok(fs.existsSync(path.join(tmp, 'app', 'renderer', 'race.js')));
     assert.equal(
-      fs.readFileSync(path.join(tmp, 'app', 'update-check.cjs'), 'utf8'),
+      fs.readFileSync(path.join(tmp, 'app', 'main', 'update-check.cjs'), 'utf8'),
       'const u' + ' '.repeat(9) + '= 1;\nmodule.exports = u;\n', // (blanked by the build: every column stays)
-      'a listed file that became TypeScript is its twin'
+      'a .cts file of the main process is a .cjs file in app/'
     );
     assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'app', 'package.json'), 'utf8')).build);
     fs.symlinkSync(outside, path.join(tmp, 'app', 'link'), 'junction');
@@ -199,7 +195,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
 // ---- phase 1: the shared types ----
 test('(phase 1) the record types are made from schema.js, and are what it makes now (node tools/types-from-schema.cts after a change of schema.js)', () => {
   const G = require('../tools/types-from-schema.cts');
-  assert.equal(read('types/shared/records.d.ts'), G.render(require('../schema.js')), 'types/shared/records.d.ts is out of date');
+  assert.equal(read('types/shared/records.d.ts'), G.render(require('../main/schema.js')), 'types/shared/records.d.ts is out of date');
   assert.equal(
     G.typeOf({
       type: 'select',
@@ -217,7 +213,7 @@ test('(phase 1) the record types are made from schema.js, and are what it makes 
 
 test('(phase 1) window.api: made from preload.js and up to date; the typed methods exist; every channel preload.js uses has a handler', () => {
   const G = require('../tools/types-from-preload.cts'),
-    src = read('preload.js'),
+    src = read('main/preload.js'),
     list = G.methods(src);
   assert.equal(
     read('types/renderer/api-generated.d.ts'),

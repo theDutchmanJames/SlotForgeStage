@@ -152,9 +152,9 @@ function manifest(raw: any) {
     architectures,
     commands: cleanCommands,
     settings: cleanSettings,
-    ...(raw.timing === undefined ? {} : { timing: require('./renderer/timingplugin').descriptor(raw.timing) }),
-    ...(raw.display === undefined ? {} : { display: require('./renderer/plugindisplay').descriptor(raw.display) }),
-    ...(raw.rules === undefined ? {} : { rules: require('./renderer/ruleplugin').descriptor(raw.rules) })
+    ...(raw.timing === undefined ? {} : { timing: require('../renderer/timingplugin').descriptor(raw.timing) }),
+    ...(raw.display === undefined ? {} : { display: require('../renderer/plugindisplay').descriptor(raw.display) }),
+    ...(raw.rules === undefined ? {} : { rules: require('../renderer/ruleplugin').descriptor(raw.rules) })
   };
 }
 function setting(field: any, value: string | number | boolean) {

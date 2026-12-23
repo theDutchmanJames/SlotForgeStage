@@ -2,10 +2,10 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
-const Database = require('../db'), schema = require('../schema');
-const { migrateCopy,openCopy } = require('../sqlite-migration');
-const { WorkingStore,forkCopy } = require('../sqlite-working');
-const Client = require('../sqlite-client');
+const Database = require('../main/db'), schema = require('../main/schema');
+const { migrateCopy,openCopy } = require('../main/sqlite-migration');
+const { WorkingStore,forkCopy } = require('../main/sqlite-working');
+const Client = require('../main/sqlite-client');
 const image = 'data:image/png;base64,YWJjZA==';
 function data(): any { // any: the legacy database file as JSON: the tests add records of every kind to it
   return {version:1,settings:{theme:'dark',unknown:{keep:true}},drivers:[{id:'d',name:'Driver',picture:image,custom:{club:'A'}}],tracks:[{id:'t',name:'Track'}],

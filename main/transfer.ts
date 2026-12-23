@@ -440,7 +440,7 @@ function apply(
   // with the file brings its own counters
   const counted = [];
   try {
-    const CarStats = require('./renderer/carstats.js'),
+    const CarStats = require('../renderer/carstats.js'),
       dateOf = new Map<string, string | undefined>(d.sessions.slice(had.sessions).map((x: SF.Session) => [x.id, x.date]));
     const old = new Map<string, any>(d.slotcars.slice(0, had.slotcars).map((c: SF.Slotcar) => [c.id, c])); // any: a car of db.ts's data, its lap counters added to as numbers (SF.Slotcar has them as Num)
     const replaced = new Set<unknown>(Array.isArray(bundle.replaced) ? bundle.replaced : []);

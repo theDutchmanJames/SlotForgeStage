@@ -4,7 +4,7 @@ const { test, after, before } = require('node:test'),
   assert = require('node:assert/strict'),
   path = require('node:path'),
   crypto = require('node:crypto');
-const { createServer, cleanCommand, cleanDial } = require('../server');
+const { createServer, cleanCommand, cleanDial } = require('../main/server');
 const Screen = require('../renderer/dragscreen.js'),
   Sample = require('../renderer/dragsample.js');
 

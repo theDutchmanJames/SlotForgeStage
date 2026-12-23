@@ -3,7 +3,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const Help = require('../renderer/help.js'),
-  schema = require('../schema.js'),
+  schema = require('../main/schema.js'),
   Units = require('../renderer/drag/units.js'),
   Profile = require('../renderer/drag/profile.js'),
   Link = require('../renderer/stagelink.js'),

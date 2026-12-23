@@ -3,7 +3,7 @@
 // - the network server only answers local addresses, drops a browser that stops reading the live updates, and keeps a driver's date of birth on this computer
 const fs = require('fs'), path = require('path'), net = require('net');
 const { has } = require('./source.cjs');
-const { createServer, localHost, publicList } = require('../server.js');
+const { createServer, localHost, publicList } = require('../main/server.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
@@ -16,7 +16,7 @@ ok("...scripts only from the app itself (no inline script, no eval)", /script-sr
 ok('...no plugins, frames, base or form targets', /object-src 'none'/.test(csp) && /frame-src 'none'/.test(csp) && /base-uri 'none'/.test(csp) && /form-action 'none'/.test(csp));
 ok('...pictures and sounds may still be data and blob links (picture and audio sets)', /img-src 'self' data: blob:/.test(csp) && /media-src 'self' data: blob:/.test(csp));
 ok('index.html has no inline script the policy would block', !/<script(?![^>]*\ssrc=)[^>]*>/i.test(index));
-const main = fs.readFileSync(path.join(R, 'main.js'), 'utf8');
+const main = fs.readFileSync(path.join(R, 'main', 'main.js'), 'utf8');
 ok('main.js guards the main window and the Live Race window', (main.match(/guardWindow\((win|liveWin)\)/g) || []).length === 2);
 ok('...they deny new windows and navigation to any other page than the one they show', /setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\)/.test(main) && has(main, "'will-navigate', (event, url) => { if (page(url) !== page(w.webContents.getURL())) event.preventDefault(); }"));
 { // the guard itself, with a stand-in window: the same page (another #view) passes, any other page is stopped; Windows paths with a lower-case drive or % pass as Electron wrote them

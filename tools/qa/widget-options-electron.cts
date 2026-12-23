@@ -21,4 +21,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   }
   console.log('WIDGET OPTIONS ELECTRON PASSED');app.exit(0);
  }catch(e){console.error(e);try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
-});});require('../../main.js');
+});});require('../../main/main.js');

@@ -1,5 +1,5 @@
 // Developer-only operations on explicit experimental copies. Never activates SQLite in the app.
-const path=require('node:path'),Client=require('../sqlite-client');
+const path=require('node:path'),Client=require('../main/sqlite-client');
 async function main(){
  const [operation,source,destination,...extra]=process.argv.slice(2);
  if(!source||!destination||extra.length||!['backup','restore','export-json','restore-json'].includes(operation))throw Error('Usage: node tools/sqlite-bulk.cts <backup|restore|export-json|restore-json> <source> <new destination>');

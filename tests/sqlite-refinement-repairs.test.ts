@@ -2,7 +2,7 @@
 /** What these tests use of a WorkingStore of sqlite-working (required untyped): its editor scope, its SQL and closing it. */
 interface RefinementStore { editorScope(): string; statement(sql: string): SF.SqliteStatement; close(): void }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
-const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working'),Bulk=require('../sqlite-bulk');
+const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk');
 const image='data:image/png;base64,YWJj\nZA==',audio='data:audio/wav;base64,YWJjZA==';
 function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-refinement-repair-')),source=path.join(dir,'source.json'),work=path.join(dir,'working');

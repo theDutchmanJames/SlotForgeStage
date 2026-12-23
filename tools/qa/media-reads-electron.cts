@@ -7,15 +7,15 @@ const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-ui-'));app.setPath
 const profile=path.join(isolated,'slotforge-stage');fs.mkdirSync(profile);
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};
-const db=new(require('../../db'))(path.join(profile,'slotforge-stage.json'));
+const db=new(require('../../main/db'))(path.join(profile,'slotforge-stage.json'));
 const picture=nativeImage.createFromPath(path.resolve(__dirname,'../../build/icon.png')).resize({width:32}).toDataURL(),sound='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 db.data.imagesets=['fuel','flags','lights','avatars','tyres','weather','conditions'].map((kind,i)=>({id:'im-'+i,name:'Club '+kind,kind,steps:4,images:kind==='fuel'?[picture,'',picture,'']:{green:picture,red:'',dry:picture,'1':picture,countdown_all:picture}}));
 db.data.audiosets=[{id:'au-0',name:'Club commentary',voice:'',calls:{prerace:{on:true,lines:[{text:'Welcome to the club',file:sound,mode:'both'}]},finished:{on:false,lines:[{text:'Finished'}]}}},{id:'au-1',name:'Quiet practice',voice:'Test voice',calls:{prerace:{on:false,lines:[{text:'Practice'}]}}}];
 db.data.drivers=Array.from({length:203},(_,i)=>({id:'driver-'+i,name:'Driver '+i,avatar:picture}));db.saveNow();const original=fs.readFileSync(db.file),untouched=structuredClone({images:db.data.imagesets.slice(1),audio:db.data.audiosets[1]});
-if(backend==='sqlite'){const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation);fs.mkdirSync(path.dirname(copy),{recursive:true});require('../../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../sqlite-working').forkCopy(copy,path.join(copy,'working'));fs.writeFileSync(path.join(profile,'storage-backend.json'),JSON.stringify({format:'slotforge-storage-selection',version:1,backend:'sqlite',generation}));}
+if(backend==='sqlite'){const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation);fs.mkdirSync(path.dirname(copy),{recursive:true});require('../../main/sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../main/sqlite-working').forkCopy(copy,path.join(copy,'working'));fs.writeFileSync(path.join(profile,'storage-backend.json'),JSON.stringify({format:'slotforge-storage-selection',version:1,backend:'sqlite',generation}));}
 fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
 let guard=false,delayRead=false;const fullReads: {entity: string; id: string}[]=[];
-for(const Repository of [require('../../data-repository'),require('../../compatibility-read').SqliteCompatibilityReads]){
+for(const Repository of [require('../../main/data-repository'),require('../../main/compatibility-read').SqliteCompatibilityReads]){
  const list=Repository.prototype.list,get=Repository.prototype.get;
  Repository.prototype.list=function(entity: string){if(guard&&['imagesets','audiosets','drivers'].includes(entity))throw Error('Unexpected broad read: '+entity);return list.call(this,entity);};
  Repository.prototype.get=function(entity: string,id: string){if(guard&&['imagesets','audiosets'].includes(entity))fullReads.push({entity,id});return delayRead?new Promise(resolve=>setTimeout(()=>resolve(get.call(this,entity,id)),150)):get.call(this,entity,id);};
@@ -63,4 +63,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   clearTimeout(timeout);require('./qa-completion.cts').complete();app.exit(0);
  }catch(error){console.error(error);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timeout);app.exit(1);}
 });});
-db.writesIdle().then(()=>require('../../main')).catch((error: unknown)=>{console.error(error);app.exit(1);});
+db.writesIdle().then(()=>require('../../main/main')).catch((error: unknown)=>{console.error(error);app.exit(1);});

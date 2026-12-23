@@ -1,5 +1,5 @@
 {
-  "//": "The main process: the CommonJS files of the project root, with Node 24 (Electron 45). skipLibCheck is on for this project only: Electron's own electron.d.ts names DOM types (MessagePort, VideoFrame) that the main process leaves out on purpose (it has no DOM); every other project checks its declaration files.",
+  "//": "The main process: the CommonJS files of main/, with Node 24 (Electron 45). skipLibCheck is on for this project only: Electron's own electron.d.ts names DOM types (MessagePort, VideoFrame) that the main process leaves out on purpose (it has no DOM); every other project checks its declaration files.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
@@ -9,5 +9,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["*.js", "*.ts", "*.cjs", "*.cts", "types/main/**/*.d.ts", "types/shared/**/*.d.ts"]
+  "include": ["main/**/*.js", "main/**/*.ts", "main/**/*.cts", "eslint.config.cts", "types/main/**/*.d.ts", "types/shared/**/*.d.ts"]
 }

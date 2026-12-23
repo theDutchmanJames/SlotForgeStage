@@ -8,7 +8,7 @@ const C = require('../renderer/layoutcheck.js');
 const { code, has } = require('./source.cjs');
 
 test('a value never saved shows what the race uses; no "(optional)" beside "Missing"', () => {
-  const schema = require('../schema.js'),
+  const schema = require('../main/schema.js'),
     s = schema.tracks || (schema.SCHEMA || {}).tracks || (typeof schema === 'function' ? null : null);
   const tracks = s;
   const pos = tracks.fields.find((f: SF.SchemaFieldDef) => f.key === 'posFinish');

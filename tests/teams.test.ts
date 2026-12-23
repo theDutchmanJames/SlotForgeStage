@@ -1,7 +1,7 @@
 // 1.8.0: Teams in the Database: a name, a picture and the drivers of the team in order. A driver can be in several teams. Deleting a driver takes the driver out of its teams,
 // and teams can be exported and imported with their drivers.
 const fs = require('fs'), os = require('os'), path = require('path');
-const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
+const Database = require('../main/db.js'), T = require('../main/transfer.js'), schema = require('../main/schema.js');
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));
 
@@ -11,7 +11,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   ok('...with a list that links to the Racers, and says a racer can be in more teams', f('drivers').type === 'members' && f('drivers').ref === 'drivers' && /more than one team/.test(f('drivers').hint));
   ok('...and the form has two folders: Basics (open) and Picture', s.groups.map((g: { id: string }) => g.id).join() === 'basics,picture' && s.groups[0].open === true && !s.groups[1].open && f('name').group === 'basics' && f('drivers').group === 'basics' && f('picture').group === 'picture');
   ok('...the card shows the drivers', s.card.join() === 'drivers');
-  ok('a new database has a Teams list, and the phone page may read it', tmp().list('teams').length === 0 && /'teams'/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
+  ok('a new database has a Teams list, and the phone page may read it', tmp().list('teams').length === 0 && /'teams'/.test(fs.readFileSync(path.join(__dirname, '..', 'main', 'server.js'), 'utf8')));
 }
 
 // ---- the database ----

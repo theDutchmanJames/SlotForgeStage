@@ -2,10 +2,10 @@
 /** A handler packipc registers on ipcMain: the event, then what the page sends. */
 type PackIpcHandler = (event: unknown, ...args: unknown[]) => Promise<any>; // any: untrusted IPC payload (each channel answers with a shape of its own, read by the tests)
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Json=require('../data-repository'),Client=require('../sqlite-client');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
-const {SqliteCompatibilityReads,MAX_BYTES}=require('../compatibility-read');
-const {createServer}=require('../server');
+const Database=require('../main/db'),Json=require('../main/data-repository'),Client=require('../main/sqlite-client');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
+const {SqliteCompatibilityReads,MAX_BYTES}=require('../main/compatibility-read');
+const {createServer}=require('../main/server');
 async function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-compat-')),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:140},(_,i)=>({id:'d'+i,name:'Driver '+i,picture:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',custom:{club:i%2?'A':'B'},extra:[{},[]]}));
@@ -66,14 +66,14 @@ test('network routes await worker reads and keep private endpoints and commands 
  await sql.client.close();assert.equal((await fetch(url+'/api/list/drivers')).status,400);
 });
 test('production list IPC awaits an asynchronous repository before measuring and returning rows',async()=>{
- const vm=require('node:vm'),source=fs.readFileSync(path.resolve(__dirname,'../main.js'),'utf8'),line=source.slice(source.indexOf("ipcMain.handle('db:list'")).match(/^[^\n]*\{\n[\s\S]*?\n\s*\}\);/)[0];let handler,measured;
+ const vm=require('node:vm'),source=fs.readFileSync(path.resolve(__dirname,'../main/main.js'),'utf8'),line=source.slice(source.indexOf("ipcMain.handle('db:list'")).match(/^[^\n]*\{\n[\s\S]*?\n\s*\}\);/)[0];let handler,measured;
  vm.runInNewContext(line,{records:{list:async()=>[{id:'d'}]},watch:{sent:(_e: unknown,r: unknown)=>measured=r},ipcMain:{handle:(_n: unknown,f: (event: unknown, entity: string) => Promise<unknown>)=>handler=f}});
  const rows=await handler!({},'drivers');assert.deepEqual(rows,[{id:'d'}]);assert.equal(measured,rows);
 });
 test('Content Pack bridge works without a JSON database using SQLite reads and bulk operations',async (t: import('node:test').TestContext)=>{
- const {sql,client,dir}=await fixture(t),Packs=require('../contentpacks'),handlers: Record<string, PackIpcHandler>={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,waited=false;
- const bulk=new(require('../bulk-storage').SqliteBulkStorage)(client),lifecycle=await new(require('../storage-lifecycle').StorageLifecycle)(new(require('../storage-lifecycle').SqliteLifecycleBackend)(client)).initialize();
- const file=path.join(dir,'created.slotforge-pack'),store=require('../packipc').register({ipcMain:{handle:(n: string,f: PackIpcHandler)=>handlers[n]=f},dialog:{showSaveDialog:async()=>({filePath:file,canceled:false})},BrowserWindow:{fromWebContents:()=>win},records:sql,bulk,lifecycle,packFile:path.join(dir,'packs.json'),waitStorage:async()=>{waited=true;await lifecycle.idle();},getMain:()=>win,isRacing:()=>racing,appVersion:'2.0.0'});
+ const {sql,client,dir}=await fixture(t),Packs=require('../main/contentpacks'),handlers: Record<string, PackIpcHandler>={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,waited=false;
+ const bulk=new(require('../main/bulk-storage').SqliteBulkStorage)(client),lifecycle=await new(require('../main/storage-lifecycle').StorageLifecycle)(new(require('../main/storage-lifecycle').SqliteLifecycleBackend)(client)).initialize();
+ const file=path.join(dir,'created.slotforge-pack'),store=require('../main/packipc').register({ipcMain:{handle:(n: string,f: PackIpcHandler)=>handlers[n]=f},dialog:{showSaveDialog:async()=>({filePath:file,canceled:false})},BrowserWindow:{fromWebContents:()=>win},records:sql,bulk,lifecycle,packFile:path.join(dir,'packs.json'),waitStorage:async()=>{waited=true;await lifecycle.idle();},getMain:()=>win,isRacing:()=>racing,appVersion:'2.0.0'});
  const call=(n: string,...args: unknown[])=>handlers['packs:'+n]({sender,senderFrame:sender.mainFrame},...args);
  const pack={format:Packs.FORMAT,apiVersion:1,manifest:{id:'test.compat',name:'Test',author:'Test',license:'CC0',version:'1.0.0',minAppVersion:'2.0.0'},items:{layouts:[{id:'ch',name:'Shared layout',widgets:[]}]}};
  store.install(pack);await call('copy','test.compat');assert(waited);assert.equal((await sql.list('layouts')).length,1);
@@ -97,7 +97,7 @@ test('oversized records are rejected before reconstructing media',async (t: impo
 test('a race starting during asynchronous pack preparation cancels export and releases the action lock',async (t: import('node:test').TestContext)=>{
  const {dir}=await fixture(t),handlers: Record<string, PackIpcHandler>={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,release,dialogs=0;
  const bulk={createPack:()=>new Promise(r=>release=r)};
- require('../packipc').register({ipcMain:{handle:(n: string,f: PackIpcHandler)=>handlers[n]=f},dialog:{showSaveDialog:async()=>{dialogs++;return {canceled:true};}},BrowserWindow:{fromWebContents:()=>win},records:{choices:async()=>[]},bulk,packFile:path.join(dir,'async-packs.json'),waitStorage:async()=>{},getMain:()=>win,isRacing:()=>racing,appVersion:'2.0.0'});
+ require('../main/packipc').register({ipcMain:{handle:(n: string,f: PackIpcHandler)=>handlers[n]=f},dialog:{showSaveDialog:async()=>{dialogs++;return {canceled:true};}},BrowserWindow:{fromWebContents:()=>win},records:{choices:async()=>[]},bulk,packFile:path.join(dir,'async-packs.json'),waitStorage:async()=>{},getMain:()=>win,isRacing:()=>racing,appVersion:'2.0.0'});
  const call=()=>handlers['packs:create']({sender,senderFrame:sender.mainFrame},{},{},[]);
  const preparing=call();racing=true;release!({});await assert.rejects(preparing,/Finish/);assert.equal(dialogs,0);
  racing=false;bulk.createPack=async()=>{throw Error('Read failed');};await assert.rejects(call(),/Read failed/);assert.equal(dialogs,0);

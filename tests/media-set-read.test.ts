@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repository=require('../data-repository'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),UI=require('../renderer/editordata'),M=require('../media-set-read');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),UI=require('../renderer/editordata'),M=require('../main/media-set-read');
 const picture='data:image/png;base64,AQID',sound='data:audio/wav;base64,BAUG';
 function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-read-')),db=new Database(path.join(dir,'source.json'));

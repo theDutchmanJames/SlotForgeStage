@@ -1,12 +1,12 @@
 // Reproducible scale check, synthetic records only. Not a JSON-vs-SQLite benchmark.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
-const Client = require('../../sqlite-client');
+const Client = require('../../main/sqlite-client');
 const root = path.resolve(__dirname, '../../../outputs/sqlite-conversion');
 fs.mkdirSync(root, { recursive: true });
 const dir = fs.mkdtempSync(path.join(root, 'scale-'));
 const crypto = require('node:crypto');
 const sources = () => Object.fromEntries(['sqlite-store.js', 'sqlite-migration.js', 'sqlite-client.js', 'sqlite-worker.js'].map(name => [name,
-  crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, '../..', name))).digest('hex')]));
+  crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, '../../main', name))).digest('hex')]));
 function wav(seed: number) {
   const pcm = Buffer.alloc(128 * 1024, seed), h = Buffer.alloc(44);
   h.write('RIFF'); h.writeUInt32LE(pcm.length + 36, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16);

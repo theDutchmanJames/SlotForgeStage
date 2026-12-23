@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),Bulk=require('../sqlite-bulk'),Media=require('../sqlite-media'),Space=require('../storage-space');
+const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk'),Media=require('../main/sqlite-media'),Space=require('../main/storage-space');
 const image='data:image/png;base64,YWJjZA==';
 /** the JSON database a fixture is migrated from: drivers with pictures (and sounds of an audio set) */
 type MediaSource={version:number;drivers:{id:string;name?:string;picture:string}[];audiosets?:{id:string;clip:string}[];settings:Record<string,unknown>};
@@ -53,7 +53,7 @@ test('disk-space preflight rejects insufficient space and tolerates unavailable 
  const check=Space.check;Space.check=()=>{throw Object.assign(Error('No free space'),{code:'ENOSPC'});};try{assert.throws(()=>f.open(),/free space/);}finally{Space.check=check;}const d=new DatabaseSync(path.join(f.work,'working.sqlite'));try{assert.equal(d.prepare("SELECT type FROM sqlite_master WHERE name='assets'").get().type,'table');}finally{d.close();}assert.equal(counts(f.open()).n,1);
 });
 test('abrupt process exit during media upgrade reopens the original layout and retries safely',(t: import('node:test').TestContext)=>{
- const f=fixture(t),child=require('node:child_process').spawnSync(process.execPath,['-e',`new(require('./sqlite-working').WorkingStore)(process.argv[1],{checkpoint:s=>{if(s==='media-copied')process.exit(77);}});`,f.work],{cwd:path.join(__dirname,'..'),stdio:'ignore',windowsHide:true});assert.equal(child.status,77);
+ const f=fixture(t),child=require('node:child_process').spawnSync(process.execPath,['-e',`new(require('./main/sqlite-working').WorkingStore)(process.argv[1],{checkpoint:s=>{if(s==='media-copied')process.exit(77);}});`,f.work],{cwd:path.join(__dirname,'..'),stdio:'ignore',windowsHide:true});assert.equal(child.status,77);
  const d=new DatabaseSync(path.join(f.work,'working.sqlite'));try{assert.equal(d.prepare("SELECT type FROM sqlite_master WHERE name='assets'").get().type,'table');assert.equal(d.prepare('SELECT count(*) n FROM assets').get().n,2);}finally{d.close();}assert.equal(counts(f.open()).n,1);
 });
 test('SQLite disk-full during media upgrade rolls back the schema and succeeds after space returns',(t: import('node:test').TestContext)=>{

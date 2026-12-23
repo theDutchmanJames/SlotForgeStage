@@ -8,7 +8,7 @@ const { test } = require('node:test'),
   http = require('node:http');
 const Theme = require('../renderer/theme.js'),
   SI = require('../renderer/settingsindex.js'),
-  { createServer } = require('../server.js');
+  { createServer } = require('../main/server.js');
 const R = path.join(__dirname, '..', 'renderer');
 const css = fs.readFileSync(path.join(R, 'styles.css'), 'utf8');
 
@@ -181,7 +181,7 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
   for (const k of ['ruleProfile', 'tyreSystem', 'trackWeather', 'series']) assert(src.includes(`: '${k}'`), k);
   for (const k of ['fuelRules', 'damageSystem', 'safetyCar', 'tyreWear', 'weather', 'pushSave', 'bop', 'resourceSystem'])
     assert(!src.includes(`: '${k}'`), k + ' is gone (SlotForge Stage)');
-  const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
+  const schemaKeys = require('../main/schema.js').racesetups.fields.map((f: { key: string }) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm)) if (/Profile/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]); // (SlotForge Stage: the penalty and multi-class choices left the drag setup form; their tabs stay until WP5)
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
 });

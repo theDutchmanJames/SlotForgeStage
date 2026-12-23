@@ -8,10 +8,10 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: import('node:test').TestContext) => {
-  const Database = require('../db'),
-    Client = require('../sqlite-client'),
-    { migrateCopy } = require('../sqlite-migration'),
-    { forkCopy } = require('../sqlite-working');
+  const Database = require('../main/db'),
+    Client = require('../main/sqlite-client'),
+    { migrateCopy } = require('../main/sqlite-migration'),
+    { forkCopy } = require('../main/sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-revive-')),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [{ id: 't', name: 'Circuit', lanes: 2 }];
@@ -48,7 +48,7 @@ test('Resume asks for the timing hardware before the interrupted race opens', ()
 });
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
-  const AB = require('../auto-backup.js');
+  const AB = require('../main/auto-backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
@@ -90,13 +90,13 @@ test('the second screen: the slips of 2.5.1 and 2.5.2', () => {
     'the second screen leaves Home when the race data arrives later'
   );
   assert(has(lv, 'api.onSettingsChanged(() => {'), 'and follows the theme');
-  assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
+  assert(has(code('main/main.js'), "liveWin.webContents.send('settings:changed');"));
 });
 
 test('hardware: locks, watchdog, heartbeats, a lost device connects itself again', () => {
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   assert(has(code('renderer/hardwareui.js'), "const tmLocked = () => typeof raceKept === 'function' && raceKept();"));
-  assert(has(code('plugintiming.js'), 'this.clock() - this.lastAlive > 4000'));
+  assert(has(code('main/plugintiming.js'), 'this.clock() - this.lastAlive > 4000'));
   const HD = require('../renderer/hwdetect.js');
   const info = { usbVendorId: 1, usbProductId: 2 },
     settings = { tmDevice: { vid: 1, pid: 2 } };
@@ -113,7 +113,7 @@ test('the delete question names the race setups that use an item', () => {
 });
 
 test('Live screens and phones: commands for the right race, logins that last, private settings', async () => {
-  const S = require('../server.js'),
+  const S = require('../main/server.js'),
     cmd = (o: object) => S.cleanCommand({ type: 'drag', op: 'arm', run: 'r1', ...o });
   assert.equal(cmd({ raceId: 'abc123' }).raceId, 'abc123');
   assert.equal(cmd({ raceId: '<x>' }).raceId, undefined, 'only a plain race id is passed on');
@@ -130,7 +130,7 @@ test('Live screens and phones: commands for the right race, logins that last, pr
   );
   const web = code('renderer/webapi.js');
   assert(has(web, 'retryT = setTimeout(stream, retryMs);'), 'a closed stream is made again');
-  assert(has(code('main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');
+  assert(has(code('main/main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');
   // logins: 12 h after the last use, and kept over a restart of the server
   const http = require('node:http'),
     tokens = new Map(),
@@ -223,7 +223,7 @@ test('Safety nets (2.5.2) and the follow-up audit: a held clock, rescued results
   V.freeze(null);
   assert.equal(V.clock(9999), 9999);
   // a rescued race is skipped on import when it was saved here after all; the links it keeps stay
-  const T = require('../transfer.js');
+  const T = require('../main/transfer.js');
   const bundle = {
     format: T.FORMAT,
     fileVersion: 1,
@@ -253,10 +253,10 @@ test('Safety nets (2.5.2) and the follow-up audit: a held clock, rescued results
   const planned = T.plan(bundle, [], {});
   assert.equal(planned.bundle.keep.drivers.d1, 'd1', 'Import keeps the links the file names');
   // every editor save is a write (JSON storage too); SQLite keeps its error when it cannot reopen
-  assert(has(code('preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
-  assert(has(code('sqlite-client.js'), 'this.failure = x;'));
+  assert(has(code('main/preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
+  assert(has(code('main/sqlite-client.js'), 'this.failure = x;'));
   assert(
-    has(code('main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"),
+    has(code('main/main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"),
     'checked before the old backup is moved'
   );
 });

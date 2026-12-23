@@ -1,5 +1,5 @@
 const vm=require('vm'),assert=require('node:assert/strict');
-const schema=require('../schema');
+const schema=require('../main/schema');
 const src=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
 const context=vm.createContext({titleOf:(e: string,x: Record<string, unknown>)=>schema[e].title.map((k: string)=>x[k]).filter(Boolean).join(' ')||'(unnamed)'});
 vm.runInContext(src.slice(src.indexOf('const COPY_SETUP_ENTITIES'),src.indexOf('// All countries'))+'\nthis.copy=setupCopyData;this.order=databaseOrdered;this.entities=[...COPY_SETUP_ENTITIES];',context);

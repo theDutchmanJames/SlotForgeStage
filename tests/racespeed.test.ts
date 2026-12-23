@@ -15,7 +15,7 @@ test('a Page Note without a picture is a class, not a :has() rule', () => {
 });
 
 test('the Live Race window is not slowed down in the background', () => {
-  const M = code('main.js');
+  const M = code('main/main.js');
   const live = M.slice(M.indexOf('function openLiveWindow()'), M.indexOf('liveWin.loadFile('));
   assert.ok(has(live, 'backgroundThrottling: false'));
 });

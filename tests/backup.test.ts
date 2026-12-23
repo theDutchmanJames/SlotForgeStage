@@ -1,5 +1,5 @@
 const fs = require('fs'), os = require('os'), path = require('path');
-const Database = require('../db.js'), B = require('../backup.js');
+const Database = require('../main/db.js'), B = require('../main/backup.js');
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-bk-')), file = (n: string) => path.join(dir, n);
 

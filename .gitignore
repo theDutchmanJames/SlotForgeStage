@@ -12,6 +12,7 @@ work/
 
 # Local handoffs, audit reports and design references are not release source.
 /START-HERE-LAPTOP.txt
+/SlotForgeRestyle.md
 /docs/*.md
 !/docs/BUILDING-FROM-SOURCE.md
 !/docs/ENGINE-DECISIONS.md

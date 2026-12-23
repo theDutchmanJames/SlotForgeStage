@@ -38,4 +38,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['eight setup types copied in List and Cards/Grid','unique IDs and copy names','all saved fields and links retained','editing a copy leaves original unchanged','tracks, drivers and slotcars A–Z in both views','stored record order unchanged','no runtime errors']},null,2));
   console.log('DATABASE ACTIONS ELECTRON PASS');clearTimeout(timer);app.quit();
  }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

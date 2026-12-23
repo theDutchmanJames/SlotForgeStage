@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
-const Activation=require('../storage-activation'),D=require('../db'),Runtime=require('../sqlite-runtime');
+const Activation=require('../main/storage-activation'),D=require('../main/db'),Runtime=require('../main/sqlite-runtime');
 /** the JSON database of the app (db.js) as a fixture's setup fills it: its data, and its settings */
 type ActivationDb = SF.JsonDatabaseHandle & { setSettings(patch: object): void; setResume(snapshot: object): void };
 function fixture(t: import('node:test').TestContext,setup: (db: ActivationDb) => void=()=>{}){
@@ -17,7 +17,7 @@ test('activation is explicit, verified, durable and never falls back to legacy J
 for(const phase of ['before-copy','copy-verified','fork-created','working-verified','before-publish','after-publish'])test('abrupt activation exit at '+phase+' preserves a recoverable selection',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t);Activation.request(dir);
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).then(()=>process.exit(0)).catch(()=>process.exit(1));";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../main/storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  const published=Activation.selected(dir);assert.equal(!!published,phase==='after-publish');const selected=await Activation.startup(dir);if(published)assert.equal(selected.generation,published.generation);
  const r=await Runtime.open(selected.directory,{profileRoot:dir});try{assert.equal((await r.records.get('drivers','driver')).name,'Kept');}finally{await r.lifecycle.shutdown();}
 });
@@ -33,7 +33,7 @@ for(const phase of ['session-written','laps-written','finalization-reconciled','
  const command={id:'finalize-crash',type:'finalizeSession',session:{saveKey:'run',setupName:'Crash race',standings:[]},laps:[{carId:'car',driverId:'driver',time:1500,valid:true}]};
  const file=path.join(dir,'command.json');fs.writeFileSync(file,JSON.stringify(command));
  const script="const S=require(process.argv[1]).WorkingStore,s=new S(process.argv[2],{checkpoint:p=>{if(p===process.argv[4])process.exit(73)}});s.command(JSON.parse(require('fs').readFileSync(process.argv[3])));if(process.argv[4]==='after-commit')process.exit(73);s.close();";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-working'),work,file,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../main/sqlite-working'),work,file,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  r=await Runtime.open(selected.directory);try{
   const committed=phase==='after-commit';assert.equal((await r.records.list('sessions')).length,committed?1:0);assert.equal((await r.records.list('laps')).length,committed?1:0);assert.equal(!!await r.lifecycle.resume(),!committed);
   const saved=await r.records.saveSession(command.session,command.laps);assert.equal(await r.records.saveSession({...command.session,date:'a later retry'},command.laps),saved);
@@ -46,7 +46,7 @@ for(const phase of ['copy-verified','fork-created','before-publish','after-publi
  const file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.records.update('drivers','driver',{name:'After backup'});await r.lifecycle.shutdown();
  await Activation.requestRestore(dir,file,await Activation.digest(file));
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).catch(()=>process.exit(1));";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../main/storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  const selected=await Activation.startup(dir);assert.notEqual(selected.generation,original.generation);
  r=await Runtime.open(selected.directory);assert.equal((await r.records.get('drivers','driver')).name,'Kept');await r.lifecycle.shutdown();
  r=await Runtime.open(original.directory);assert.equal((await r.records.get('drivers','driver')).name,'After backup');await r.lifecycle.shutdown();
@@ -64,7 +64,7 @@ test('pending changes can be cancelled without removing either database or compl
  await assert.rejects(Activation.requestRestore(dir,file,await Activation.digest(file),{beforePublish:()=>{throw Error('Race started');}}),/Race started/);assert.equal(Activation.canCancel(dir),false);
 });
 test('copying results strips their finalization identity; SQLite performance reports describe SQLite',()=>{
- const T=require('../transfer'),P=require('../renderer/perf');const bundle=T.collect({sessions:[{id:'s',saveKey:'private-run',standings:[]}],laps:[]},{sessions:['s']});assert.equal(bundle.items.sessions[0].saveKey,undefined);
+ const T=require('../main/transfer'),P=require('../renderer/perf');const bundle=T.collect({sessions:[{id:'s',saveKey:'private-run',standings:[]}],laps:[]},{sessions:['s']});assert.equal(bundle.items.sessions[0].saveKey,undefined);
  const main=P.cleanMain({database:{backend:'sqlite',physicalBytes:8192,media:{count:2,bytes:4096}}});const report=P.report(null,main,{});assert.match(report,/SQLite storage/);assert.doesNotMatch(report,/Race save: 0|Database file \(1\.61/);
 });
 
@@ -88,6 +88,6 @@ test('native backup and restore preserve deleted-result finalization tombstones'
  const {dir}=fixture(t);Activation.request(dir);const chosen=await Activation.startup(dir),r=await Runtime.open(chosen.directory);
  const session={saveKey:'deleted-run',standings:[]},backup=path.join(dir,'native-backup'),destination=path.join(dir,'native-restored');
  try{const id=await r.records.saveSession(session,[]);await r.records.removeSession(id);await r.client.backupSnapshot(backup);await r.client.restoreSnapshot(backup,destination);}finally{await r.lifecycle.shutdown();}
- const client=new(require('../sqlite-client'))();await client.openWorking(destination);
+ const client=new(require('../main/sqlite-client'))();await client.openWorking(destination);
  try{await assert.rejects(client.command({id:'resurrect',type:'finalizeSession',session,laps:[]}),/deleted/);}finally{await client.close();}
 });

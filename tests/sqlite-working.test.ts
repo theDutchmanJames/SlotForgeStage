@@ -2,11 +2,11 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
-const { SqliteStore, hash } = require('../sqlite-store');
-const { migrateCopy, openCopy } = require('../sqlite-migration');
-const { WorkingStore, forkCopy } = require('../sqlite-working');
-const Client = require('../sqlite-client');
-const Database = require('../db');
+const { SqliteStore, hash } = require('../main/sqlite-store');
+const { migrateCopy, openCopy } = require('../main/sqlite-migration');
+const { WorkingStore, forkCopy } = require('../main/sqlite-working');
+const Client = require('../main/sqlite-client');
+const Database = require('../main/db');
 const image = 'data:image/png;base64,YWJjZA==';
 /** the JSON database the tests migrate (data() below); some tests add a field of their own */
 interface WorkingSource {
@@ -213,7 +213,7 @@ test('terminating a writer inside a transaction recovers all-or-nothing on reope
       if (stage === 'before-commit') { parentPort.postMessage('uncommitted'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0); }
     } });
     store.command(workerData.command);
-  `, { eval: true, workerData: { module: path.resolve(__dirname, '../sqlite-working.js'), work: f.work, command } });
+  `, { eval: true, workerData: { module: path.resolve(__dirname, '../main/sqlite-working.js'), work: f.work, command } });
   try { await once(worker, 'message', { signal: AbortSignal.timeout(10000) }); }
   finally { await worker.terminate(); }
   const s = f.store();

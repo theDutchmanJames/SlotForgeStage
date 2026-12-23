@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),Bulk=require('../sqlite-bulk'),Activation=require('../storage-activation');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk'),Activation=require('../main/storage-activation');
 function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-')),source=path.join(dir,'slotforge-stage.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
  fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Kept'}],slotcars:[{id:'c',model:'Kept',lapsDriven:0}],sessions:[],laps:[]}));
@@ -47,13 +47,13 @@ test('full snapshot manifest and restore copy cannot be mistaken for completed b
 });
 test('Unicode and spaced paths survive production activation, backup, and reopen',async (t: import('node:test').TestContext)=>{
  const {dir,source}=fixture(t),profile=path.join(dir,'Timing café 日本'),backup=path.join(dir,'Backup café 日本');fs.mkdirSync(profile);fs.copyFileSync(source,path.join(profile,'slotforge-stage.json'));
- Activation.request(profile);const chosen=await Activation.startup(profile),Runtime=require('../sqlite-runtime');let r=await Runtime.open(chosen.directory,{profileRoot:profile});
+ Activation.request(profile);const chosen=await Activation.startup(profile),Runtime=require('../main/sqlite-runtime');let r=await Runtime.open(chosen.directory,{profileRoot:profile});
  try{await r.records.update('drivers','d',{name:'Zoë 日本'});await r.client.backupSnapshot(backup);}finally{await r.lifecycle.shutdown();}
  r=await Runtime.open((await Activation.startup(profile)).directory,{profileRoot:profile});try{assert.equal((await r.records.get('drivers','d')).name,'Zoë 日本');}finally{await r.lifecycle.shutdown();}
 });
 
 test('legacy limits reject impossible V8 strings before reading or copying input',(t: import('node:test').TestContext)=>{
- const {dir,source}=fixture(t),Migration=require('../sqlite-migration');
+ const {dir,source}=fixture(t),Migration=require('../main/sqlite-migration');
  assert(Migration.MAX_JSON_BYTES<=require('node:buffer').constants.MAX_STRING_LENGTH);assert.equal(Bulk.MAX_LEGACY,Migration.MAX_JSON_BYTES);
  const stat=fs.statSync;const mock=t.mock.method(fs,'statSync',(file: string,...args: unknown[])=>file===source?{isFile:()=>true,size:Migration.MAX_JSON_BYTES+1}:stat(file,...args));
  const read=fs.readFileSync;let readSource=false;const reader=t.mock.method(fs,'readFileSync',(file: unknown,...args: unknown[])=>{if(file===source)readSource=true;return read(file,...args);});
@@ -70,22 +70,22 @@ test('SQLITE_FULL after domain writes rolls back recovery reconciliation and cou
 });
 
 for(const phase of ['before-publish','after-publish'])test('native restore recovers from an abrupt exit '+phase,async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),Runtime=require('../sqlite-runtime');let r=await Runtime.open(old.directory);const backup=path.join(dir,'native');
+ const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),Runtime=require('../main/sqlite-runtime');let r=await Runtime.open(old.directory);const backup=path.join(dir,'native');
  await r.client.backupSnapshot(backup);await r.records.update('drivers','d',{name:'Newer'});await r.lifecycle.shutdown();await Activation.requestNativeRestore(dir,backup);
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).catch(()=>process.exit(1));";
- const result=require('node:child_process').spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=require('node:child_process').spawnSync(process.execPath,['-e',script,require.resolve('../main/storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  const restored=await Activation.startup(dir);assert.notEqual(restored.generation,old.generation);r=await Runtime.open(restored.directory);assert.equal((await r.records.get('drivers','d')).name,'Kept');await r.lifecycle.shutdown();
  r=await Runtime.open(old.directory);assert.equal((await r.records.get('drivers','d')).name,'Newer');await r.lifecycle.shutdown();
 });
 
 test('corrupt native input and an asynchronous restore cancellation never select a replacement',async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),r=await require('../sqlite-runtime').open(old.directory),backup=path.join(dir,'native');await r.client.backupSnapshot(backup);await r.lifecycle.shutdown();
+ const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),r=await require('../main/sqlite-runtime').open(old.directory),backup=path.join(dir,'native');await r.client.backupSnapshot(backup);await r.lifecycle.shutdown();
  await assert.rejects(Activation.requestNativeRestore(dir,backup,{beforePublish:async()=>{throw Error('Race started');}}),/Race started/);assert.equal(Activation.canCancel(dir),false);
  fs.appendFileSync(path.join(backup,'snapshot.sqlite'),'corrupt');await assert.rejects(Activation.requestNativeRestore(dir,backup),/checksum/);assert.equal(Activation.selected(dir).generation,old.generation);
 });
 
 test('disk-full native restore staging preserves the active generation and permits retry',async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),r=await require('../sqlite-runtime').open(old.directory),backup=path.join(dir,'native');await r.client.backupSnapshot(backup);await r.lifecycle.shutdown();
+ const {dir}=fixture(t);Activation.request(dir);const old=await Activation.startup(dir),r=await require('../main/sqlite-runtime').open(old.directory),backup=path.join(dir,'native');await r.client.backupSnapshot(backup);await r.lifecycle.shutdown();
  const cp=t.mock.method(fs.promises,'copyFile',async()=>{throw full();});await assert.rejects(Activation.requestNativeRestore(dir,backup),{code:'ENOSPC'});cp.mock.restore();
  assert.equal(Activation.canCancel(dir),false);assert.equal(Activation.selected(dir).generation,old.generation);
  await Activation.requestNativeRestore(dir,backup);assert.equal(Activation.canCancel(dir),true);const next=await Activation.startup(dir);assert.notEqual(next.generation,old.generation);

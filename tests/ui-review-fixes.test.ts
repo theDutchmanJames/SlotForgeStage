@@ -17,7 +17,7 @@ group('PDF reports escape single quotes and need no script', () => {
 });
 
 group('PDF export window: no JavaScript, guarded, may load only its own file', () => {
-  const main = read('main.js'), block = main.slice(main.indexOf("ipcMain.handle('pdf:export'"), main.indexOf('const bulkAccess'));
+  const main = read('main/main.js'), block = main.slice(main.indexOf("ipcMain.handle('pdf:export'"), main.indexOf('const bulkAccess'));
   assert.match(block, /javascript: false/); assert.match(block, /sandbox: true/); assert.match(block, /nodeIntegration: false/);
   assert.match(block, /guardWindow\(printWin\)/); assert.match(block, /onBeforeRequest\(pdfRequest\)/);
   assert.match(block, /pdfFiles\.delete/);
@@ -27,12 +27,12 @@ group('PDF export window: no JavaScript, guarded, may load only its own file', (
   const allowed = (url: string) => { let c; pdfRequest({ url }, (r: { cancel: boolean }) => { c = r.cancel; }); return !c; };
   assert.ok(allowed(require('node:url').pathToFileURL(tmp).href), 'its own file loads');
   assert.ok(allowed('data:image/png;base64,AAAA'), 'inline data loads');
-  assert.ok(!allowed(require('node:url').pathToFileURL(path.join(R, 'main.js')).href), 'another file does not');
+  assert.ok(!allowed(require('node:url').pathToFileURL(path.join(R, 'main', 'main.js')).href), 'another file does not');
   assert.ok(!allowed('https://example.com/x.png') && !allowed('http://127.0.0.1:8080/'), 'the network does not');
 });
 
 group('Window close asks about unsaved editor drafts (static wiring and the guard itself)', () => {
-  const main = read('main.js'), pre = read('preload.js'), app = read('renderer/app.js'), ed = read('renderer/editor.js');
+  const main = read('main/main.js'), pre = read('main/preload.js'), app = read('renderer/app.js'), ed = read('renderer/editor.js');
   assert.match(main, /closeGuard\(win\);/); assert.ok(!require('./source.cjs').has(main, "win.on('close',event=>{if(!shutdown.ready){event.preventDefault();app.quit();}});"), 'the old close handler is replaced');
   assert.match(main, /'Quit without saving', 'Cancel'/); assert.match(main, /setTimeout\(\(\) => done\(\[\]\), 2000\)/);
   assert.match(pre, /onUnsavedQuery:/); assert.match(pre, /ipcRenderer\.send\('app:unsaved-reply', token, list\)/);
@@ -47,7 +47,7 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
 
 (async () => {
   // the main-process guard with stand-ins: clean quits at once, dirty asks, Cancel keeps the app, a page that does not answer lets it quit after 2 s, a quit on its way is not asked about
-  const main = read('main.js'), src = main.slice(main.indexOf('let unsavedSeq'), main.indexOf('async function createWindow'));
+  const main = read('main/main.js'), src = main.slice(main.indexOf('let unsavedSeq'), main.indexOf('async function createWindow'));
   const make = ({ answer, response = 0, quitWaiting = false }: { answer: string[] | null; response?: number; quitWaiting?: boolean }) => {
     const ipc = new Map(), log = { quits: 0, dialogs: 0 }, handlers: Record<string, UiTestCloseHandler> = {};
     const ipcMain = { on: (c: string, f: unknown) => ipc.set(c, f), removeListener: (c: string) => ipc.delete(c) };

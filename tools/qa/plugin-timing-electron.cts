@@ -45,4 +45,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Normal install and explicit trust','UI saves driver selection and lane assignments','Real Electron utility process','Mapped lap inputs through race engine','Track-call yellow flag','Other source ignored','Parked race continues','Main-process settings and lifecycle locks','Disconnect red flag','Explicit same-driver reconnect','Manual restart only','Interrupted lap invalid','Race checkpoint restore with provenance','Race reservation cleanup','No renderer errors']},null,2));
   console.log('PLUGIN TIMING ELECTRON PASSED: real UI, IPC, utility process, race integration, recovery, eight themes and 600px.');app.quit();
  }catch(e){console.error(e);console.error(await run(`return {backend:pt.backend,errors:qaErrors,notice:document.querySelector('[data-message]')?.textContent,phase:typeof live!=='undefined'&&live?.phase};`));await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

@@ -44,7 +44,7 @@ type DIsShown = (f: DSchemaField, get: (key: string) => unknown) => boolean;
 const vm: typeof import('vm') = require('vm'),
   fs: typeof import('fs') = require('fs');
 const R = require('path').join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** a handler the page adds to the fake window or document */
 type FakeListener = (ev?: unknown) => void;
 /** the fake document the page scripts run against (below); the tests swap some of its members */

@@ -4,9 +4,9 @@ const { has } = require('./source.cjs');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const patterns = (pkg.build && pkg.build.files) || [];
-const covered = (rel: string) => patterns.some((p: string) => p === rel || (p === '*.js' && !rel.includes('/') && rel.endsWith('.js')) || (p.endsWith('/**') && rel.startsWith(p.slice(0, -2))));
-// every local file the main process loads, followed from main.js
-const seen = new Set(), queue = ['main.js'], missing = [];
+const covered = (rel: string) => patterns.some((p: string) => p === rel || (p.endsWith('/**') && rel.startsWith(p.slice(0, -2))));
+// every local file the main process loads, followed from main/main.js
+const seen = new Set(), queue = ['main/main.js'], missing = [];
 while (queue.length) {
   const rel = queue.shift(); if (seen.has(rel)) continue; seen.add(rel);
   if (!covered(rel!)) missing.push(rel);
@@ -16,9 +16,9 @@ while (queue.length) {
     if (fs.existsSync(path.join(root, f))) queue.push(f);
   }
 }
-ok('every file the app loads at start is in the installer (' + [...seen].join(', ') + ')', missing.length === 0 && seen.has('transfer.js') && seen.has('backup.js'));
+ok('every file the app loads at start is in the installer (' + [...seen].join(', ') + ')', missing.length === 0 && seen.has('main/transfer.js') && seen.has('main/backup.js'));
 if (missing.length) console.log('  not in the installer:', missing.join(', '));
-ok('main.js names the preload script and the pages it opens, and they are in the installer', ['preload.js', 'renderer/index.html'].every(covered));
+ok('main.js names the preload script and the pages it opens, and they are in the installer', ['main/preload.js', 'renderer/index.html'].every(covered));
 const html = fs.readFileSync(path.join(root, 'renderer', 'index.html'), 'utf8');
 const styles = [...html.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(m => m[1]).filter(s => !s.startsWith('../node_modules/'));
 ok('every local stylesheet exists and is packaged, including shared tab styling', styles.includes('tabstyle.css') && styles.every(s => fs.existsSync(path.join(root, 'renderer', s)) && covered('renderer/' + s)));
@@ -27,13 +27,13 @@ ok('every script of the page exists and is in the installer', scripts.length > 1
 ok('no native helper is packaged (the parallel port is not supported)', !pkg.build.asarUnpack && !(pkg.build.files || []).some((f: string) => f.startsWith('native/')));
 const targets = ((pkg.build.win || {}).target || []).map((t: string | { target: string }) => (typeof t === 'string' ? t : t.target));
 ok('the Windows build makes an installer and a portable program', targets.includes('nsis') && targets.includes('portable') && /Setup/.test((pkg.build.nsis || {}).artifactName || '') && /Portable/.test((pkg.build.portable || {}).artifactName || ''));
-const mainText = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const mainText = fs.readFileSync(path.join(root, 'main', 'main.js'), 'utf8');
 { // the screens ask the main program through the preload script: every channel it calls has a handler in main.js, and every handler is called by something
-  const pre = fs.readFileSync(path.join(root, 'preload.js'), 'utf8'), asks = [...pre.matchAll(/(?:call|catalogueCall)\(\s*'([^']+)'/g)].map(m => m[1]), handles = [...mainText.matchAll(/(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)].map(m => m[1]);
+  const pre = fs.readFileSync(path.join(root, 'main', 'preload.js'), 'utf8'), asks = [...pre.matchAll(/(?:call|catalogueCall)\(\s*'([^']+)'/g)].map(m => m[1]), handles = [...mainText.matchAll(/(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)].map(m => m[1]);
   // Retry-aware editor calls still declare their legacy JSON channel explicitly.
   asks.push(...[...pre.matchAll(/editorSave\(\s*'[^']+',\s*'([^']+)'/g)].map(m=>m[1]));
-  handles.push(...[...fs.readFileSync(path.join(root,'packipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'packs:'+m[1]));
-  handles.push(...[...fs.readFileSync(path.join(root,'pluginipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'plugins:'+m[1]));
+  handles.push(...[...fs.readFileSync(path.join(root,'main', 'packipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'packs:'+m[1]));
+  handles.push(...[...fs.readFileSync(path.join(root,'main', 'pluginipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'plugins:'+m[1]));
   ok('every call of the preload script has a registered main-process handler (' + asks.length + ' channels), and none is left without a caller', asks.length > 20 && asks.every(c => handles.includes(c)) && handles.every(c => asks.includes(c)) && new Set(asks).size === asks.length);
   ok('the extra fields can be listed, added, deleted and moved to another group from a screen', ['custom:list', 'custom:add', 'custom:remove', 'custom:group'].every(c => asks.includes(c) && handles.includes(c)) && /setCustomFieldGroup: \(entity, id, group\) => editorSave\('setCustomFieldGroup',\s*'custom:group', entity, id, group\)/.test(pre) && mainText.includes("ipcMain.handle('custom:group', (_e, entity, id, group) => records.setCustomFieldGroup(entity, id, group))")); }
 ok('the data folder is fixed (the same for npm start, the installed app and the portable program) and only one copy can run', /setPath\('userData'/.test(mainText) && /requestSingleInstanceLock/.test(mainText));
@@ -110,12 +110,12 @@ ok('the app icon exists as a square picture of at least 256 pixels', (() => { co
   const ico = fs.readFileSync(path.join(root, 'build', 'icon.ico')), count = ico.readUInt16LE(4), entries = Array.from({ length: count }, (_, i) => { const o = 6 + i * 16; return { size: ico[o] || 256, bytes: ico.readUInt32LE(o + 8), at: ico.readUInt32LE(o + 12) }; });
   ok('the Windows icon holds the picture in the sizes Windows asks for (16, 32, 48, 256 and more)', ico.readUInt16LE(0) === 0 && ico.readUInt16LE(2) === 1 && [16, 32, 48, 256].every(n => entries.some(e => e.size === n)));
   ok('...and every stored icon size preserves the rounded tile and transparent corners', (() => { const pics = entries.map(e => ({ e, pic: decode(ico.subarray(e.at, e.at + e.bytes)) })).filter(x => x.pic); return pics.length >= 4 && pics.some(x => x.e.size === 256) && pics.every(x => x.pic!.w === x.e.size && roundedTile(x.pic)); })()); }
-const T = require('../transfer'), B = require('../backup');
-ok('SlotForge Stage has its own identity and data folder, never SlotForge Timing\'s', pkg.name === 'slotforge-stage' && pkg.build.productName === 'SlotForge Stage' && pkg.build.appId === 'io.github.thedutchmanjames.slotforgestage' && has(mainText, "const normalProfile=path.join(app.getPath('appData'),'slotforge-stage')") && has(mainText, "app.setPath('userData',sqliteTestProfile||normalProfile)") && !/slotforge-timing|migrate/.test(mainText) && !fs.existsSync(path.join(root, 'migrate.ts')) && T.FORMAT === 'slotforge-stage-export' && B.MARK === 'slotforge-stage-backup');
+const T = require('../main/transfer'), B = require('../main/backup');
+ok('SlotForge Stage has its own identity and data folder, never SlotForge Timing\'s', pkg.name === 'slotforge-stage' && pkg.build.productName === 'SlotForge Stage' && pkg.build.appId === 'io.github.thedutchmanjames.slotforgestage' && has(mainText, "const normalProfile=path.join(app.getPath('appData'),'slotforge-stage')") && has(mainText, "app.setPath('userData',sqliteTestProfile||normalProfile)") && !/slotforge-timing|migrate/.test(mainText) && !fs.existsSync(path.join(root, 'migrate.ts')) && !fs.existsSync(path.join(root, 'main', 'migrate.ts')) && T.FORMAT === 'slotforge-stage-export' && B.MARK === 'slotforge-stage-backup');
 ok('...a SlotForge Timing backup or export is refused with a clear message', ['slotforge-timing-backup', 'slot-lap-timer-backup'].every(app => /backup of SlotForge Timing/.test(B.check({ app, data: {} }).error)) && ['slotforge-timing-export', 'slot-lap-timer-export'].every(format => /export of SlotForge Timing/.test(T.check({ format, fileVersion: 1, items: {} }).error)) && B.check(B.make({ drivers: [] })).ok && T.check({ format: T.FORMAT, fileVersion: 1, items: { drivers: [{ id: 'd1', name: 'A' }] } }).ok);
 { // the live data: main.js puts the messages of the race window together, so that a window or phone that opens late is given the whole state
-  const pre = fs.readFileSync(path.join(root, 'preload.js'), 'utf8'), raceText = fs.readFileSync(path.join(root, 'renderer', 'dragscreen.js'), 'utf8'), viewText = fs.readFileSync(path.join(root, 'renderer', 'liveview.js'), 'utf8');
-  ok('main.js keeps the whole state by putting each message of the race window on the one before, and passes the message on as it came (to every other window, audit 2026-11: not back to its sender, and to phones)', /require\('\.\/renderer\/liveshare\.js'\)/.test(mainText) && /LiveShare\.applyDynamic\(live\.dyn, d\)/.test(mainText) && /relay\('live:push', d, e\.sender\)/.test(mainText) && /net\.server\.broadcast\('push', d\)/.test(mainText));
+  const pre = fs.readFileSync(path.join(root, 'main', 'preload.js'), 'utf8'), raceText = fs.readFileSync(path.join(root, 'renderer', 'dragscreen.js'), 'utf8'), viewText = fs.readFileSync(path.join(root, 'renderer', 'liveview.js'), 'utf8');
+  ok('main.js keeps the whole state by putting each message of the race window on the one before, and passes the message on as it came (to every other window, audit 2026-11: not back to its sender, and to phones)', /require\('\.\.\/renderer\/liveshare\.js'\)/.test(mainText) && /LiveShare\.applyDynamic\(live\.dyn, d\)/.test(mainText) && /relay\('live:push', d, e\.sender\)/.test(mainText) && /net\.server\.broadcast\('push', d\)/.test(mainText));
   ok('...when a message does not fit, the race window is asked to send everything again (live:resync reaches it through the preload script)', /e\.sender\.send\('live:resync'\)/.test(mainText) && /ipcRenderer\.on\('live:resync'/.test(pre) && /onLiveResync/.test(pre) && /api\.onLiveResync\(/.test(raceText));
   ok('...and the resync request makes the race window send its static part and the race again (drag-window.test.ts runs it)', /onLiveResync\(\(\) => publish\(true\)\)/.test(raceText));
   { // the handler of main.js itself, run against stand-ins: the whole state is put together, passed on as it came, and a message that does not fit is answered with a request

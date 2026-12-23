@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),path=require('node:path'),{fork}=require('node:child_process');
-const {Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),{make}=require('../tools/fixtures/timing-plugin.cjs');
+const {Store}=require('../main/pluginstore'),{Runtime}=require('../main/pluginruntime'),{TimingHost}=require('../main/plugintiming'),C=require('../renderer/timingplugin'),{make}=require('../tools/fixtures/timing-plugin.cjs');
 /** an output write the stand-in driver sees (plugintimingworker.ts) */
 interface WorkerWrite {
   values: Record<string, boolean>;
@@ -9,7 +9,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  // Verify that heartbeats actually renew writes, not merely a software status.
  const writes: WorkerWrite[]=[],messages: unknown[]=[],driver={connect:()=>[{kind:'lap',channel:0,on:false}],arm:()=>[{kind:'lap',channel:0,on:false}],outputs:async(_c: unknown,p: WorkerWrite)=>{writes.push(p);return true;},disconnect:()=>{}};
- const protocol=require('../plugintimingworker').create({timing:driver},{},{inputs:['lap'],channels:1,outputs:['master'],simulation:false},(m: unknown)=>messages.push(m));
+ const protocol=require('../main/plugintimingworker').create({timing:driver},{},{inputs:['lap'],channels:1,outputs:['master'],simulation:false},(m: unknown)=>messages.push(m));
  const token={connection:'connection',generation:'one'};
  await protocol.handle('connect',token);await protocol.handle('outputs',{...token,values:{master:true}});await wait(380);protocol.pulse(token);await wait(20);
  assert.equal(writes.length,2);assert.equal(writes[1].values.master,true);assert.equal(writes[1].expiresInMs,1500);
@@ -17,7 +17,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
  await protocol.close();assert.equal(writes.at(-1)!.values.master,false);assert.equal(writes.at(-1)!.expiresInMs,0);
  assert.deepEqual(messages,[]);
  const store=new Store(path.resolve(__dirname,'../.tmp-test/timing-worker-'+process.pid),'1.99.2'),pack=make();store.install(pack);
- let racing=false;const host=new Runtime(store,(init: { dataDir: string })=>{const p=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});p.postMessage=(m: unknown)=>p.send(m);return p;},{canStart:()=>!racing});
+ let racing=false;const host=new Runtime(store,(init: { dataDir: string })=>{const p=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});p.postMessage=(m: unknown)=>p.send(m);return p;},{canStart:()=>!racing});
  const events: { type: string }[]=[],h=new TimingHost(host,{selected:()=>true,isRacing:()=>racing,emit:(e: { type: string })=>events.push(e)}),c=C.config({id:pack.manifest.id,outputsOn:true});let heartbeat;
  try{
   await host.start(c.id);await h.connect(c);assert(h.connected);heartbeat=setInterval(()=>h.alive(),100);

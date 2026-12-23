@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Transfer=require('../transfer'),Backup=require('../backup'),Bulk=require('../sqlite-bulk');
-const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working'),Client=require('../sqlite-client');
-const {JsonBulkStorage}=require('../bulk-storage');
+const Database=require('../main/db'),Transfer=require('../main/transfer'),Backup=require('../main/backup'),Bulk=require('../main/sqlite-bulk');
+const {migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),Client=require('../main/sqlite-client');
+const {JsonBulkStorage}=require('../main/bulk-storage');
 const image='data:image/png;base64,YWJjZA==',audio='data:audio/wav;base64,ZWZnaA==';
 async function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-bulk-')),source=path.join(dir,'source.json'),db=new Database(source);
@@ -103,7 +103,7 @@ test('JSON exports cannot overwrite the active database, settings or race recove
 });
 test('bulk IPC enforces window ownership, race guards and one mutation at a time',async()=>{
  const handlers: Record<string, (e: object) => Promise<unknown>>={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,release;
- const access=require('../bulk-access')({ipcMain:{handle:(n: string,f: (e: object) => Promise<unknown>)=>handlers[n]=f},getMain:()=>win,isRacing:()=>racing}),event={sender,senderFrame:sender.mainFrame};
+ const access=require('../main/bulk-access')({ipcMain:{handle:(n: string,f: (e: object) => Promise<unknown>)=>handlers[n]=f},getMain:()=>win,isRacing:()=>racing}),event={sender,senderFrame:sender.mainFrame};
  access.handle('transfer:apply',async()=>{await new Promise(r=>release=r);access.idle();return true;});
  await assert.rejects(handlers['transfer:apply']({sender:{}}),/main app/);await assert.rejects(handlers['transfer:apply']({sender,senderFrame:{}}),/main app/);
  racing=true;await assert.rejects(handlers['transfer:apply'](event),/Finish/);racing=false;
@@ -113,7 +113,7 @@ test('bulk IPC enforces window ownership, race guards and one mutation at a time
 for(const operation of ['snapshot','exportLegacy'])test('terminating a '+operation+' worker cannot publish a partial backup',async (t: import('node:test').TestContext)=>{
  const {store,dir,work}=await fixture(t);store.close();const destination=path.join(dir,operation==='snapshot'?'cancelled':'cancelled.json');
  const {Worker}=require('node:worker_threads');
- const worker=new Worker(`const {parentPort,workerData:d}=require('node:worker_threads');const {WorkingStore}=require(d.working);const bulk=require(d.bulk),store=new WorkingStore(d.work);bulk[d.operation](store,d.destination,{},()=>{parentPort.postMessage('staged');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);});`,{eval:true,workerData:{work,destination,operation,working:require.resolve('../sqlite-working'),bulk:require.resolve('../sqlite-bulk')}});
+ const worker=new Worker(`const {parentPort,workerData:d}=require('node:worker_threads');const {WorkingStore}=require(d.working);const bulk=require(d.bulk),store=new WorkingStore(d.work);bulk[d.operation](store,d.destination,{},()=>{parentPort.postMessage('staged');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);});`,{eval:true,workerData:{work,destination,operation,working:require.resolve('../main/sqlite-working'),bulk:require.resolve('../main/sqlite-bulk')}});
  try{await new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);});}finally{await worker.terminate();}
  assert(!fs.existsSync(operation==='snapshot'?path.join(destination,'manifest.json'):destination));
  const reopened=new WorkingStore(work);try{assert.equal(reopened.get('drivers','d').value.name,'Driver');assert.equal(reopened.sessionLaps('s').length,1);}finally{reopened.close();}
@@ -129,7 +129,7 @@ test('SQLite content packs preserve saved layout styles and remap linked picture
  const styles=[{id:'club',name:'Club',style:{appearance:{baseColor:'#123456'}}}];
  const layout=store.command({id:'layout',type:'addRecord',entity:'layouts',item:{name:'Race night',ratioW:16,ratioH:9,widgets:[widget],widgetStyles:styles}});store.close();
  const client=new Client();try{
-  await client.openWorking(work);const bulk=new (require('../bulk-storage').SqliteBulkStorage)(client);
+  await client.openWorking(work);const bulk=new (require('../main/bulk-storage').SqliteBulkStorage)(client);
   const pack=await bulk.createPack({layouts:[layout.recordId]},{id:'club.test',name:'Club collection',author:'Club',license:'CC0-1.0',version:'1.0.0',minAppVersion:'1.99.2'},[],'2.0.0');
   assert.equal(pack.items.imagesets[0].id,set.recordId);const result=await bulk.importItems({format:Transfer.FORMAT,fileVersion:1,items:pack.items,customFields:{}},{commandId:'pack-copy'});assert.equal(result.layouts,1);
   const rows=await client.page('layouts');assert.equal(rows.length,2);const copy=(await client.get('layouts',rows[1].id,true)).value;

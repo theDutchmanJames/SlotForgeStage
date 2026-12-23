@@ -5,11 +5,11 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Database = require('../db'),
-  Repository = require('../data-repository'),
-  Transfer = require('../transfer');
-const { migrateCopy } = require('../sqlite-migration'),
-  { forkCopy, WorkingStore } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Repository = require('../main/data-repository'),
+  Transfer = require('../main/transfer');
+const { migrateCopy } = require('../main/sqlite-migration'),
+  { forkCopy, WorkingStore } = require('../main/sqlite-working');
 
 const pass = (o: Record<string, unknown> = {}) => ({
   kind: 'pass',

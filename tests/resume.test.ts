@@ -5,7 +5,7 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Database = require('../db.js'),
+const Database = require('../main/db.js'),
   { code } = require('./source.cjs');
 // (eng: what the snapshot also had before the drag race was looked for by itself)
 const snap = {
@@ -44,8 +44,8 @@ test('what is not a snapshot is not kept, and a damaged file is nothing, not an 
   }
 });
 test('the main program and the preload script have the three calls: get, save, clear', () => {
-  const main = code('main.js'),
-    pre = code('preload.js');
+  const main = code('main/main.js'),
+    pre = code('main/preload.js');
   for (const c of ['get', 'save', 'clear']) {
     assert(main.includes("ipcMain.handle('resume:" + c + "'"), c);
     assert(pre.includes("call('resume:" + c + "'"), c);

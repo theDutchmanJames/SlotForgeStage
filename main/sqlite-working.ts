@@ -11,7 +11,7 @@ const {
   hash
 }: { SqliteStore: typeof SqliteStoreClass; object: typeof objectOf; hash: typeof hashOf } = require('./sqlite-store');
 const { openCopy } = require('./sqlite-migration');
-const CarStats = require('./renderer/carstats');
+const CarStats = require('../renderer/carstats');
 const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
 const schema = require('./schema');

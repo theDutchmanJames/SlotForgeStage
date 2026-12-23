@@ -1,6 +1,6 @@
 // 1.16.1: the voice report (voicereport.js): what Windows offers for text to speech, read from the registry and the Windows Runtime; it only reads. Tested with a stand-in for the commands.
 const fs = require('fs'), path = require('path');
-const V = require('../voicereport.js'), Sound = require('../renderer/sound.js');
+const V = require('../main/voicereport.js'), Sound = require('../renderer/sound.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const [K1, K2] = V.KEYS.map((k: string[]) => k[1]);
@@ -51,8 +51,8 @@ const stub = (answers: (file: string, args: string[]) => { out?: string; error?:
 
   // ---- the pieces that carry it to the screen ----
   { const root = path.join(__dirname, '..'), read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
-    ok('the preload script has voiceReport and main.js has its handler (the channel test of package.test.js checks the pair)', /voiceReport: \(\) => call\('voices:report'\)/.test(read('preload.js')) && /ipcMain\.handle\('voices:report', \(\) => require\('\.\/voicereport'\)\.collect\(\)\)/.test(read('main.js')));
-    ok('the file is in the app (the installer takes every .js file of the main folder) and in the zip list', /"\*\.js"/.test(read('package.json')) && fs.existsSync(path.join(root, 'voicereport.js'))); }
+    ok('the preload script has voiceReport and main.js has its handler (the channel test of package.test.js checks the pair)', /voiceReport: \(\) => call\('voices:report'\)/.test(read('main/preload.js')) && /ipcMain\.handle\('voices:report', \(\) => require\('\.\/voicereport'\)\.collect\(\)\)/.test(read('main/main.js')));
+    ok('the file is in the app (the installer takes everything in main/) and in the zip list', /"main\/\*\*"/.test(read('package.json')) && fs.existsSync(path.join(root, 'main', 'voicereport.js'))); }
 
   console.log(fails ? fails + ' VOICE REPORT TESTS FAILED' : 'ALL VOICE REPORT TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();

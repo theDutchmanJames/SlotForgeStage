@@ -1,7 +1,7 @@
 // Makes a QR code (as an SVG picture) for a web address, so a phone or tablet can scan it.
 // The encoder in vendor/QRCode is Kazuhiko Arase's MIT-licensed QR code library (see the LICENSE files there).
-const QRCode = require('./vendor/QRCode'),
-  QRErrorCorrectLevel = require('./vendor/QRCode/QRErrorCorrectLevel');
+const QRCode = require('../vendor/QRCode'),
+  QRErrorCorrectLevel = require('../vendor/QRCode/QRErrorCorrectLevel');
 
 function matrix(text: string) {
   const q = new QRCode(-1, QRErrorCorrectLevel.M);

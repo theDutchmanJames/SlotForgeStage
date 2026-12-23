@@ -10,7 +10,7 @@ function fixture(load=()=>Promise.resolve()){
   constructor(options: FakeWindowOptions){super();win=this;this.options=options;this.webContents=new EventEmitter();this.webContents.setWindowOpenHandler=(fn: () => unknown)=>this.open=fn;this.shows=0;}
   loadFile(file: string){this.file=file;return load();}show(){this.shows++;}isVisible(){return this.shows>0;}setTitle(title: string){this.title=title;}isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;this.emit('closed');}
  }
- const feedback=require('../startup-feedback').create({BrowserWindow:Window,quit:()=>quits++});
+ const feedback=require('../main/startup-feedback').create({BrowserWindow:Window,quit:()=>quits++});
  return {win,feedback,quits:()=>quits};
 }
 test('startup feedback is sandboxed, visible before readiness resolves, and safe to close',async()=>{
@@ -43,25 +43,25 @@ test('portable extraction uses a small, valid 24-bit branded bitmap',()=>{
  assert.ok(red>1000,'brand red is preserved in the Windows BGR bitmap');
 });
 test('main handoff waits for its own first render and removes listeners',async()=>{
- const context=screen(),wait=require('../startup-screen').waitForScreen(context);let done=false;wait.ready.then(()=>done=true);
+ const context=screen(),wait=require('../main/startup-screen').waitForScreen(context);let done=false;wait.ready.then(()=>done=true);
  context.ipcMain.emit('startup:ready',{sender:{},senderFrame:{}});context.ipcMain.emit('startup:ready',{sender:context.win.webContents,senderFrame:{}});await Promise.resolve();assert.equal(done,false);
  context.ipcMain.emit('startup:ready',{sender:context.win.webContents,senderFrame:context.win.webContents.mainFrame});await wait.ready;assert.equal(done,true);assert.equal(context.ipcMain.listenerCount('startup:ready'),0);assert.equal(context.app.listenerCount('before-quit'),0);
 });
 test('quitting or cancelling while the first screen loads cannot deadlock shutdown',async()=>{
- for(const event of ['quit','closed','cancel']){const c=screen(),w=require('../startup-screen').waitForScreen(c);if(event==='quit')c.app.emit('before-quit');else if(event==='closed')c.win.emit('closed');else w.cancel();await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);}
+ for(const event of ['quit','closed','cancel']){const c=screen(),w=require('../main/startup-screen').waitForScreen(c);if(event==='quit')c.app.emit('before-quit');else if(event==='closed')c.win.emit('closed');else w.cancel();await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);}
 });
 test('quitting after the window is already destroyed does not throw',async()=>{
- const c=screen(),w=require('../startup-screen').waitForScreen(c);
+ const c=screen(),w=require('../main/startup-screen').waitForScreen(c);
  const destroyed=()=>{throw new TypeError('Object has been destroyed');};c.win.webContents.removeListener=destroyed;c.win.removeListener=destroyed;
  c.win.destroyed=true;c.app.emit('before-quit');await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);
 });
 test('renderer crash and missing first-render signal produce an opening error',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const c=screen(),w=require('../startup-screen').waitForScreen(c),gone=assert.rejects(w.ready,/stopped/);c.win.webContents.emit('render-process-gone');await gone;
- const other=screen(),timeout=require('../startup-screen').waitForScreen({...other,timeout:10}),failed=assert.rejects(timeout.ready,/too long/);t.mock.timers.tick(10);await failed;assert.equal(other.ipcMain.listenerCount('startup:ready'),0);
+ const c=screen(),w=require('../main/startup-screen').waitForScreen(c),gone=assert.rejects(w.ready,/stopped/);c.win.webContents.emit('render-process-gone');await gone;
+ const other=screen(),timeout=require('../main/startup-screen').waitForScreen({...other,timeout:10}),failed=assert.rejects(timeout.ready,/too long/);t.mock.timers.tick(10);await failed;assert.equal(other.ipcMain.listenerCount('startup:ready'),0);
 });
 test('a broken preload fails immediately instead of leaving the loading window waiting',async()=>{
- const c=screen(),w=require('../startup-screen').waitForScreen(c),failed=assert.rejects(w.ready,/could not connect.*QA preload/);
+ const c=screen(),w=require('../main/startup-screen').waitForScreen(c),failed=assert.rejects(w.ready,/could not connect.*QA preload/);
  c.win.webContents.emit('preload-error',{},'preload.js',Error('QA preload'));await failed;
  assert.equal(c.ipcMain.listenerCount('startup:ready'),0);assert.equal(c.win.webContents.listenerCount('preload-error'),0);
 });

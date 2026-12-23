@@ -16,7 +16,7 @@
   "bugs": {
     "url": "https://github.com/theDutchmanJames/SlotForgeStage/issues"
   },
-  "main": "main.js",
+  "main": "main/main.js",
   "engines": {
     "node": ">=22.18"
   },
@@ -58,8 +58,7 @@
     "copyright": "Copyright © 2026 theDutchmanJames",
     "files": [
       "package.json",
-      "*.js",
-      "update-check.cjs",
+      "main/**",
       "LICENSE",
       "build/icon.png",
       "vendor/**",

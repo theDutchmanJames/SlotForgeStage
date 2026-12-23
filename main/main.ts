@@ -124,7 +124,7 @@ function pdfAssets(html: string) {
   if (!pdfAssetCache) {
     const read = (...p: string[]) => {
       try {
-        return fs.readFileSync(path.join(__dirname, 'renderer', ...p));
+        return fs.readFileSync(path.join(__dirname, '..', 'renderer', ...p));
       } catch {
         return null;
       }
@@ -223,7 +223,7 @@ function closeGuard(win: Electron.BrowserWindow) {
 }
 async function createWindow() {
   const win = new BrowserWindow({
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     width: 1200,
     height: 800,
     minWidth: 760,
@@ -332,7 +332,7 @@ async function createWindow() {
   win.on('closed', () => app.quit()); // closing the main window also closes the Live Race window
   const screenReady = require('./startup-screen').waitForScreen({ win, ipcMain, app });
   try {
-    await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, 'renderer', 'index.html'))]);
+    await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))]);
   } finally {
     screenReady.cancel();
   }
@@ -402,8 +402,8 @@ async function applyNetNow() {
   if (!s.netOn || appWork.closing) return;
   const port = Math.max(1, Math.min(65535, Number(s.netPort) || 8787));
   const server = createServer({
-    root: path.join(__dirname, 'renderer'),
-    appRoot: __dirname,
+    root: path.join(__dirname, '..', 'renderer'),
+    appRoot: path.join(__dirname, '..'),
     schema,
     getSettings: () => lifecycle.settings(),
     list: (e: string) => records.list(e),
@@ -469,7 +469,7 @@ function openLiveWindow() {
   const other = displays.find((d: Electron.Display) => d.id !== primary.id);
   const b = (other || primary).workArea;
   liveWin = new BrowserWindow({
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     x: b.x + 40,
     y: b.y + 40,
     width: Math.min(1200, b.width - 80),
@@ -488,7 +488,7 @@ function openLiveWindow() {
   }) as Electron.BrowserWindow;
   guardWindow(liveWin);
   if (other) liveWin.maximize(); // press F11 for full screen
-  liveWin.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash: 'live' });
+  liveWin.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), { hash: 'live' });
   liveWin.on('closed', () => {
     liveWin = null;
     if (perfCollector) perfCollector.mark('Live Race window closed');
@@ -512,7 +512,7 @@ function loadCore() {
   QR = require('./qr');
   transfer = require('./transfer');
   backup = require('./backup');
-  LiveShare = require('./renderer/liveshare.js');
+  LiveShare = require('../renderer/liveshare.js');
 }
 // the storage lifecycle
 async function openStorage() {
@@ -556,7 +556,7 @@ function registerPluginHandlers() {
     waitStorage: () => lifecycle.idle(),
     getMain: () => mainWin,
     isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
-    appVersion: require('./package.json').version
+    appVersion: require('../package.json').version
   });
   pluginHost = require('./pluginipc').register({
     ipcMain,
@@ -566,7 +566,7 @@ function registerPluginHandlers() {
     utilityProcess: require('electron').utilityProcess,
     getMain: () => mainWin,
     isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
-    appVersion: require('./package.json').version,
+    appVersion: require('../package.json').version,
     root: path.join(app.getPath('userData'), 'plugins'),
     getSettings: () => lifecycle.settings(),
     onTiming: (event: unknown) => {
@@ -736,7 +736,7 @@ function cardAssets(html: string) {
     )
       .map(([file, weight]) => {
         try {
-          const b = fs.readFileSync(path.join(__dirname, 'renderer', 'fonts', 'titilliumweb', file));
+          const b = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'fonts', 'titilliumweb', file));
           return `@font-face{font-family:'SF Titillium';src:url(data:font/ttf;base64,${b.toString('base64')}) format('truetype');font-weight:${weight};font-style:normal}`;
         } catch {
           return '';
@@ -1016,7 +1016,7 @@ function registerBackupHandlers() {
           : '',
     make: async (target: unknown) => {
       await lifecycle.idle();
-      return bulkStorage.backup(target, { version: require('./package.json').version });
+      return bulkStorage.backup(target, { version: require('../package.json').version });
     },
     afterMake: (target: string, o: { kind: string; note?: unknown; outside?: boolean }) =>
       noteBackup(target, { kind: o.kind, note: o.note }).catch(() => {}),
@@ -1439,8 +1439,8 @@ function startUpdateCheck() {
     }
     updateCheck = new UpdateCheck({
       profile,
-      current: require('./package.json').version, // (not app.getVersion(): a copy started through another script reports Electron's own)
-      homepage: require('./package.json').homepage,
+      current: require('../package.json').version, // (not app.getVersion(): a copy started through another script reports Electron's own)
+      homepage: require('../package.json').homepage,
       appName: 'SlotForge Stage',
       artifactPrefix: 'SlotForgeStage',
       userAgent: 'SlotForge-Stage',
@@ -1525,7 +1525,7 @@ function startUpdateCheck() {
       const info = {
         when,
         app: {
-          version: require('./package.json').version,
+          version: require('../package.json').version,
           packaged: app.isPackaged,
           profile: app.getPath('userData'),
           locale: app.getLocale()

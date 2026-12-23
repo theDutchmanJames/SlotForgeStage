@@ -118,7 +118,7 @@ test('the Setup Sheet: the nine drag kinds as cards; the sections of the rail; s
     ['testTune', 'qualifying', 'ladder', 'bracket', 'index', 'koth', 'match', 'proxy', 'program']
   );
   assert.deepEqual(SW.pick({ sessionType: 'ladder' }, { kind: 'match' }), { sessionType: 'match' });
-  const S = require('../schema.js').racesetups;
+  const S = require('../main/schema.js').racesetups;
   assert.deepEqual(
     S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
     ['race:session', 'event:event', 'rules:rules', 'screens:screens', 'advice:advice']

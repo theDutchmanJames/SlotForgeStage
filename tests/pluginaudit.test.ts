@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const P=require('../pluginpackage'), {Store}=require('../pluginstore'), Packs=require('../contentpacks'), D=require('../renderer/plugindisplay');
+const P=require('../main/pluginpackage'), {Store}=require('../main/pluginstore'), Packs=require('../main/contentpacks'), D=require('../renderer/plugindisplay');
 /** A car as ruleplugin.js context reads it: its lap times and the laps that do not count (bad, invalid, removed, pit laps). */
 interface PluginAuditCar { laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[] }
 const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
@@ -59,7 +59,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
 });
 
 test('missing timing sequence faults the connection while retaining race ownership',async()=>{
- const {TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),pack=P.validate(require('../tools/fixtures/timing-plugin.cjs').make()),descriptor=pack.manifest.timing;
+ const {TimingHost}=require('../main/plugintiming'),C=require('../renderer/timingplugin'),pack=P.validate(require('../tools/fixtures/timing-plugin.cjs').make()),descriptor=pack.manifest.timing;
  const events: { type: string }[]=[],calls: string[]=[],config=C.config({id:pack.manifest.id});let now=10000;
  const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(_id: string,op: string)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: Record<string, unknown>)=>({...x,on:false}))}:{ack:true};}};
  const host=new TimingHost(runtime,{clock:()=>now,selected:()=>true,emit:(e: { type: string })=>events.push(e)});

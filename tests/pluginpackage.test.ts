@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),P=require('../pluginpackage'),{Store}=require('../pluginstore'),DB=require('../db');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),P=require('../main/pluginpackage'),{Store}=require('../main/pluginstore'),DB=require('../main/db');
 const root=path.resolve(__dirname,'../.tmp-test/plugins-package-'+process.pid);fs.mkdirSync(root,{recursive:true});
 const make=(version='1.0.0')=>({format:P.FORMAT,apiVersion:1,manifest:{id:'test.example',name:'Example',version,author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',settings:[{id:'amount',label:'Amount',type:'number',min:1,max:10,default:3},{id:'on',label:'On',type:'boolean',default:true}],commands:[{id:'hello',label:'Hello'}]},entry:'index.cjs',files:{'index.cjs':Buffer.from('throw Error("Installation must never execute me");').toString('base64')}});
 const pack=make();assert.deepEqual(P.validate(P.validate(pack)),P.validate(pack));

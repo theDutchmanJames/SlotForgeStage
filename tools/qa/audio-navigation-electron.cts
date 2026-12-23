@@ -30,4 +30,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   await run(`audioView.tab='ambient';audioSelect(qaBox,audEd.draft);check(qaBox.querySelector('[data-audio-call-select]').parentElement.firstChild.textContent==='Sound event','ambient event label');check(qaBox.querySelector('[data-call-presets]').hidden,'race-call presets hidden in ambient');`);
   assert.deepEqual(await run('return qaErrors'),[]);fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify(report,null,2));console.log('PASS: 173 events, variations, conditions, uploads, undo/redo, save/reopen and '+report.length+' theme/width/section checks.');app.exit(0);
  }catch(e){console.error(e);console.error(await run(`return JSON.stringify({line:audEd?.draft.calls.fuellow.lines[2],errors:qaErrors,message:document.getElementById('au-msg')?.textContent});`));await shot('failure');app.exit(1);}
- });});require('../../main');
+ });});require('../../main/main');

@@ -12,7 +12,7 @@ const d = (s: Record<string, unknown>, ctx: Record<string, unknown> = { track: s
 ok(
   'the nine kinds of the form are the nine kinds of the words, in the order of the form',
   W.KINDS.map((k: string[]) => k[0]).join() ===
-    require('../schema.js')
+    require('../main/schema.js')
       .racesetups.fields.find((f: { key: string }) => f.key === 'sessionType')
       .options.map((o: string[]) => o[0])
       .join() && W.KINDS.length === 9

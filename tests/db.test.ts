@@ -2,7 +2,7 @@
 const fs = require('fs'),
   os = require('os'),
   path = require('path');
-const Database = require('../db.js');
+const Database = require('../main/db.js');
 const { flat, has } = require('./source.cjs');
 let fails = 0;
 const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) => {
@@ -919,7 +919,7 @@ const asyncTests = async () => {
     d2.onSave = () => told++;
     ok('...the save at the start of the program is made before anyone can ask, so it tells nothing', told === 0 && d2.stats.saves >= 1);
     // together with the collector of the Performance report, as main.js puts them
-    const { createCollector, createWatcher } = require('../perfstats.js'),
+    const { createCollector, createWatcher } = require('../main/perfstats.js'),
       clock = { t: 7000000 };
     const K = createCollector({
       app: { getAppMetrics: () => [], getGPUFeatureStatus: () => ({}), getGPUInfo: async () => ({}) },
@@ -966,8 +966,8 @@ const asyncTests = async () => {
   }
   {
     // main.js: the handler waits for the settings file, closing waits for what is on its way, and the core tells the figures
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'),
-      ps = fs.readFileSync(path.join(__dirname, '..', 'perfstats.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8'),
+      ps = fs.readFileSync(path.join(__dirname, '..', 'main', 'perfstats.js'), 'utf8');
     ok(
       'settings and shutdown use the lifecycle storage boundary',
       main.includes('await lifecycle.updateSettings(patch)') &&
@@ -1791,7 +1791,7 @@ const asyncTests = async () => {
   }
   {
     // main.js: the background save is switched on from the settings, every change waits for the file, the restore waits for what is on its way, the setting switches it
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
     ok(
       'main.js initializes JSON background-save mode from persisted settings and skips it for SQLite',
       main.includes('db.bg = backgroundOn(lifecycle.settings())') &&

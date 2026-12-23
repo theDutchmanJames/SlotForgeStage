@@ -1,6 +1,6 @@
 // Network access: the web server, its password rules and the live updates, tested over real connections on this computer.
 const http = require('http'), path = require('path');
-const { createServer } = require('../server.js'), QR = require('../qr.js');
+const { createServer } = require('../main/server.js'), QR = require('../main/qr.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
@@ -33,8 +33,8 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
     r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type!.includes('font/') && r.text.length > 1000);
   }
   r = await get('/widgetfonts.css'); ok('offline font declarations are served with the app', r.code === 200 && r.text.includes('@font-face'));
-  r = await get('/../db.js'); ok('files outside the app pages are not served', r.code !== 200 && !r.text.includes('class Database'));
-  r = await get('/%2e%2e/db.js'); ok('...not even with an escaped path', r.code !== 200 && !r.text.includes('class Database'));
+  r = await get('/../main/db.js'); ok('files outside the app pages are not served', r.code !== 200 && !r.text.includes('class Database'));
+  r = await get('/%2e%2e/main/db.js'); ok('...not even with an escaped path', r.code !== 200 && !r.text.includes('class Database'));
   r = await get('/node_modules/electron/package.json'); ok('...nor other packages', r.code !== 200);
   r = await get('/api/settings'); ok('settings are shared without the password', r.code === 200 && r.json.theme === 'midnight' && r.json.rules === 'Be kind.' && !('netPassword' in r.json) && !r.text.includes('secret'));
   ok('...and without the remembered timing devices (the Trackmate and the Mega)', !('tmDevice' in r.json) && !('mgDevice' in r.json));

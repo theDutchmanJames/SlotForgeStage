@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const D=require('../db'),P=require('../contentpacks');
+const D=require('../main/db'),P=require('../main/contentpacks');
 /** An ipcMain handler packipc.ts registers (packs:list, packs:open, ...), with the field of a reply this test reads. */
 type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocked?: boolean }>;
 (async()=>{
@@ -8,7 +8,7 @@ type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocke
  const pack={format:P.FORMAT,apiVersion:1,manifest:{id:'example.test',name:'Example',author:'Tester',license:'CC0',version:'1.0.0',minAppVersion:'1.99.2'},items:{layouts:[{id:'look',name:'Look',ratioW:16,ratioH:9,widgets:[]}]}};
  const input=path.join(tmp,'input.slotforge-pack');fs.writeFileSync(input,JSON.stringify(pack));
  let choose: () => Promise<{ canceled?: boolean; filePaths: string[] }>=async()=>({canceled:false,filePaths:[input]});
- const store=require('../packipc').register({ipcMain:{handle:(k: string,v: PackIpcTestHandler)=>handlers[k]=v},dialog:{showOpenDialog:()=>choose(),showSaveDialog:async()=>({canceled:true})},BrowserWindow:{fromWebContents:()=>win},db,getMain:()=>win,isRacing:()=>racing,appVersion:'1.99.2'});
+ const store=require('../main/packipc').register({ipcMain:{handle:(k: string,v: PackIpcTestHandler)=>handlers[k]=v},dialog:{showOpenDialog:()=>choose(),showSaveDialog:async()=>({canceled:true})},BrowserWindow:{fromWebContents:()=>win},db,getMain:()=>win,isRacing:()=>racing,appVersion:'1.99.2'});
  const call=(name: string,...args: unknown[])=>handlers['packs:'+name](event,...args);
  await assert.rejects(()=>handlers['packs:list']({sender:{}}),/main app/);await assert.rejects(()=>handlers['packs:list']({sender,senderFrame:{}}),/main app/);
  await assert.rejects(()=>call('install'),/review/);await call('open');assert.equal(store.list().packs.length,0);await call('install');assert.equal(store.list().packs.length,1);

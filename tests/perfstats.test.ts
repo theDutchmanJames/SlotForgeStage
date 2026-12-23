@@ -1,7 +1,7 @@
 // 1.60.0: what the core of the app tells about the computer and the app (perfstats.js), with the things it asks given to it: the processes, the graphics, the screen, the computer,
 // the processor's heat and speed, how long the core was stuck, the race save. And the whole way to the line: what it tells, made safe by renderer/perf.js, as a report.
 const fs = require('fs'), path = require('path'), { has } = require('./source.cjs');
-const { createCollector, STEP, KEEP, IDLE_STOP, STALLS_KEEP } = require('../perfstats.js');
+const { createCollector, STEP, KEEP, IDLE_STOP, STALLS_KEEP } = require('../main/perfstats.js');
 const Perf = require('../renderer/perf.js');
 let fails = 0;
 const ok: (m: string, c: unknown, ...more: unknown[]) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -120,7 +120,7 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     const rep = Perf.report(null, m, {});
     ok('...and it makes a report that names the Pi and says the window is drawn in software', rep.includes('Raspberry Pi 5 Model B Rev 1.0') && rep.includes('SOFTWARE')); }
 
-  { const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), pre = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8'), web = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'webapi.js'), 'utf8');
+  { const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8'), pre = fs.readFileSync(path.join(__dirname, '..', 'main', 'preload.js'), 'utf8'), web = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'webapi.js'), 'utf8');
     ok('main.js answers "perf:stats" from the collector (made when the database is there), the preload script and the browser version have perfStats', has(main, 'createCollector({ app, screen, os, process, db,') && main.includes("ipcMain.handle('perf:stats', () => perf.collect())") && pre.includes("perfStats: () => call('perf:stats')") && /perfStats: async \(\) => null/.test(web)); }
 
   // ---- 1.60.1: the stalls with their clock time, the marks, the windows ----
@@ -140,7 +140,7 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('at most the last 10 stalls are given (of 40 that were written down: 100 + i ms, the last ones)', r.stalls.length === 10 && r.stalls[9].ms === 139 && r.stalls[0].ms === 130);
     r.stalls[0].ms = -5; const r2 = await K.collect();
     ok('...they are copies', r2.stalls[0].ms === 130);
-    ok('...the collector keeps 10 (STALLS_KEEP), not more', STALLS_KEEP === 10 && require('../perfstats.js').STALL_MIN === 100); }
+    ok('...the collector keeps 10 (STALLS_KEEP), not more', STALLS_KEEP === 10 && require('../main/perfstats.js').STALL_MIN === 100); }
   { for (const n of [10, 11]) { const x = deps(), K = createCollector(x.d); await K.collect();
       for (let i = 0; i < n; i++) { x.clock.t += 100 + 100 + i; K.sample(); K.touch(); }
       const r = await K.collect();
@@ -161,7 +161,7 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('...at most the last 20 are given (1.61.1: the saves and the lists sent add to the notes)', c.marks.length === 20 && c.marks[19].text === 'm49' && c.marks[0].text === 'm30');
     c.marks[0].text = 'changed';
     ok('...as copies', (await K.collect()).marks[0].text === 'm30');
-    ok('...and 20 are kept', require('../perfstats.js').MARKS_KEEP === 20); }
+    ok('...and 20 are kept', require('../main/perfstats.js').MARKS_KEEP === 20); }
   { const { d } = deps(), C = createCollector(d), a = await C.collect();
     ok('the processes come with their number (so a window can be given its own figures)', a.metrics.every((m: { pid?: number }) => typeof m.pid === 'number' || m.pid === undefined) && a.metrics.length === 3); }
   { const calls = [];
@@ -182,14 +182,14 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     const C = createCollector(d); await C.collect(); C.mark('Live Race window opened (1460 ms in the core)'); clock.t += 1568; C.sample();
     const m = Perf.cleanMain(await C.collect()), rep = Perf.report(null, m, {});
     ok('a stall, a mark and two windows come through the core, made safe, into the report', m.windows[1].cpu === 25 && m.windows[1].memMB === 600 && m.windows[0].memMB === 300 && /was stuck for 1468 ms at \d\d:\d\d:\d\d/.test(rep) && rep.includes('Live Race window opened (1460 ms in the core)') && rep.includes('Windows (2 open):') && rep.includes('The Live Race window is open')); }
-  { const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  { const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
     ok('main.js gives the collector the list of windows (title, process, shown, minimized, in front, and which one is the Live Race window)', has(main, 'windows: () => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed()).map(w => { try { return { title: w.getTitle(), pid: w.webContents.getOSProcessId(), visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused(), live: w === liveWin }'));
     ok('...tells it when the Live Race window opened and how long that took in the core, and when it closed', /const opened = Date\.now\(\);/.test(main) && /perfCollector\.mark\(`Live Race window opened \(\$\{Date\.now\(\) - opened\} ms in the core\)`\)/.test(main) && /perfCollector\.mark\('Live Race window closed'\)/.test(main));
     ok('...the collector is the one that answers "perf:stats" and is the one the window opening tells', has(main, "const perf = (perfCollector = require('./perfstats').createCollector(") && /let perfCollector = null;/.test(main));
     ok('...the time is taken before the window is made and the mark is written after it is there', main.indexOf('const opened = Date.now();') < main.indexOf('liveWin = new BrowserWindow(') && main.indexOf('liveWin = new BrowserWindow(') < main.indexOf('perfCollector.mark(`Live Race window opened')); }
 
   // ---- 1.61.1: the full saves and the lists sent to the window, as notes ----
-  { const { createWatcher, sizeWords, WATCH_MIN } = require('../perfstats.js');
+  { const { createWatcher, sizeWords, WATCH_MIN } = require('../main/perfstats.js');
     ok('1.61.1: a save or a list sent counts from 20 ms', WATCH_MIN === 20);
     ok('...sizes in words: under a million in KB, from a million in MB (one decimal, no ".0"), anything else a question mark', sizeWords(5000) === '5 KB' && sizeWords(412000) === '412 KB' && sizeWords(999000) === '999 KB' && sizeWords(1e6) === '1 MB' && sizeWords(154700000) === '154.7 MB' && sizeWords(66400000) === '66.4 MB' && sizeWords(0) === '0 KB' && sizeWords(NaN) === '?' && sizeWords(-1) === '?' && sizeWords(undefined) === '?' && sizeWords('x') === '?');
     const notes: string[] = [], W = createWatcher({ mark: (t: string) => notes.push(t) });
@@ -241,7 +241,7 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     const c = await K.collect();
     ok('...given to the collector it comes back in the notes with the clock time of the moment', c.marks.length === 1 && c.marks[0].at === 5000000 && c.marks[0].text === 'Saved the whole database: 349 ms (making the text 183, writing the file 166), 154.7 MB'); }
   { // main.js: the watcher is made before the handlers, the database tells it about its saves, the list handler tells it about the lists
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
     ok('1.61.1: main.js makes the watcher (its notes go to the collector, the size of a list is found with Database.approxSize) and the database tells it about every full save', has(main, "watch = require('./perfstats').createWatcher({ mark: t => { if (perfCollector) perfCollector.mark(t); }, sizeOf: Database.approxSize });") && /db\.onSave = info => watch\.saved\(info\);/.test(main));
     ok('...the list handler gives the list back unchanged and tells the watcher what was sent', has(main, "ipcMain.handle('db:list', async (_e, entity) => { const rows = await records.list(entity); watch.sent(entity, rows); return rows; });"));
     ok('...the watcher is made before any handler (the first list can be asked at once)', main.indexOf('watch = require') > 0 && main.indexOf('watch = require') < main.indexOf("ipcMain.handle('db:list'") && main.indexOf('db.onSave = ') < main.indexOf("ipcMain.handle('schema'")); }

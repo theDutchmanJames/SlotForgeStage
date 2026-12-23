@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
-const {WorkGate,Shutdown}=require('../work-gate');
+const {WorkGate,Shutdown}=require('../main/work-gate');
 /** A promise and the function that settles it (deferred() below; resolve is set when the promise is made). */
 interface OrderlyDeferred { promise: Promise<unknown>; resolve?: (v?: unknown) => void }
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
@@ -23,16 +23,16 @@ test('failed accepted operations settle without an unhandled cleanup rejection',
  const gate=new WorkGate(),job=gate.run(()=>{throw Error('rejected save');});gate.stop();await assert.rejects(job,/rejected save/);await gate.idle();assert.equal(gate.jobs.size,0);
 });
 test('lifecycle close failures are retryable',async()=>{
- let attempts=0;const {StorageLifecycle}=require('../storage-lifecycle'),life=new StorageLifecycle({idle:async()=>{},close:async()=>{if(++attempts===1)throw Error('busy');}});
+ let attempts=0;const {StorageLifecycle}=require('../main/storage-lifecycle'),life=new StorageLifecycle({idle:async()=>{},close:async()=>{if(++attempts===1)throw Error('busy');}});
  await assert.rejects(life.shutdown(),/busy/);await life.shutdown();assert.equal(attempts,2);
 });
 test('worker close rejection does not terminate storage and permits retry',async()=>{
- const Client=require('../sqlite-client');let attempts=0,terminated=0;
+ const Client=require('../main/sqlite-client');let attempts=0,terminated=0;
  const client={request:async()=>{if(++attempts===1)throw Error('close failed');return true;},worker:{terminate:async()=>{terminated++;}}};
  await assert.rejects(Client.prototype.close.call(client),/close failed/);assert.equal(terminated,0);
  await Client.prototype.close.call(client);assert.equal(terminated,1);assert.equal(attempts,2);
 });
-function makeServer(list: unknown){return require('../server').createServer({root:__dirname,appRoot:__dirname,schema:{},getSettings:()=>({}),list,customFields:()=>[],getLive:()=>({}),onCommand(){}});}
+function makeServer(list: unknown){return require('../main/server').createServer({root:__dirname,appRoot:__dirname,schema:{},getSettings:()=>({}),list,customFields:()=>[],getLive:()=>({}),onCommand(){}});}
 function get(port: number,url: string){return new Promise((resolve,reject)=>{http.get({host:'127.0.0.1',port,path:url,agent:false},(res: import('node:http').IncomingMessage)=>{res.resume();res.on('end',()=>resolve(res.statusCode));}).on('error',reject);});}
 test('network shutdown retains disconnected in-flight reads and rejects later requests',async (t: import('node:test').TestContext)=>{
  const entered: OrderlyDeferred=deferred(),reading: OrderlyDeferred=deferred(),server=makeServer(async()=>{entered.resolve!();await reading.promise;return [];});t.after(()=>{reading.resolve!();return server.close();});

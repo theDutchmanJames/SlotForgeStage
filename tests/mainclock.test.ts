@@ -39,8 +39,8 @@ test('without the main process (a browser) a stamp is taken as before', async ()
 });
 
 test('the main process answers with its clock and both clients use the offset', () => {
-  assert.ok(has(code('main.js'), "ipcMain.handle('clock:now', () => performance.timeOrigin + performance.now());"));
-  assert.ok(has(code('preload.js'), "mainClock: () => call('clock:now'),"));
+  assert.ok(has(code('main/main.js'), "ipcMain.handle('clock:now', () => performance.timeOrigin + performance.now());"));
+  assert.ok(has(code('main/preload.js'), "mainClock: () => call('clock:now'),"));
   for (const f of ['renderer/timingpluginclient.js']) {
     assert.ok(has(code(f), 'MainClock.sync(api);'), f);
     assert.ok(/MainClock\.toLocal\(e(vent)?\.at\)/.test(code(f)), f);

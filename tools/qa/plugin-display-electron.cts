@@ -49,7 +49,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   await assert.rejects(run2(`await api.pluginDisplayCatalog();`),/main app window/);
   fs.writeFileSync(path.join(out,'second-screen.png'),(await second.webContents.capturePage()).toPNG());second.close();
   const wire=await run('return await api.liveGet();');
-  const server=require('../../server').createServer({root:path.resolve(__dirname,'../../renderer'),appRoot:path.resolve(__dirname,'../..'),schema:require('../../schema'),getSettings:()=>({theme:'dark'}),list:()=>[],customFields:()=>[],getLive:()=>wire,onCommand:()=>{}});
+  const server=require('../../main/server').createServer({root:path.resolve(__dirname,'../../renderer'),appRoot:path.resolve(__dirname,'../..'),schema:require('../../main/schema'),getSettings:()=>({theme:'dark'}),list:()=>[],customFields:()=>[],getLive:()=>wire,onCommand:()=>{}});
   const port=await server.listen(0,'127.0.0.1'),web=new BrowserWindow({show:false,width:1100,height:800,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
   await web.loadURL('http://127.0.0.1:'+port+'/#live');await wait(800);await web.webContents.executeJavaScript(`LiveView.go('timing')`);await wait(500);
   assert(await web.webContents.executeJavaScript(`document.body.textContent.includes('Plugin Raceway')&&!window.api.pluginDisplayRender`),'HTTP viewer draws plugin data without execution API');
@@ -63,4 +63,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Separately installed utility-process plugin','Real Layout Editor generated settings','Save/reopen','Shared text fitting','Dynamic view structure refits','Pages and explicit tools','Tools locked during races','Second-only layout demand','Second Electron renderer without plugin execution','HTTP browser viewer without execution API','Main-frame IPC isolation','Stopped/missing placeholders','Saved settings retained','Widgets and pages in eight themes','No renderer errors']},null,2));
   console.log('PLUGIN DISPLAY ELECTRON PASSED');app.quit();
  }catch(e){console.error(e);console.error(await run('return {errors:qaErrors,body:document.body.innerText.slice(-3000)};'));await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

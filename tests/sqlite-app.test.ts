@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const D=require('../db'),Runtime=require('../sqlite-runtime'),{migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
+const D=require('../main/db'),Runtime=require('../main/sqlite-runtime'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 /** The JSON database a test starts from (db.js), the parts a seed changes and the fixture uses. */
 interface SqliteAppDb { data: Record<string, unknown[]>; saveNow(): void; writesIdle(): Promise<void> }
 async function fixture(t: import('node:test').TestContext,seed: (db: SqliteAppDb) => void=()=>{}){
