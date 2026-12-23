@@ -2,8 +2,7 @@
 // Every method of window.api, typed loosely (any) until it is typed by hand in api.d.ts (docs/typescript-plan.md, phase 1). A method the page
 // checks for before it calls it is optional (?): a phone or a second screen has a smaller api (renderer/webapi.js).
 declare namespace SF {
-  interface ApiGenerated {
-    // any: untrusted IPC payload (a method not typed by hand yet in api.d.ts: what it sends goes to main as it is, and its answer is main's)
+  interface ApiGenerated { // any: untrusted IPC payload (a method not typed by hand yet in api.d.ts: what it sends goes to main as it is, and its answer is main's)
     /** sends 'startup:ready' */
     startupReady?(): void;
     /** asks 'plugins:displayCatalog' */
