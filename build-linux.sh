@@ -122,8 +122,8 @@ write_desktop_file() {
   local path="$1" exec_line="$2" icon_line=""
   if [ -f "$INSTALL_DIR/icon.png" ]; then icon_line="Icon=$INSTALL_DIR/icon.png"; fi
   {
-    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$APP_NAME" "Comment=Slot car lap timer and lap counter" \
-      "Exec=$exec_line" "Terminal=false" "Categories=Utility;" "Keywords=slot car;lap timer;racing;"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$APP_NAME" "Comment=Slot car drag racing: tree, timing and race management" \
+      "Exec=$exec_line" "Terminal=false" "Categories=Utility;" "Keywords=slot car;drag racing;race timer;"
     if [ -n "$icon_line" ]; then printf '%s\n' "$icon_line"; fi
   } > "$path"
 }

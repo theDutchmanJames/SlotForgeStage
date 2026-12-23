@@ -684,7 +684,7 @@ const DragResultLib = (function (root: any) {
         k: [b.name, e.last && e.won ? e.last.roundName : 'Event over', d].filter(Boolean).join(' · '),
         big: r[0] ? r[0].name : 'Event over',
         em: r[0] ? (e.won ? 'wins' : 'is quickest') : '',
-        sub: e.sub || `${o.frame.event.entrants} racers · ${b.slips.filter(s => !s.rerun).length} runs`,
+        sub: e.sub || `${o.frame.event.entrants} racers · ${(n => `${n} run${n === 1 ? '' : 's'}`)(b.slips.filter(s => !s.rerun).length)}`,
         chips
       }),
       `<div class="drr-over"><div class="drr-tower">${r.slice(0, 6).map(row).join('') || '<div class="drr-empty">No pass counted.</div>'}</div><div class="drr-recs">${fs

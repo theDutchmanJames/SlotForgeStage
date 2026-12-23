@@ -28,7 +28,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Full regression suite, including storage and Paddock
+      - name: Full regression suite, including storage
         run: |
           mkdir -p ../outputs/sqlite-conversion
           npm test 2>&1 | tee ../outputs/sqlite-conversion/regressions.log

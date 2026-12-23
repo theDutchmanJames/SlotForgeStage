@@ -27,7 +27,6 @@ Found while building Stage; each needs a decision or a later step. Newest at the
   check finds nothing until the first one).
 - **QA tools that write outside the repo** (`tools/qa/*`, default output `../outputs/...`). The Electron checks that are left were not run; review
   which ones Stage keeps.
-- **README** is a short placeholder now; the full README (pictures, features, install) comes with the first release.
 - **SlotForgeRestyle.md** still describes the removed Paddock screens (Pit Lane, Parc Fermé, Build Sheet, Review Sheet, Dealership Sheet). Some CSS
   of the Build Sheet (`.bs-*`) is still used by the database sheets.
 

@@ -18,8 +18,8 @@ Keep it for users, short and concise:
 ```markdown
 ## What's new
 
-- **Lane Desk:** the controls under the race screen, a card for every lane.
-- **Race report PDF:** a page for every driver, in Colour or Monochrome.
+- **Beam Check:** says which beam is on the wrong pin.
+- **Event report:** a PDF with every pair of the evening.
 ```
 
 The update window also needs the download for each copy attached to the release with its usual name

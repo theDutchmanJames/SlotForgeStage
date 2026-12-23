@@ -630,7 +630,7 @@ async function renderRace() {
         (best ? (best.session ? 'Q' + best.session : best.round ? 'R' + best.round : '') : '') +
         (rts.length ? `${best ? ' · ' : ''}avg RT ${fmtRt(Math.round(rts.reduce((a, b) => a + b, 0) / rts.length))}` : ''),
       tyres: set
-        ? `${set.compound || 'Set'} · ${(Number(set.passes) || 0) + mine.length} passes${set.life !== null && set.life !== undefined && String(set.life) !== '' ? ' · ' + set.life + ' % · simulated' : ''}`
+        ? `${set.compound || 'Set'} · ${(n => `${n} pass${n === 1 ? '' : 'es'}`)((Number(set.passes) || 0) + mine.length)}${set.life !== null && set.life !== undefined && String(set.life) !== '' ? ' · ' + set.life + ' % · simulated' : ''}`
         : '',
       can: {
         press: running && keys !== 'none',
@@ -1132,7 +1132,7 @@ async function renderRace() {
       L.saving = false;
       L.rescue = null;
       const cleared = await Promise.resolve(api.clearResume ? api.clearResume() : true).catch(() => false);
-      L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
+      L.msg = `Saved ${passes.length} ${passes.length === 1 ? 'pass' : 'passes'}.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
     } catch (x) {
       L.saving = false;
       L.rescue = { session, passes };

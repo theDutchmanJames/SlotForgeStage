@@ -255,7 +255,7 @@ const RecordPageLib = (function (root: any) {
       list.filter(x => has(x.id)).map(x => [x.id, String(x.name || '')]);
     const strips = used(d.strips, id => d.passes.some(p => p.trackId === id)),
       classes = used(d.classes, id => d.passes.some(p => p.classId === id));
-    box.innerHTML = `<div class="drp"><p class="drp-line"><b>${G.many(d.passes.length, 'pass', 'passes')}</b> · <b>${d.events.filter(e => e.status !== 'planned').length}</b> events · <b>${bs.filter(b => b.et.now).length}</b> ET records held</p><div class="drp-cards">${bs
+    box.innerHTML = `<div class="drp"><p class="drp-line"><b>${G.many(d.passes.length, 'pass', 'passes')}</b> · <b>${G.many(d.events.filter(e => e.status !== 'planned').length, 'event', 'events')}</b> · <b>${G.many(bs.filter(b => b.et.now).length, 'ET record', 'ET records')}</b> held</p><div class="drp-cards">${bs
       .slice(0, 6)
       .map(b => recordCard(d, b))
       .join(
