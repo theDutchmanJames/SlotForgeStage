@@ -1,3 +1,4 @@
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
 const {names,digest,assetName,validate}=require('../tools/ci/desktop-artifacts.cts');
 const publish=require('../tools/ci/publish-desktop.cts'),version=require('../package.json').version;
@@ -10,7 +11,7 @@ test('desktop release names cover all configured targets and reject wrong versio
   assert.throws(()=>names('../../file','linux'));assert.throws(()=>names(version,'unknown'));
 });
 test('publisher verifies artifacts, preserves existing downloads and is repeatable',async()=>{
-  const cwd=process.cwd(),oldTag=process.env.RELEASE_TAG,temp=fs.mkdtempSync(path.join(os.tmpdir(),'desktop-publish-'));
+  const cwd=process.cwd(),oldTag=process.env.RELEASE_TAG,temp=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'desktop-publish-')));
   const remote: { name: string; size: number; state: string; digest: string }[]=[],uploads: string[]=[];let remoteCommit=commit;
   try{
     for(const [folder,platform] of [['windows','win32'],['linux','linux'],['mac','darwin']]){

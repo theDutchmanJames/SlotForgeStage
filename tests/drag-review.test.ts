@@ -1,5 +1,6 @@
 // SlotForge Stage: what the independent review of 2026-12-22 found, each kept right by a test. The recovery and the event records are tested against
 // the real storages, not a stand-in.
+const tidy = require('./tidy.cjs');
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -188,7 +189,7 @@ test('the event keeps the rules it was raced with', () => {
 
 // ---- storage ----
 function stores(t: T) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-review-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'stage-review-'))),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [
     { id: 's1', name: 'Strip' },

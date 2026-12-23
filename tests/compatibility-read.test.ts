@@ -1,13 +1,14 @@
 'use strict';
 /** A handler packipc registers on ipcMain: the event, then what the page sends. */
 type PackIpcHandler = (event: unknown, ...args: unknown[]) => Promise<any>; // any: untrusted IPC payload (each channel answers with a shape of its own, read by the tests)
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../main/db'),Json=require('../main/data-repository'),Client=require('../main/sqlite-client');
 const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 const {SqliteCompatibilityReads,MAX_BYTES}=require('../main/compatibility-read');
 const {createServer}=require('../main/server');
 async function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-compat-')),db=new Database(path.join(dir,'source.json'));
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-compat-'))),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:140},(_,i)=>({id:'d'+i,name:'Driver '+i,picture:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',custom:{club:i%2?'A':'B'},extra:[{},[]]}));
  db.data.laps=[{id:'l1',driverId:'d0',carId:'c',trackId:'t',time:1000,valid:true},{id:'l2',driverId:'d0',carId:'c',trackId:'t',time:1200,valid:false}];
  db.data.imagesets=[{id:'images',name:'Artwork',images:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=']}];

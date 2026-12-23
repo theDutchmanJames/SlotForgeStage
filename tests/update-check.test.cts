@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -56,7 +57,7 @@ function fixture(
     edition = { platform: 'win32', arch: 'x64' },
   }: { current?: string; reply?: UpdateReply; automatic?: boolean; edition?: UpdateEdition } = {}
 ) {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
+  const profile = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-')));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const clock = { now: Date.UTC(2026, 10, 17, 12) };
   const calls: { url: string; init: UpdateInit }[] = [];
@@ -264,7 +265,7 @@ test('Skip stays quiet if the newest release is withdrawn and an older one becom
 });
 
 test('a missing or odd homepage never stops Circuit from opening', async (t: import('node:test').TestContext) => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
+  const profile = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-')));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const u = new U.UpdateCheck({
     profile,
@@ -449,7 +450,7 @@ test("What's new and the files are remembered, and checked again when read back"
 });
 
 test('another SlotForge app uses the same code with its own names', async (t: import('node:test').TestContext) => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
+  const profile = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-')));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const calls: { url: string; init: UpdateInit }[] = [];
   const u = new U.UpdateCheck({

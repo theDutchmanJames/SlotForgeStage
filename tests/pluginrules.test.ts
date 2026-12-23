@@ -10,7 +10,7 @@ const snap=(plan: unknown)=>Rules.snapshot({api:1,id:pack.manifest.id,name:'Test
 const rules=snap({points:{op:'mul',args:[{var:'lap'},2]}});assert(Object.isFrozen(rules.plan));
 const DB=require('../main/db'),Transfer=require('../main/transfer');// macOS exposes its temporary directory through /var -> /private/var.
 // Use the physical fixture path without weakening plugin symlink protection.
-const root=require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-')));const db=new DB(path.join(root,'source.json')),dest=new DB(path.join(root,'dest.json'));
+const root=require('./tidy.cjs')(require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-'))));const db=new DB(path.join(root,'source.json')),dest=new DB(path.join(root,'dest.json'));
 const setup=db.add('racesetups',{name:'Rules race',rulePlugin:pack.manifest.id});Transfer.apply(dest,Transfer.collect(db.data,{racesetups:[setup.id]}));assert.equal(dest.data.racesetups.at(-1).rulePlugin,pack.manifest.id);
 const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 (async()=>{const store=new Store(path.join(root,'plugins'),'1.99.2'),runtime=new Runtime(store,launch),host=new RuleHost(runtime);try{

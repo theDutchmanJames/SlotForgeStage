@@ -1,5 +1,6 @@
 // SlotForge Stage: a result corrected after the event was saved (renderer/drag/correct.ts), on events that were really run with the simulator, and the
 // write in both storages: the passes, the event and the standings together, checked once more.
+const tidy = require('./tidy.cjs');
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -137,7 +138,7 @@ test('a match race and King of the Hill: the last run can turn, a run that other
 });
 
 test('both storages write a correction as one, keep a note of it, and refuse what does not fit', async (t: import('node:test').TestContext) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-fix-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'stage-fix-'))),
     db = new Database(path.join(dir, 'source.json'));
   db.saveNow();
   migrateCopy({ source: db.file, destination: path.join(dir, 'copy') });

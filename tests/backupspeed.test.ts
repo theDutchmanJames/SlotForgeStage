@@ -2,6 +2,7 @@
 // 2.4.0: a backup of a large history (1.1 GB working database) took 200 s for Timing's part, and Timing could not read or save anything
 // meanwhile: VACUUM INTO rebuilt every index (54 s), then the full check of the copy ran in the database worker (140 s). Now the file is
 // copied after its write log was moved into it, and the same checks run in a helper thread while the worker answers Timing.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -15,7 +16,7 @@ const { migrateCopy } = require('../main/sqlite-migration'),
 const { code, has } = require('./source.cjs');
 
 test('a backup made through the database worker is checked aside, holds the latest saves and restores', async (t: import('node:test').TestContext) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-backupspeed-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-backupspeed-'))),
     db = new Database(path.join(dir, 'source.json'));
   db.data.drivers = [{ id: 'd', name: 'Driver' }];
   db.data.tracks = [{ id: 't', name: 'Track' }];

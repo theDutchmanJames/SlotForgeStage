@@ -1,9 +1,10 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../main/db'),Repository=require('../main/data-repository'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),UI=require('../renderer/editordata'),M=require('../main/media-set-read');
 const picture='data:image/png;base64,AQID',sound='data:audio/wav;base64,BAUG';
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-read-')),db=new Database(path.join(dir,'source.json'));
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-read-'))),db=new Database(path.join(dir,'source.json'));
  db.data.imagesets=Array.from({length:203},(_,i)=>({id:'image-'+i,name:'Pictures '+i,kind:i%2?'flags':'fuel',steps:4,images:i%2?{red:picture,green:'',yellow:null,empty:{}}:[picture,null,'',picture]}));
  db.data.audiosets=Array.from({length:203},(_,i)=>({id:'audio-'+i,name:'Sounds '+i,voice:i%2?'Test voice':'',calls:{start:{on:true,lines:[{text:'Hello',file:sound}]},stop:{on:false,file:sound},lap:{},missing:null,disabled:false,legacy:true},ambient:{music:{file:sound}}}));
  db.data.audiosets[0].calls={...require('../renderer/sound').defaultSet().calls,...db.data.audiosets[0].calls};

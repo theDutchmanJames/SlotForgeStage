@@ -14,12 +14,13 @@ interface CatalogueItem { record: { id: string; name?: string; [field: string]: 
 interface CataloguePage { items: CatalogueItem[]; next: string | null }
 /** The callback an IntersectionObserver is made with (database.js loadCataloguePictures), with what the test hands it. */
 type CatalogueObserverCallback = (entries: { target: unknown; isIntersecting: boolean }[]) => void;
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client');
 const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 function fixture(t: import('node:test').TestContext,mutate: (db: CatalogueDb)=>void=()=>{}){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-')),db: CatalogueDb=new Database(path.join(dir,'source.json'));
+  const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-'))),db: CatalogueDb=new Database(path.join(dir,'source.json'));
   db.data.drivers=Array.from({length:125},(_,i)=>({id:'d'+i,name:'Driver '+i,avatar:png,avatarFrame:{zoom:2,x:0,y:0},custom:{club:'Club '+i},unknown:{history:'large'}}));
   db.data.slotcars=[{id:'local',model:'Local',picture:png,extraPictures:[png,png],custom:{}},{id:'remote',model:'Remote',picture:png}];
   db.data.tracks=[{id:'t',name:'Track',picture:png,trackDesign:{artwork:png,points:[1,2,3]},notes:'a'.repeat(100)}];
@@ -109,7 +110,7 @@ test('lazy pictures stay globally bounded across page changes and discard stale 
 });
 
 test('QA diagnostics tolerate closed console pipes and retain unexpected failures in a file',(t: import('node:test').TestContext)=>{
-  const {spawnSync}=require('node:child_process'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-qa-log-')),log=path.join(dir,'diagnostics.log');
+  const {spawnSync}=require('node:child_process'),dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-qa-log-'))),log=path.join(dir,'diagnostics.log');
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const script=`let fatal=0;require(${JSON.stringify(path.resolve(__dirname,'../tools/qa/file-diagnostics.cts'))})(${JSON.stringify(log)},()=>fatal++);
     process.stdout.emit('error',Object.assign(Error('closed output'),{code:'EPIPE'}));process.stderr.emit('error',Object.assign(Error('closed error pipe'),{code:'EPIPE'}));

@@ -1,6 +1,7 @@
 'use strict';
 // 2.4.0 review: the fixes of the main process and its storage (import with replace, merging drivers, saves that retry, driver progress with
 // many laps, replaced teams, the network server, automatic backups, PDF temp files, restore staging, the backup index).
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -9,7 +10,7 @@ const test = require('node:test'),
   crypto = require('node:crypto');
 const { code, has } = require('./source.cjs');
 const temp = (t: import('node:test').TestContext) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-main-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-main-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };

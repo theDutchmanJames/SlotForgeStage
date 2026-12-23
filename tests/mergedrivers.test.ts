@@ -1,5 +1,6 @@
 'use strict';
 // (2.4) Merging a duplicate driver into the driver that is kept (db.mergeDrivers, record-cascades.merge).
+const tidy = require('./tidy.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -47,7 +48,7 @@ const seed = () => ({
 });
 
 function fixture(t: import('node:test').TestContext) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-')));
   const file = path.join(dir, 'database.json');
   fs.writeFileSync(file, JSON.stringify(seed()));
   const db = new Database(file);
@@ -134,7 +135,7 @@ test('the IPC handler merges when the backend can and says unsupported when it c
 function sqliteFixture(t: import('node:test').TestContext) {
   const { migrateCopy } = require('../main/sqlite-migration');
   const { WorkingStore, forkCopy } = require('../main/sqlite-working');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-sqlite-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-sqlite-'))),
     file = path.join(dir, 'source.json'),
     copy = path.join(dir, 'copy'),
     work = path.join(dir, 'work');

@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
@@ -27,7 +28,7 @@ function data(): WorkingSource {
     customFields: { drivers: [{ id: 'club', type: 'text' }, { id: 'team', type: 'text' }], slotcars: [{ id: 'club', type: 'text' }] } };
 }
 function fixture(t: import('node:test').TestContext, sourceData = data()) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-working-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-working-')));
   const clients: { close(): Promise<unknown> }[] = [], stores: { close(): void }[] = [];
   t.after(async () => {
     for (const c of clients) await c.close().catch(() => {});

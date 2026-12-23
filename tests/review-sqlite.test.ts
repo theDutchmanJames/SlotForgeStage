@@ -1,6 +1,7 @@
 'use strict';
 // (2.4.0 review) SQLite storage layer: shared-import name clashes, revisions that only go stale for their own
 // collections, restore epochs, request timers, Home track order, collection roots and the field lookup index.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -20,7 +21,7 @@ interface ReviewSqliteStore {
   get(entity: string, id: string): { value: { name: string } };
 }
 async function fixture(t: import('node:test').TestContext, mutate: (data: SF.TestDbData) => void = () => {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-sqlite-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-sqlite-'))),
     db = new Database(path.join(dir, 'source.json'));
   (mutate)(db.data);
   db.saveNow();

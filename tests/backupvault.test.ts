@@ -2,6 +2,7 @@
 // 2.4.0: Import and Export reworked (auto-backup.js, backup-index.js, transfer.js, main.js, renderer/transferui.js, SlotForgeRestyle.md "Backup Vault"):
 // every backup in a list (automatic, by hand with a note, for safety before a restore or an import) with what it holds and Restore on each, the restore
 // question with what is lost, the export picker with Your file, and an import that marks what is already here with Add a copy, Replace mine or Skip.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const fs = require('node:fs'),
@@ -20,7 +21,7 @@ interface BackupVaultTestMatch {
   match: { title: string } | null;
   how: string;
 }
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-vault-'));
+const tmp = () => tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-vault-')));
 
 test('backups by hand and for safety: their own names, listed with the automatic ones, never removed by the app', async () => {
   const dir = tmp(),
@@ -53,7 +54,6 @@ test('backups by hand and for safety: their own names, listed with the automatic
   assert.equal(AB.own(out).length, 0, 'none of them is an automatic one, so none is removed');
   assert.match(AB.nameOf(new Date(2026, 10, 20, 21, 4, 5), 'hand'), /^SlotForge-Stage-hand-2026-11-20-210405\.json$/);
   assert(ab.status().next, 'when the next one is due');
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('the index: what a backup held, its note, a backup saved elsewhere, the same drive', () => {
@@ -80,7 +80,6 @@ test('the index: what a backup held, its note, a backup saved elsewhere, the sam
   assert.equal(Object.keys(ix.items).length, 2, 'a backup that is gone is forgotten');
   assert.equal(IX.sameDrive('C:\\data', 'c:\\backups'), true);
   assert.equal(IX.sameDrive('C:\\data', 'E:\\backups'), process.platform === 'win32' ? false : true);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('import: what is already here (by identity, else by name), and Add a copy, Replace mine or Skip with the links kept', () => {
@@ -139,7 +138,6 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
     Object.values<unknown[]>(none.bundle.items).every(l => !l.length),
     true
   );
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('the page: how safe the backups are, what a restore loses, the file name', () => {

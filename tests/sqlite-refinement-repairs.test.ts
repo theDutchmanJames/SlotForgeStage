@@ -1,11 +1,12 @@
 'use strict';
 /** What these tests use of a WorkingStore of sqlite-working (required untyped): its editor scope, its SQL and closing it. */
 interface RefinementStore { editorScope(): string; statement(sql: string): SF.SqliteStatement; close(): void }
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk');
 const image='data:image/png;base64,YWJj\nZA==',audio='data:audio/wav;base64,YWJjZA==';
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-refinement-repair-')),source=path.join(dir,'source.json'),work=path.join(dir,'working');
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-refinement-repair-'))),source=path.join(dir,'source.json'),work=path.join(dir,'working');
  const bytes=Buffer.from(JSON.stringify({version:1,drivers:[{id:'d',name:'Driver',avatar:image}],tracks:[{id:'t',name:'Track',length:20}],slotcars:[{id:'c',model:'Car'}],audiosets:[{id:'a',name:'Sound',sound:audio}],sessions:[{id:'s',standings:[]}],laps:[{id:'l',sessionId:'s',driverId:'d',carId:'c',trackId:'t',time:1200}],paddock:{sourceId:'preserved-source',connection:null,withdrawals:[]}}));fs.writeFileSync(source,bytes);
  migrateCopy({source,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),work);const stores: RefinementStore[]=[];
  t.after(()=>{for(const s of stores)s.close();assert.deepEqual(fs.readFileSync(source),bytes);fs.rmSync(dir,{recursive:true,force:true});});

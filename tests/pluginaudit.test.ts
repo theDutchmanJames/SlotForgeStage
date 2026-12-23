@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const P=require('../main/pluginpackage'), {Store}=require('../main/pluginstore'), Packs=require('../main/contentpacks'), D=require('../renderer/plugindisplay');
 /** A car as ruleplugin.js context reads it: its lap times and the laps that do not count (bad, invalid, removed, pit laps). */
 interface PluginAuditCar { laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[] }
-const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
+const root=require('./tidy.cjs')(path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid));fs.mkdirSync(root,{recursive:true});
 
 test('rule pace statistics use the latest eligible laps without copying an entire endurance history',()=>{
  const Rules=require('../renderer/ruleplugin'),car: PluginAuditCar={laps:Array.from({length:220},(_,i)=>5000+i),bad:[],invalid:[219,215],removed:[218],pitLaps:[217]};car.bad[216]=true;

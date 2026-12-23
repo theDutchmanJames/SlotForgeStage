@@ -1,11 +1,12 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const Database=require('../main/db'),Repository=require('../main/data-repository'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),UI=require('../renderer/editordata');
 /** A page of an editor read (editorRead('page', ...) of data-repository.js and sqlite-working.js): its records, its revision, the cursor of the next page. */
 interface LayoutReadPage { items: unknown[]; revision?: unknown; next?: { revision?: unknown } | null }
 const picture='data:image/png;base64,AQID',gallery='data:image/png;base64,BAUG';
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-editor-read-')),db=new Database(path.join(dir,'source.json'));
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-editor-read-'))),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=[{id:'empty',name:'No photo'},{id:'driver',name:'Driver',avatar:picture,gallery:[gallery]}];
  db.data.slotcars=[{id:'car',model:'Car',picture,gallery:[gallery],paddock:{capture:{private:'unused'}}}];
  db.data.teams=[{id:'team',name:'Team',picture,gallery:[gallery]}];

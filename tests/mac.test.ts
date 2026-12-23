@@ -1,6 +1,7 @@
 // The Mac build: the settings in package.json and build-mac.command, which makes the .dmg and the .zip and can install the app for one user.
 // The script is run here with stand-ins for npm and for the Mac tools it uses (uname, ditto, xattr, codesign, pgrep, open), so the real build is not started:
 // that needs the internet and a Mac. On Windows only the files are checked (there is no bash to run the script).
+const tidy = require('./tidy.cjs');
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 /** A target of the Mac build in package.json (build.mac.target: a name, or a name with its architectures). */
@@ -41,7 +42,7 @@ else {
   const help = cp.spawnSync('bash', [file, '--help'], { encoding: 'utf8' });
   ok('--help explains the options', help.status === 0 && /--install/.test(help.stdout) && /--no-install/.test(help.stdout) && /--uninstall/.test(help.stdout) && /--no-pause/.test(help.stdout) && /--quick/.test(help.stdout) && /\.dmg/.test(help.stdout) && /Applications/.test(help.stdout));
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-'));
+  const tmp = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'mac-')));
   const w = (p: string, text: string, mode?: number) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
   const APP = 'SlotForge Stage.app';
   // a project folder with the script, a version and an icon; stand-ins for npm and for the Mac tools, which write down what they were asked
@@ -191,7 +192,6 @@ exit 0
     fs.rmSync(path.join(t9.bin, 'npm')); const r9 = cp.spawnSync('/bin/bash', [path.join(t9.proj, 'build-mac.command'), '--no-pause', '--install'], { cwd: t9.proj, env: { PATH: t9.bin, HOME: t9.home, SLOTFORGE_ALLOW_ROOT: '1', SLOTFORGE_APPS: t9.apps }, encoding: 'utf8', input: '' });
     ok('without Node.js it says where to get it, and nothing is started', r9.status === 1 && /Node\.js was not found/.test(r9.stdout) && /nodejs\.org/.test(r9.stdout) && !fs.existsSync(inApps(t9)));
   }
-  fs.rmSync(tmp, { recursive: true, force: true });
 }
 
 console.log(fails ? `\n${fails} MAC TESTS FAILED` : '\nmac: all PASSED');

@@ -1,6 +1,7 @@
 // Audit fixes (2.2.5) in storage: a failed JSON save is taken back, a half-applied restore puts the old file back, the app can close after the
 // SQLite worker failed, a list that needs several pages can be read during a race, the conversion to SQLite treats race recovery as JSON
 // storage does, and a confirmed editor save lets go of a stale retry identity of the same record.
+const tidy = require('./tidy.cjs');
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const R = path.join(__dirname, '..') + path.sep;
 const Database = require(R + 'main/db'), Repo = require(R + 'main/data-repository');
@@ -11,7 +12,7 @@ interface StorageAuditSave { id: string; args: unknown }
 /** The database api preload.js puts in the page (contextBridge), the calls this test makes. */
 interface StorageAuditApi { update(entity: string, id: string, patch: Record<string, unknown>): Promise<unknown>; add(entity: string, rec: Record<string, unknown>): Promise<unknown> }
 let groups = 0; const done = (n: string) => { groups++; console.log('ok   ' + n); };
-const tmp = (name: string) => fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-'));
+const tmp = (name: string) => tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-')));
 const onDisk = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const quiet = <T>(f: () => T) => { const e = console.error; console.error = () => {}; try { return f(); } finally { console.error = e; } };
 

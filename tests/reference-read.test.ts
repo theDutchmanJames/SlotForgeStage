@@ -1,10 +1,11 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
 const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 /** A page of references (referencePage of the repository and the working store): the records and the cursor of the next page. */
 interface RefTestPage { items: SF.RecordBase[]; next: unknown }
 const R=require('../main/reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
-function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-')),db=new Database(path.join(dir,'source.json'));
+function fixture(t: import('node:test').TestContext){const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-'))),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
  db.data.tracks=[{id:'t',name:'Circuit',lanes:2,timedFt:'660',beamRoles:['stage','finish'],stagingMm:2,shutdownMm:5,notes:'complete notes',picture:media,trackDesign:{artwork:media,lanes:[{points:[[0,0],[1,1]]}],tuning:{speed:1}}}];
  db.data.slotcars=[{id:'c',brand:'Car',raceClass:'gt3',serviceInterval:100,lapsDriven:90,picture:media,extraPictures:[media]},{id:'empty'},{id:'null'}];

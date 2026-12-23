@@ -1,8 +1,9 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk'),Activation=require('../main/storage-activation');
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-')),source=path.join(dir,'slotforge-stage.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-'))),source=path.join(dir,'slotforge-stage.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
  fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Kept'}],slotcars:[{id:'c',model:'Kept',lapsDriven:0}],sessions:[],laps:[]}));
  const original=fs.readFileSync(source);migrateCopy({source,destination:copy});forkCopy(copy,work);const s=new WorkingStore(work);
  t.after(()=>{s.close();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,source,copy,work,s};

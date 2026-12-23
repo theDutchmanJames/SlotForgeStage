@@ -1,3 +1,4 @@
+const tidy = require('./tidy.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const P=require('../main/contentpacks'),D=require('../main/db'),W=require('../renderer/widgets'),Theme=require('../renderer/theme');
 /** A widget of a layout in a content pack (P.create), as the invalid-pack cases change it. */
@@ -12,7 +13,7 @@ interface PackTestDraft {
   items: { layouts: PackTestLayout[]; imagesets?: unknown[]; sessions?: unknown[]; dragprofiles?: unknown[] };
   themes: { colors: Record<string, string> }[];
 }
-const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sf-packs-')),db=new D(path.join(tmp,'db.json'));
+const tmp=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-packs-'))),db=new D(path.join(tmp,'db.json'));
 const manifest={id:'club.test',name:'Club collection',author:'Club',license:'CC0-1.0',description:'A content-only collection',version:'1.0.0',minAppVersion:'1.99.2'};
 const theme={id:'club',name:'Club theme',colors:Theme.DEFAULT};
 const pictures=db.add('imagesets',{name:'Club pictures',kind:'image',images:{normal:null}});

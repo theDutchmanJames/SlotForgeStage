@@ -1,4 +1,5 @@
 // 2.4.0 audit: what the full review found, so it stays fixed. Race engine, automatic backups, Home figures.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
@@ -14,7 +15,7 @@ const test = require('node:test'),
 
 test('two automatic backups in the same second keep each other', async () => {
   const A = require('../main/auto-backup.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ab-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ab-')));
   const b = A.createAutoBackup({
     settings: () => ({ autoBackup: { on: true, folder: dir, keep: 5 } }),
     defaultFolder: dir,
@@ -31,6 +32,5 @@ test('two automatic backups in the same second keep each other', async () => {
   assert.equal(r1.ok && r2.ok, true);
   assert.equal(A.own(dir).length, 2);
   assert.ok(fs.existsSync(r1.lastPath), 'the first one is still there');
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 

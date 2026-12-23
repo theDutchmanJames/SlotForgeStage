@@ -1,11 +1,12 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../main/db'),Transfer=require('../main/transfer'),Backup=require('../main/backup'),Bulk=require('../main/sqlite-bulk');
 const {migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),Client=require('../main/sqlite-client');
 const {JsonBulkStorage}=require('../main/bulk-storage');
 const image='data:image/png;base64,YWJjZA==',audio='data:audio/wav;base64,ZWZnaA==';
 async function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-bulk-')),source=path.join(dir,'source.json'),db=new Database(source);
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-bulk-'))),source=path.join(dir,'source.json'),db=new Database(source);
  db.data.drivers=[{id:'d',name:'Driver',custom:{club:'A'}}];db.data.slotcars=[{id:'c',model:'Car',picture:image,paddock:{databaseId:'host',carId:'remote'}}];db.data.tracks=[{id:'t',name:'Track'}];
  db.data.audiosets=[{id:'a',name:'Sounds',calls:{start:{lines:[{audio}]}}}];db.data.imagesets=[{id:'i',name:'Pictures',extension:{image,wrapped:'data:image/png;base64,YWJj\nZA=='}}];
  db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];

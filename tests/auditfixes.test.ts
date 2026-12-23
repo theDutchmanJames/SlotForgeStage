@@ -1,5 +1,6 @@
 'use strict';
 // The fixes of the app-wide audit of 26 November 2026 (docs/audit-2026-11-26.md): each test names the finding it covers.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -12,7 +13,7 @@ test('SQLite: after the worker crashed, the next request starts a new worker and
     Client = require('../main/sqlite-client'),
     { migrateCopy } = require('../main/sqlite-migration'),
     { forkCopy } = require('../main/sqlite-working');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-revive-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'timing-revive-'))),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [{ id: 't', name: 'Circuit', lanes: 2 }];
   db.data.drivers = [{ id: 'd', name: 'James' }];
@@ -49,7 +50,7 @@ test('Resume asks for the timing hardware before the interrupted race opens', ()
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
   const AB = require('../main/auto-backup.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-'))),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
   const copy = (name: string) =>
@@ -71,7 +72,6 @@ test('two copies of the app share the backup folder: each keeps its own newest a
   const left = fs.readdirSync(folder).map((n: string) => fs.readFileSync(path.join(folder, n), 'utf8'));
   assert.equal(left.filter((x: string) => x === 'installed').length, 2, 'the installed app keeps its 2');
   assert.equal(left.filter((x: string) => x === 'portable').length, 2, 'the portable app keeps its 2');
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('importing races that are already here skips them, so the same file twice does not double every race', () => {

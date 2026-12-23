@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const Database = require('../main/db');
 const Repository = require('../main/data-repository');
 
 function fixture(t: import('node:test').TestContext) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-')));
   const db = new Database(path.join(dir, 'database.json'));
   t.after(async () => {
     await db.writesIdle();

@@ -1,10 +1,11 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../main/db'),Client=require('../main/sqlite-client'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),{migrateCopy}=require('../main/sqlite-migration');
 const {StorageLifecycle,JsonLifecycleBackend,SqliteLifecycleBackend}=require('../main/storage-lifecycle');
 const snap=(name: string)=>({v:1,race:{name,setup:{extra:[{},[]]}},eng:{v:1,laps:[10,11],best:Infinity},phase:'paused'});
 async function fixture(t: import('node:test').TestContext,kind='sqlite'){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-lifecycle-')),file=path.join(dir,'source.json'),db=new Database(file);
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-lifecycle-'))),file=path.join(dir,'source.json'),db=new Database(file);
  db.data.drivers=[{id:'d',name:'Driver',picture:'data:image/png;base64,YWJjZA=='}];db.saveNow();await db.setSettingsAsync({theme:'light',extension:{preserve:[]}});await db.saveResumeAsync(snap('Imported race'));
  const originals=[file,db.settingsPath,db.resumeFile()].map(p=>[p,fs.readFileSync(p)]);let client,work;
  if(kind==='sqlite'){migrateCopy({source:file,destination:path.join(dir,'copy')});work=path.join(dir,'work');forkCopy(path.join(dir,'copy'),work);client=new Client();await client.openWorking(work);}

@@ -1,11 +1,12 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),Bulk=require('../main/sqlite-bulk'),Media=require('../main/sqlite-media'),Space=require('../main/storage-space');
 const image='data:image/png;base64,YWJjZA==';
 /** the JSON database a fixture is migrated from: drivers with pictures (and sounds of an audio set) */
 type MediaSource={version:number;drivers:{id:string;name?:string;picture:string}[];audiosets?:{id:string;clip:string}[];settings:Record<string,unknown>};
 function fixture(t: import('node:test').TestContext,data: MediaSource={version:1,drivers:[{id:'a',name:'A',picture:image},{id:'b',name:'B',picture:image}],settings:{theme:'dark'}}){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-media-')),source=path.join(dir,'source.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');fs.writeFileSync(source,JSON.stringify(data));const original=fs.readFileSync(source);migrateCopy({source,destination:copy});forkCopy(copy,work);const stores: {close():void}[]=[];
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-media-'))),source=path.join(dir,'source.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');fs.writeFileSync(source,JSON.stringify(data));const original=fs.readFileSync(source);migrateCopy({source,destination:copy});forkCopy(copy,work);const stores: {close():void}[]=[];
  t.after(()=>{for(const s of stores)s.close();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,source,copy,work,data,open(opts?: {checkpoint?:(stage: string)=>void}){const s=new WorkingStore(work,opts);stores.push(s);return s;}};
 }
 function counts(s: Pick<SF.SqliteWorkSession,'statement'>){return s.statement('SELECT count(*) n,coalesce(sum(length(bytes)),0) bytes FROM media_blobs').get();}

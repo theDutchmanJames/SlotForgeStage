@@ -1,5 +1,6 @@
 'use strict';
 // SlotForge Stage: drag sessions, passes and events in both storages (drag-passes.ts, db.ts, sqlite-working.ts), and what an export carries along.
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -53,7 +54,7 @@ const session = (o: Record<string, unknown> = {}) => ({
   ...o
 });
 function fixture(t: import('node:test').TestContext) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-drag-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'stage-drag-'))),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [{ id: 's1', name: 'Strip' }];
   db.data.drivers = [

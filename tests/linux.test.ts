@@ -1,6 +1,7 @@
 // The Linux build: the settings in package.json and build-linux.sh, which makes the AppImage and the .deb and can install the app for one user.
 // The script is run here with stand-ins for npm (and, where needed, for Node and the system files it looks at), so the real build is not started:
 // that needs the internet and a Linux computer. On Windows only the files are checked (there is no bash to run the script).
+const tidy = require('./tidy.cjs');
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
@@ -30,7 +31,7 @@ else {
   const help = cp.spawnSync('bash', [path.join(root, 'build-linux.sh'), '--help'], { encoding: 'utf8' });
   ok('--help explains the options', help.status === 0 && /--install/.test(help.stdout) && /--no-install/.test(help.stdout) && /--uninstall/.test(help.stdout) && /--no-pause/.test(help.stdout) && /--quick/.test(help.stdout));
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'linux-'));
+  const tmp = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'linux-')));
   const w = (p: string, text: string, mode?: number) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
   // a project folder with the script, a version and an icon; a stand-in npm that writes down what it was asked and can be told to fail
   const mk = (name: string) => {
@@ -159,7 +160,6 @@ exit 0
     const r2 = run(t, ['--no-install'], { PATH: `${groupBin}:${t.bin}:${process.env.PATH}` });
     ok('...and one who already is, is not', r2.status === 0 && !/usermod/.test(r2.stdout));
   }
-  fs.rmSync(tmp, { recursive: true, force: true });
 }
 
 console.log(fails ? `\n${fails} LINUX TESTS FAILED` : '\nlinux: all PASSED');

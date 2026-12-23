@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
@@ -13,7 +14,7 @@ function data(): any { // any: the legacy database file as JSON: the tests add r
     customFields:{drivers:[{id:'club',type:'text',label:'Club'}],slotcars:[{id:'club',type:'text',label:'Club'}]}};
 }
 function fixture(t: import('node:test').TestContext,source = data()) {
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-sqlite-adapter-')), copy=path.join(dir,'copy'),work=path.join(dir,'work'),file=path.join(dir,'source.json');
+  const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'timing-sqlite-adapter-'))), copy=path.join(dir,'copy'),work=path.join(dir,'work'),file=path.join(dir,'source.json');
   const stores: { close(): void }[]=[],clients: { close(): Promise<unknown> }[]=[];
   t.after(async()=>{for(const c of clients)await c.close().catch(()=>{});for(const s of stores)s.close();fs.rmSync(dir,{recursive:true,force:true});});
   fs.writeFileSync(file,JSON.stringify(source));migrateCopy({source:file,destination:copy});forkCopy(copy,work);

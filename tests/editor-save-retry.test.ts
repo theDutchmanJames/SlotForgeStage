@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),crypto=require('node:crypto');
 const Database=require('../main/db'),Runtime=require('../main/sqlite-runtime'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 /** A save request the preload's editor journal sends over IPC (preload.js editorSave). */
@@ -20,7 +21,7 @@ function bridge(invoke: (channel: string,...args: never[])=>unknown,localStorage
   return api;
 }
 async function fixture(t: import('node:test').TestContext){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-save-retry-')),source=path.join(dir,'source.json'),db=new Database(source);db.data.drivers=[{id:'original',name:'Original'}];db.saveNow();await db.writesIdle();const original=fs.readFileSync(source),profile=path.join(dir,'profile');fs.mkdirSync(profile);
+  const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-save-retry-'))),source=path.join(dir,'source.json'),db=new Database(source);db.data.drivers=[{id:'original',name:'Original'}];db.saveNow();await db.writesIdle();const original=fs.readFileSync(source),profile=path.join(dir,'profile');fs.mkdirSync(profile);
   migrateCopy({source,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(profile,'working'));
   let runtime=await Runtime.open(profile);
   t.after(async()=>{await runtime.lifecycle.shutdown();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});

@@ -1,4 +1,5 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {DatabaseSync}=require('node:sqlite'),{migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working'),{SqliteStore}=require('../main/sqlite-store'),Structure=require('../main/sqlite-structure');
 /** a row as node:sqlite reads it */
@@ -21,7 +22,7 @@ interface HardFixture {
   open(options?: { checkpoint?: (name: string) => void }): HardStore;
 }
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-hardening-')),source=path.join(dir,'source.json'),work=path.join(dir,'working');
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-hardening-'))),source=path.join(dir,'source.json'),work=path.join(dir,'working');
  const original=Buffer.from(JSON.stringify({version:1,drivers:[{id:'d',name:'Driver',avatar:'data:image/png;base64,YWJj\nZA=='}],tracks:[{id:'t',name:'Track',length:20}],slotcars:[{id:'c',model:'Car'}],sessions:[{id:'s',date:'2026-11-01',standings:[{driverId:'d',carId:'c'}]}],laps:[{id:'l',sessionId:'s',driverId:'d',carId:'c',trackId:'t',lane:1,time:1200,valid:true}]}));fs.writeFileSync(source,original);
  migrateCopy({source,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),work);const stores: HardStore[]=[];
  const f: HardFixture={dir,work,file:path.join(work,'working.sqlite'),open(options?: { checkpoint?: (name: string) => void }){const s=new WorkingStore(work,options);stores.push(s);return s;}};f.open().close();

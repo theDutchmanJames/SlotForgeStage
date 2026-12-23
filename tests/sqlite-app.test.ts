@@ -1,10 +1,11 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const D=require('../main/db'),Runtime=require('../main/sqlite-runtime'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 /** The JSON database a test starts from (db.js), the parts a seed changes and the fixture uses. */
 interface SqliteAppDb { data: Record<string, unknown[]>; saveNow(): void; writesIdle(): Promise<void> }
 async function fixture(t: import('node:test').TestContext,seed: (db: SqliteAppDb) => void=()=>{}){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-app-')),source=path.join(dir,'source.json'),db: SqliteAppDb=new D(source);db.data.drivers=[{id:'old',name:'Original'}];db.saveNow();
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-app-'))),source=path.join(dir,'source.json'),db: SqliteAppDb=new D(source);db.data.drivers=[{id:'old',name:'Original'}];db.saveNow();
  (seed)(db);db.saveNow();const original=fs.readFileSync(source),profile=path.join(dir,'profile');fs.mkdirSync(profile);fs.writeFileSync(path.join(profile,'sqlite-test-profile.json'),JSON.stringify({format:Runtime.FORMAT,version:1}));
  migrateCopy({source,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(profile,'working'));
  const runtime=await Runtime.open(profile);t.after(async()=>{await runtime.lifecycle.shutdown();await db.writesIdle();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,profile,runtime};

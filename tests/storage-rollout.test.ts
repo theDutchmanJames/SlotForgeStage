@@ -1,7 +1,8 @@
 'use strict';
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const Rollout=require('../main/storage-rollout'),Activation=require('../main/storage-activation'),Runtime=require('../main/sqlite-runtime'),D=require('../main/db');
-function profile(t: import('node:test').TestContext,json=false){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-rollout-'));if(json){const d=new D(path.join(dir,'slotforge-stage.json'));d.data.drivers=[{id:'kept',name:'Original'}];d.saveNow();}t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+function profile(t: import('node:test').TestContext,json=false){const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-rollout-')));if(json){const d=new D(path.join(dir,'slotforge-stage.json'));d.data.drivers=[{id:'kept',name:'Original'}];d.saveNow();}t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
 const noPrompt=()=>{throw Error('Unexpected prompt');};
 test('fresh installation uses SQLite defaults, persists writes and reopens without JSON or a prompt',async (t: import('node:test').TestContext)=>{
  const p=profile(t);fs.mkdirSync(path.join(p,'Cache'));const chosen=await Rollout.startup(p,{ask:noPrompt});assert.equal(chosen.origin,'new');assert(!fs.existsSync(path.join(p,'slotforge-stage.json')));

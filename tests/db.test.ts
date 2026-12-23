@@ -1,4 +1,5 @@
 // The database file: its records, links between them, damaged files, custom fields and the rest of db.ts.
+const tidy = require('./tidy.cjs');
 const fs = require('fs'),
   os = require('os'),
   path = require('path');
@@ -9,7 +10,7 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
   console.log((cond ? 'ok   ' : 'FAIL ') + name);
   if (!cond) fails++;
 };
-const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json');
+const file = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-'))), 'db.json');
 const db = new Database(file);
 {
   const pen = db.add('dragprofiles', { name: 'Club rules' }),
@@ -23,7 +24,7 @@ const db = new Database(file);
   );
 }
 {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-dmg-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-dmg-'))),
     f = path.join(dir, 'db.json');
   fs.writeFileSync(f, '{"drivers":[{"id":"a","name":"Alex"}'); // cut off in the middle
   const d = new Database(f),
@@ -47,7 +48,7 @@ const db = new Database(file);
 }
 // 1.39.1: a database that is there but cannot be read is never replaced by an empty one
 {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-unr-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-unr-'))),
     f = path.join(dir, 'db.json');
   fs.mkdirSync(f); // (reading it fails with EISDIR, as a locked or unreadable file fails with EBUSY or EACCES)
   let err: Error | null = null;
@@ -81,7 +82,7 @@ const db = new Database(file);
 }
 // 1.39.1: a failed save of a finished race leaves nothing half done (saving it again must not make two copies)
 {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-fail-')), 'db.json'),
+  const f = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-fail-'))), 'db.json'),
     d = new Database(f);
   const car = d.add('slotcars', { name: 'Red' });
   const lap = { carId: car.id, driverId: 'x', lapNo: 1, time: 5000 },
@@ -110,7 +111,7 @@ const db = new Database(file);
 }
 // 1.39.1: a session saved without its standings does not stop a driver or a car from being deleted
 {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-nost-')), 'db.json'),
+  const f = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-nost-'))), 'db.json'),
     d = new Database(f);
   const dr = d.add('drivers', { name: 'A' }),
     car = d.add('slotcars', { name: 'R' });
@@ -129,7 +130,7 @@ const db = new Database(file);
 }
 // extra fields and the group of the form they are shown in (0.75.0)
 {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-grp-')), 'db.json'),
+  const f = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-grp-'))), 'db.json'),
     d = new Database(f);
   const tech = d.addCustomField('slotcars', { label: 'Chassis', type: 'text', group: 'technical' }),
     plain = d.addCustomField('slotcars', { label: 'Owner', type: 'text' });
@@ -159,7 +160,10 @@ const db = new Database(file);
   d.setCustomFieldGroup('slotcars', plain.id, '');
   ok('...back to More with an empty group', d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === plain.id).group === '');
   d.setCustomFieldGroup('slotcars', tech.id, 'zzz');
-  ok('...a group that is not known is More again', d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === tech.id).group === '');
+  ok(
+    '...a group that is not known is More again',
+    d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === tech.id).group === ''
+  );
   const snap = JSON.stringify(d.listCustomFields('slotcars'));
   let err = '';
   try {
@@ -192,7 +196,7 @@ const db = new Database(file);
       .map((x: SF.DbCustomField) => x.group)
       .join() === 'personal,avatar'
   );
-  const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-old-')), 'db.json');
+  const old = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-old-'))), 'db.json');
   fs.writeFileSync(old, JSON.stringify({ customFields: { slotcars: [{ id: 'a1', label: 'Old field', type: 'text', options: [] }] } }));
   const o = new Database(old);
   ok(
@@ -202,7 +206,7 @@ const db = new Database(file);
 }
 // 1.30.0: the statistics of a slotcar: Laps Driven and Laps Since Last Interval are counted when a session is saved, and follow when laps are removed
 {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-svc-')), 'db.json');
+  const f = path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-svc-'))), 'db.json');
   fs.writeFileSync(
     f,
     JSON.stringify({
@@ -219,7 +223,10 @@ const db = new Database(file);
     'a car from before 1.30.0 has had no service yet: the laps since the last one are all of its laps (and a car with a count keeps it)',
     car('old').lapsSinceService === 40 && car('new0').lapsSinceService === 0 && car('kept').lapsSinceService === 7
   );
-  ok('...it is saved in the file by itself', new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'old').lapsSinceService === 40);
+  ok(
+    '...it is saved in the file by itself',
+    new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'old').lapsSinceService === 40
+  );
   const lap = (carId: string, date?: string) => ({ carId, time: 5, date });
   w.saveSession({ date: '2026-02-01T10:00:00.000Z' }, [
     lap('old', '2026-02-01T10:00:00.000Z'),
@@ -320,7 +327,7 @@ const db = new Database(file);
 }
 // 1.61.0: the settings are kept in a file of their own ('name.settings.json' next to 'name.json') and written in the background
 const tmpDb = (name = 'db.json', text?: unknown) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-set-')),
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-set-'))),
     f = path.join(dir, name);
   if (text !== undefined) fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text));
   return { dir, f, sf: path.join(dir, name.replace(/\.json$/, '') + '.settings.json') };
@@ -785,7 +792,9 @@ const asyncTests = async () => {
       st.tables[0].name === 'drivers' &&
         st.tables[0].bytes > 1500000 &&
         st.tables.length <= 5 &&
-        st.tables.every((x: SF.DbTableSizes['list'][number], i: number, a: SF.DbTableSizes['list']) => i === 0 || a[i - 1].bytes >= x.bytes) &&
+        st.tables.every(
+          (x: SF.DbTableSizes['list'][number], i: number, a: SF.DbTableSizes['list']) => i === 0 || a[i - 1].bytes >= x.bytes
+        ) &&
         st.total >= st.tables[0].bytes
     );
     d.add('drivers', { name: 'More', picture: 'data:image/png;base64,' + 'B'.repeat(900000) });

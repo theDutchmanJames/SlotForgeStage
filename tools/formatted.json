@@ -92,6 +92,7 @@
     "renderer/audioboothview.ts",
     "renderer/widgetlinks.ts",
     "renderer/widgetworkshop.ts",
+    "tests/tidy.cts",
     "tests/widgetworkshop.test.ts",
     "tests/widgetthemes.test.ts",
     "renderer/report.ts",

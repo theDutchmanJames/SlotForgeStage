@@ -1,9 +1,10 @@
 // 1.8.0: Teams in the Database: a name, a picture and the drivers of the team in order. A driver can be in several teams. Deleting a driver takes the driver out of its teams,
 // and teams can be exported and imported with their drivers.
+const tidy = require('./tidy.cjs');
 const fs = require('fs'), os = require('os'), path = require('path');
 const Database = require('../main/db.js'), T = require('../main/transfer.js'), schema = require('../main/schema.js');
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
-const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));
+const tmp = () => new Database(path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-'))), 'db.json'));
 
 // ---- the schema ----
 { const s = schema.teams, f = (k: string) => s.fields.find((x: { key: string }) => x.key === k);

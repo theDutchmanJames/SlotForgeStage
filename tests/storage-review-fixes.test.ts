@@ -7,6 +7,7 @@ interface StorageReviewData {
 // Storage review repairs: layout team links and 'none' sentinels, shared-library
 // field/name matching, backup identities,
 // the old-name migration of race-resume.json and generic session removal.
+const tidy = require('./tidy.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Transfer=require('../main/transfer'),Packs=require('../main/contentpacks');
 const Backup=require('../main/backup'),Database=require('../main/db'),Repository=require('../main/data-repository'),schema=require('../main/schema');
@@ -43,7 +44,7 @@ test('backups without identities or with duplicate identities are refused',()=>{
 });
 
 test("generic remove('sessions') on JSON takes the laps and car counters along",async (t: import('node:test').TestContext)=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'database.json'));t.after(async()=>{await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
+ const dir=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'))),db=new Database(path.join(dir,'database.json'));t.after(async()=>{await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
  db.data.slotcars=[{id:'c',model:'Car',lapsDriven:2,lapsSinceService:2}];db.data.sessions=[{id:'s',date:'2026-01-01',standings:[{carId:'c'}]}];
  db.data.laps=[{id:'l1',sessionId:'s',carId:'c',time:1},{id:'l2',sessionId:'s',carId:'c',time:1}];db.saveNow();
  await new Repository(db).remove('sessions','s');

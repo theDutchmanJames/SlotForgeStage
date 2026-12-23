@@ -1,6 +1,7 @@
 'use strict';
 // Phase 3 (data, 2.3.0): the automatic backups.
 process.env.TZ = 'Europe/Amsterdam';
+const tidy = require('./tidy.cjs');
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -8,7 +9,7 @@ const { test } = require('node:test'),
   path = require('node:path');
 const AB = require('../main/auto-backup.js');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
+const tmp = () => tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-')));
 
 // ---- automatic backups ----
 test('automatic backups are on by standard, every day, keeping 7, in the standard folder', () => {
@@ -52,7 +53,6 @@ test('only the automatic backups are ever removed, the oldest first', () => {
     'SlotForge-Stage-auto-notes.txt',
     'my-own-backup.json'
   ]);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('a run makes the backup, keeps the newest, says what happened; a failure leaves no half backup; a race waits', async () => {
@@ -96,5 +96,4 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
   busy = '';
   assert.equal((await ab.tick()).ok, true);
   assert(changes.length >= 5);
-  fs.rmSync(dir, { recursive: true, force: true });
 });

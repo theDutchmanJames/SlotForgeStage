@@ -1,7 +1,8 @@
+const tidy = require('./tidy.cjs');
 const fs = require('fs'), os = require('os'), path = require('path');
 const Database = require('../main/db.js'), B = require('../main/backup.js');
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-bk-')), file = (n: string) => path.join(dir, n);
+const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-bk-'))), file = (n: string) => path.join(dir, n);
 
 const a = new Database(file('a.json'));
 const track = a.add('tracks', { name: 'Monza', lanes: 2 }), drv = a.add('drivers', { name: 'Alex' }), car = a.add('slotcars', { brand: 'NSR', model: 'GT40', lapsDriven: 0 });
@@ -42,5 +43,4 @@ ok('a list with an item that is not an item is rejected', !B.check({ app: B.MARK
   ok('a restore that cannot be used is refused and leaves the database as it was', msg !== '' && r.list('drivers').length === 1 && r.list('drivers')[0].name === 'Keep me' && fs.readFileSync(file('r.json'), 'utf8') === kept);
   ok('...and the database still works afterwards', (r.add('drivers', { name: 'Next' }), new Database(file('r.json')).list('drivers').length === 2));
 }
-fs.rmSync(dir, { recursive: true, force: true });
 console.log(fails ? fails + ' BACKUP TESTS FAILED' : 'ALL BACKUP TESTS PASSED'); process.exit(fails ? 1 : 0);

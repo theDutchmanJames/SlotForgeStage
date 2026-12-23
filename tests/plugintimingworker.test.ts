@@ -16,7 +16,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
  await protocol.handle('arm',{...token,generation:'two',active:true,lanes:1});await assert.rejects(()=>protocol.handle('outputs',{...token,values:{master:true}}),/Stale/);
  await protocol.close();assert.equal(writes.at(-1)!.values.master,false);assert.equal(writes.at(-1)!.expiresInMs,0);
  assert.deepEqual(messages,[]);
- const store=new Store(path.resolve(__dirname,'../.tmp-test/timing-worker-'+process.pid),'1.99.2'),pack=make();store.install(pack);
+ const store=new Store(require('./tidy.cjs')(path.resolve(__dirname,'../.tmp-test/timing-worker-'+process.pid)),'1.99.2'),pack=make();store.install(pack);
  let racing=false;const host=new Runtime(store,(init: { dataDir: string })=>{const p=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});p.postMessage=(m: unknown)=>p.send(m);return p;},{canStart:()=>!racing});
  const events: { type: string }[]=[],h=new TimingHost(host,{selected:()=>true,isRacing:()=>racing,emit:(e: { type: string })=>events.push(e)}),c=C.config({id:pack.manifest.id,outputsOn:true});let heartbeat;
  try{

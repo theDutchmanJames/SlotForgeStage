@@ -1,5 +1,6 @@
 // A race that is interrupted (a crash, a power cut) can be carried on: the file next to the database that keeps the snapshot of the race.
 // (What is in the snapshot, and how the race goes on from it: drag-run and drag-window.)
+const tidy = require('./tidy.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -16,7 +17,7 @@ const snap = {
   eng: {}
 };
 const fresh = (t: import('node:test').TestContext) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-resume-'));
+  const dir = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-resume-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return new Database(path.join(dir, 'db.json'));
 };

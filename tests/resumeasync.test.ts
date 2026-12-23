@@ -1,5 +1,6 @@
 // 1.60.0: the race save is written in the background (db.js saveResumeAsync / clearResumeAsync / resumeIdle): one at a time, in the order they came, only the newest of a few that
 // pile up, a clear is never undone by an earlier save, and a slow disk does not make the program wait.
+const tidy = require('./tidy.cjs');
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const Database = require('../main/db.js');
 let fails = 0;
@@ -7,7 +8,7 @@ let fails = 0;
 type ResumeQuitHandler = (e: { preventDefault(): void }) => void;
 const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const fresh = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-ra-')), 'db.json'));
+const fresh = () => new Database(path.join(tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-ra-'))), 'db.json'));
 const snap = (name: string) => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
 const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
 

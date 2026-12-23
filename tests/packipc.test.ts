@@ -1,9 +1,10 @@
+const tidy = require('./tidy.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const D=require('../main/db'),P=require('../main/contentpacks');
 /** An ipcMain handler packipc.ts registers (packs:list, packs:open, ...), with the field of a reply this test reads. */
 type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocked?: boolean }>;
 (async()=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sf-packipc-')),db=new D(path.join(tmp,'db.json')),handlers: Record<string, PackIpcTestHandler>={};let racing=false;
+ const tmp=tidy(fs.mkdtempSync(path.join(os.tmpdir(),'sf-packipc-'))),db=new D(path.join(tmp,'db.json')),handlers: Record<string, PackIpcTestHandler>={};let racing=false;
  const sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false},event={sender,senderFrame:sender.mainFrame};
  const pack={format:P.FORMAT,apiVersion:1,manifest:{id:'example.test',name:'Example',author:'Tester',license:'CC0',version:'1.0.0',minAppVersion:'1.99.2'},items:{layouts:[{id:'look',name:'Look',ratioW:16,ratioH:9,widgets:[]}]}};
  const input=path.join(tmp,'input.slotforge-pack');fs.writeFileSync(input,JSON.stringify(pack));
