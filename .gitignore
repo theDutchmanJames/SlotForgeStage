@@ -14,8 +14,7 @@ work/
 /START-HERE-LAPTOP.txt
 /docs/*.md
 !/docs/BUILDING-FROM-SOURCE.md
-!/docs/STAGE-BUILD.md
-!/docs/STAGE-TODO.md
+!/docs/ENGINE-DECISIONS.md
 !/docs/DESKTOP-RELEASES.md
 !/docs/content-packs.md
 !/docs/PARALLEL-PORT.md

@@ -2,7 +2,7 @@
 // schedule() gives per lane when each amber lights and goes out and when the green lights, in µs from the moment the tree starts. bulbs() gives the
 // state of every bulb of a lane at a moment (for screens and the software tree). The board runs the real tree; this is what it is told and what the
 // screens show. Pure: no page, no clock.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - Full tree: amber n lights at n × amberMs, green at 3 × amberMs; Pro tree: all ambers at 0, green at proDelayMs.
 // - Handicap: the lane with the quicker dial-in (or index) starts later by the difference; the slower one has offset 0. A lane without a dial: 0.
 // - Ambers go out when the next one lights (Full) or at green (Pro), unless ambersStayLit: then they stay lit until the lane's green.

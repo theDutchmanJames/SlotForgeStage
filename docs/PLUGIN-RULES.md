@@ -2,7 +2,7 @@
 
 > **SlotForge Stage does not run these rules.** API 1 was made for lap races (fuel and tyre use, time per lap, points). A rule plugin can still be
 > installed, checked and tested, and its program is still prepared and validated, but a drag session never asks for one. The text below describes the API as
-> it was made; a rules API for drag racing is still to come (see STAGE-TODO.md).
+> it was made; a rules API for drag racing is still to come.
 
 The fourth plugin milestone adds **bounded race rules**, selected under **Race Setup → Rules and Systems → Plugin race rules**. A setup chooses one rule plugin, so competing rule writers cannot silently override one another. None preserves the existing engine behaviour.
 

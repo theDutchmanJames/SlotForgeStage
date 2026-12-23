@@ -1,7 +1,7 @@
 // Drag records (SlotForge Stage): personal bests and records per car, class and strip (ET, speed, RT, 60 ft), and the backup rule: a record ET or
 // speed only counts when the same car backs it up within backupPct % (default 2 %) at the same event (research.md §4). Runs in, plain objects out.
 // Pure: no page, no store.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - A run counts for bests and records when it has an ET and no foul at all (a red light, deslot, breakout or dq run sets nothing; a bye run does).
 // - The best RT is the lowest non-negative one (0.000 is perfect). The 60 ft best is the lowest 60 ft time.
 // - Backup: for an ET record another clean run of the same car at the same event with ET ≤ record × (1 + pct/100); for a speed record one with

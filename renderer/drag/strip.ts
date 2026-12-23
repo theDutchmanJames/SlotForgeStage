@@ -2,7 +2,7 @@
 // the stage beam). recommended() places the beams for a scale and distance (60 ft, 330 ft ... as scale feet, the speed trap over the last 66 scale ft,
 // prestage and start beams at 1/24 spacing scaled to the strip), room() says how much room the strip needs, validate() lists what is wrong with it.
 // Pure: no page, no store.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - posMm is measured from the stage beam; the prestage beam sits 20 mm behind it and a start beam 6 mm after it at 1/24 (research.md §2), scaled by 24/scale.
 // - A split beam only counts when it is before the finish; maxRunUs() (the default run timeout) is the time a car needs at 1 m/s real, at least 3 s.
 // - The beam that stages a car is 'stage' (or 'start', or 'prestage' on strips without one); the beam that prestages is 'prestage' when the strip has both.

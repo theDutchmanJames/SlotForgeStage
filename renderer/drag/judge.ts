@@ -1,7 +1,7 @@
 // Drag judge (SlotForge Stage): who won a finished run, and why. A pure function of the run data (DragRun result()), the profile and the dial-ins:
 // winner, reason (faster, holeshot, red light, breakout, deslot, no-show, bye, dq, rerun), the margin of victory (difference of the finish-line
 // crossing times, and in car lengths) and per lane RT, ET, splits, speed, package, dial delta and fouls. "First or worse": the worst foul loses.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - Above the profile's foul order come two fixed ones: a disqualification (overshoot with overshoot dq, staging limits, courtesy) or a no-show
 //   (never prestaged) is worst — a dq against a no-show has no winner — then noStart (staged but never left the line): a car that does not leave
 //   is beaten by any car that does, fouls and all.

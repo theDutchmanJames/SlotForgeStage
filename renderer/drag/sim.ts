@@ -2,7 +2,7 @@
 // or not showing up; the simulator turns a pass into the sensor events a board would send (creeping into prestage and stage, the launch, every
 // split, the trap and the finish, block and clear) and drives a DragRun end to end, or a whole event (qualifying and the ladder). For tests and
 // the demo mode; with a seeded random generator (rng) every run is the same every time. Pure: no page, no clock.
-// Model (docs/STAGE-TODO.md "Engine decisions"): the time to reach x mm past the stage beam is et × (x / D)^p, D the finish; p follows from the
+// Model (docs/ENGINE-DECISIONS.md): the time to reach x mm past the stage beam is et × (x / D)^p, D the finish; p follows from the
 // car's 60 ft time (about 0.43 for the sample car). The speed trap time comes from the car's speed when it has one. The stage beam releases at
 // green + RT; the prestage beam releases 6 ms earlier and a start beam blocks 5 ms earlier (the guide flag passes them first).
 const DragSimLib = (function (root: any) {

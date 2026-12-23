@@ -3,7 +3,7 @@
 // gives are run with DragRun and judged with DragJudge; their verdicts come back here. Plain data in, new plain data out (JSON-safe, nothing is
 // changed in place), so an event can be saved, undone and replayed. Pure: no page, no store.
 // The global is DragEvents (not DragEvent: that is the browser's drag-and-drop event).
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - Qualifying: a pass counts when it has an ET and no deslot or dq (a red light still gives a qualifying time). qualifyBy 'rt' ranks the best
 //   non-negative RT; 'package' RT + ET; 'index' the ET closest above the entry's index (entry.dialUs), passes under the index rank after those.
 //   Entrants without a valid pass come last, in entry order. The bump spot is the last place in the field, shown only when entrants > field.

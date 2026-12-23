@@ -2,7 +2,7 @@
 // Wherever racers or clubs disagree the engine does not pick a side: it reads the profile (research.md §7). clean(raw) makes any saved or half-filled
 // object into a complete profile (unknown values get their default, numbers are clamped); READY holds the ready-made profiles; describe() says a
 // profile in plain words. Pure: no page, no store.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - laneChoice 'betterLastEt' is the default and means "the better qualifier in round 1, after that the lower ET of the pair's previous round".
 // - startBy 'countdown': when every lane is staged the tree starts after a fixed countdownMs (no random delay); used for home racing.
 // - lockoutMs may be one number (every beam) or a number per beam; clean() gives a number per beam.

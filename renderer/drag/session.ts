@@ -7,7 +7,7 @@
 // Everything the session knows is one plain JSON object (state), so a checkpoint can bring it back after a crash (create({ state })). A run that
 // was on when the app stopped is not brought back: its pair is called again (the passes of accepted runs are all in the state).
 //
-// Choices (docs/STAGE-TODO.md "Race window"):
+// Choices (docs/ENGINE-DECISIONS.md):
 // - Steps: the setup's programSteps (DragData.setupOpts). A heads-up step (ladder, bracket, index, KOTH, match) seeds from the qualifying order
 //   when the setup qualified first (only the field: the cars that made it), else from the entry order (cut to the field size).
 // - Test & tune and qualifying pair the entrants two by two (DragEvents.sessionPairs: the lanes swap every session). Test & tune goes on round after

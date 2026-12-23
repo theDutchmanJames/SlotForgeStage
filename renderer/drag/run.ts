@@ -7,7 +7,7 @@
 // States: idle → called → prestage → staged → armed → tree → running → finished → judged, plus review (the director has to look) and aborted.
 // Per lane: prestaged, staged, deep, rolledOut, red, green, leave, the first block of every timed beam, finished, deslot, dq, noShow, noStart.
 //
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"):
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md):
 // - Staging opens with startStaging() (startBy director) or at once at call() (auto, countdown). The shot clock runs from staging open.
 // - Staging bulbs follow the beams: prestaged = on the prestage beam or past it onto the stage beam; staged = on the stage beam (and not rolled out);
 //   deep = staged while the prestage beam is clear again. deepStage 'notAllowed': a deep car does not count as staged until it backs up.

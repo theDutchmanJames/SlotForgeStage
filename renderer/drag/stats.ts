@@ -1,7 +1,7 @@
 // Drag statistics (SlotForge Stage): the figures of the pages (Home, Database, the event pages) worked out from stored pass rows (drag-passes.ts):
 // a racer's lights, a car's ETs, the lanes of a strip, a dial-in advice, the simulated life of a tyre set and the simulated track of the evening.
 // Every time is an integer number of µs. Pure: no page, no store. Nothing here changes a time or a result: advice and simulations are only shown.
-// Choices (docs/STAGE-TODO.md "Pages"):
+// Choices (docs/ENGINE-DECISIONS.md):
 // - A pass that was run again (rerun) counts for nothing but the car's service counter.
 // - An ET counts in averages and bests when the pass has no foul. An average reaction time is of the green lights; red lights are counted apart.
 // - Red lights are a share of the passes that have a reaction time. A bye run is no win here; the ladder counts it as a round.

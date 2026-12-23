@@ -1,7 +1,7 @@
 // Drag time slip (SlotForge Stage): the time slip of a judged run as plain rows (label, Left value, Right value), and as receipt text for a slip
 // printer. Which rows there are depends on the strip: RT, 60 ft, 330 ft, then on a 1/4-mile strip "1/8" with its speed and 1000 ft, then ET and
 // speed, dial-in, and the margin; on a 1/8-mile strip the finish row is "ET · 1/8" (PLAN.md §10 design choice 7). Pure: no page.
-// Choices where ENGINE-SPEC.md is silent (docs/STAGE-TODO.md "Engine decisions"): the 1/8 speed on a 1/4-mile strip is the speed over the 330 ft →
+// Choices where ENGINE-SPEC.md is silent (docs/ENGINE-DECISIONS.md): the 1/8 speed on a 1/4-mile strip is the speed over the 330 ft →
 // 1/8 segment (there is no trap there); speed is shown as real mph with the scale mph as a second line; a value that is missing is "–".
 const DragSlipLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on

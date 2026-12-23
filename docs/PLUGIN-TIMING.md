@@ -2,7 +2,7 @@
 
 > **In SlotForge Stage** the `lap` inputs of lane 1 (left) and lane 2 (right) are the finish beams: the app runs the tree, the ET runs from the green and
 > there is no reaction time. `pit` and `call` inputs and the outputs (lights, lane power) are part of the contract but a drag session does not use them. A
-> contract with beam roles is still to come (see STAGE-TODO.md).
+> contract with beam roles is still to come.
 
 Timing plugins run in the trusted background runtime described in [PLUGIN-RUNTIME.md](PLUGIN-RUNTIME.md). One optional timing contribution per plugin registers a driver in **App Settings → Timing Hardware → Plugin Interface**. Installed plugins are discovered from their manifests; no edit to SlotForge's source is required.
 
