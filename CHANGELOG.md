@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.2 — six points from the list
+
+- **Connect opens the right port.** It opens the board that is remembered, or asks which port it is, on every page. It no longer takes the first port of
+  the computer, which could be a TrackMate. **Choose another port…** is new on the board page.
+- **Swap lanes** (S, and on the Race Director page): the two racers of the next pair change lanes, for that pair only, before it is called.
+- **Rain delay in the race window:** the next pair waits until it is over, or press **Go on anyway**. A pair on the strip finishes. No time changes.
+- **Correct a saved result:** change a foul or the winner of a saved run on the event page. The order, the ladder, the points and the records follow; the
+  times never change, and the event keeps a note of it. A winner that others already raced after can not be changed.
+- **Championship points on the result screens**, once the event is saved: the points of the evening and the place in the series.
+- **Gone:** the "Archived" filter of the cars, a leftover from SlotForge Timing that did nothing.
+
 ## 0.9.1 — the timing board
 
 The board sketch is now 1.1.0: upload it once more, then press **Put these pins on the board**. A board with sketch 1.0 keeps working.

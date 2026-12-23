@@ -1,12 +1,13 @@
 // The event pages (SlotForge Stage, Race Setup › Events and Database › Record Book): a club event with its program and entries, the qualifying sheet, the
 // eliminations board, the time slips and the results (Drag/docs/previews/event.html). It draws a stored event (entity dragevents, status 'planned' before it
 // is raced, then 'open' or 'done') with its passes, or the one that is on the strip now (live.ses, race.ts). Nothing here changes a time: an event that is
-// planned gets its entries here and is handed to the race window with them; what happened on the strip is only read.
+// planned gets its entries here and is handed to the race window with them. Of a saved run only the fouls and the winner can be corrected.
 const EventPagesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const G: typeof DragUILib = node ? require!('./dragui.js') : root.DragUI,
     F: typeof DragStatsLib = node ? require!('./drag/stats.js') : root.DragStats,
+    C: typeof DragCorrectLib = node ? require!('./drag/correct.js') : root.DragCorrect,
     E: typeof DragEventsLib = node ? require!('./drag/event.js') : root.DragEvents,
     D: typeof DragDataLib = node ? require!('./dragdata.js') : root.DragData;
   const { esc, tile, et, rt, icon } = G;
@@ -307,7 +308,7 @@ const EventPagesLib = (function (root: any) {
             runs.filter(r => LADDERS.includes(r.phase))
           )
         : `<div class="drp-ladder s${L.size}">${cols}</div>`
-    }${opened && opened.length ? `<div class="drp-slips">${opened.map(r => G.slip(r, d)).join('')}</div>` : ''}<div class="drp-legend"><span><i class="drp-win"></i> win light</span><span>LC: had lane choice</span><span><b class="purple">1.0812</b> low ET of the round</span><span>MOV: the margin of victory at the finish</span></div>`;
+    }${opened && opened.length ? `<div class="drp-slips">${opened.map(r => `<div>${G.slip(r, d)}<div class="row" style="margin-top:8px">${fixButton(ev, r)}</div>${fixedNote(ev, r.runId)}</div>`).join('')}</div>` : ''}<div class="drp-legend"><span><i class="drp-win"></i> win light</span><span>LC: had lane choice</span><span><b class="purple">1.0812</b> low ET of the round</span><span>MOV: the margin of victory at the finish</span></div>`;
   }
   const choiceText = (k: unknown) =>
     k === 'alternate' ? 'the lanes alternate' : k === 'betterLastEt' ? 'the better ET of the last round' : 'the better qualifier';
@@ -335,7 +336,7 @@ const EventPagesLib = (function (root: any) {
     const open = runs.find(r => r.sessionId + r.runId === openPair);
     return `<div class="drp-cols wide"><div class="drp-tablebox"><table><thead><tr><th>Run</th><th>Lane and racer</th>${dials ? '<th class="n">Dial-in</th>' : ''}<th class="n">R/T</th><th class="n">60 ft</th><th class="n">ET · ${esc(G.distName(strip.timedFt))}</th><th class="n">${G.speedUnit()}</th><th>Result</th></tr></thead><tbody>${runs.map(r => line(r, 'L') + line(r, 'R')).join('')}</tbody></table></div><div>${
       open
-        ? `${G.slip(open, d, { head: `${esc(ev.name || '')} · ${esc(G.whereOf(open, rounds))}` })}<div class="row" style="margin-top:8px"><button type="button" class="btn" data-ev-slip="${esc(openPair)}">${icon('pdf')} Print the slip</button></div>`
+        ? `${G.slip(open, d, { head: `${esc(ev.name || '')} · ${esc(G.whereOf(open, rounds))}` })}<div class="row" style="margin-top:8px"><button type="button" class="btn" data-ev-slip="${esc(openPair)}">${icon('pdf')} Print the slip</button>${fixButton(ev, open)}</div>${fixedNote(ev, open.runId)}`
         : `<div class="drp-none"><p>Click a run for its time slip.</p></div>`
     }</div></div>`;
   }
@@ -507,6 +508,11 @@ const EventPagesLib = (function (root: any) {
         if (r) await G.printSlip(G.slip(r, d, { head: esc(String(ev.name || '')) + ' · ' + esc(G.whereOf(r, roundsOf(ev))) }), 'Time slip');
         return;
       }
+      if (k.evFix) {
+        const r = runsOf(ev).find(x => x.sessionId + x.runId === k.evFix);
+        if (r) await correctRun(d, ev, r, again);
+        return;
+      }
       if (k.evPrint !== undefined) return print(d, ev, 'results');
       if (k.evPrintq !== undefined) return print(d, ev, 'qualifying');
       if (k.evPrintl !== undefined) return print(d, ev, 'ladder');
@@ -523,6 +529,90 @@ const EventPagesLib = (function (root: any) {
         return again();
       }
     };
+  }
+  // ---- a result corrected after the event was saved (drag/correct.ts works out what follows, the storage checks it and writes it as one) ----
+  type Run = ReturnType<typeof runsOf>[number];
+  const fixButton = (ev: Event, r: Run) =>
+    ['open', 'done'].includes(String(ev.status)) && !r.rerun
+      ? `<button type="button" class="btn" data-ev-fix="${esc(r.sessionId + r.runId)}">Correct the result…</button>`
+      : '';
+  const fixedNote = (ev: Event, runId: string) =>
+    listOf(ev.corrections)
+      .filter(c => c.runId === runId)
+      .map(
+        c =>
+          `<p class="drp-line">Corrected ${esc(G.day(c.at, { day: 'numeric', month: 'short' }))} ${esc(G.time(c.at))}: ${esc(c.text)}</p>`
+      )
+      .join('');
+  async function correctRun(d: Data, ev: Event, r: Run, done: () => void) {
+    if (liveNow())
+      return void (await Dialog.alert('Finish the race that is open first, then correct this result.', { title: 'A race is open' }));
+    const lanes = (['L', 'R'] as Lane[]).filter(l => r[l]),
+      who = (l: Lane) => nameOf(d, ev, r[l]!.entryId),
+      side = (l: Lane) => (l === 'L' ? 'left' : 'right'),
+      won = lanes.find(l => r[l]!.winner) || '',
+      firstFoul = (l: Lane) => String(listOf(r[l]!.fouls)[0] || '');
+    const foulName = (f: string) => (f ? G.REASON[f] || f : 'no foul');
+    let out: Exclude<ReturnType<typeof C.plan>, { error: string }> | null = null;
+    // (the whole event as it is stored now, oldest pass first; the list of the page can be cut off at its limit)
+    const stored = await api.dragPasses!({ sessionId: r.sessionId, limit: 20000 }).then((x: Pass[]) => x.slice().reverse());
+    const session = (await api.getRecord!('sessions', r.sessionId)) as unknown as { standings?: Record<string, unknown>[] } | null;
+    const wishOf = (v: Record<string, any>) => ({
+      // any: the values of the window
+      fouls: Object.fromEntries(lanes.filter(l => v['foul' + l] !== firstFoul(l)).map(l => [l, v['foul' + l] || null])),
+      ...(lanes.length === 2 && v.winner !== won ? { winner: (v.winner || null) as Lane | null } : {})
+    });
+    const says = (v: Record<string, any>) =>
+      // any: as above
+      [
+        ...lanes.filter(l => v['foul' + l] !== firstFoul(l)).map(l => `${who(l)}: ${foulName(firstFoul(l))} → ${foulName(v['foul' + l])}`),
+        ...(lanes.length === 2 && v.winner !== won
+          ? [`Winner: ${won ? who(won as Lane) : 'nobody'} → ${v.winner ? who(v.winner) : 'nobody'}`]
+          : [])
+      ].join('; ');
+    G.editor({
+      eye: G.whereOf(r, roundsOf(ev)),
+      title: 'Correct the result',
+      icon: 'flag',
+      lead: () =>
+        'The times stay as they were measured. The order of the event, the points and the records follow by themselves. The event keeps a note of what was changed.',
+      ok: 'Save the correction',
+      value: { ...Object.fromEntries(lanes.map(l => ['foul' + l, firstFoul(l)])), winner: won },
+      fields: [
+        ...lanes.map(l => ({
+          key: 'foul' + l,
+          label: who(l),
+          hint: `Foul in the ${side(l)} lane`,
+          type: 'select' as const,
+          options: [['', 'No foul'], ...[...new Set([...C.FOULS, firstFoul(l)])].filter(Boolean).map(f => [f, G.REASON[f] || f])] as [
+            string,
+            string
+          ][]
+        })),
+        ...(lanes.length === 2
+          ? [
+              {
+                key: 'winner',
+                label: 'Winner',
+                hint: 'A changed foul does not move the win: choose who won.',
+                type: 'select' as const,
+                options: [...lanes.map(l => [l, `${who(l)} (${side(l)})`]), ['', 'Nobody']] as [string, string][]
+              }
+            ]
+          : [])
+      ],
+      check: v => {
+        if (!says(v)) return 'Nothing was changed.';
+        const x = C.plan(ev, stored, listOf(session && session.standings), r.runId, wishOf(v));
+        if ('error' in x) return x.error;
+        out = x;
+        return '';
+      },
+      save: async v => {
+        await api.correctPass!(r.sessionId, { runId: r.runId, text: says(v).slice(0, 400), ...out! });
+        done();
+      }
+    });
   }
   const patch = (ev: Event, p: Record<string, unknown>) => api.update('dragevents', ev.id, p as Partial<SF.DragEventRecord>);
 
@@ -694,9 +784,7 @@ const EventPagesLib = (function (root: any) {
   function addEntries(d: Data, ev: Event, done: () => void) {
     const allowed = classesOf(d, ev),
       inIt = new Set(listOf(ev.entries).map(e => e.carId));
-    const cars = d.cars.filter(
-      c => !inIt.has(c.id) && !(c as { archived?: unknown }).archived && (!allowed.length || allowed.includes(String(c.raceClass || '')))
-    );
+    const cars = d.cars.filter(c => !inIt.has(c.id) && (!allowed.length || allowed.includes(String(c.raceClass || ''))));
     const racers = d.racers.filter(r => !(r as { retired?: unknown }).retired);
     const lastOf = (c: SF.Slotcar) => d.passes.find(p => p.carId === c.id && p.driverId)?.driverId || (c as { owner?: string }).owner || '';
     if (!cars.length)

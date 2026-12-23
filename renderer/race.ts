@@ -57,8 +57,19 @@ async function renderRace() {
       return [] as SF.RecordBase[];
     }
   };
-  const [drivers, cars, classes, profiles, audioSets, layouts, imageSets, teams, ladders] = await Promise.all(
-    ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'imagesets', 'teams', 'laddertemplates'].map(list)
+  const [drivers, cars, classes, profiles, audioSets, layouts, imageSets, teams, ladders, weathers] = await Promise.all(
+    [
+      'drivers',
+      'slotcars',
+      'raceclasses',
+      'dragprofiles',
+      'audiosets',
+      'layouts',
+      'imagesets',
+      'teams',
+      'laddertemplates',
+      'trackweather'
+    ].map(list)
   );
   await CarMakers.load(); // (the logos of the car makes: dragscreen.ts gives them to the Car Make Logo widget)
   if (!current()) return;
@@ -134,7 +145,9 @@ async function renderRace() {
     lastJudged: null,
     cpFail: false,
     awake: false,
-    linkFault: ''
+    linkFault: '',
+    rain: 0, // (a rain delay is on: until when, ms)
+    rainSkip: Number(r.rainSkip) || 0 // (the delay the director does not wait for: until when it would have been)
   };
   const L = live;
   host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><p class="perfline muted" data-dr-part="perf" hidden></p><div class="perfvis" id="perfvis" hidden></div><div class="dr-body"><div data-dr-part="big" class="drs-big" hidden></div><div data-dr-part="screen"></div><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
@@ -385,6 +398,27 @@ async function renderRace() {
   // a result that waits for Accept: nothing may throw it away by accident
   const waiting = () => !!ses.run && ses.run.state === 'judged' && !!ses.judge();
   const WAITS = 'This result is not accepted yet: accept it (Enter), run the pair again (R) or drop it (U).';
+  // ---- the rain delay (the Track & weather preset of the setup): the next pair waits; a pair on the strip finishes, and no time changes ----
+  const weather = weathers.find(w => w.id === setup.trackWeather) || null;
+  const hhmm = (ms: number) => {
+    const d = new Date(ms);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+  const rainText = () => (L.rain && !over() ? hhmm(L.rain) : '');
+  let rainLook = 0;
+  function checkRain(now = Date.now()) {
+    if (!weather || typeof DragHome === 'undefined' || over()) return;
+    const x = DragHome.rainAt(weather as unknown as Record<string, unknown>, new Date(now));
+    const until = x && +x.until !== L.rainSkip ? +x.until : 0;
+    if (until === L.rain) return;
+    const was = L.rain;
+    L.rain = until;
+    if (until) ses.log(nowUs(), `Rain delay until ${hhmm(until)}.`);
+    else if (was) ses.log(nowUs(), 'The rain delay is over.');
+    if (L.msg && was) L.msg = '';
+    paint();
+  }
+  L.checkRain = checkRain;
   const over = () => L.saved || ses.state.done; // nothing left to run (also after Finish and save results halfway)
   function act(a: string, lane?: Drag.Lane, extra?: string) {
     const run = ses.run;
@@ -402,12 +436,28 @@ async function renderRace() {
       if (!['save', 'rescue', 'undo', 'conditions', 'home'].includes(a) || (L.saved && a !== 'home')) return;
     }
     L.msg = '';
-    if (waiting() && ['call', 'next', 'endstep', 'save', 'home'].includes(a)) {
+    if (waiting() && ['call', 'next', 'swap', 'endstep', 'save', 'home'].includes(a)) {
       L.msg = WAITS;
       return afterChange();
     }
-    if (a === 'call') {
+    if (a === 'rainskip') {
+      if (!L.rain) return;
+      L.rainSkip = L.rain;
+      L.rain = 0;
+      ses.log(nowUs(), 'The rain delay was skipped.');
+    } else if (a === 'swap') {
+      if (ses.busy()) L.msg = 'The pair is called: abort first, then swap the lanes.';
+      else if (ses.swapLanes(t())) {
+        L.aborted = false;
+        checkpoint();
+      }
+    } else if (a === 'call') {
       if (L.saved || ses.busy()) return;
+      checkRain();
+      if (L.rain) {
+        L.msg = `Rain delay until ${hhmm(L.rain)}: the next pair waits. Press Go on anyway if you do not want to wait.`;
+        return afterChange();
+      }
       if (run) ses.clearRun();
       L.aborted = false;
       L.review = false;
@@ -705,6 +755,7 @@ async function renderRace() {
     const red = rs ? laneIds.find(l => rs.lanes[l] && rs.lanes[l]!.red) || null : null;
     return DragControl.stateOf({
       done: over() && !rs,
+      rain: rainText(),
       aborted: L.aborted || (!!rs && rs.state === 'aborted'),
       runState: rs ? (v && rs.state !== 'review' ? 'judged' : rs.state) : null,
       prestaged,
@@ -779,6 +830,7 @@ async function renderRace() {
       pair,
       ladder,
       next: [...(plan && !snap.plan ? [plan] : []), ...ups].slice(0, 3).map(pv),
+      canSwap: !over() && !!plan && laneIds.length === 2 && !ses.busy() && !waiting(),
       conditions: st.conditions,
       log: snap.log.slice(0, 8).map(x => ({ at: tm(x.at), text: x.text })),
       canUndo: !L.saved && ses.canUndo()
@@ -976,6 +1028,7 @@ async function renderRace() {
       source: L.source ? L.source.name : '',
       review: L.review && !!ses.judge(),
       aborted: L.aborted,
+      rain: rainText(),
       done: over(),
       recordUs: rec.us,
       recordName: rec.name,
@@ -1026,6 +1079,7 @@ async function renderRace() {
         controls: DragControl.controlsOf(sNow.key, {
           manual: !!(src && src.caps.manual),
           canCall: !over(),
+          rain: !!rainText(),
           saved: L.saved,
           saving: L.saving,
           rescue: !!L.rescue,
@@ -1287,6 +1341,7 @@ async function renderRace() {
     else if (k === 'Escape') act('abort');
     else if (k === 'u' || k === 'U') act('undo');
     else if ((k === 's' || k === 'S') && over()) act('setup');
+    else if (k === 's' || k === 'S') act('swap');
     else if (k === 'd' || k === 'D') L.dKey = Date.now();
     else done = false;
     if (done) ev.preventDefault();
@@ -1295,6 +1350,10 @@ async function renderRace() {
   const ticker = setInterval(() => {
     watchSource();
     if (!L.alive) return;
+    if (performance.now() - rainLook > 1000) {
+      rainLook = performance.now();
+      checkRain();
+    }
     if (ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
     if (L.screen) L.screen.publish(); // (it only sends what changed, and a sign of life once a second)
   }, 50);

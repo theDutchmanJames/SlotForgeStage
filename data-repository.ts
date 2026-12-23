@@ -77,6 +77,9 @@ class DataRepository {
   async saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
     return this.db.saveSessionAsync(session, laps);
   }
+  async correctPass(sessionId: string, input: unknown) {
+    return this.undone(() => this.db.correctPass(sessionId, input));
+  }
   async removeSession(id: string) {
     await this.undone(() => this.db.removeSession(id));
   }

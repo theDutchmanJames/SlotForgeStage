@@ -999,6 +999,16 @@ html[data-theme='light'] .drr-win:not(.drr-on) i {
   overflow: hidden;
   padding-right: calc(24 * var(--u));
 }
+.drr-row.drr-haspts {
+  grid-template-columns: calc(150 * var(--u)) calc(14 * var(--u)) minmax(0, 1fr) calc(220 * var(--u)) calc(150 * var(--u)) calc(130 * var(--u));
+}
+.drr-row.drr-haspts b {
+  font-size: calc(48 * var(--u));
+}
+.drr-row.drr-haspts b small {
+  white-space: normal;
+  line-height: 1.2;
+}
 .drr-row .drr-pos {
   font-size: calc(40 * var(--u));
   letter-spacing: 0.04em;
@@ -1472,6 +1482,12 @@ html[data-theme='light'] .drr-spot {
 .drr-spot.drr-silver .drr-feat strong,
 .drr-spot.drr-bronze .drr-feat strong {
   font-size: clamp(26px, 3vw, 46px);
+}
+.drr-spot-pts {
+  display: block;
+  margin-top: 4px;
+  color: #f0c419;
+  font: 700 14px 'Segoe UI';
 }
 .drr-spot-s span {
   display: block;

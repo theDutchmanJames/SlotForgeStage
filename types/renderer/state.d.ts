@@ -94,6 +94,8 @@ declare namespace SF {
 
   /** the race the race page runs (state.race) */
   interface RacePageState {
+    /** a rain delay the person did not wait for on Home: until when it lasts, ms */
+    rainSkip?: number;
     /** the race setup as stored, and its track */
     setup: RaceSetup;
     track: Track;

@@ -39,7 +39,15 @@ const DragControlLib = (function (root: any) {
   // (when nothing is left to run the race keys make way for where to go next: the bar never stands there without a way on)
   function controlsOf(
     key: string,
-    o: { manual?: boolean; canCall?: boolean; saved?: boolean; saving?: boolean; rescue?: boolean; hasResults?: boolean } = {}
+    o: {
+      manual?: boolean;
+      canCall?: boolean;
+      rain?: boolean;
+      saved?: boolean;
+      saving?: boolean;
+      rescue?: boolean;
+      hasResults?: boolean;
+    } = {}
   ): Ctl[] {
     if (key === 'done') {
       const c = (act: string, label: string, k: string, cls = '', disabled = false): Ctl => ({ act, label, key: k, cls, disabled });
@@ -87,6 +95,9 @@ const DragControlLib = (function (root: any) {
       can.delete('next');
     }
     return KEYS.map(([k, label]) => {
+      // (a rain delay: the key C does not skip it by accident, the button does)
+      if (o.rain && label === 'Call pair' && can.has('call'))
+        return { act: 'rainskip', label: 'Go on anyway', key: '', cls: '', disabled: false };
       const act = {
         'Call pair': 'call',
         'Arm tree': 'arm',
@@ -198,7 +209,7 @@ const DragControlLib = (function (root: any) {
         )
       : '';
     const cond = vm.conditions;
-    return `<div class="dr-col">${box('Pair', kv(vm.pair))}${ladder}${box('Next pairs', vm.next.length ? `<div class="np2">${np('Next pair', vm.next[0])}${np('On deck', vm.next[1])}${np('In the hole', vm.next[2])}</div>` : '<p>No more pairs in this step.</p>')}${box(
+    return `<div class="dr-col">${box('Pair', kv(vm.pair))}${ladder}${box('Next pairs', vm.next.length ? `<div class="np2">${np('Next pair', vm.next[0])}${np('On deck', vm.next[1])}${np('In the hole', vm.next[2])}</div>` : '<p>No more pairs in this step.</p>', `<button type="button" class="btn" data-dr="swap" title="The two racers of the next pair change lanes (S)"${vm.canSwap ? '' : ' disabled'}>Swap lanes</button>`)}${box(
       'Conditions',
       `${kv([
         ['Track', cond.trackC !== null ? cond.trackC + ' °C' : '—'],
@@ -260,6 +271,13 @@ const DragControlLib = (function (root: any) {
         kicker: 'Event over',
         title: o.title || 'All pairs are run',
         sub: o.sub || ''
+      };
+    if (o.rain && (!o.runState || o.aborted))
+      return {
+        key: 'between',
+        kicker: 'Rain delay',
+        title: `Wait until ${o.rain}`,
+        sub: 'The next pair waits. It is simulated: no time changes. Go on anyway if you do not want to wait.'
       };
     if (o.aborted)
       return { key: 'aborted', kicker: 'Aborted', title: 'Run stopped · nothing saved', sub: o.sub || 'Call the pair again or rerun it.' };

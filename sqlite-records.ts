@@ -228,6 +228,22 @@ function correctResult(s: WorkingStore, { sessionId, standings, correction, expe
   return { sessionId, revision: s.revision('sessions', sessionId) };
 }
 
+// (SlotForge Stage) a run of a saved drag session corrected (drag-passes.ts corrected): its passes, the event and the standings in one command
+function correctPass(s: WorkingStore, { sessionId, correction, expectedRevision }: any) {
+  // any: command payload (checked in corrected)
+  s.expect('sessions', sessionId, expectedRevision);
+  const session = s.get('sessions', sessionId, true)!.value;
+  const x = require('./drag-passes').corrected(correction, {
+    session,
+    event: (session.eventId && s.get('dragevents', session.eventId, true)?.value) || null,
+    rows: s.lapsFor(sessionId)
+  });
+  for (const row of x.passes) s.replace('laps', row.id, row);
+  s.replace('dragevents', x.event.id, x.event);
+  s.replace('sessions', sessionId, x.session);
+  return { sessionId, revision: s.revision('sessions', sessionId) };
+}
+
 function removeRecord(
   s: WorkingStore,
   { entity: table, recordId, expectedRevision }: { entity: string; recordId: string; expectedRevision: number }
@@ -338,6 +354,7 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
 }
 const commands = {
   correctResult,
+  correctPass,
   addRecord,
   updateRecord,
   removeRecord,

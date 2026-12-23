@@ -434,6 +434,28 @@ function tmDrawPick() {
     if (q) q.res(i >= 0 && q.list[i] ? q.list[i].portId || q.list[i].deviceId : '');
   };
 }
+// the main process asks which device to use, from any page (the board page, Home, the race window): a window with the list. -> its id, '' = none
+async function hwAskPort(list: SF.HwPickDevice[]): Promise<string> {
+  if (!list.length) {
+    await Dialog.alert('No device was found. Check the USB cable: some only charge.', { title: 'No device' });
+    return '';
+  }
+  const v = await Dialog.choose('Which one is it? Not sure: pull its USB cable, look which one is gone, and plug it in again.', {
+    title: 'Choose the port',
+    ok: 'Connect',
+    choices: list.map(d => ({
+      value: d.portId || d.deviceId || '',
+      label: d.displayName || d.name || d.deviceName || d.portName || d.productName || 'Device',
+      note: [d.portName, d.vendorId !== undefined ? `USB ${Hardware.hex4(d.vendorId)}:${Hardware.hex4(d.productId)}` : 'no USB device']
+        .filter(Boolean)
+        .join(' · ')
+    }))
+  });
+  return v === null || v === undefined ? '' : String(v);
+}
+async function hwAnswerPort(_kind: string, list: SF.HwPickDevice[]) {
+  api.hwChosen(await hwAskPort(list).catch(() => ''));
+}
 function renderHardwareSettings(box: any) {
   // any: the page's box; it is also given an expando (_tmx)
   const laneMap = Trackmate.laneMap(state.settings.tmLaneMap),
@@ -507,11 +529,12 @@ function renderHardwareSettings(box: any) {
   // the main process lists the devices it found; the user picks one here
   // (2.4.0 review) the open question is kept in hw.pick, so a redraw of the page shows it again instead of leaving it unanswered
   const choose = (list: SF.HwPickDevice[]) =>
-    new Promise(res => {
+    new Promise<unknown>(res => {
       if (hw.pick) hw.pick.res(null);
       if (!$('hw-pick')) {
         hw.pick = null;
-        return res('');
+        hwAskPort(list).then(res, () => res('')); // (another page is shown now)
+        return;
       }
       hw.pick = { list, res };
       tmDrawPick();

@@ -206,6 +206,8 @@ declare namespace SF {
     review?: boolean;
     aborted?: boolean;
     done?: boolean;
+    /** a rain delay is on: until when ('20:45') */
+    rain?: string;
     condAt?: string;
     /** the track record of this strip before the event, µs */
     recordUs?: number | null;

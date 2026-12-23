@@ -281,7 +281,7 @@ test('the serial port: a keep-alive before any relay, a line error does not end 
   Object.defineProperty(globalThis, 'navigator', { value: { serial: { getPorts: async () => [port] } }, configurable: true });
   const stage = Devices.get('stage');
   try {
-    await stage.connect();
+    await stage.connect(false, port);
     const link = Sources.boardLink();
     link.send(g.StageLink.C.power('L', true));
     ctrl.enqueue(enc('HELLO SFSTAGE 1.0.1 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs\nT 250000\n'));
@@ -301,7 +301,7 @@ test('the serial port: a keep-alive before any relay, a line error does not end 
     ctrl.error(new Error('NetworkError'));
     await wait();
     assert.equal(link.connected, false);
-    await stage.connect();
+    await stage.connect(false, port);
     assert.equal(opens, 2);
     assert.equal(link.connected, true);
     await stage.close();
@@ -309,6 +309,77 @@ test('the serial port: a keep-alive before any relay, a line error does not end 
     assert.equal(port.writable, null, 'the port is closed');
   } finally {
     await stage.close();
+    if (nav) Object.defineProperty(globalThis, 'navigator', nav);
+    else delete (globalThis as any).navigator; // any: put there above
+  }
+});
+
+test('Connect opens the board that is remembered, never just the first port, and asks when it is not sure', async () => {
+  const opened: string[] = [];
+  const port = (name: string, vid?: number, pid?: number): any => ({
+    // any: a Web Serial port
+    name,
+    readable: null,
+    writable: null,
+    getInfo: () => (vid === undefined ? {} : { usbVendorId: vid, usbProductId: pid }),
+    async open() {
+      opened.push(name);
+      this.readable = new ReadableStream({});
+      this.writable = new WritableStream({});
+    },
+    async close() {
+      this.readable = this.writable = null;
+    }
+  });
+  const com1 = port('com1'),
+    trackmate = port('trackmate', 0x0403, 0x6001),
+    board = port('board', 0x2341, 0x42),
+    twin = port('twin', 0x2341, 0x42);
+  let ports = [com1, trackmate, board],
+    asked = 0,
+    answer: any = null; // any: the port the person chooses, null for Cancel
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    was = { state: g.state, api: g.api },
+    stage = Devices.get('stage');
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {
+      serial: {
+        getPorts: async () => ports,
+        requestPort: async () => {
+          asked++;
+          if (!answer) throw Object.assign(new Error('No port'), { name: 'NotFoundError' });
+          return answer;
+        }
+      }
+    },
+    configurable: true
+  });
+  g.state = { settings: {} };
+  g.api = { setSettings: async (p: object) => ({ ...g.state.settings, ...p }) };
+  try {
+    assert.equal(await stage.connect(false), false, 'nothing is remembered: nothing is opened by itself');
+    assert.equal(await stage.connect(true), false, 'Cancel');
+    assert.deepEqual([opened, asked], [[], 1]);
+    answer = board;
+    assert.equal(await stage.connect(true), true);
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(g.state.settings.stageDevice.pid, 0x42, 'the chosen board is remembered');
+    await stage.close();
+    assert.equal(await stage.connect(false), true, 'and connects by itself from then on');
+    await stage.close();
+    assert.deepEqual([opened, asked], [['board', 'board'], 2]);
+    ports = [com1, twin, board];
+    assert.equal(await stage.connect(false), false, 'two of the same kind: not guessed');
+    assert.equal(await stage.connect(false, twin), true, 'the one that was plugged in');
+    await stage.close();
+    ports = [board];
+    answer = twin;
+    assert.equal(await stage.connect('choose'), true, 'another port: always asked');
+    await stage.close();
+    assert.deepEqual([opened, asked], [['board', 'board', 'twin', 'twin'], 3]);
+  } finally {
+    await stage.close();
+    Object.assign(g, was);
     if (nav) Object.defineProperty(globalThis, 'navigator', nav);
     else delete (globalThis as any).navigator; // any: put there above
   }

@@ -875,6 +875,23 @@ class Database {
     this.undo.delete(id);
     return id;
   }
+  // a run of a saved drag session corrected (drag-passes.ts corrected): its passes, the event and the standings together, or nothing
+  correctPass(sessionId: string, input: unknown) {
+    const session = this.data.sessions.find((s: SF.Session) => s.id === sessionId);
+    const x = DragPasses.corrected(input, {
+      session,
+      event: session && this.data.dragevents.find((e: SF.RecordBase) => e.id === session.eventId),
+      rows: this.data.laps.filter((l: SF.Lap) => l.sessionId === sessionId)
+    });
+    const saved = this.tablesNow(['laps', 'sessions', 'dragevents']),
+      rows = new Map<string, SF.Lap>(x.passes.map((p: SF.Lap) => [p.id, p]));
+    this.data.laps = this.data.laps.map((l: SF.Lap) => rows.get(l.id) || l);
+    this.data.sessions = this.data.sessions.map((s: SF.Session) => (s.id === sessionId ? x.session : s));
+    this.data.dragevents = this.data.dragevents.map((e: SF.RecordBase) => (e.id === x.event.id ? x.event : e));
+    this.touchAll();
+    this.guard(this.untilChanged(saved));
+    return { sessionId };
+  }
   removeSession(id: string) {
     const saved = this.tablesNow(['laps', 'slotcars', 'sessions', 'dragevents']);
     const session = this.data.sessions.find((s: SF.Session) => s.id === id);

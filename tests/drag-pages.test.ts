@@ -277,3 +277,41 @@ test('head to head, and the tyre sets by their passes', () => {
   );
   assert.equal(sets.filter((x: { on: boolean }) => x.on).length, 1);
 });
+
+test('the points of a finished event for the result screens: the same as the series table, a racer with two cars once', () => {
+  const g = globalThis as any; // any: the page's globals
+  g.EventPages = require('../renderer/eventpages.js');
+  const E = require('../renderer/drag/event.js');
+  const make = (id: string, date: string, winner: 'a' | 'b') => {
+    let ladder = E.createLadder(['e1', 'e2', 'e3'], { laneChoice: 'betterLastEt', byeRun: 'free', passBye: 'keepsLaneChoice' });
+    const who: Record<string, string> = { e1: 'a', e2: 'b', e3: 'a' };
+    for (let p = E.nextPairs(ladder)[0]; p; p = E.nextPairs(ladder)[0]) {
+      const lanes = E.lanesFor(ladder, p.id);
+      ladder = E.record(ladder, p.id, { winner: who[lanes.L] === winner ? 'L' : 'R', reason: 'faster', rerun: false }, lanes);
+    }
+    const order = E.standings(ladder);
+    return {
+      id,
+      name: id,
+      date,
+      status: 'done',
+      stripId: 't',
+      profile: Profile.ready('racehaven'),
+      seriesId: 'w',
+      ladder,
+      entries: Object.keys(who).map(k => ({ id: k, driverId: who[k] })),
+      results: order.map((x: { entryId: string; place: number }) => ({ entryId: x.entryId, pos: x.place }))
+    };
+  };
+  const d = data({ events: [make('n1', '2026-12-01', 'a'), make('n2', '2026-12-08', 'b')], series: [{ id: 'w', name: 'Winter Cup' }] });
+  const pts = Sys.afterEvent(d, 'n2'),
+    rows = Sys.table(Sys.roundsOf(d, d.series[0]));
+  const shown = Object.entries(pts as Record<string, { points: number; place: number; total: number; series: string }>);
+  assert.equal(shown.length, 2, 'two racers, three cars');
+  for (const [entry, p] of shown) {
+    const r = rows.find((x: { id: string }) => x.id === (entry === 'e2' ? 'b' : 'a'));
+    assert.deepEqual([p.series, p.total, p.place, p.points], ['Winter Cup', r.total, r.place, r.points[1]]);
+  }
+  assert.equal(Sys.afterEvent({ ...d, events: [{ ...(d.events[1] as object), status: 'open' }] }, 'n2'), null, 'not finished: no points');
+  assert.equal(Sys.afterEvent({ ...d, series: [] }, 'n2').e2.series, undefined, 'without a series only the points of the evening');
+});

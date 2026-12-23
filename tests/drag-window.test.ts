@@ -507,3 +507,49 @@ test('a result that is not accepted yet is not thrown away by C, N, saving or le
   assert.equal(L.ses.state.passes.length, 2);
   close(p);
 });
+
+test('a rain delay holds the next pair, never the pair on the strip; it ends by itself or is skipped', async () => {
+  const p = page({ store: { trackweather: [{ id: 'w1', name: 'Wet', rainChance: 100, rainMin: 20 }] } });
+  const L = await open(p, race({ setup: { ...race().setup, bestOf: 3, trackWeather: 'w1' } }));
+  const base = new Date(2026, 5, 1, 20, 0, 0).getTime(),
+    Home = require('../renderer/draghome.js'),
+    rains = (ms: number) => Home.rainAt({ id: 'w1', rainChance: 100, rainMin: 20 }, new Date(ms));
+  p.ctx.DragHome = { rainAt: (w: object, d: Date) => Home.rainAt(w, new Date(+d)) };
+  // a dry minute with rain after it
+  let dry = base;
+  while (rains(dry)) dry += 60000;
+  let wet = dry;
+  while (!rains(wet)) wet += 60000;
+  // (the window looks at the real clock itself: it is told the time here)
+  const clock = (ms: number) => vm.runInContext(`Date.now = () => ${ms}`, p.ctx);
+  clock(dry);
+  L.checkRain();
+  assert.equal(L.rain, 0);
+  L.act('call');
+  assert.ok(L.ses.busy(), 'dry: the pair is called');
+  clock(wet);
+  L.checkRain();
+  assert.ok(L.rain > wet);
+  Object.assign(L.man, { 'L:rt': '0.050', 'L:et': '1.0874', 'R:rt': '0.071', 'R:et': '1.1012' });
+  L.act('arm');
+  assert.ok(L.ses.judge(), 'the pair on the strip finishes');
+  L.act('accept');
+  assert.equal(L.ses.state.runs.length, 1);
+  L.act('call');
+  assert.equal(L.ses.busy(), false, 'the next pair waits');
+  assert.equal(L.frame().call.kind, 'rain', 'the other screens say why');
+  L.act('rainskip');
+  assert.equal(L.rain, 0);
+  L.act('call');
+  assert.ok(L.ses.busy(), 'Go on anyway');
+  L.act('abort');
+  L.rainSkip = 0;
+  L.checkRain();
+  assert.ok(L.rain);
+  let after = L.rain;
+  while (rains(after)) after += 60000;
+  clock(after);
+  L.checkRain();
+  assert.equal(L.rain, 0, 'over by itself');
+  close(p);
+});

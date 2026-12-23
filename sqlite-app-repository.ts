@@ -105,6 +105,18 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       });
     });
   }
+  correctPass(sessionId: string, value: unknown) {
+    const correction = json(value),
+      commandId = randomUUID();
+    return this.queue(async () => {
+      await this.commands.execute(commandId, 'correctPass', {
+        sessionId,
+        correction,
+        expectedRevision: await this.version('sessions', sessionId)
+      });
+      return { sessionId };
+    });
+  }
   removeSession(id: string) {
     return this.remove('sessions', id);
   }

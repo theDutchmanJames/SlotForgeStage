@@ -164,10 +164,9 @@ const GarageLib = (function (root: any) {
   const FILTERS: Record<string, GarageFilterDef[]> = {
     slotcars: [
       ['all', 'All', () => true],
-      ['ready', 'Available', (i: SF.Slotcar, c: GarageCtx) => canRace(i) && !c.archived(i)],
+      ['ready', 'Available', (i: SF.Slotcar) => canRace(i)],
       ['due', 'Service due', (i: SF.Slotcar, c: GarageCtx) => c.due(i), 'amber'],
-      ['off', 'Not available', (i: SF.Slotcar, c: GarageCtx) => !canRace(i) && !c.archived(i)],
-      ['archived', 'Archived', (i: SF.Slotcar, c: GarageCtx) => c.archived(i)]
+      ['off', 'Not available', (i: SF.Slotcar) => !canRace(i)]
     ],
     drivers: [
       ['racing', 'Racing', (i: SF.Driver) => !i.retired],
@@ -324,15 +323,13 @@ const GarageLib = (function (root: any) {
     // any: a record of the list, as in figures
     if (e === 'slotcars') {
       const left = ctx.className(i) ? [ctx.className(i), ''] : null;
-      const right = ctx.archived(i)
-        ? ['Archived', 'off']
-        : ctx.due(i)
-          ? ['Service due', 'due']
-          : !canRace(i)
-            ? [String(i.availability).trim().replace('one driver', 'one racer'), 'off']
-            : !ctx.laps(i) && !(ctx.stat(i) || {}).passes
-              ? ['No passes yet', '']
-              : null;
+      const right = ctx.due(i)
+        ? ['Service due', 'due']
+        : !canRace(i)
+          ? [String(i.availability).trim().replace('one driver', 'one racer'), 'off']
+          : !ctx.laps(i) && !(ctx.stat(i) || {}).passes
+            ? ['No passes yet', '']
+            : null;
       return [left, right];
     }
     if (e === 'drivers') return [i.retired ? ['Retired', 'off'] : !(ctx.stat(i) || {}).passes ? ['No passes yet', ''] : null, null];
@@ -364,7 +361,7 @@ const GarageLib = (function (root: any) {
       f = figures(e, i, ctx),
       [l, r] = badges(e, i, ctx),
       color = e === 'drivers' ? driverColor(i) : '';
-    return `<article class="gx-card${ctx.archived(i) || i.retired ? ' dim' : ''}" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"${color ? ` style="--c:${color}"` : ''}><div class="gx-pic${o.picture ? ' photo' : ''}">${pictureOf(e, i, ctx, o.picture)}${color ? '<span class="gx-line"></span>' : ''}${badge(l, 'l')}${badge(r, 'r')}</div>
+    return `<article class="gx-card${i.retired ? ' dim' : ''}" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"${color ? ` style="--c:${color}"` : ''}><div class="gx-pic${o.picture ? ' photo' : ''}">${pictureOf(e, i, ctx, o.picture)}${color ? '<span class="gx-line"></span>' : ''}${badge(l, 'l')}${badge(r, 'r')}</div>
 <div class="gx-body">${f.eye ? `<span class="gx-eye">${esc(f.eye)}</span>` : ''}<h3>${o.logo || ''}${esc(t)}</h3>${o.mark || ''}<div class="gx-stats">${f.stats.map(([a, b, c]) => stat(a, b, c)).join('')}</div>${o.details || ''}</div>
 <div class="gx-foot"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></div></article>`;
   }
@@ -389,7 +386,7 @@ const GarageLib = (function (root: any) {
             ? trackSvg(i)
             : ICON.team);
     const chip = r || l;
-    return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chip ? ` <i class="chip${chip[1] ? ' ' + chip[1] : ''}">${esc(chip[0])}</i>` : ''}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
+    return `<div class="gx-tr${o.picked ? ' sel' : ''}${i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chip ? ` <i class="chip${chip[1] ? ' ' + chip[1] : ''}">${esc(chip[0])}</i>` : ''}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
   }
   // the line under the title: what is in the list, in figures
   function summary(e: string, items: any, ctx: any) {

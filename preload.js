@@ -20,7 +20,7 @@ ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|custom:(?:add|remove|group))$/;
+  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|session:correct|custom:(?:add|remove|group))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -214,6 +214,7 @@ contextBridge.exposeInMainWorld(
     mergeDrivers: (from, into) => call('db:merge-drivers', from, into),
     linkedLaps: (entity, id) => call('db:linked', entity, id),
     saveSession: (session, laps) => call('session:save', session, laps),
+    correctPass: (sessionId, value) => call('session:correct', sessionId, value),
     removeSession: id => editorSave('remove', 'session:remove', 'sessions', id),
     exportDeps: picks => call('transfer:deps', picks),
     transferChoices: () => call('transfer:choices'),

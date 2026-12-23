@@ -30,6 +30,8 @@ const LANE_ID = (v: unknown) => v === 'L' || v === 'R',
 const DRAG_OPS: Record<string, Record<string, (v: unknown) => boolean>> = {
   call: {},
   next: {},
+  swap: {},
+  rainskip: {},
   undo: {},
   arm: { run: RUN_ID },
   abort: { run: RUN_ID },

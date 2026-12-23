@@ -137,6 +137,19 @@ test('the race window checks a command again: the race, the run, the state, the 
   );
   assert.equal(can({ op: 'dial', entryId: 'pieter-jansen', us: 1100000 }, staged), '');
   assert.notEqual(can({ op: 'dial', entryId: 'pieter-jansen', us: 1 }, staged), '');
+  assert.notEqual(can({ op: 'swap' }, { ...staged, canSwap: true }), '', 'no lanes are swapped with a pair on the strip');
+  const between = { ...at('called'), canSwap: true };
+  between.frame = { ...between.frame, state: 'between', call: null };
+  assert.equal(can({ op: 'swap' }, between), '');
+  assert.notEqual(can({ op: 'swap' }, { ...between, canSwap: false }), '');
+  assert.equal(can({ op: 'call' }, between), '');
+  assert.notEqual(can({ op: 'rainskip' }, between), '', 'it does not rain');
+  const wet = {
+    ...between,
+    frame: { ...between.frame, call: { kind: 'rain', title: 'Rain delay', text: 'Until 20:45', color: '#4c9aff' } }
+  };
+  assert.match(can({ op: 'call' }, wet), /Rain delay/);
+  assert.equal(can({ op: 'rainskip' }, wet), '');
   assert.notEqual(can({ op: 'format' }, staged), '');
   assert.notEqual(Screen.refuse(null, staged), '');
 });

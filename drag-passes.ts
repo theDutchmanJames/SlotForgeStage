@@ -87,6 +87,51 @@ function withoutSession(event: Record<string, unknown>, sessionId: string) {
   return { ...event, sessionIds: (Array.isArray(event.sessionIds) ? event.sessionIds : []).filter(id => id !== sessionId) };
 }
 
+// a run corrected after it was saved (renderer/drag/correct.ts works out what follows): the fouls and the result of its passes, the event and the standings.
+// The times are never part of it. Checked here once more, for both backends; throws with the reason. -> the rows as they are to be stored
+const FIXABLE = ['fouls', 'invalid', 'reason', 'winner', 'result', 'movUs', 'holeshot', 'director'],
+  EVENT_PARTS = ['qualifying', 'ladder', 'koth', 'match', 'results'];
+function corrected(input: any, from: { session: unknown; event: unknown; rows: unknown[] }) {
+  // any: untrusted IPC payload, checked field by field
+  const bad = (why: string): never => {
+    throw Error(`${why} Nothing was changed.`);
+  };
+  const { session, event, rows } = from;
+  if (!object(input) || !object(session) || session.kind !== 'drag') return bad('Only a saved drag session can be corrected.');
+  if (!object(event) || event.id !== session.eventId) return bad('The event of this session is gone.');
+  if (!text(input.runId) || !input.runId || !text(input.text, 400) || !input.text) return bad('Invalid correction.');
+  if (!Array.isArray(input.passes) || !input.passes.length || input.passes.length > 2) return bad('Invalid correction.');
+  const seen = new Set<unknown>();
+  const passes = input.passes.map((c: any, i: number) => {
+    // any: as above
+    const row = object(c) ? rows.find(r => object(r) && r.id === c.id) : null;
+    if (!isPass(row) || row.runId !== input.runId || row.rerun || seen.has(row.id)) return bad('That run is not in the saved session.');
+    if (!object(c.patch) || Object.keys(c.patch).some(k => !FIXABLE.includes(k))) return bad('Only fouls and results can be corrected.');
+    seen.add(row.id);
+    const next = { ...row, ...JSON.parse(JSON.stringify(c.patch)) };
+    checkPass(next, i);
+    return next as SF.Lap;
+  });
+  const ids = (v: unknown) => (Array.isArray(v) && v.every(object) ? JSON.stringify(v.map(r => String(r.entryId)).sort()) : null);
+  if (!ids(input.standings) || ids(input.standings) !== ids(session.standings))
+    return bad('A correction keeps the same entries of the race.');
+  if (!object(input.event) || Object.keys(input.event).some(k => !EVENT_PARTS.includes(k))) return bad('Invalid correction.');
+  if (!ids(input.event.results) || ids(input.event.results) !== ids(event.results))
+    return bad('A correction keeps the same entries of the race.');
+  for (const k of ['qualifying', 'ladder', 'koth', 'match'])
+    if (k in input.event && (!object(input.event[k]) || !object(event[k]))) return bad('Invalid correction.');
+  const line = { at: new Date().toISOString(), runId: input.runId, text: input.text };
+  return {
+    passes,
+    event: {
+      ...event,
+      ...JSON.parse(JSON.stringify(input.event)),
+      corrections: [...(Array.isArray(event.corrections) ? event.corrections : []), line].slice(-200)
+    } as SF.RecordBase,
+    session: { ...session, standings: JSON.parse(JSON.stringify(input.standings)) } as SF.Session
+  };
+}
+
 // ---- reading ----
 const KEYS = ['carId', 'driverId', 'stripId', 'classId', 'eventId', 'sessionId'];
 // api.dragPasses(query): { carId?, driverId?, stripId?, classId?, eventId?, sessionId?, limit? (default 200, at most 20000) }
@@ -179,6 +224,7 @@ module.exports = {
   stored,
   eventRecord,
   withoutSession,
+  corrected,
   query,
   jsonPasses,
   sqlitePasses,

@@ -672,6 +672,9 @@ function registerSessionHandlers() {
   ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
     return records.saveSession(session, laps);
   });
+  ipcMain.handle('session:correct', (_e: Electron.IpcMainInvokeEvent, id: unknown, value: unknown) =>
+    records.correctPass(String(id), value)
+  );
   ipcMain.handle('session:remove', (_e: Electron.IpcMainInvokeEvent, id: string) => records.removeSession(id));
 }
 // saving results as a web page, CSV or text, and as a PDF

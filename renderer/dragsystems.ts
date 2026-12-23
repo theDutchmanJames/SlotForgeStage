@@ -71,6 +71,34 @@ const DragSystemsLib = (function (root: any) {
       top = table(rounds, Number(s.best) || 0)[0];
     return { driven: rounds.length, leader: top && top.total > 0 ? G.racerName(d, top.id) : '', events: rounds.map(r => r.id) };
   }
+  // what a finished event did for the points: per entry the points of the evening and, with a series, where the racer stands in it now. Null: no points.
+  // (a racer with two cars scores once, with the better one: shown on the entry that finished first)
+  function afterEvent(d: Data, eventId: string): Record<string, SF.DragResultPoints> | null {
+    const e = d.events.find(x => x.id === eventId) as Rec | undefined;
+    if (!e || e.status !== 'done' || !(e.ladder || e.qualifying)) return null;
+    const ev = EventPages.eventOf(d, eventId) || e,
+      profile = D.profileOf((e.profile || G.byId(d.profiles, e.profileId)) as Rec | null),
+      records = EventPages.recordsOf(d, ev as never).map((r: { entryId: string }) => r.entryId),
+      scores = F.eventScores(ev, profile.points, records),
+      s = G.byId(d.series, seriesOf(d, e)) as Rec | null,
+      rounds = s ? roundsOf(d, s) : [],
+      standing = s && rounds.some(r => r.id === eventId) ? table(rounds, Number(s.best) || 0) : [];
+    if (!Object.values(scores).some(p => p.total > 0)) return null;
+    const out: Record<string, SF.DragResultPoints> = {},
+      had = new Set<string>();
+    for (const r of [...listOf(ev.results).map((x: Rec) => x.entryId), ...listOf(ev.entries).map((x: Rec) => x.id)]) {
+      const x = listOf(ev.entries).find((y: Rec) => y.id === r),
+        who = x && String(x.driverId || '');
+      if (!who || had.has(who) || !scores[who]) continue;
+      had.add(who);
+      const at = standing.find(t => t.id === who);
+      out[r] = {
+        points: scores[who].total,
+        ...(s && at && at.total > 0 ? { series: String(s.name || 'Series'), place: at.place, total: at.total } : {})
+      };
+    }
+    return out;
+  }
   // the teams: the sum of the points of their racers
   const teamTable = (rows: { id: string; total: number }[], teams: Rec[]) =>
     teams
@@ -423,7 +451,7 @@ const DragSystemsLib = (function (root: any) {
           key: 'rainChance',
           group: 'Rain delay',
           label: 'Chance of rain',
-          hint: 'Home says when it rains and until when you wait. Only a pause: no time changes. 0 is off.',
+          hint: 'The next pair waits until it is over; you can go on anyway. Only a pause: no time changes. 0 is off.',
           type: 'num',
           unit: '% an hour',
           min: 0,
@@ -739,7 +767,7 @@ const DragSystemsLib = (function (root: any) {
     opened = id;
   };
 
-  const lib = { KINDS, render, edit, reset, openSeries, seriesOf, roundsOf, summary, table, teamTable, tempAt, gripAt, usedBy };
+  const lib = { KINDS, render, edit, reset, openSeries, seriesOf, roundsOf, afterEvent, summary, table, teamTable, tempAt, gripAt, usedBy };
   root.DragSystems = lib;
   if (typeof module !== 'undefined') module.exports = lib;
   return lib;

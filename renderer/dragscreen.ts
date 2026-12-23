@@ -123,7 +123,15 @@ const DragScreenLib = (function (root: any) {
   // the answer to a command of the Race Director page: '' = it can be done now, else why not
   function refuse(
     c: any, // any: a command from another device; the server checked its shape, this checks that it still fits the race
-    s: { raceId: string; frame: SF.DragFrame; judged: boolean; manual: boolean; canUndo: boolean; entry: (id: string) => boolean }
+    s: {
+      raceId: string;
+      frame: SF.DragFrame;
+      judged: boolean;
+      manual: boolean;
+      canUndo: boolean;
+      canSwap?: boolean;
+      entry: (id: string) => boolean;
+    }
   ): string {
     if (!c || typeof c !== 'object') return 'Not a command.';
     if (c.raceId && c.raceId !== s.raceId) return 'That was for another race.';
@@ -137,7 +145,12 @@ const DragScreenLib = (function (root: any) {
     if ((c.op === 'foul' || c.op === 'bye') && (!lane || !f.lane[lane] || !f.lane[lane]!.entryId)) return 'There is no racer in that lane.';
     switch (c.op) {
       case 'call':
+        if (idle && f.call && f.call.kind === 'rain') return `Rain delay. ${f.call.text}.`;
         return f.event.done ? 'The event is over.' : idle ? '' : 'A pair is on the strip.';
+      case 'rainskip':
+        return f.call && f.call.kind === 'rain' ? '' : 'There is no rain delay now.';
+      case 'swap':
+        return !idle ? 'The pair is called: abort first, then swap the lanes.' : s.canSwap ? '' : 'There is no pair to swap.';
       case 'arm':
         return s.manual ? 'The slip is typed in on the race computer.' : st === 'staged' ? '' : 'The cars are not staged.';
       case 'abort':
@@ -268,8 +281,23 @@ const DragScreenLib = (function (root: any) {
       }
       return (book = b);
     }
-    const rowsOf = (frame: SF.DragFrame, b: SF.DragBook) =>
-      R.rowsOf(frame, b, ses.standings() as unknown as Parameters<typeof R.rowsOf>[2]);
+    // the points of the event and the series, once it is saved: worked out from the database, so they are the ones Race Setup › Series shows
+    let points: Record<string, SF.DragResultPoints> | null = null,
+      pointsOf = '';
+    async function lookPoints() {
+      if (!L.savedId || pointsOf === L.savedId || !root.DragSystems || !root.DragUI) return;
+      pointsOf = L.savedId;
+      try {
+        points = root.DragSystems.afterEvent(await root.DragUI.read(), ses.state.eventId);
+        if (points && L.alive) o.changed();
+      } catch (x) {
+        console.error(x); // (the results are saved; the screens leave the points out)
+      }
+    }
+    const rowsOf = (frame: SF.DragFrame, b: SF.DragBook): SF.DragResultRow[] => {
+      const rows = R.rowsOf(frame, b, ses.standings() as unknown as Parameters<typeof R.rowsOf>[2]);
+      return points ? rows.map(r => (points![r.id] ? { ...r, pts: points![r.id] } : r)) : rows;
+    };
     const input = (frame: SF.DragFrame, tv = false): SF.DragResultInput => {
       const b = makeBook(frame);
       return {
@@ -419,6 +447,7 @@ const DragScreenLib = (function (root: any) {
 
     // ---- the live race: the second screen and the phones ----
     function publish(force = false) {
+      lookPoints();
       if (!api.livePush || !api.liveStatic) return;
       const f = o.frame(),
         main = layoutMain(),
@@ -491,6 +520,7 @@ const DragScreenLib = (function (root: any) {
               judged: !!ses.judge(),
               manual: !!(L.source && L.source.caps.manual),
               canUndo: !L.saved && ses.canUndo(),
+              canSwap: !L.saved && ses.state.lanes.length === 2 && !!(frame.lane.L?.entryId || frame.lane.R?.entryId),
               entry: (id: string) => !!ses.entry(id)
             });
       if (!why) {

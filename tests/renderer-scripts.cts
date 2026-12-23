@@ -25,6 +25,7 @@ const NEEDS: Record<string, string[]> = {
     'drag/slip.js',
     'dragdata.js',
     'drag/session.js',
+    'drag/correct.js',
     'announcer.js',
     'dragcalls.js',
     'dragcontrol.js',

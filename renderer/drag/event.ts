@@ -395,6 +395,31 @@ const DragEventsLib = (function (root: any) {
     advance(n, p);
     return n;
   }
+  // the same ladder run again on paper with other winners for some of its pairs. null: somebody else would have been in a pair that was already run
+  function replay(L: Ladder, changes: Record<string, { winner: string | null; reason: string }>): Ladder | null {
+    const n = clone(L);
+    for (const e of Object.values(n.entrants)) Object.assign(e, { wins: 0, out: null, passedBye: false });
+    for (const p of n.pairs) {
+      Object.assign(p, { done: false, winner: null, reason: null, bye: false });
+      if (p.round > 1) p.a = p.b = null;
+    }
+    for (const p of n.pairs.filter(x => x.round === 1)) settleSeats(n, p);
+    const who = (p: LadderPair) => [p.a, p.b].map(s => (s ? s.entryId : '')).join('|');
+    // (a pair that ran has lanes; one without them was settled by itself: a free bye, an empty pair)
+    for (const was of L.pairs.filter(x => x.runs > 0).sort((a, b) => a.round - b.round || a.slot - b.slot)) {
+      const p = find(n, was.id)!;
+      if (who(p) !== who(was)) return null;
+      for (const s of [p.a, p.b]) if (s) n.entrants[s.entryId].passedBye = false;
+      if (!was.done) continue;
+      const c = changes[was.id] || was;
+      p.done = true;
+      p.winner = c.winner && [p.a, p.b].some(s => s && s.entryId === c.winner) ? c.winner : null;
+      p.reason = c.reason;
+      if (p.winner) n.entrants[p.winner].wins++;
+      advance(n, p);
+    }
+    return n;
+  }
   // the ladder's winner (null while it runs)
   const champion = (L: Ladder) => {
     const f = find(L, pairId(L.rounds, 0));
@@ -458,10 +483,15 @@ const DragEventsLib = (function (root: any) {
     const need = Math.ceil(m.bestOf / 2);
     return m.wins[m.a] >= need ? m.a : m.wins[m.b] >= need ? m.b : null;
   };
-  function matchRecord(m: Match, verdict: Pick<Drag.Verdict, 'winner' | 'reason' | 'rerun'>): Match {
+  // on: who really ran in which lane (the director may have swapped the lanes of this run)
+  function matchRecord(
+    m: Match,
+    verdict: Pick<Drag.Verdict, 'winner' | 'reason' | 'rerun'>,
+    on?: Partial<Record<Drag.Lane, string | null>>
+  ): Match {
     const n = clone(m);
     if (matchWinner(n) || verdict.rerun) return n;
-    const lanes = matchLanes(n),
+    const lanes = on && on.L && on.R ? { L: on.L, R: on.R } : matchLanes(n),
       w = verdict.winner ? lanes[verdict.winner] : null;
     n.runs.push({ lanes, winner: w, reason: verdict.reason });
     if (w) n.wins[w]++;
@@ -537,6 +567,7 @@ const DragEventsLib = (function (root: any) {
     kothNext,
     kothRecord,
     createMatch,
+    replay,
     matchLanes,
     matchRecord,
     matchWinner,

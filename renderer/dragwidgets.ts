@@ -1239,7 +1239,14 @@ const DragWidgetsLib = (function (root: any) {
       const c = d.f.call;
       if (!c && d.o.empty !== 'clear') return { html: '', empty: true };
       const x = c || { kind: 'ok', title: 'All clear', text: F.STATE[d.f.state], color: '#2bb673' };
-      const ic = x.kind === 'rerun' ? I_AGAIN : x.kind === 'ok' ? I_OK : x.kind === 'redLight' || x.kind === 'breakout' ? I_WARN : I_X;
+      const ic =
+        x.kind === 'rerun'
+          ? I_AGAIN
+          : x.kind === 'ok'
+            ? I_OK
+            : x.kind === 'redLight' || x.kind === 'breakout' || x.kind === 'rain'
+              ? I_WARN
+              : I_X;
       return {
         html: `<span class="rcb-b">${ICON(ic)}</span><span class="rcb-m"><b>${esc(x.title)}</b><small>${esc(x.text)}</small></span>`,
         cls: 'rcb',

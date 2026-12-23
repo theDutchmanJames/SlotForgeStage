@@ -10,6 +10,7 @@ declare namespace SF {
     | 'update'
     | 'remove'
     | 'saveSession'
+    | 'correctPass'
     | 'removeSession'
     | 'cataloguePicture'
     | 'writeEpoch'
@@ -56,6 +57,8 @@ declare namespace SF {
     remove(entity: Entity, id: string): Promise<unknown>;
     /** saves the results of a session with its passes; gives the id of the session */
     saveSession(session: NewSession, laps: NewLap[]): Promise<string>;
+    /** corrects the fouls or the winner of a saved run, with what follows from it (renderer/drag/correct.ts); all of it or nothing */
+    correctPass?(sessionId: string, value: unknown): Promise<unknown>;
     removeSession(id: string): Promise<unknown>;
     /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none */
     cataloguePicture(entity: Entity, id: string, revision: unknown): Promise<string | null>;

@@ -283,3 +283,44 @@ test('a ladder bye that must stage runs as a single; abort leaves the pair to ca
   assert.equal(a.passes.length, 1);
   assert.equal(a.passes[0].result, 'bye');
 });
+
+test('swap lanes: the next pair only, with its dial-ins; a rerun keeps it, and the result counts for who really ran there', () => {
+  const rnd = Sim.rng(3),
+    list = entrants(2),
+    cars = simCars(list);
+  const fixed = { L: { rt: 50000, et: 1050000 }, R: { rt: 60000, et: 1150000 } }; // (the left lane always wins)
+  const m = Session.create({ kind: 'match', steps: ['match'], opts: { bestOf: 3 }, strip, entrants: list, rnd });
+  assert.equal(m.upcoming(1)[0].lanes.L, 'e1');
+  assert.ok(m.swapLanes(1));
+  assert.deepEqual(m.upcoming(1)[0].lanes, { L: 'e2', R: 'e1' });
+  assert.ok(m.swapLanes(2) && m.upcoming(1)[0].lanes.L === 'e1', 'and back');
+  m.swapLanes(3);
+  let p = runNext(m, cars, rnd, 60e6, fixed);
+  assert.equal(p.lanes.L, 'e2');
+  assert.equal(m.swapLanes(61e6), false, 'not while a result waits');
+  assert.ok(m.rerun(62e6).ok);
+  assert.equal(m.upcoming(1)[0].lanes.L, 'e2', 'a rerun is in the same lanes');
+  runNext(m, cars, rnd, 120e6, fixed);
+  m.accept(121e6);
+  assert.deepEqual(m.state.match.wins, { e1: 0, e2: 1 }, 'the racer who was in the left lane won');
+  assert.deepEqual(m.upcoming(1)[0].lanes, { L: 'e2', R: 'e1' }, 'the run after it has the lanes of the format');
+
+  const b = Session.create({ kind: 'bracket', steps: ['bracket'], strip, entrants: entrants(4), rnd });
+  const was = b.upcoming(1)[0];
+  b.swapLanes(1);
+  const now = b.upcoming(1)[0];
+  assert.deepEqual([now.lanes.L, now.lanes.R, now.dials.L, now.dials.R], [was.lanes.R, was.lanes.L, was.dials.R, was.dials.L]);
+  b.setDial(now.lanes.L!, 1234000);
+  assert.equal(b.upcoming(1)[0].dials.L, 1234000, 'a new dial-in stays with its racer');
+  const again = Session.create({
+    kind: 'bracket',
+    steps: ['bracket'],
+    strip,
+    entrants: entrants(4),
+    rnd,
+    state: JSON.parse(JSON.stringify(b.state))
+  });
+  assert.equal(again.upcoming(1)[0].lanes.L, now.lanes.L, 'the recovery keeps the swap');
+  const one = Session.create({ kind: 'testTune', steps: ['testTune'], lanes: ['L'], strip, entrants: list, rnd });
+  assert.equal(one.swapLanes(1), false, 'one lane: nothing to swap');
+});

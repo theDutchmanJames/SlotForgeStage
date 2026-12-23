@@ -657,6 +657,9 @@ const DragResultLib = (function (root: any) {
     else if (won && r[1]) sub = `Ahead of ${r[1].name}`;
     return { won, sub, last };
   }
+  const nth = (k: number) => k + (k % 100 > 10 && k % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th');
+  const inSeries = (x: SF.DragResultRow) =>
+    x.pts && x.pts.series && x.pts.place ? `${nth(x.pts.place)} in ${x.pts.series} (${x.pts.total})` : '';
   function overView(o: SF.DragResultInput) {
     const b = o.book,
       r = o.rows,
@@ -674,8 +677,9 @@ const DragResultLib = (function (root: any) {
       );
     if (e.won && e.last && ok(e.last.movUs))
       chips.push(chip('', e.last.roundName === 'Final' ? 'Final margin' : 'Last margin', fmt(b, e.last.movUs)));
+    const pts = r.some(x => x.pts);
     const row = (x: SF.DragResultRow) =>
-      `<div class="drr-row ${x.lane ? 'drr-' + x.lane : ''}"><span class="drr-pos ${x.pos < 4 ? 'drr-p' + x.pos : ''}">${esc(x.word)}</span><i class="drr-str"></i><b>${esc(x.name)}<small>${esc([x.car, x.note].filter(Boolean).join(' · '))}</small></b><span class="drr-t ${x.record ? 'drr-rec' : ''}"><small>${esc(x.etWord)}</small>${fmt(b, x.et)}</span><span class="drr-t"><small>MPH</small>${mph(b, x.mmps)}</span></div>`;
+      `<div class="drr-row ${x.lane ? 'drr-' + x.lane : ''}${pts ? ' drr-haspts' : ''}"><span class="drr-pos ${x.pos < 4 ? 'drr-p' + x.pos : ''}">${esc(x.word)}</span><i class="drr-str"></i><b>${esc(x.name)}<small>${esc([x.car, x.note, inSeries(x)].filter(Boolean).join(' · '))}</small></b><span class="drr-t ${x.record ? 'drr-rec' : ''}"><small>${esc(x.etWord)}</small>${fmt(b, x.et)}</span><span class="drr-t"><small>MPH</small>${mph(b, x.mmps)}</span>${pts ? `<span class="drr-t drr-pts"><small>Points</small>${x.pts ? '+' + x.pts.points : '–'}</span>` : ''}</div>`;
     return screen(
       o,
       'over',
@@ -729,7 +733,7 @@ const DragResultLib = (function (root: any) {
             cell('MPH', mph(b, x.mmps)) +
             (last && ok(last.movUs) && x.word === 'WIN' ? cell('Margin', fmt(b, last.movUs)) : '')
           : cell('R/T', fmtRt(b, x.rt));
-      return `<article class="drr-spot drr-${cls} ${x.lane ? 'drr-' + x.lane : ''}"><header class="drr-spot-h"><span class="drr-spot-av" style="--lane:var(--c,#667)">${esc(init(x.name))}<span>${x.pos}</span></span><div><p>${esc(place(x, i))}</p><h3>${esc(x.name)}</h3><span>${esc([x.car, i < 2 && x.seed ? `No. ${x.seed} qualifier` : ''].filter(Boolean).join(' · '))}</span></div></header><div class="drr-spot-s"><div class="drr-feat ${x.record ? 'drr-rec' : ''}"><span>${esc(x.etWord)}${x.record ? ' · strip record' : ''}</span><strong>${fmt(b, x.et)}</strong></div>${more}</div></article>`;
+      return `<article class="drr-spot drr-${cls} ${x.lane ? 'drr-' + x.lane : ''}"><header class="drr-spot-h"><span class="drr-spot-av" style="--lane:var(--c,#667)">${esc(init(x.name))}<span>${x.pos}</span></span><div><p>${esc(place(x, i))}</p><h3>${esc(x.name)}</h3><span>${esc([x.car, i < 2 && x.seed ? `No. ${x.seed} qualifier` : ''].filter(Boolean).join(' · '))}${x.pts ? `<em class="drr-spot-pts">${esc([`+${x.pts.points} points`, inSeries(x)].filter(Boolean).join(' · '))}</em>` : ''}</span></div></header><div class="drr-spot-s"><div class="drr-feat ${x.record ? 'drr-rec' : ''}"><span>${esc(x.etWord)}${x.record ? ' · strip record' : ''}</span><strong>${fmt(b, x.et)}</strong></div>${more}</div></article>`;
     };
     const f = o.frame.event;
     return `<div class="drr-screen drr-wallscr ${o.tv ? 'drr-tv' : ''}"><div class="drr-wall"><header class="drr-head"><div><p class="drr-eyebrow">Event over</p><h2>Race results</h2><p class="drr-muted">${esc([b.name, b.strip.name, S.when((last && last.date) || '').date].filter(Boolean).join(' · '))}</p></div><div class="drr-muted">${f.entrants} racers · ${b.slips.filter(s => !s.rerun).length} runs</div></header><section class="drr-pod ${spots.length === 3 ? 'drr-two' : ''}">${spots.map(spot).join('')}</section><p class="drr-fine">${ladder ? 'The cards show the run that ended the event for each racer (the final for the winner and the runner-up).' : 'The cards show the best figures of each racer.'}</p></div>${bar(o, 'wall')}</div>`;

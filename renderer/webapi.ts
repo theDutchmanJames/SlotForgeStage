@@ -231,6 +231,7 @@
     update: no,
     remove: no,
     saveSession: no,
+    correctPass: no,
     removeSession: no,
     addCustomField: no,
     removeCustomField: no,

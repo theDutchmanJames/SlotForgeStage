@@ -49,7 +49,8 @@ declare namespace SF {
     note: string;
     caps: DragSourceCaps;
     connected(): boolean;
-    connect?(force?: boolean): Promise<boolean>;
+    /** false: only the device that is remembered; true: it, or the person is asked; 'choose': always asked. port: exactly this one */
+    connect?(force?: boolean | 'choose', port?: unknown): Promise<boolean>;
     close?(): Promise<void>;
     bind(ctx: DragBindContext): DragBinding;
   }
@@ -103,6 +104,7 @@ declare namespace SF {
     pair: [string, string][];
     ladder: { head?: string; text: string; et?: string; cls?: string; lane?: Drag.Lane }[] | null;
     next: DragPairVm[];
+    canSwap?: boolean;
     conditions: { trackC: number | null; airC: number | null; humidity: number | null; prep: string };
     log: { at: string; text: string }[];
     canUndo: boolean;
@@ -140,6 +142,8 @@ declare namespace SF {
     foot: string;
   }
   interface DragStateInput {
+    /** a rain delay is on: until when ('20:45') */
+    rain?: string;
     done?: boolean;
     aborted?: boolean;
     runState?: string | null;

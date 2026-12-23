@@ -5,6 +5,7 @@ module.exports = [
   ['hardware-retirement.test.js', 'node-test'],
   ['data-repository.test.js', 'node-test'],
   ['drag-storage.test.js', 'node-test'],
+  ['drag-correct.test.js', 'node-test'],
   ['drag-stats.test.js', 'node-test'],
   ['drag-pages.test.js', 'node-test'],
   ['timingdesk.test.js', 'node-test'],

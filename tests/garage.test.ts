@@ -55,14 +55,12 @@ interface GarageItem {
   name?: string;
   lapsDriven?: number;
   due?: boolean;
-  archived?: boolean;
 }
 const ctx = (o: Record<string, unknown> = {}) => ({
   title: (i: GarageItem) => i.name,
   stat: () => null,
   laps: (i: GarageItem) => i.lapsDriven || 0,
   due: (i: GarageItem) => !!i.due,
-  archived: (i: GarageItem) => !!i.archived,
   className: () => '',
   colors: () => undefined,
   dist: (n: number) => n + ' m',
@@ -73,18 +71,16 @@ test('the filters with their counts, and the sorts', () => {
   const cars = [
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B', due: true },
-    { id: 'c', name: 'C', availability: 'Out for repair' },
-    { id: 'd', name: 'D', archived: true }
+    { id: 'c', name: 'C', availability: 'Out for repair' }
   ];
   const f = G.filters('slotcars', cars, ctx());
   assert.deepEqual(
     f.map((x: { id: string; n: number }) => [x.id, x.n]),
     [
-      ['all', 4],
+      ['all', 3],
       ['ready', 2],
       ['due', 1],
-      ['off', 1],
-      ['archived', 1]
+      ['off', 1]
     ]
   );
   assert.deepEqual(

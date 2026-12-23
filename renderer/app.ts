@@ -430,7 +430,7 @@ function unusedTimingConnected(settings = state.settings) {
 }
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
-  stage: async () => !!(await Devices.get('stage')?.connect?.(false)), // (the port is the one that was just found: dragsources.ts opens it)
+  stage: async (p: unknown) => !!(await Devices.get('stage')?.connect?.(false, p)), // (exactly the port that was found)
   trackmate: (p: unknown) => tmUsePort(p)
 };
 function mountHwDetect() {
@@ -1364,6 +1364,7 @@ function bootFailed(e?: Error) {
   if (typeof UpdateUI !== 'undefined') UpdateUI.start(UPDATE_UI); // (2.4.0: a newer version opens a window by itself, once at the start)
   if (api.onUnsavedQuery) api.onUnsavedQuery(() => (typeof unsavedDrafts === 'function' ? unsavedDrafts() : [])); // (closing the window asks first when an editor has unsaved changes)
   if (typeof ptInit === 'function') ptInit();
+  if (api.onHwChoose && typeof hwAnswerPort === 'function') api.onHwChoose(hwAnswerPort); // (which port? asked on any page)
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
   applyUiScale();
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a

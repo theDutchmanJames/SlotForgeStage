@@ -101,6 +101,15 @@ declare namespace SF {
     mmps: number | null;
     record: boolean;
     etWord: string;
+    /** once the event is saved: its points (dragsystems.ts afterEvent) */
+    pts?: DragResultPoints;
+  }
+  /** the points a racer got in the event, and the place in the series after it */
+  interface DragResultPoints {
+    points: number;
+    series?: string;
+    place?: number;
+    total?: number;
   }
   /** all that a result screen is drawn from: the race window sends it to the second screen and the phones as it is */
   interface DragResultInput {

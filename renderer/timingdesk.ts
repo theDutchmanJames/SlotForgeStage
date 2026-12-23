@@ -500,7 +500,7 @@ const TimingDeskLib = (function (root: any) {
   const connHtml = () => {
     const link = DragSources.boardLink(),
       on = link.connected;
-    return `<section class="drp-card"><header><h3>Connection</h3></header><ol class="drt-steps"><li class="${on ? 'ok' : ''}"><b>Upload the sketch</b> once with the Arduino IDE (the Sketch tab has it).</li><li class="${on ? 'ok' : ''}"><b>Plug the board in</b> by USB and press Connect. The first time you choose its port; after that SlotForge Stage remembers it.</li><li class="${on && link.version && link.layoutRead && hasPins(link.layout) ? 'ok' : ''}"><b>Check the pins</b> on the next tab and put them on the board. Then roll a car in Test the beams.</li></ol><div class="row">${on ? '<button type="button" class="btn" data-t-act="disconnect|stage">Disconnect</button>' : '<button type="button" class="btn" data-t-act="connect|stage">Connect the board</button>'}</div><footer>When the app stops, or the cable comes out, the board switches the lane power off and both red bulbs on after three seconds. Keep a real switch in the track supply as well: this is not an emergency stop.</footer></section>`;
+    return `<section class="drp-card"><header><h3>Connection</h3></header><ol class="drt-steps"><li class="${on ? 'ok' : ''}"><b>Upload the sketch</b> once with the Arduino IDE (the Sketch tab has it).</li><li class="${on ? 'ok' : ''}"><b>Plug the board in</b> by USB and press Connect. The first time you choose its port; after that SlotForge Stage remembers it.</li><li class="${on && link.version && link.layoutRead && hasPins(link.layout) ? 'ok' : ''}"><b>Check the pins</b> on the next tab and put them on the board. Then roll a car in Test the beams.</li></ol><div class="row">${on ? '<button type="button" class="btn" data-t-act="disconnect|stage">Disconnect</button>' : '<button type="button" class="btn" data-t-act="connect|stage">Connect the board</button>'}${(state.settings as Rec).stageDevice ? '<button type="button" class="btn" data-t-act="choose|stage">Choose another port…</button>' : ''}</div><footer>When the app stops, or the cable comes out, the board switches the lane power off and both red bulbs on after three seconds. Keep a real switch in the track supply as well: this is not an emergency stop.</footer></section>`;
   };
   const diagHtml = () => {
     const l = DragSources.boardLink();
@@ -702,7 +702,7 @@ const TimingDeskLib = (function (root: any) {
       const d = Devices.get(dev),
         busy = raceKept();
       note = '';
-      if (['use', 'connect', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put'].includes(a) && busy) {
+      if (['use', 'connect', 'choose', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put'].includes(a) && busy) {
         note = 'Finish or leave the race first: it uses the timing hardware.';
         return draw();
       }
@@ -711,11 +711,12 @@ const TimingDeskLib = (function (root: any) {
         state.hwSub = sub === 'overview' ? 'overview' : deskOf(dev);
         if (dev === 'virtual') DragSources.virtualStart();
       }
-      if (a === 'use' || a === 'connect') {
+      if (a === 'choose' && d && d.close) await d.close();
+      if (a === 'use' || a === 'connect' || a === 'choose') {
         if (d && !Devices.ready(dev)) {
           if (d.connect)
             try {
-              if (!(await d.connect(true))) note = 'No board was chosen.';
+              if (!(await d.connect(a === 'choose' ? 'choose' : true))) note = 'No board was chosen.';
             } catch (x) {
               note = 'It did not connect: ' + ((x as Error).message || x);
             }

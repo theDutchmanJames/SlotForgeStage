@@ -36,6 +36,7 @@ const DragFrameLib = (function (root: any) {
     deslot: '#ff7a1a',
     dq: '#e5484d',
     noShow: '#8a93a0',
+    rain: '#4c9aff',
     aborted: '#e5484d'
   };
   const side = (l: Drag.Lane) => (l === 'L' ? 'left' : 'right');
@@ -434,7 +435,9 @@ const DragFrameLib = (function (root: any) {
     let call: SF.DragCallVm | null = null;
     const fm = (us: number | null | undefined) => U.fmt(us ?? null, prof.decimals).replace('-', '\u2212'),
       fr = (us: number | null | undefined) => U.fmtRt(us ?? null, prof.rtDecimals).replace('-', '\u2212');
-    if (key === 'aborted')
+    if (ctx.rain && ['idle', 'between', 'aborted'].includes(key))
+      call = { kind: 'rain', title: 'Rain delay', text: `Until ${ctx.rain} · the next pair waits`, color: COLOR.rain };
+    else if (key === 'aborted')
       call = { kind: 'aborted', title: 'Run aborted', text: 'The tree is off · the pair stages again', color: COLOR.aborted };
     else if (rs) {
       const winner = v && v.winner ? `${name(plan && plan.lanes[v.winner])} wins` : '';

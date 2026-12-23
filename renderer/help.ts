@@ -114,7 +114,8 @@ const Help = (() => {
           note: 'Several events, one table',
           body: `<ul><li><b>Race Setup › Series</b>: a name, and how many of the best events count. Choose the series in the race setup or the event.</li>
             <li>The points come from the rule profile: rounds won, qualifying, a record and taking part. Only events with qualifying or a ladder count; a Test &amp; Tune evening gives no points.</li>
-            <li>The table shows every event as a column. The worst ones are dropped when only the best so many count.</li></ul>`
+            <li>The table shows every event as a column. The worst ones are dropped when only the best so many count.</li>
+            <li>When an event is over and saved, the result screens show the points of the evening and the place in the series. They are the same as in the table.</li></ul>`
         },
         {
           id: 'racingrules',
@@ -216,7 +217,7 @@ const Help = (() => {
           body: `<ul><li>Type the track and air temperature, the humidity and the prep on Home or in the race window. There is no sensor. They are kept with every pass and shown on the time slip.</li>
             <li>A <b>Track &amp; weather</b> preset (Race Setup) is a simulated evening: how the track cools, how it rubbers in with every pass, and when it was prepped. It is shown on Home and on screens that ask for it.</li>
             <li><b>Neither changes a time or a result.</b> They are for the story of the evening and for the dial-in advice.</li>
-            <li>A preset can have a <b>rain delay</b>. That is the one part that does something: Home asks you to wait until it is over. You can start anyway.</li></ul>`
+            <li>A preset can have a <b>rain delay</b>. That is the one part that does something: the next pair cannot be called until it is over, on Home and in the race window. A pair on the strip finishes normally. <b>Go on anyway</b> skips the delay.</li></ul>`
         },
         {
           id: 'find',
@@ -240,6 +241,8 @@ const Help = (() => {
           body: `<ul><li>Choose the race setup, check the first pair and press <b>Start</b>. The race window opens with the pair that is next.</li>
             <li><b>Call pair</b> (C) calls the racers. They prestage, then stage; the lights on the screen follow the beams. <b>Arm tree</b> (Space) starts the tree, or it starts by itself: that is in the rule profile.</li>
             <li>After the finish you see the time slip. <b>Accept</b> (Enter) keeps the run, <b>Next pair</b> (N) goes on.</li>
+            <li><b>Swap lanes</b> (S, next to Next pairs, and on the Race Director page) puts the two racers of the next pair in the other lane. It is for that pair only, also when it runs again, and it works before the pair is called.</li>
+            <li>A mistake found after saving: open the event (Race Setup › Events), click the run and choose <b>Correct the result</b>. You can change a foul and the winner, never a time. The order, the points and the records follow. The winner of an earlier round stays as it is once the next round was run.</li>
             <li>The <b>shot clock</b> says how long a racer has to stage. Each racer can have one repair pause.</li>
             <li>A crash of the computer does not lose the evening: Home offers to continue the race.</li></ul>`
         },
@@ -248,7 +251,7 @@ const Help = (() => {
           title: 'The race window',
           note: 'The pair, the buttons, the runs and the order of the evening',
           body: `<ul><li>On top: the pair, their staging lights and the step of the program. Under it a card per lane with this run and the best of today.</li>
-            <li>The keys: <b>C</b> call, <b>Space</b> tree, <b>Enter</b> accept, <b>R</b> run again, <b>N</b> next, <b>F</b> foul, <b>Esc</b> abort, <b>U</b> undo. <b>D</b> then 1 or 2 is a deslot; <b>Shift</b> 1/2 a red light; <b>Ctrl</b> 1/2 a breakout.</li>
+            <li>The keys: <b>C</b> call, <b>Space</b> tree, <b>Enter</b> accept, <b>R</b> run again, <b>N</b> next, <b>S</b> swap the lanes of the next pair, <b>F</b> foul, <b>Esc</b> abort, <b>U</b> undo. <b>D</b> then 1 or 2 is a deslot; <b>Shift</b> 1/2 a red light; <b>Ctrl</b> 1/2 a breakout.</li>
             <li>The tabs below show the runs, the qualifying order, the ladder or the standings.</li>
             <li><b>Finish and save results</b> closes the session. Before that nothing is in the Record Book, but every run is kept for recovery.</li></ul>`
         },

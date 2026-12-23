@@ -580,7 +580,7 @@ const DragHomeLib = (function (root: any) {
         return {
           cls: 'sky',
           sub: typed && c!.at ? `Typed in ${G.time(c!.at)}` : 'Typed in by hand',
-          body: `${rain ? `<div class="drp-note warn"><span><b>Rain delay until ${G.time(rain.until.toISOString())}.</b> Simulated: wait with the next pair if you play along.</span></div>` : ''}<div class="drh-temp"><b>${typed && ok(c!.trackC) ? c!.trackC : '–'}<small>°C</small></b><span>Track temperature${typed ? '' : ' · not typed in today'}</span></div><div class="drh-three">${ago('Air', c && ok(c.airC) ? `${c.airC} °C` : '–')}${ago('Humidity', c && ok(c.humidity) ? `${c.humidity} %` : '–')}${ago('Track prep', c && c.prep ? esc(c.prep) : '–')}</div><div class="drh-sim"><span>Simulated track tonight · grip as it rubbers in ${G.badge('Advice only', 'blue')}</span>${spark(curve, min / total)}<small><span>${at(start)}</span><span>now ${Math.round(curve[Math.min(curve.length - 1, Math.round(min / 10))])} %</span><span>${at(start + total * 60000)}</span></small></div><div class="row"><button type="button" class="btn small" data-h-cond>${typed ? 'Change' : 'Type them in'}</button><button type="button" class="btn small" data-h-prep>Track prep now</button></div>`,
+          body: `${rain ? `<div class="drp-note warn"><span><b>Rain delay until ${G.time(rain.until.toISOString())}.</b> Simulated: the next pair waits, no time changes.</span></div>` : ''}<div class="drh-temp"><b>${typed && ok(c!.trackC) ? c!.trackC : '–'}<small>°C</small></b><span>Track temperature${typed ? '' : ' · not typed in today'}</span></div><div class="drh-three">${ago('Air', c && ok(c.airC) ? `${c.airC} °C` : '–')}${ago('Humidity', c && ok(c.humidity) ? `${c.humidity} %` : '–')}${ago('Track prep', c && c.prep ? esc(c.prep) : '–')}</div><div class="drh-sim"><span>Simulated track tonight · grip as it rubbers in ${G.badge('Advice only', 'blue')}</span>${spark(curve, min / total)}<small><span>${at(start)}</span><span>now ${Math.round(curve[Math.min(curve.length - 1, Math.round(min / 10))])} %</span><span>${at(start + total * 60000)}</span></small></div><div class="row"><button type="button" class="btn small" data-h-cond>${typed ? 'Change' : 'Type them in'}</button><button type="button" class="btn small" data-h-prep>Track prep now</button></div>`,
           foot: 'Saved with every pass for the logbook. Never changes a time.'
         };
       }
@@ -1379,6 +1379,7 @@ const DragHomeLib = (function (root: any) {
             ...(ok(r.dialUs) ? { dialUs: r.dialUs } : {}),
             ...((G.byId(d.cars, r.carId) as Rec | null)?.raceClass ? { raceClass: (G.byId(d.cars, r.carId) as Rec).raceClass } : {})
           })),
+          ...(rain ? { rainSkip: +rain.until } : {}), // (Start anyway: the race window does not ask again)
           ...(v.conditions ? { conditions: v.conditions } : {})
         } as unknown as typeof state.race;
         state.tab = 'race';

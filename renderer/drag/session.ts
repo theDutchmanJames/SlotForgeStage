@@ -165,6 +165,8 @@ const DragSessionLib = (function (root: any) {
     proxy: { passes: QPass[]; round: number; done: string[] };
     conditions: Conditions;
     current: PairPlan | null;
+    /** the pairs whose lanes the director swapped: 'step:pair id' */
+    swaps?: string[];
     pairNo: number;
     runNo: number;
     passes: PassRow[];
@@ -401,7 +403,23 @@ const DragSessionLib = (function (root: any) {
     ): PairPlan {
       const L = lanes.L || null,
         Rr = twoLanes() ? lanes.R || null : null;
-      return { id, step: s, round: null, session: null, lanes: { L, R: Rr }, dials: {}, label, chooser: null, bye: !L || !Rr, ...x };
+      const p: PairPlan = {
+        id,
+        step: s,
+        round: null,
+        session: null,
+        lanes: { L, R: Rr },
+        dials: {},
+        label,
+        chooser: null,
+        bye: !L || !Rr,
+        ...x
+      };
+      if ((st.swaps || []).includes(s + ':' + id)) {
+        p.lanes = { L: p.lanes.R, R: p.lanes.L };
+        p.dials = { L: p.dials.R, R: p.dials.L };
+      }
+      return p;
     }
     // the pairs still to run in the step now, in order (the first is called next)
     function upcoming(n = 4): PairPlan[] {
@@ -760,7 +778,7 @@ const DragSessionLib = (function (root: any) {
         st.koth = E.kothRecord(st.koth, winId, false);
         notes.push({ kind: st.koth.king !== was ? 'newKing' : 'kingStays', entryId: st.koth.king });
       } else if (s === 'match') {
-        st.match = E.matchRecord(st.match, v);
+        st.match = E.matchRecord(st.match, v, p.lanes);
         const mw = E.matchWinner(st.match);
         if (mw) notes.push({ kind: 'final', entryId: mw, round: null });
       }
@@ -878,6 +896,19 @@ const DragSessionLib = (function (root: any) {
       if (busy()) return false;
       forget();
       st.current = p ? clone(p) : null;
+      return true;
+    }
+    // the two racers of the next pair change lanes, for this pair only (a rerun keeps it); before the call, never with a pair on the strip
+    function swapLanes(t: number) {
+      if (busy() || waits() || !twoLanes()) return false;
+      const p = (run && runPlan) || st.current || upcoming(1)[0];
+      if (!p) return false;
+      const k = p.step + ':' + p.id,
+        was = st.swaps || [];
+      st.swaps = was.includes(k) ? was.filter(x => x !== k) : [...was, k];
+      forget();
+      st.current = upcoming(32).find(x => x.id === p.id) || null;
+      if (st.current) log(t, `${p.label}: lanes swapped, ${laneWords(st.current)}.`);
       return true;
     }
     function refreshCurrent() {
@@ -1070,6 +1101,7 @@ const DragSessionLib = (function (root: any) {
       canUndo: () => undoStack.length > 0 || waits(),
       endStep,
       choose,
+      swapLanes,
       setDial,
       setPreference,
       setConditions,

@@ -209,16 +209,42 @@ const DragSourcesLib = (function (root: any) {
   // ---- the board over Web Serial ----
   const board: any = { link: null, port: null, writer: null, reader: null, ka: null }; // any: the open port and its streams
   const boardLink = () => (board.link = board.link || K().createLink());
-  async function boardConnect(force = false) {
+  // which of the ports is the board: the one device that is remembered (settings.stageDevice). Every port of the computer is in the list, so
+  // nothing is guessed: not remembered, or two of the same kind (two CH340 boards), and the person is asked
+  function rememberedPort(ports: any[], dev: { vid?: number; pid?: number } | null | undefined) {
+    // any: Web Serial ports
+    if (!dev || dev.vid === undefined) return null;
+    const mine = ports.filter(p => {
+      const i = p.getInfo ? p.getInfo() : {};
+      return i.usbVendorId === dev.vid && i.usbProductId === dev.pid;
+    });
+    return mine.length === 1 ? mine[0] : null;
+  }
+  const settingsNow = (): any => (typeof state !== 'undefined' && state && state.settings) || {}; // any: the settings, or none (a test)
+  async function boardConnect(force: boolean | 'choose' = false, given: any = null) {
+    // any: a Web Serial port that was found (hwdetect.ts)
     const link = boardLink();
     if (link.connected) return true;
     const serial = typeof navigator !== 'undefined' ? (navigator as any).serial : null; // any: Web Serial (Electron)
     if (!serial) return false;
-    let port = (await serial.getPorts())[0] || null;
-    if (!port && force) port = await serial.requestPort();
+    let port = given || (force === 'choose' ? null : rememberedPort(await serial.getPorts(), settingsNow().stageDevice));
+    const asked = !port && !!force;
+    if (asked)
+      try {
+        port = await serial.requestPort();
+      } catch (x) {
+        if ((x as Error).name !== 'NotFoundError') throw x; // (NotFoundError: Cancel)
+      }
     if (!port) return false;
     await port.open({ baudRate: K().BAUD });
     board.port = port;
+    const info = port.getInfo ? port.getInfo() : {};
+    if (asked && info.usbVendorId !== undefined && typeof api !== 'undefined' && api.setSettings)
+      Promise.resolve(api.setSettings({ stageDevice: { vid: info.usbVendorId, pid: info.usbProductId, at: new Date().toISOString() } }))
+        .then((s: SF.Settings) => {
+          if (s && typeof state !== 'undefined') state.settings = s;
+        })
+        .catch(() => {}); // (not remembered then: it is asked again next time)
     board.writer = port.writable.getWriter();
     const writer = board.writer;
     link.setSender((b: Uint8Array) => {
@@ -532,9 +558,20 @@ const DragSourcesLib = (function (root: any) {
     if (root.Devices && typeof root.Devices.register === 'function') SOURCES.forEach(d => root.Devices.register(d));
   }
   registerAll();
-  const api = { SOURCES, registerAll, boardLink, virtualStart, virtualStop, appBinding, boardBinding, nowUs, virtual: () => virt };
-  root.DragSources = api;
-  if (typeof module !== 'undefined') module.exports = api;
-  return api;
+  const lib = {
+    rememberedPort,
+    SOURCES,
+    registerAll,
+    boardLink,
+    virtualStart,
+    virtualStop,
+    appBinding,
+    boardBinding,
+    nowUs,
+    virtual: () => virt
+  };
+  root.DragSources = lib;
+  if (typeof module !== 'undefined') module.exports = lib;
+  return lib;
 })(typeof window !== 'undefined' ? window : globalThis);
 declare var DragSources: typeof DragSourcesLib;

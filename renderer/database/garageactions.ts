@@ -247,7 +247,6 @@ function garageContext(e: string, items: { id: string }[], stats: ReturnType<typ
     stat: (i: SF.RecordBase) => of.get(i.id),
     laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || of.get(i.id)?.passes || 0 : 0),
     due: (i: SF.Slotcar) => e === 'slotcars' && CarStats.status(i).due,
-    archived: (i: SF.RecordBase) => !!i.archived,
     className: (i: SF.Slotcar) => {
       if (!i.raceClass) return '';
       const c = (state.refs.raceclasses || []).find((x: SF.RaceClass) => x.id === i.raceClass);

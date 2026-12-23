@@ -21,8 +21,6 @@ Found while building Stage; each needs a decision or a later step. Newest at the
   `trackDesign` when a Timing backup or export is brought in. Exports and imports strip those fields (`transfer.ts`); history reads leave the
   session fields out. A SQLite working copy made by Timing keeps its unused `delivery_outbox` table, and its `catalogue_index.local` column is now
   always 1. Decided in the rename step: Stage does not import Timing data (backups and exports are refused), so these tolerances can go with the next clean-up.
-- **Car "archived" state.** Only the shared library archived cars. The Garage still has an "Archived" filter/badge for `archived` cars
-  (`renderer/garage.ts`, `garageContext`; tested in `tests/garage.test.ts`); nothing sets it now. Remove it or give it a local meaning.
 - **Update check**: now points at `theDutchmanJames/SlotForgeStage` releases and `SlotForgeStage-…` files (no releases exist yet, so a
   check finds nothing until the first one).
 - **QA tools that write outside the repo** (`tools/qa/*`, default output `../outputs/...`). The Electron checks that are left were not run; review
@@ -152,21 +150,20 @@ report and the Results Wall, the lap history reads of the main side.
 
 **Open**
 - Some border, title and follow settings of the Layout Editor (`s-bmode`, `s-bshade`, `s-bcolor`, `s-bwidth`, `s-radius`, `s-tbold`, `s-vbold`,
-  `s-transfollow`) have handlers without a control. They came like this from Timing.
-- **Connect on the Timing Hardware page** (`boardConnect`) opens the first serial port that answers, not the one that is offered.
+  `s-transfollow`) have handlers without a control. They came like this from Timing. They do nothing in the app; left in on 2026-12-23,
+  because the editor tests use them to try the borders.
 - A device that comes back in the middle of a race keeps the lane power it has; the next run sets it again. Check on real hardware.
 
 ## Left after WP4 (pages)
 
-- **After an event is saved its result is final.** The race director can change a verdict or run a pair again until "Finish and save results". Changing
-  a saved event would also have to change the ladder, the records and the series points; not built.
+- **Correcting a saved run** (`renderer/drag/correct.ts`) replays the event with the change. A winner that others raced after can not be changed, and an
+  event that was saved in more than one part can not be corrected. A result screen that is still open keeps showing what was raced.
 - **Event pages** are tabs inside the event (Program & entries, Qualifying, Eliminations / Bracket, Results, Time slips); the mockup event.html has them
   in the left rail.
 - **Setup guide**: the test pass opens the real race window and comes back with the pill; the mockup shows the pass inside the card.
 - **Beam Check**: tree lamps, lane relays and win lights are steps after the two lanes, not three cards beside them.
 - **Mockup speeds**: home.html and race-control.html show about 24.6 mph at 1.07 s on 1/8 mile in 1/24, which does not fit their own splits (the average
   is already 17.4 mph and the splits give about 38 mph in the trap). The app calculates; its virtual cars run 36-40 mph.
-- **Rain delay** (Track & weather preset): Home asks "Start anyway?" while it rains. A session that is already running is not paused by it.
 - **Not tried on real hardware**: Find the beams, the pin map and the sketch were tried with the simulated board only.
 - **The board sketch in the app** is a generated copy: run `node tools/pack-stage-sketch.ts` after a change in firmware/SlotForgeStage
   (tests/timingdesk.test.ts fails when they differ).
@@ -181,5 +178,3 @@ result screens (`dragresult.ts`), the one publisher and the commands (`dragscree
   dial-ins; at most 12 a minute from one address; the race director sees every change in the log). The user chose no PIN (2026-12-22).
 - **Slip on a phone:** a phone browser can show a slip but not save its picture or print it (that needs the app).
 - **Phones do not say** how many minutes until your pair, and give no dial-in advice. No honest figure is there for it yet.
-- **Swap lanes** is not a Race Director command: the session has no method for it.
-- **Championship points** are not awarded by the drag window, so the result screens show none.

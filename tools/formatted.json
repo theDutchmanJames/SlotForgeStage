@@ -196,6 +196,7 @@
     "renderer/drag/records.ts",
     "renderer/drag/sim.ts",
     "renderer/drag/slip.ts",
+    "renderer/drag/correct.ts",
     "renderer/drag/session.ts",
     "renderer/devices.ts",
     "renderer/dragsources.ts",
