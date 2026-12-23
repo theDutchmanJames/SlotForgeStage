@@ -445,13 +445,17 @@ test('a device that drops out in the middle of a race: said at once, the race go
   close(p);
 });
 
-test('TrackMate: its lane sensors are the finish beams, the ET runs from the green', async () => {
+// (left, right: the sensors of the two lanes, as chosen on the TrackMate page)
+const trackmateRun = async (tmLaneMap: number[] | undefined, left: number, right: number) => {
   const p = page({
-    settings: { timingHw: 'trackmate' },
+    settings: { timingHw: 'trackmate', ...(tmLaneMap ? { tmLaneMap } : {}) },
     store: { dragprofiles: [{ id: 'p1', name: 'Pro', tree: 'pro', startBy: 'director' }] }
   });
   let sensor: (s: { lane: number; on: boolean; at: number }) => void = () => {};
-  p.ctx.Trackmate = { link: { connected: true, onSensor: (f: typeof sensor) => ((sensor = f), () => {}) } };
+  p.ctx.Trackmate = {
+    laneMap: require('../renderer/trackmate.js').laneMap,
+    link: { connected: true, onSensor: (f: typeof sensor) => ((sensor = f), () => {}) }
+  };
   const L = await open(p, race({ setup: { ...race().setup, ruleProfile: 'p1' } }));
   L.act('call');
   L.act('arm');
@@ -459,8 +463,9 @@ test('TrackMate: its lane sensors are the finish beams, the ET runs from the gre
   assert.equal(L.ses.run.state, 'running');
   const greens = L.ses.run.result().lanes;
   const at = (lane: 'L' | 'R', et: number) => (greens[lane].green + et * 1000) / 1000;
-  sensor({ lane: 0, on: true, at: at('L', 1100) });
-  sensor({ lane: 1, on: true, at: at('R', 1180) });
+  if (tmLaneMap && left > 1) sensor({ lane: 0, on: true, at: at('L', 900) }); // (a sensor that counts for another lane)
+  sensor({ lane: left, on: true, at: at('L', 1100) });
+  sensor({ lane: right, on: true, at: at('R', 1180) });
   L.ses.finishCommands();
   const v = L.ses.judge();
   assert.ok(v, 'the run is judged, state ' + L.ses.run.state);
@@ -468,6 +473,11 @@ test('TrackMate: its lane sensors are the finish beams, the ET runs from the gre
   assert.equal(v.perLane.R.et, 1180000);
   assert.equal(v.winner, 'L');
   close(p);
+};
+test('TrackMate: its lane sensors are the finish beams, the ET runs from the green', () => trackmateRun(undefined, 0, 1));
+test('TrackMate: a sensor counts for the lane chosen on its page', async () => {
+  await trackmateRun([1, 0, 2, 3, 4, 5, 6, 7], 1, 0);
+  await trackmateRun([4, 1, 2, 3, 0, 5, 6, 7], 4, 1);
 });
 
 test('what the window sends as its recovery is taken by the real storage, and a refusal is shown', async () => {

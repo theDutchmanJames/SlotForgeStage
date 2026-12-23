@@ -448,14 +448,17 @@ const DragSourcesLib = (function (root: any) {
     };
   }
 
-  // a lane sensor (lane 0 / 1 of TrackMate or a plugin input) as a finish of L / R
-  const sensorFinish = (link: any) => (cb: (lane: Drag.Lane, us: number) => void) => {
-    // any: a Trackmate or DigitalInputs link
-    if (!link || typeof link.onSensor !== 'function') return () => {};
-    return link.onSensor((s: { lane: number; on: boolean; at: number }) => {
-      if (s.on && (s.lane === 0 || s.lane === 1)) cb(LANES[s.lane], Math.round(s.at * 1000));
-    });
-  };
+  // a lane sensor (lane 0 / 1 of TrackMate or a plugin input) as a finish of L / R; laneOf: the lane a sensor counts for, when that can be chosen
+  const sensorFinish =
+    (link: any, laneOf: (sensor: number) => number = n => n) =>
+    (cb: (lane: Drag.Lane, us: number) => void) => {
+      // any: a Trackmate or DigitalInputs link
+      if (!link || typeof link.onSensor !== 'function') return () => {};
+      return link.onSensor((s: { lane: number; on: boolean; at: number }) => {
+        const lane = LANES[laneOf(s.lane)];
+        if (s.on && lane) cb(lane, Math.round(s.at * 1000));
+      });
+    };
 
   const caps = (c: Partial<SF.DragSourceCaps>): SF.DragSourceCaps => ({
     tree: 'app',
@@ -507,7 +510,7 @@ const DragSourcesLib = (function (root: any) {
         appBinding(ctx, {
           name: 'TrackMate',
           leaveAtGreen: true,
-          finishFrom: sensorFinish(root.Trackmate && root.Trackmate.link),
+          finishFrom: sensorFinish(root.Trackmate && root.Trackmate.link, n => root.Trackmate.laneMap(settingsNow().tmLaneMap)[n]),
           connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected)
         })
     },

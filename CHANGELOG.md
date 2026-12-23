@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3 — TrackMate lanes
+
+- **The lane you choose for a TrackMate sensor now counts in the race.** Before, sensor 1 was always the left lane and sensor 2 the right one.
+
 ## 0.9.2 — six points from the list
 
 - **Connect opens the right port.** It opens the board that is remembered, or asks which port it is, on every page. It no longer takes the first port of
