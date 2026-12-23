@@ -1,4 +1,4 @@
-// The depth of the app (App Settings > General > Display): how much the cards, buttons, folders and widgets seem to stand up from the page, a little like thick cards and shallow buttons.
+// The depth of the app (App Settings > Display and units): how much the cards, buttons, folders and widgets seem to stand up from the page, a little like thick cards and shallow buttons.
 // The look itself is written once, in styles.css (the part "Soft lift"); this only says which levels there are and turns a saved value into the number the style sheet works with (--depth, 0 to 1).
 // Design: docs/ui-reference/depth. Pure, so it can be tested without a screen.
 const DepthLib = (function (root: any) {

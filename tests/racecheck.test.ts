@@ -5,96 +5,96 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const RC = require('../renderer/racecheck.js'),
-  HS = require('../renderer/homestats.js'),
   SW = require('../renderer/setupwords.js');
 const { code, has } = require('./source.cjs');
 
-const chips = (o?: Record<string, unknown>) =>
-  HS.chips({ hardware: 'none', netOn: true, hasSetup: true, drivers: 34, cars: 62, tracks: 9, ...o });
+const TM = { name: 'SlotForge Stage board', ready: true };
+const chips = (o?: Record<string, unknown>) => RC.chips({ timing: TM, netOn: true, drivers: 34, cars: 62, tracks: 9, ...o });
 const next = (o?: Record<string, unknown>) => ({
   hasSetup: true,
-  setupName: 'Check race',
-  issues: [],
-  entries: 4,
-  lanes: 4,
-  trackName: 'Club Oval',
-  systems: ['Penalties'],
-  layoutName: 'Default layout',
-  audioName: 'Club voice',
-  names: 'Anna, Bjorn',
+  setupName: 'Club brackets',
+  items: [
+    { level: 'ok', title: 'Both lanes are ready' },
+    { level: 'ok', title: 'Audio set' }
+  ],
   ...o
 });
+const titles = (c: { sections: { items: { title: string }[] }[] }, n: number) => c.sections[n].items.map(x => x.title);
 
-test('the next race: what must be fixed first (red, Start stays off), then what is good to know, then what is ready', () => {
+test('the next pair: what must be fixed first (red), then what is good to know, then what is ready', () => {
   const c = RC.build({
     ...next({
-      issues: ['A car is used more than once.', 'Every heat needs at least one human driver. Adjust the heat plan.'],
-      audioName: ''
+      items: [
+        { level: 'ok', title: 'Strip' },
+        { level: 'warn', title: 'No audio set' },
+        { level: 'bad', title: 'The left lane has no car', fix: { go: 'home', label: 'Choose a car' } }
+      ]
     }),
     chips: chips()
   });
-  const race = c.sections.find((s: { key: string }) => s.key === 'race');
-  assert.deepEqual(
-    race.items.map((x: { level: string }) => x.level),
-    ['bad', 'bad', 'warn', 'ok', 'ok', 'ok'],
-    'bad first, then warn, then ok'
-  );
-  assert.equal(race.items[0].title, 'A car is used more than once.');
-  assert.deepEqual(race.items[0].fix, { go: 'home', label: 'Choose a car' });
-  assert.deepEqual(race.items[1].fix, { go: 'home', label: 'Adjust the plan' });
-  assert.equal(race.note, 'Not ready: 2 to fix');
-  assert.equal(race.title, 'Next pair · Check race');
-  assert.equal(c.ready, false);
-  assert.equal(c.lights.race, 'bad');
-  assert(
-    !race.items.some((x: { title: string }) => /^Drivers and cars/.test(x.title)),
-    'a problem with the drivers or cars: no tick for them'
-  );
-  // all fine: ticks, the audio set, Ready to start
+  assert.deepEqual(titles(c, 0), ['The left lane has no car', 'No audio set', 'Strip']);
+  assert.equal(c.sections[0].title, 'Next pair · Club brackets');
+  assert.equal(c.sections[0].note, 'Not ready: 1 to fix');
+  assert.deepEqual([c.ready, c.lights.race], [false, 'bad']);
   const ok = RC.build({ ...next(), chips: chips() });
-  assert.equal(ok.sections[0].note, 'Ready to start');
-  assert.equal(ok.lights.race, 'ok');
-  assert.deepEqual(
-    ok.sections[0].items.map((x: { title: string }) => x.title),
-    ['Drivers and cars on all 4 lanes', 'Club Oval · 4 lanes', 'Race systems ready', 'Race screen', 'Audio set']
-  );
-  // no audio set: amber, still ready
-  const amber = RC.build({ ...next({ audioName: '' }), chips: chips() });
+  assert.deepEqual([ok.sections[0].note, ok.lights.race, ok.ready], ['Ready to start', 'ok', true]);
+  const amber = RC.build({ ...next({ items: [{ level: 'warn', title: 'No audio set' }] }), chips: chips() });
   assert.deepEqual([amber.lights.race, amber.ready, amber.sections[0].note], ['warn', true, 'Ready to start · 1 to know']);
-  // a race that is on, and no setup at all
+  // a race that is on, no setup at all, and a check that is old
   assert.equal(RC.build({ raceOn: true, chips: chips() }).sections[0].title, 'This race');
-  assert.equal(RC.build({ chips: chips() }).sections[0].items[0].title, 'No race setup chosen');
+  assert.deepEqual(titles(RC.build({ chips: chips() }), 0), ['No race setup chosen']);
+  assert.equal(titles(RC.build({ ...next({ stale: true }), chips: chips() }), 0)[0], 'Open Home to check the next pair again');
 });
 
-test('timing and sharing: no hardware is red, connected is green; a failed backup is amber; the database counts along the bottom', () => {
-  const none = RC.build({ ...next(), chips: chips() });
+test('timing and network: no hardware is red, connected is green; a failed backup is amber; the database counts along the bottom', () => {
+  const none = RC.build({ ...next(), chips: chips({ timing: null }) });
   assert.equal(none.lights.timing, 'bad');
   assert.deepEqual(none.sections[1].items[0].fix, { go: 'hardware', label: 'Choose hardware' });
   assert.equal(none.sections[1].note, 'Not timing');
-  const tm = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true }) });
-  assert.deepEqual([tm.lights.timing, tm.sections[1].items[0].title, tm.sections[1].note], ['ok', 'Trackmate connected', 'Ready to time']);
-  assert.deepEqual(tm.sections[1].items[0].fix, { go: 'sensors', label: 'Test the beams' });
-  const unused = RC.build({ ...next(), chips: chips({ hardware: 'trackmate', trackmate: true, unused: ['SlotForge Mega'] }) });
-  assert.equal(unused.sections[1].items[1].level, 'warn');
-  const lib = RC.build({ ...next(), chips: chips({ backupFailed: true }) });
-  assert.deepEqual([lib.lights.sharing, lib.sections[2].note], ['warn', '']);
-  assert.equal(RC.build({ ...next(), chips: chips() }).lights.sharing, 'ok');
+  const on = RC.build({ ...next(), chips: chips() });
+  assert.deepEqual(
+    [on.lights.timing, on.sections[1].items[0].title, on.sections[1].note],
+    ['ok', 'SlotForge Stage board', 'Ready to time']
+  );
+  assert.deepEqual(on.sections[1].items[0].fix, { go: 'sensors', label: 'Test the beams' });
+  const lost = RC.build({ ...next(), chips: chips({ timing: { ...TM, ready: false } }) });
+  assert.deepEqual([lost.lights.timing, lost.sections[1].items[0].title], ['bad', 'SlotForge Stage board is not connected']);
+  const old = RC.build({ ...next(), chips: chips({ timing: { ...TM, retired: 'SlotForge Mega' } }) });
+  assert.deepEqual([old.lights.timing, old.sections[1].items[0].title], ['bad', 'SlotForge Mega cannot time a pass']);
+  const failed = RC.build({ ...next(), chips: chips({ backupFailed: true }) });
+  assert.deepEqual([failed.lights.sharing, failed.sections[2].note], ['warn', '']);
+  assert.deepEqual(failed.sections[2].items[1].fix, { go: 'backup', label: 'Backups' });
+  assert.equal(on.lights.sharing, 'ok');
   assert.equal(
     RC.build({ ...next(), chips: chips({ netOn: false }) }).lights.sharing,
     'off',
     'sharing that is off is a choice: grey, not red'
   );
-  assert.equal(lib.foot, '34 racers · 62 cars · 9 strips');
+  assert.equal(failed.foot, '34 racers · 62 cars · 9 strips');
+});
+
+test('connected timing hardware that is not in use is a warning with a button to Timing Hardware; nothing wrong: no such line', () => {
+  assert(!chips().some((c: { key: string }) => ['unused', 'backup'].includes(c.key)));
+  const text = (unused: string[]) => chips({ unused }).find((c: { key: string }) => c.key === 'unused').text;
+  assert.equal(text(['Trackmate']), 'Trackmate is connected but not in use');
+  assert.equal(text(['Trackmate', 'SlotForge Stage board']), 'Trackmate and SlotForge Stage board are connected but not in use');
+  const c = RC.build({ ...next(), chips: chips({ unused: ['Trackmate'] }) });
+  assert.equal(c.sections[1].items[1].level, 'warn');
+  assert(RC.panelHtml(c).includes('data-st-go="hardware"'));
+  assert(has(code('renderer/mainbar.js'), 'unusedTimingConnected(state.settings).map(id => TIMING_NAMES[id] || id)'));
 });
 
 test('the button of the main menu and its drop-down', () => {
-  const c = RC.build({ ...next({ audioName: '' }), chips: chips({ backupFailed: true }) });
+  const c = RC.build({
+    ...next({ items: [{ level: 'warn', title: 'No audio set', sub: 'Nothing is announced', fix: { go: 'setup', label: 'Choose one' } }] }),
+    chips: chips({ timing: null, backupFailed: true })
+  });
   const btn = RC.lightsHtml(c, false);
   assert.match(btn, /^<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="false"/);
   assert.deepEqual(
     [...btn.matchAll(/<i class="([a-z]+)"/g)].map(m => m[1]),
     ['bad', 'warn', 'warn'],
-    'Timing, Next pair, Sharing'
+    'Timing, Next pair, Network'
   );
   assert.match(btn, /aria-label="Status: Timing: needs you, Next pair: good to know, Network: good to know"/);
   const panel = RC.panelHtml(c);
@@ -104,18 +104,12 @@ test('the button of the main menu and its drop-down', () => {
   );
   assert.match(
     panel,
-    /<li class="warn"><i aria-hidden="true">i<\/i><span>No audio set<small>Nothing is announced during the race<\/small><\/span><button type="button" class="btn" data-st-go="setup">Choose one<\/button><\/li>/
+    /<li class="warn"><i aria-hidden="true">i<\/i><span>No audio set<small>Nothing is announced<\/small><\/span><button type="button" class="btn" data-st-go="setup">Choose one<\/button><\/li>/
   );
   assert.match(panel, /<div class="mbs-foot"><span>34 racers · 62 cars · 9 strips<\/span>/);
-  const mb = code('renderer/mainbar.js'),
-    home = code('renderer/landing.js');
-  assert(has(mb, 'const c = statusNow(list);') && has(mb, 'openStatus: () => toggleStatus(true)'));
-  assert(
-    has(home, 'state.raceCheckInput = {') && has(home, 'data-open-status'),
-    'Home tells the lights what it sees, and the pill opens them'
-  );
-  assert(!home.includes('id="hm-chips"'), 'the strip of chips is in the drop-down now');
-  assert(code('renderer/styles.css').includes('html #hmc-start{margin-bottom:16px}'), 'the start card keeps its gap to the cards under it');
+  const mb = code('renderer/mainbar.js');
+  assert(has(mb, 'openStatus: () => toggleStatus(true)'));
+  assert(has(code('renderer/draghome.js'), 'state.raceCheckInput = '), 'Home tells the lights what it sees');
 });
 
 test('the Setup Sheet: the nine drag kinds as cards; the sections of the rail; strips as cards (SlotForge Stage)', () => {

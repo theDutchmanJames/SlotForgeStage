@@ -21,14 +21,6 @@ declare namespace SF {
     /** mk() gives it add, remove and toggle that do nothing; a test that reads the classes sets its own, with the methods it reads */
     classList: { add?(...c: string[]): unknown; remove?(...c: string[]): unknown; toggle?(c: string, on?: boolean): unknown; contains?(c: string): boolean };
   }
-  /** A call the announcer gives back from observe (renderer/announcer.ts): its name, the words it fills in, and the facts of the car. */
-  interface ObservedCall {
-    call: string;
-    /** the words of the sentence: a name, a time as spoken, a count */
-    vars: Record<string, string | number>;
-    /** what the sentence's conditions are checked against (passed on to the sound unchanged) */
-    facts?: Record<string, unknown>;
-  }
   /** A listener the page gives the live share stand-in of the screen tests (api.onLive, onLiveStatic, onCommand): it is handed a message. */
   type ScreenTestListener = (m: unknown) => void;
   /** The listeners the page gave the live share stand-in of the screen tests, by kind (api.onLiveStatic, onLive, onCommand). */

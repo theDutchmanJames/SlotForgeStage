@@ -36,11 +36,19 @@ const DragSampleLib = (function (root: any) {
       dialUs: (RACERS[i][3] + 4) * 1000,
       tyreSetId: 'b'
     }));
+  const MAKES = ['Chevrolet', 'Chevrolet', 'Plymouth', 'Chevrolet', 'Dodge', 'Plymouth', 'Chevrolet', 'Chevrolet'];
   const CARS = RACERS.map(([name], i) => ({
     id: 'car-' + slug(name),
+    manufacturer: MAKES[i],
     raceClass: 'ps',
     tyreSets: [{ id: 'b', compound: 'soft', passes: 24, life: 60 - i * 3, mounted: 'yes' }]
   }));
+  // (for the widgets of the racer and the team)
+  const DRIVERS = RACERS.map(([name], i) => ({ id: slug(name), flag: 'nl', team: 'team-' + (i % 2) }));
+  const TEAMS = [
+    { id: 'team-0', name: 'Red Light Racing' },
+    { id: 'team-1', name: 'Garage 402' }
+  ];
   const CLASSES = [{ id: 'ps', name: 'Pro Stock' }];
   const LABELS: Record<Drag.Lane, string> = { L: 'L', R: 'R' };
   const S1 = 1000000;
@@ -159,6 +167,8 @@ const DragSampleLib = (function (root: any) {
     labels: LABELS,
     now,
     cars: CARS,
+    drivers: DRIVERS,
+    teams: TEAMS,
     classes: CLASSES,
     condAt: '19:40',
     recordUs: 1071200,

@@ -631,34 +631,12 @@ function registerDatabaseHandlers() {
       throw error;
     }
   };
-  ipcMain.handle('db:home-statistics', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeStatistics(options))
-  );
-  ipcMain.handle('db:home-sessions', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeSessions(options))
-  );
-  ipcMain.handle('db:race-season', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceSeason(options)));
-  ipcMain.handle('db:race-charts', (_e: Electron.IpcMainInvokeEvent, ids: unknown) => catalogueRead(() => records.raceCharts(ids)));
-  ipcMain.handle('db:race-inputs', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceInputs(options)));
   ipcMain.handle('db:editor-read', (_e: Electron.IpcMainInvokeEvent, kind: unknown, entity: unknown, value: unknown) =>
     catalogueRead(() => records.editorRead(kind, entity, value))
   );
   ipcMain.handle('db:reference-page', (_e: Electron.IpcMainInvokeEvent, entity: unknown, options: unknown) =>
     catalogueRead(() => records.referencePage(entity, options))
   );
-  ipcMain.handle('db:reference-details', (_e: Electron.IpcMainInvokeEvent, entity: unknown, ids: unknown, revision: unknown) =>
-    catalogueRead(() => records.referenceDetails(entity, ids, revision))
-  );
-  ipcMain.handle('db:history-page', (_e: Electron.IpcMainInvokeEvent, pool: unknown, options: unknown) =>
-    catalogueRead(() => records.historyPage(pool, options))
-  );
-  ipcMain.handle('db:history-session', (_e: Electron.IpcMainInvokeEvent, pool: unknown, id: unknown, options: unknown) =>
-    catalogueRead(() => records.historySession(pool, id, options))
-  );
-  ipcMain.handle('db:car-statistics', (_e: Electron.IpcMainInvokeEvent, id: unknown) => records.carStatistics(id));
-  ipcMain.handle('db:driver-progress', (_e: Electron.IpcMainInvokeEvent, id: unknown) =>
-    records.driverProgress ? records.driverProgress(id) : null
-  ); // (2.3.0)
   ipcMain.handle('db:drag-passes', (_e: Electron.IpcMainInvokeEvent, query: unknown) => records.dragPasses(query));
   ipcMain.handle('db:catalogue', (_e: Electron.IpcMainInvokeEvent, entity: unknown, options: unknown) =>
     catalogueRead(() => records.catalogue(entity, options))
@@ -681,7 +659,7 @@ function registerDatabaseHandlers() {
   ipcMain.handle('db:merge-drivers', (_e: Electron.IpcMainInvokeEvent, from: string, into: string) =>
     typeof records.mergeDrivers === 'function'
       ? records.mergeDrivers(from, into)
-      : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
+      : { unsupported: true, reason: 'Merging racers needs the standard database. It is not available with SQLite storage yet.' }
   );
   ipcMain.handle('db:linked', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.linkedLaps(entity, id));
 }
@@ -699,23 +677,6 @@ function registerSessionHandlers() {
 // saving results as a web page, CSV or text, and as a PDF
 function registerExportHandlers() {
   // (2.3.0) the results as a web page, a CSV file or a text: asks where, then writes the text as it is. Only these three kinds, and only text.
-  ipcMain.handle('share:save', async (event: Electron.IpcMainInvokeEvent, text: unknown, name: unknown, kind: any) => {
-    // any: untrusted IPC payload
-    const kinds: Record<string, string[]> = {
-      html: ['Web page', 'html'],
-      csv: ['CSV (spreadsheet)', 'csv'],
-      txt: ['Text', 'txt'],
-      ics: ['Calendar', 'ics']
-    }; // (2.4.0: a championship's calendar)
-    if (!kinds[kind] || typeof text !== 'string' || text.length > 64 * 1024 * 1024) throw Error('Nothing to save.');
-    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
-      defaultPath: path.basename(String(name || 'results.' + kinds[kind][1])),
-      filters: [{ name: kinds[kind][0], extensions: [kinds[kind][1]] }]
-    });
-    if (canceled || !filePath) return { saved: false };
-    Database.writeAtomic(filePath, text);
-    return { saved: true, path: filePath };
-  });
   // Turns a report (HTML) into a PDF: print it in a hidden window, then ask where to save it.
   ipcMain.handle('pdf:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
     const tmp = path.join(app.getPath('temp'), `slotforge-stage-${require('node:crypto').randomUUID()}.html`); // (2.4.0 review: two exports at once each have their own)
@@ -1411,13 +1372,6 @@ function registerResumeAndLiveHandlers() {
     })
   );
   // The window that asks (the main window with the race screen, for the fullscreen widget view) goes full screen or back; the answer is how it is now and how it was
-  ipcMain.handle('win:fullscreen', (e: Electron.IpcMainInvokeEvent, on: unknown) => {
-    const w = BrowserWindow.fromWebContents(e.sender);
-    if (!w || w.isDestroyed()) return { on: false, was: false };
-    const was = w.isFullScreen();
-    w.setFullScreen(on === undefined ? !was : !!on);
-    return { on: w.isFullScreen(), was };
-  });
   ipcMain.handle('live:fullscreen', (_e: Electron.IpcMainInvokeEvent, on: unknown) => {
     if (!liveWin || liveWin.isDestroyed()) return false;
     liveWin.setFullScreen(on === undefined ? !liveWin.isFullScreen() : !!on);
@@ -1591,9 +1545,8 @@ function startUpdateCheck() {
         timing: await safe(() => {
           const s = lifecycle.settings();
           return {
-            inUse: s.timingHw || 'trackmate (default)',
-            slotforgeVirtual: !!s.mgVirtual,
-            slotforgeBoard: s.mgBoard || 'mega'
+            inUse: s.timingHw || 'virtual (default)',
+            board: (s.stageBoard && s.stageBoard.type) || ''
           };
         }),
         network: await net,

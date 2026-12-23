@@ -12,17 +12,12 @@
 const DevicesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const list: SF.DragSourceDef[] = [];
-  const LAP_ONLY = ['none', 'mega'];
   function register(d: SF.DragSourceDef) {
     if (!d || !d.id || list.some(x => x.id === d.id)) return;
     list.push(d);
     // the choice of timing hardware (App Settings and Hardware.timingChosen read this list)
     const H = root.Hardware;
-    if (H && Array.isArray(H.TIMING)) {
-      // the lap boards (SlotForge Mega, Nano and Uno with the lap sketch) and "none" cannot time a pass: they are no choice any more
-      for (let i = H.TIMING.length - 1; i >= 0; i--) if (LAP_ONLY.includes(H.TIMING[i][0])) H.TIMING.splice(i, 1);
-      if (!H.TIMING.some((t: string[]) => t[0] === d.id)) H.TIMING.push([d.id, d.name]);
-    }
+    if (H && Array.isArray(H.TIMING) && !H.TIMING.some((t: string[]) => t[0] === d.id)) H.TIMING.push([d.id, d.name]);
   }
   const get = (id: string | null | undefined) => list.find(d => d.id === id) || null;
   const all = () => list.slice();
@@ -74,18 +69,7 @@ const DevicesLib = (function (root: any) {
     });
     return out;
   };
-  // the status of the source in use, for the chips of Home and the race window
-  const chipContext = (settings: SF.Settings | null | undefined) => {
-    const d = get(chosen(settings));
-    let on = false;
-    try {
-      on = !!(d && d.connected());
-    } catch {
-      on = false;
-    }
-    return { hardware: d ? d.id : 'none', hardwareName: d ? d.name : '', connected: on };
-  };
-  const api = { register, get, all, chosen, ready, retired, notice, connectedNow, chipContext };
+  const api = { register, get, all, chosen, ready, retired, notice, connectedNow };
   root.Devices = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

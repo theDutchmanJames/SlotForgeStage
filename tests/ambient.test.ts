@@ -1,6 +1,6 @@
 // Ambient Race Sounds (1.48.0): sound files the user brings, played on a channel of their own, next to the spoken calls.
-// The list (Announcer.AMBIENT), the event of a lap, the channel (Sound.ambientFor and what say() does with it): played, cut, ducked, held back.
-const { createRace } = require('../renderer/engine.js');
+// The list (Announcer.AMBIENT), its moments (dragcalls.ts), the channel (Sound.ambientFor and what say() does with it): played, cut, ducked, held back.
+const DragCalls = require('../renderer/dragcalls.js');
 const A = require('../renderer/announcer.js');
 const Sound = require('../renderer/sound.js');
 /** An ambient sound of the list (Announcer.AMBIENT in renderer/announcer.js), with the fields this test reads. */
@@ -22,10 +22,6 @@ interface AmbientTestCall {
   id: string;
   group: string;
 }
-/** A call the announcer gives (an.observe of renderer/announcer.js) of the kinds this test reads: they carry the facts (the place, the gaps). */
-interface AmbientTestEvent extends SF.ObservedCall {
-  facts: Record<string, unknown>;
-}
 /** A sound the test's ambient player was asked to play (fake below): what it was given, and whether it was stopped. */
 interface AmbientTestPlay {
   url: string;
@@ -42,34 +38,12 @@ const S = Sound.state, FILE = 'data:audio/wav;base64,AAAA', FILE2 = 'data:audio/
 
 // ---- the list ----
 {
-  const ids = A.AMBIENT.map((d: AmbientTestDef) => d.id), callIds = A.CALLS.map((c: AmbientTestCall) => c.id);
-  ok('twenty ambient sounds (the ones of the removed race systems are gone), with their own ids (none is the id of a spoken call)', A.AMBIENT.length === 20 && new Set(ids).size === 20 && ids.every((i: string) => !callIds.includes(i)) && ids.every((i: string) => /^amb[a-z]+$/.test(i)));
-  const known = (e: string) => callIds.includes(e) || e === 'lapdone'; // (a moment is a call, or the lap of a car)
-  ok('each starts on an event of the race: a spoken call or the lap event', A.AMBIENT.every((d: AmbientTestDef) => d.on.length > 0 && d.on.every(known)));
-  ok('...and what ends it is the same kind of moment', A.AMBIENT.every((d: AmbientTestDef) => (d.stop || []).every(known)));
-  ok('a sound that has a moment to end it is a loop (it plays until then)', A.AMBIENT.filter((d: AmbientTestDef) => (d.stop || []).length).map((d: AmbientTestDef) => d.id).join() === 'ambparaddock,ambcrowd' && A.AMBIENT.filter((d: AmbientTestDef) => d.loop).map((d: AmbientTestDef) => d.id).join() === 'ambparaddock,ambcrowd' && A.AMBIENT.filter((d: AmbientTestDef) => d.loop).every((d: AmbientTestDef) => (d.opts || []).includes('fade') && !d.cool && !(d.opts || []).includes('who')));
-  ok('each has a label, a section and variables the announcer knows', A.AMBIENT.every((d: AmbientTestDef) => d.label && d.section && d.vars.every((v: string) => A.VARS[v])));
-  ok('the options are the ones the editor knows (which cars, the fades of a loop)', A.AMBIENT.every((d: AmbientTestDef) => (d.opts || []).every((o: string) => o === 'who' || o === 'fade')) && A.AMBIENT.find((d: AmbientTestDef) => d.id === 'ambpass').opts.includes('who'));
-  ok('the sections come in a row (a section is one heading in the folder)', (() => { const seen: string[] = []; A.AMBIENT.forEach((d: AmbientTestDef) => { if (seen[seen.length - 1] !== d.section) seen.push(d.section); }); return new Set(seen).size === seen.length && seen.join('|') === 'On the track|The start|Flags|Race moments|The crowd|Trouble|Background sounds'; })());
-  ok('the folder has its name', A.AMBIENT_GROUP === 'Ambient Race Sounds' && !A.CALLS.some((c: AmbientTestCall) => c.group === A.AMBIENT_GROUP));
-  ok('the sounds that can repeat quickly have a "not again within" (the pass of a car, a new leader, the fastest lap, a move up, a penalty)', A.AMBIENT.filter((d: AmbientTestDef) => d.cool).map((d: AmbientTestDef) => d.id).join() === 'ambpass,ambleader,ambfastest,ambovertake,ambpenalty');
-}
-
-// ---- the lap event: only when the set wants it ----
-{
-  const ent = [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 'b', driverName: 'Sam' }];
-  const run = (o: unknown) => { const eng = createRace({ type: 'race', laps: 5, minLap: 1000, entries: ent }), an = A.create(o), out = [];
-    an.observe(eng, { phase: 'ready' }); eng.start(0); out.push(...an.observe(eng, { phase: 'running' }));
-    eng.cross(0, 5000); out.push(...an.observe(eng, { phase: 'running' })); eng.cross(1, 5800); out.push(...an.observe(eng, { phase: 'running' })); eng.cross(0, 10000); out.push(...an.observe(eng, { phase: 'running' })); return out; };
-  ok('without the option there is no lap event (what was said before is the same)', !run({}).some(e => e.call === 'lapdone') && !run({ lapSound: false }).some(e => e.call === 'lapdone'));
-  const ev = run({ lapSound: true }), laps = ev.filter(e => e.call === 'lapdone');
-  ok('with it, every car that crosses the line makes one (with the driver, the lane and the lap)', laps.length === 3 && laps.map(e => e.vars.driver + e.vars.lap).join() === 'Alex1,Sam1,Alex2' && laps[1].vars.lane === 2);
-  ok('...with the place of the car, the gap to the car in front and the time that the car behind is late', laps[0].facts.place === 1 && laps[1].facts.place === 2 && laps[1].facts.gap === 800 && laps[2].facts.behind === 800 && laps[0].facts.behind === null);
-  ok('...and it comes before the spoken news of that lap', ev.findIndex(e => e.call === 'lapdone') < ev.findIndex(e => e.call === 'firstlap'));
-  const same = run({}).map(e => e.call).join() === ev.filter(e => e.call !== 'lapdone').map(e => e.call).join();
-  ok('the other events are the same with or without it', same);
-  const e2 = createRace({ type: 'race', laps: 5, minLap: 1000, entries: ent }), a2 = A.create({ lapSound: true }); a2.observe(e2, { phase: 'ready' });
-  ok('no lap event before the start', !a2.observe(e2, { phase: 'countdown', lights: 2 }).some((e: AmbientTestEvent) => e.call === 'lapdone'));
+  const ids = A.AMBIENT.map((d: AmbientTestDef) => d.id), callIds = A.CALLS.map((c: AmbientTestCall) => c.id), src = require('fs').readFileSync(__dirname + '/../renderer/race.js', 'utf8') + require('fs').readFileSync(__dirname + '/../renderer/dragcalls.js', 'utf8');
+  ok('the ambient sounds have their own ids (none is the id of a spoken call)', A.AMBIENT.length > 0 && new Set(ids).size === ids.length && ids.every((i: string) => !callIds.includes(i)) && ids.every((i: string) => /^amb[a-z]+$/.test(i)));
+  ok('each waits for a moment the race really gives (race.ts, dragcalls.ts), to start and to end', A.AMBIENT.every((d: AmbientTestDef) => d.on.length > 0 && [...d.on, ...(d.stop || [])].every(e => src.includes("'" + e + "'"))));
+  ok('a sound that has a moment to end it is a loop (it plays until then)', A.AMBIENT.filter((d: AmbientTestDef) => (d.stop || []).length).map((d: AmbientTestDef) => d.id).join() === 'ambparaddock,ambcrowd' && A.AMBIENT.filter((d: AmbientTestDef) => d.loop).map((d: AmbientTestDef) => d.id).join() === 'ambparaddock,ambcrowd' && A.AMBIENT.filter((d: AmbientTestDef) => d.loop).every((d: AmbientTestDef) => !d.cool));
+  ok('each has a label and a section, and the sections come in one piece', A.AMBIENT.every((d: AmbientTestDef) => d.label && d.section) && A.AMBIENT.map((d: AmbientTestDef) => d.section).filter((s: string, i: number, a: string[]) => s !== a[i - 1]).length === new Set(A.AMBIENT.map((d: AmbientTestDef) => d.section)).size);
+  ok('the drag calls are in the list of the announcer', DragCalls.CALLS.every((c: { id: string }) => callIds.includes(c.id)));
 }
 
 // ---- the channel ----
@@ -89,29 +63,29 @@ const rnd0 = () => 0;
 {
   const f = fake(), set = setOf({ ambpass: snd(FILE) });
   Sound.say(set, 'lapdone', { driver: 'Alex', lane: 1, lap: 1 }, rnd0, undefined, { driverId: 'a', place: 1 });
-  ok('a lap event plays the sound file at once, and says nothing (the lap event is not a spoken call)', f.plays.length === 1 && f.plays[0].url === FILE && f.spoken.length === 0);
+  ok('a moment of the run plays the sound file at once, and says nothing (it is not a spoken call)', f.plays.length === 1 && f.plays[0].url === FILE && f.spoken.length === 0);
   ok('the volume is the one of the set (a new set: 80 percent)', Math.abs(f.plays[0].vol - 0.8) < 1e-9 && Math.abs(Sound.defaultSet('x').ambVolume - 0.8) < 1e-9);
   Sound.stop();
 }
 { // a spoken call and the sound at the same time
-  const f = fake(), set = setOf({ ambleader: snd(FILE) });
-  const said = Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
+  const f = fake(), set = setOf({ ambprerace: snd(FILE) });
+  const said = Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
   ok('a spoken call and its sound start together: the voice speaks, the sound plays', !!said && f.spoken.length === 1 && f.plays.length === 1);
-  Sound.say(set, 'fastestlap', { driver: 'Sam' }, rnd0, undefined, { driverId: 'b', place: 2 });
+  Sound.say(set, 'dragondeck', { driver: 'Sam' }, rnd0, undefined, { driverId: 'b', place: 2 });
   ok('...a second call waits for the voice (one voice at a time) but the sounds are not in that queue', f.spoken.length === 1 && S.queue.length === 1);
   Sound.stop();
 }
 { // the spoken call is off or has no sentence: the sound still plays
-  const f = fake(), set = setOf({ newleader: { on: false, lines: [{ text: 'x', file: '' }] }, ambleader: snd(FILE) });
-  const said = Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
+  const f = fake(), set = setOf({ prerace: { on: false, lines: [{ text: 'x', file: '' }] }, ambprerace: snd(FILE) });
+  const said = Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
   ok('a spoken call that is off does not stop its sound', said === null && f.spoken.length === 0 && f.plays.length === 1);
   Sound.stop();
 }
 { // an urgent call does not cut the sounds; Stop does
-  const f = fake(), set = setOf({ ambpass: snd(FILE), ambyellow: snd(FILE2) });
+  const f = fake(), set = setOf({ ambpass: snd(FILE), ambprerace: snd(FILE2) });
   Sound.say(set, 'lapdone', { driver: 'Alex', lane: 1 }, rnd0, undefined, { driverId: 'a', place: 1 });
-  Sound.say(set, 'yellowflag', {}, rnd0, undefined, {});
-  ok('a flag call (urgent: it cuts the voice and clears the queue) does not cut a sound that plays; its own sound starts as well', f.plays.length === 2 && alive(f).length === 2 && f.spoken.length === 1);
+  Sound.say(set, 'prerace', {}, rnd0, undefined, {});
+  ok('the call of the first pair (urgent: it cuts the voice and clears the queue) does not cut a sound that plays; its own sound starts as well', f.plays.length === 2 && alive(f).length === 2 && f.spoken.length === 1);
   Sound.stop();
   ok('Stop (leaving the race, a new race, the Back button) ends all sounds', alive(f).length === 0);
 }
@@ -124,21 +98,10 @@ const rnd0 = () => 0;
   ok('a sound that is off, has no file (or only text), or that the set does not know yet, is silent: and the voice stays quiet', f.plays.length === 0 && f.spoken.length === 0);
   Sound.stop();
 }
-{ // which cars
-  const f = fake(), at = (set: unknown, facts: unknown) => { const n = f.plays.length; Sound.say(set, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, facts); return f.plays.length > n; };
-  const lead = setOf({ ambpass: { ...snd(FILE), who: 'leader' } }), close = setOf({ ambpass: { ...snd(FILE), who: 'close' } }), close1 = setOf({ ambpass: { ...snd(FILE), who: 'close', near: 1 } });
-  ok('"only the leader": plays for the car in first place, not for the others', at(lead, { place: 1 }) && !at(lead, { place: 2 }) && !at(lead, {}));
-  ok('"only cars close together": the gap to the car in front, or the time the car behind is late, is under 3 seconds', at(close, { gap: 2000 }) && at(close, { behind: 2900 }) && !at(close, { gap: 3500, behind: 4000 }) && !at(close, { gap: null, behind: null }) && !at(close, {}));
-  ok('...the limit can be set (1 second: 2 seconds is too far)', at(close1, { gap: 900 }) && !at(close1, { gap: 2000 }) && at(close1, { gap: 0 }));
-  ok('"every car" (the default) plays for all', at(setOf({ ambpass: snd(FILE) }), { place: 5 }) && at(setOf({ ambpass: snd(FILE) }), {}));
-  Sound.stop();
-}
 { // not again within
-  const f = fake(), set = setOf({ ambpass: { ...snd(FILE), cooldown: 10 } }), setD = setOf({ ambpass: { ...snd(FILE), cooldown: 10, coolFor: 'driver' } });
+  const f = fake(), set = setOf({ ambpass: { ...snd(FILE), cooldown: 10 } });
   const go = (s: unknown, who: string) => { const n = f.plays.length; Sound.say(s, 'lapdone', { driver: who, lane: 1 }, rnd0, undefined, { driverId: who }); return f.plays.length > n; };
   ok('"not again within 10 seconds": a second sound within that time is held back, one after it plays', go(set, 'a') && !go(set, 'b') && (f.tick(11000), go(set, 'b')));
-  f.tick(11000);
-  ok('...counted for each driver: another driver is not held back by the first', go(setD, 'a') && go(setD, 'b') && !go(setD, 'a'));
   Sound.stop();
 }
 { // volume
@@ -150,23 +113,23 @@ const rnd0 = () => 0;
   Sound.stop();
 }
 { // ducking
-  const f = fake(), set = setOf({ ambpass: snd(FILE), ambleader: snd(FILE2) }), plain = setOf({ ambpass: snd(FILE) }, { ambDuck: false });
+  const f = fake(), set = setOf({ ambpass: snd(FILE), ambprerace: snd(FILE2) }), plain = setOf({ ambpass: snd(FILE) }, { ambDuck: false });
   Sound.say(set, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {});
   ok('a sound that plays before a call is spoken is at the full volume', Math.abs(f.plays[0].vol - 0.8) < 1e-9);
-  Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
+  Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
   ok('...while a call is spoken it is lowered (35 percent of it), and so is a sound that starts then', Math.abs(f.plays[0].vol - 0.8 * 0.35) < 1e-9 && Math.abs(f.plays[1].vol - 0.8 * 0.35) < 1e-9);
   f.waiting.shift()();
   ok('...when the voice is done they are back at the volume of the set', Math.abs(f.plays[0].vol - 0.8) < 1e-9 && Math.abs(f.plays[1].vol - 0.8) < 1e-9);
-  Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 }); Sound.say(set, 'fastestlap', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
+  Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 }); Sound.say(set, 'dragondeck', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a', place: 1 });
   f.waiting.shift()();
   ok('...they stay lowered while a second call waits for its turn', Math.abs(f.plays[0].vol - 0.8 * 0.35) < 1e-9);
   f.waiting.shift()();
   ok('...and are back when the queue is empty', Math.abs(f.plays[0].vol - 0.8) < 1e-9);
   Sound.stop();
-  const g = fake(); Sound.say(plain, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {}); Sound.say(plain, 'newleader', { driver: 'Alex' }, rnd0, undefined, {});
+  const g = fake(); Sound.say(plain, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {}); Sound.say(plain, 'prerace', { driver: 'Alex' }, rnd0, undefined, {});
   ok('ducking can be turned off in the set: the volume does not change while a call is spoken', Math.abs(g.plays[0].vol - 0.8) < 1e-9);
   Sound.stop();
-  const h = fake(); Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, {}); Sound.stop();
+  const h = fake(); Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, {}); Sound.stop();
   Sound.say(set, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {});
   ok('Stop ends the ducking too (a sound after it is at the full volume)', Math.abs(h.plays[h.plays.length - 1].vol - 0.8) < 1e-9);
   Sound.stop();
@@ -189,17 +152,11 @@ const rnd0 = () => 0;
   const g = fake(); Sound.say(set, 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {}); Sound.stop();
   ok('Stop ends a wait that is not over (the sound does not play afterwards)', g.timers[0].off === true && g.plays.length === 0);
 }
-{ // several files, conditions
-  const f = fake(), set = setOf({ ambpass: { on: true, lines: [{ text: '', file: FILE, only: { driver: 'a' } }, { text: '', file: FILE2 }] } });
-  Sound.say(set, 'lapdone', { driver: 'Alex', lane: 1 }, rnd0, undefined, { driverId: 'a' }); Sound.say(set, 'lapdone', { driver: 'Sam', lane: 2 }, rnd0, undefined, { driverId: 'b' });
-  ok('a file can be for one driver only (the "Only if" box): his own file for him, the other file for the rest', f.plays[0].url === FILE && f.plays[1].url === FILE2);
+{ // several files
   const g = fake(), two = setOf({ ambpass: snd(FILE, FILE2) });
   Sound.say(two, 'lapdone', { driver: 'A', lane: 1 }, () => 0, undefined, {}); Sound.say(two, 'lapdone', { driver: 'A', lane: 1 }, () => 0.99, undefined, {});
   ok('with several files one is picked at random', g.plays[0].url === FILE && g.plays[1].url === FILE2);
   Sound.stop();
-}
-{ // does the set want the lap event?
-  ok('the lap event is made only when a sound with a file waits for it', !Sound.wantsLaps(setOf({})) && !Sound.wantsLaps(setOf({ ambpass: snd('') })) && Sound.wantsLaps(setOf({ ambpass: snd(FILE) })) && !Sound.wantsLaps(setOf({ ambpass: { ...snd(FILE), on: false } })) && !Sound.wantsLaps(null));
 }
 { // the Test button
   const f = fake(), set = setOf({ ambpass: { ...snd(FILE), vol: 50 } }, { ambVolume: 1 });
@@ -208,7 +165,7 @@ const rnd0 = () => 0;
 }
 { // a player that fails never stops the race or the voice
   const f = fake(); S.ambBackend = { play() { throw new Error('no sound card'); } };
-  let said = null, threw = false; try { said = Sound.say(setOf({ ambleader: snd(FILE) }), 'newleader', { driver: 'Alex' }, rnd0, undefined, {}); } catch (e) { threw = true; }
+  let said = null, threw = false; try { said = Sound.say(setOf({ ambprerace: snd(FILE) }), 'prerace', { driver: 'Alex' }, rnd0, undefined, {}); } catch (e) { threw = true; }
   ok('a player that cannot play: the call is still said, nothing is left in the list', !threw && !!said && f.spoken.length === 1 && S.amb.items.length === 0);
   Sound.stop();
   const g = fake(); S.ambBackend = { play(_url: string, _vol: number, ended: () => void) { ended(); return null; } };
@@ -217,34 +174,12 @@ const rnd0 = () => 0;
   Sound.stop();
 }
 { // a set without any ambient setting works as before
-  const f = fake(), set = { name: 'Old', calls: { newleader: { on: true, lines: [{ text: '{driver} leads', file: '' }] } } };
-  const said = Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, { driverId: 'a' });
-  ok('a set from before 1.48.0 says its calls as before and plays no sound', !!said && f.spoken.join() === 'Alex leads' && f.plays.length === 0 && Sound.ambientFor(set, 'lapdone', {}, {}).length === 0);
+  const f = fake(), set = { name: 'Old', calls: { prerace: { on: true, lines: [{ text: '{track} is ready', file: '' }] } } };
+  const said = Sound.say(set, 'prerace', { track: 'Club' }, rnd0, undefined, {});
+  ok('a set from before 1.48.0 says its calls as before and plays no sound', !!said && f.spoken.join() === 'Club is ready' && f.plays.length === 0 && Sound.ambientFor(set, 'lapdone').length === 0);
   Sound.stop();
 }
 
-// ---- release 2: the trouble sounds, the winner and the podium, the heat horn ----
-{
-  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id), fs = require('fs'), ann = fs.readFileSync(__dirname + '/../renderer/announcer.js', 'utf8'), body = ann.slice(ann.indexOf('function create'));
-  const sec = (n: string) => A.AMBIENT.filter((d: AmbientTestDef) => d.section === n).map((d: AmbientTestDef) => d.id).join();
-  ok('the section Trouble: a penalty, a car that is out (the sounds of the removed systems are gone)', sec('Trouble') === 'ambpenalty,ambout' && sec('Race moments') === 'amblastlap,ambfinish,ambwinner,ambpodium,ambconfirmed,ambnextheat');
-  const table = { ambpenalty: 'penalty,specialpenalty', ambout: 'disqualified', ambwinner: 'winner', ambpodium: 'podium', ambnextheat: 'nextheat,nextfinal' };
-  ok('each sound waits for exactly the moments it says', Object.keys(table).every(id => by(id) && by(id).on.join() === (table as Record<string, string>)[id]));
-  ok('the winner has an Only if box with places and gaps', A.conditionsOf(by('ambwinner')).top && A.conditionsOf(by('ambwinner')).gap);
-  ok('the heat horn is for the next heat and for the next final', by('ambnextheat').on.join() === 'nextheat,nextfinal');
-  ok('every moment a sound waits for is really made: by the announcer (an event of its own); the pre-race call has no moment in the drag window yet (docs/STAGE-TODO.md)', A.AMBIENT.every((d: AmbientTestDef) => d.on.map((e: string) => e.split(':')[0]).every((e: string) => ['finalwinner'].includes(e) ? A.catalogue.definitions.some((d: unknown[])=>d[0]===e) : /^countdown[1-5]$/.test(e) ? /ev\('countdown' \+/.test(body) : /^weather(cloudy|wet|clearing|dry)$/.test(e) ? new RegExp("WEATHER_CALL = \\{[^}]*'" + e + "'").test(ann) && /ev\(WEATHER_CALL\[e\.state\]/.test(body) : new RegExp("ev\\([^\\n]*'" + e + "'").test(body) || e === 'prerace')) && A.AMBIENT.every((d: AmbientTestDef) => (d.stop || []).map((e: string) => e.split(':')[0]).every((e: string) => new RegExp("ev\\([^\\n]*'" + e + "'").test(body))));
-  // a short race: what the announcer says goes through the channel, and the sounds of that moment play
-  const { createRace } = require('../renderer/engine.js');
-  const ent = [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 'b', driverName: 'Sam' }], eng = createRace({ type: 'race', laps: 2, minLap: 1000, entries: ent }), an = A.create({ lapSound: true, lapLimit: 2 }), evs: AmbientTestEvent[] = [];
-  const obs = (ctx: unknown) => an.observe(eng, ctx).forEach((e: AmbientTestEvent) => evs.push(e));
-  obs({ phase: 'ready' }); for (let n = 1; n <= 5; n++) obs({ phase: 'countdown', lights: n });
-  eng.start(0); obs({ phase: 'running' }); eng.cross(0, 5000); obs({ phase: 'running' }); eng.cross(1, 5800); obs({ phase: 'running' }); eng.cross(0, 10000); obs({ phase: 'running' }); eng.cross(1, 11000); obs({ phase: 'running' }); obs({ phase: 'finished' });
-  fake(); const every = setOf(Object.fromEntries(A.AMBIENT.map((d: AmbientTestDef) => [d.id, snd(FILE)])), { ambMax: 16 });
-  evs.forEach(e => Sound.say(every, e.call, e.vars, rnd0, undefined, e.facts));
-  const played: Record<string, number> = {}; S.amb.log.forEach((x: { id: string }) => { played[x.id] = (played[x.id] || 0) + 1; });
-  ok('a short race goes through the channel: five start lights, lights out, a sound for each of the four laps, the crowd that begins at lights out, the finish, the winner and the podium; and not the sounds of what did not happen', played.ambbeep === 5 && played.amblightsout === 1 && played.ambpass === 4 && played.ambfinish === 1 && played.ambwinner === 1 && played.ambpodium === 1 && played.amblastlap === 1 && played.ambcrowd === 1 && !played.ambparaddock && !played.ambout && !played.ambnextheat);
-  Sound.stop();
-}
 
 // ---- release 3: sounds that keep playing (loops), with a fade in and a fade out ----
 {
@@ -268,10 +203,10 @@ const rnd0 = () => 0;
     ok('...and it is stopped and gone from the list when the fade is over', f.plays[0].stopped && S.amb.items.length === 0 && f.plays[0].vol === 0);
     Sound.stop();
   }
-  { // the stop moment comes twice (the end of a heat, then the finish): the fade goes on as it was
+  { // the stop moment comes twice (a run that is over twice): the fade goes on as it was
     const f = fake(), set = lset({ ambcrowd: { ...snd(FILE), fadeIn: 0, fadeOut: 3 } });
     say(set, 'lightsout'); say(set, 'finished'); const t0 = f.timers.length - 1; for (let i = 0; i < 10; i++) f.fire(t0 + i);
-    say(set, 'heatend'); for (let i = 10; i < 15; i++) f.fire(t0 + i);
+    say(set, 'finished'); for (let i = 10; i < 15; i++) f.fire(t0 + i);
     ok('a second stop moment while it fades out does not start the fade again (half way after one and a half seconds, as before)', near(f.plays[0].vol, 0.4) && S.amb.items.length === 1);
     Sound.stop();
   }
@@ -287,10 +222,10 @@ const rnd0 = () => 0;
     Sound.stop();
   }
   { // the volume of the sound counts, and the voice lowers a loop
-    const f = fake(), set = setOf({ ambcrowd: { ...snd(FILE), vol: 50, fadeIn: 0 }, newleader: { on: true, lines: [{ text: 'x', file: '' }] } });
-    say(set, 'lightsout'); Sound.say(set, 'newleader', { driver: 'Alex' }, rnd0, undefined, {});
+    const f = fake(), set = setOf({ ambcrowd: { ...snd(FILE), vol: 50, fadeIn: 0 }, prerace: { on: true, lines: [{ text: 'x', file: '' }] } });
+    say(set, 'lightsout'); Sound.say(set, 'prerace', { driver: 'Alex' }, rnd0, undefined, {});
     ok('a loop is lowered while a call is spoken (the volume of the sound, 50 percent, of the set, 80: 0.4; lowered to 35 percent of that)', near(f.plays[0].vol, 0.4 * 0.35));
-    f.waiting.shift()(); f.waiting.shift()(); // (the call of lights out, then the new leader)
+    f.waiting.shift()(); // (the pre-race call)
     ok('...and comes back when the voice is done', near(f.plays[0].vol, 0.4));
     Sound.stop();
   }
@@ -330,20 +265,18 @@ const rnd0 = () => 0;
     say(set, 'lightsout'); f.fire(0); f.fire(1); Sound.stop();
     ok('Stop (a new race, Back) ends a loop at once, and the rest of its fade does not run', f.plays[0].stopped && S.amb.items.length === 0 && f.timers.every(t => t.off || t === f.timers[f.timers.length - 1]) && (() => { const n = f.plays.length, v = f.plays[0].vol; drain(f); return f.plays.length === n && f.plays[0].vol === v; })());
   }
-  { // the paddock and the crowd: heat after heat
+  { // the paddock and the crowd: pair after pair
     const f = fake(), set = lset({ ambparaddock: snd(FILE), ambcrowd: snd(FILE2) });
     say(set, 'prerace', { track: 'T' }); drain(f);
     ok('the paddock starts with the pre-race call', f.plays.length === 1 && f.plays[0].url === FILE && near(f.plays[0].vol, 0.8));
     say(set, 'lightsout');
-    ok('lights out: the paddock fades out and the crowd fades in', f.plays.length === 2 && f.plays[1].url === FILE2 && f.plays[1].loop);
+    ok('the green: the paddock fades out and the crowd fades in', f.plays.length === 2 && f.plays[1].url === FILE2 && f.plays[1].loop);
     drain(f);
     ok('...when the fades are over only the crowd plays', f.plays[0].stopped && !f.plays[1].stopped && near(f.plays[1].vol, 0.8) && S.amb.items.length === 1);
-    say(set, 'heatend'); drain(f);
-    ok('the end of a heat: the crowd ends and the paddock is back (until the lights go out again)', f.plays[1].stopped && f.plays.length === 3 && f.plays[2].url === FILE && !f.plays[2].stopped);
-    say(set, 'lightsout'); drain(f); say(set, 'finalend'); drain(f);
-    ok('the end of the final too (and the last race, "finished", ends the crowd and starts nothing)', f.plays.length === 5 && f.plays[3].stopped === true && !f.plays[4].stopped);
+    say(set, 'finished'); say(set, 'prerace', { track: 'T' }); drain(f);
+    ok('the run is over: the crowd ends, and the paddock is back with the call of the next pair (until the tree goes green again)', f.plays[1].stopped && f.plays.length === 3 && f.plays[2].url === FILE && !f.plays[2].stopped);
     say(set, 'lightsout'); say(set, 'finished'); drain(f);
-    ok('the end of the last race ends the crowd, and nothing comes after it', f.plays.filter(h => !h.stopped).length === 0);
+    ok('the end of the last run ends the crowd, and nothing comes after it', f.plays.filter(h => !h.stopped).length === 0);
     Sound.stop();
   }
   { // the player of the browser: a loop is set to loop, the others are not

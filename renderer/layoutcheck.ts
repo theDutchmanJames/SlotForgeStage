@@ -1,4 +1,4 @@
-// (2.4.0, SlotForgeRestyle.md "Try It") what the Layout Editor checks and tells: the words of a custom text a widget does not know ({lapsleft} on a
+// (2.4.0, SlotForgeRestyle.md "Try It") what the Layout Editor checks and tells: the words of a custom text a widget does not know ({round} on a
 // lane), the race setups that use a layout (main screen or second display), and what deleting a layout changes in them. Pure: editor.js shows it,
 // tests/layouttry.test.js checks it in Node.
 const LayoutCheckLib = (function (root: any) {
@@ -6,19 +6,8 @@ const LayoutCheckLib = (function (root: any) {
   'use strict';
   const W = () => (typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets);
   const words = (key: string): any => W()[key].map((v: string[]) => v[0]); // any: the untyped words of the widget module, compared as text below
-  const LANE = (): any => words('DRAG_LANE_VARS').concat(words('TEXT_LANE_VARS')),
-    RACE = (): any => words('DRAG_RACE_VARS').concat(words('TEXT_RACE_VARS'));
-  // the same thing for a lane and for the whole race
-  const SAME = {
-    lapsleft: 'lapstogo',
-    lapstogo: 'lapsleft',
-    racedistance: 'distleft',
-    distleft: 'racedistance',
-    trackrecord: 'record',
-    record: 'trackrecord',
-    racename: 'session',
-    setup: 'session'
-  };
+  const LANE = (): any => words('DRAG_LANE_VARS'),
+    RACE = (): any => words('DRAG_RACE_VARS');
   // one letter wrong, missing, extra or two swapped, twice at most ("nmae" for "name")
   function dist(a: string, b: string) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -58,12 +47,7 @@ const LayoutCheckLib = (function (root: any) {
           .filter(([, n]: [string, number]) => n >= Math.max(4, Math.ceil(k.length * 0.6))) // (most of the word: "race" alone does not make {racename} {racedistance})
           .sort((a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].length - b[0].length)[0];
       const head = own.filter((x: string) => x.length >= 4 && k.startsWith(x)).sort((a: string, b: string) => b.length - a.length)[0]; // ("bestlap": {best})
-      const suggest =
-        ((SAME as Record<string, string>)[k] && own.includes((SAME as Record<string, string>)[k]) && (SAME as Record<string, string>)[k]) ||
-        (typo && typo[0]) ||
-        head ||
-        (start && start[0]) ||
-        '';
+      const suggest = (typo && typo[0]) || head || (start && start[0]) || '';
       out.push({ word: k, other: other.includes(k) ? (lane ? 'race' : 'lane') : '', suggest });
       return m;
     });
@@ -111,7 +95,7 @@ const LayoutCheckLib = (function (root: any) {
     });
     return [...by].map(([sid, patch]) => ({ id: sid, patch }));
   }
-  // (2.4.0) the layouts and leaderboard rows whose widgets use a chart design or a picture set (its id in a widget's options) -> [names]
+  // (2.4.0) the layouts whose widgets use a picture set (its id in a widget's options) -> [names]
   function layoutsUsing(id: string, lists: any) {
     // any: lists of layouts and row designs, joined with [].concat (which the types would take as never[])
     if (!id) return [];

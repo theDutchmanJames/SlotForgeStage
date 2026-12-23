@@ -1,6 +1,6 @@
 // (2.4.0) Pit Wall: the main menu as one slim bar. The tabs that app.js draws (renderTabs) are put into three groups, with on the right the status lights
 // (the timing hardware, the network), Find (Ctrl K) and Live Race as an ON AIR button. While a race runs and another page is shown,
-// a race strip under the bar says the lap, the clock and the leader, with Back to the race. The tabs stay the buttons they were: a click does what it did.
+// a strip under the bar says so, with Back to the race. The tabs stay the buttons they were: a click does what it did.
 const MainBar = (() => {
   const esc = (s: string | null | undefined) =>
     String(s === null || s === undefined ? '' : s).replace(
@@ -41,7 +41,7 @@ const MainBar = (() => {
     }
     const right = document.createElement('span');
     right.className = 'mb-right';
-    right.innerHTML = `<span class="mb-lights" id="mb-lights" role="status"></span><button type="button" class="mb-find" id="mb-find" title="Find a page, a setting, a driver, a car or a track (Ctrl K)">${ico('search')}<span>Find</span><kbd>Ctrl K</kbd></button>`;
+    right.innerHTML = `<span class="mb-lights" id="mb-lights" role="status"></span><button type="button" class="mb-find" id="mb-find" title="Find a page, a setting, a racer, a car or a strip (Ctrl K)">${ico('search')}<span>Find</span><kbd>Ctrl K</kbd></button>`;
     const live = byId('live');
     if (live) right.append(live);
     nav.replaceChildren(...grps, right);
@@ -62,87 +62,32 @@ const MainBar = (() => {
   // ---- the status lights: the timing hardware, the network ----
   function lights() {
     const el = document.getElementById('mb-lights');
-    if (!el || typeof HomeStats === 'undefined' || typeof state === 'undefined') return;
-    let list: SF.StatusChip[] = [];
-    try {
-      list = HomeStats.chips({
-        hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        plugin: typeof pt !== 'undefined' && pt.link.connected,
-        pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
-        virtual: state.settings.mgVirtual === true,
-        mgBoard: Hardware.megaBoard(state.settings),
-        netOn: !!state.settings.netOn
-      }).filter(c => ['tm', 'net'].includes(c.key));
-    } catch {
-      list = [];
-    }
-    const NAME = { net: 'Network' };
-    const html = list
-      .slice(0, 3)
-      .map(c => {
-        const st = c.state === 'on' || c.state === 'ok' ? 'on' : c.state === 'warn' || c.state === 'bad' ? 'warn' : 'off';
-        const name = (NAME as Record<string, string>)[c.key] || 'Timing';
-        return `<span class="mb-light ${st}" title="${esc(c.text)}"><i aria-hidden="true"></i><span>${esc(name)}</span></span>`;
-      })
-      .join('');
-    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next pair · Network) with the checks before a race in its
-    // drop-down; without RaceCheck (a test page) the lights of before
-    if (typeof RaceCheck !== 'undefined') {
-      const c = statusNow(list);
-      const btn = RaceCheck.lightsHtml(c, statusOpen);
-      if (el.innerHTML !== btn) el.innerHTML = btn;
-      el.classList.add('mb-lights-one'); // (the button is the pill: the holder of the older lights draws no pill of its own behind it)
-      el.onclick = (ev: MouseEvent) => {
-        ev.stopPropagation();
-        toggleStatus();
-      };
-      if (statusOpen) drawStatus(c);
-      return;
-    }
-    if (el.innerHTML !== html) el.innerHTML = html;
+    if (!el || typeof state === 'undefined') return;
+    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next pair · Network) with the checks before a race in its drop-down
+    const c = statusNow();
+    const btn = RaceCheck.lightsHtml(c, statusOpen);
+    if (el.innerHTML !== btn) el.innerHTML = btn;
+    el.classList.add('mb-lights-one'); // (the button is the pill: the holder draws no pill of its own behind it)
+    el.onclick = (ev: MouseEvent) => {
+      ev.stopPropagation();
+      toggleStatus();
+    };
+    if (statusOpen) drawStatus(c);
   }
-  // what the lights know: Home's last look at the next race (state.raceCheckInput, written by landing.js), the hardware and the sharing now
+  // what the lights know: Home's last look at the next pair (state.raceCheckInput, written by draghome.ts), the timing (devices.ts: every source says
+  // itself whether it is there) and the sharing now
   let statusOpen = false;
-  function statusNow(list: SF.StatusChip[]) {
-    let full = [];
-    try {
-      full = HomeStats.chips({
-        ...(state.raceCheckChips || {}),
-        hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        plugin: typeof pt !== 'undefined' && pt.link.connected,
-        pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
-        virtual: state.settings.mgVirtual === true,
-        mgBoard: Hardware.megaBoard(state.settings),
-        netOn: !!state.settings.netOn,
-        backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
-        unused:
-          typeof unusedTimingConnected === 'function' && typeof TIMING_NAMES !== 'undefined'
-            ? unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as Record<string, string>)[id] || id)
-            : []
-      });
-    } catch {
-      full = list;
-    }
-    // SlotForge Stage: the timing is one of the drag devices (devices.ts), and it says itself whether it is there
-    if (typeof Devices !== 'undefined') {
-      const dev = Devices.get(Devices.chosen(state.settings));
-      if (dev)
-        full = [
-          {
-            key: 'tm',
-            state: Devices.ready(dev.id) && !Devices.retired(state.settings) ? 'on' : 'warn',
-            text: Devices.retired(state.settings)
-              ? `${Devices.retired(state.settings)} cannot time a pass`
-              : Devices.ready(dev.id)
-                ? dev.name
-                : `${dev.name} is not connected`
-          },
-          ...full.filter((c: SF.StatusChip) => c.key !== 'tm')
-        ];
-    }
-    return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips: full });
+  function statusNow() {
+    const dev = Devices.get(Devices.chosen(state.settings)),
+      old = Devices.retired(state.settings);
+    const chips = RaceCheck.chips({
+      ...(state.raceCheckChips || {}),
+      timing: dev ? { name: dev.name, ready: Devices.ready(dev.id), retired: old } : null,
+      netOn: !!state.settings.netOn,
+      backupFailed: homeBackupFailed,
+      unused: unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as Record<string, string>)[id] || id)
+    });
+    return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips });
   }
   function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
@@ -181,7 +126,7 @@ const MainBar = (() => {
     else if (go === 'race') state.tab = 'race';
     else if (go === 'setup') {
       state.tab = 'setup';
-      state.setupSub = 'racesetups';
+      state.setupSub = 'setups';
     } else if (go === 'profiles' || go === 'classes') {
       state.tab = 'setup';
       state.setupSub = go;
@@ -201,9 +146,9 @@ const MainBar = (() => {
       state.settingsSub =
         ({ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
-      if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
+      if (go === 'hardware') {
         const first = unusedTimingConnected(state.settings)[0];
-        if (first) state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(first, state.settings) : first; // (SlotForge Uno is its own entry)
+        if (first) state.hwSub = first;
       }
     }
     render();
@@ -258,8 +203,7 @@ const MainBar = (() => {
     let el = document.getElementById('mb-strip');
     const header = document.querySelector('.app-shell > header');
     const kept = typeof raceKept === 'function' && raceKept() && typeof state !== 'undefined' && state.tab !== 'race';
-    const s = kept && typeof live !== 'undefined' && live && live.strip;
-    if (!s) {
+    if (!kept) {
       if (el) el.hidden = true;
       return;
     }
@@ -267,7 +211,7 @@ const MainBar = (() => {
       el = document.createElement('div');
       el.id = 'mb-strip';
       el.className = 'mb-strip';
-      el.setAttribute('aria-label', 'The race that is running'); // (2.4.0: no live region: its clock changes all the time)
+      el.setAttribute('aria-label', 'The race that is running'); //
       header.after(el);
       el.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         if (ev.target.closest('[data-back]') && (await leave())) {
@@ -278,29 +222,8 @@ const MainBar = (() => {
     }
     if (!el) return;
     el.hidden = false;
-    const clock = (ms: number) => {
-      const t = Math.max(0, Math.floor(ms / 100)),
-        m = Math.floor(t / 600),
-        sec = ((t % 600) / 10).toFixed(1).padStart(4, '0');
-      return `${m}:${sec}`;
-    };
-    const phase =
-      (
-        { running: '', paused: 'Paused', countdown: 'Starting', between: 'Between heats', review: 'Check the laps' } as Record<
-          string,
-          string
-        >
-      )[s.phase] || '';
-    const lap =
-      s.laps > 0 && s.leader ? `Lap <b class="mono">${Math.min(s.laps, s.leader.laps + 1)} / ${s.laps}</b>` : s.heat ? esc(s.heat) : '';
-    const html =
-      `<span class="mb-sname">${esc(s.name || 'Race')}</span>${phase ? `<span class="mb-sphase">${esc(phase)}</span>` : ''}` +
-      (lap ? `<span>${lap}</span>` : '') +
-      `<span class="mono">${clock(s.elapsed || 0)}</span>` +
-      (s.leader
-        ? `<span class="mb-slead">Leader <i style="--c:${esc(s.leader.color || '#98a0ab')}">${esc(s.leader.lane)}</i>${esc(s.leader.name)}</span>`
-        : '') +
-      '<button type="button" class="btn primary mb-sback" data-back>Back to the race</button>';
+    const setup = state.race && (state.race as { setup?: { name?: string } }).setup;
+    const html = `<span class="mb-sname">${esc((setup && setup.name) || 'Race')}</span><button type="button" class="btn primary mb-sback" data-back>Back to the race</button>`;
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -370,12 +293,12 @@ const MainBar = (() => {
       const setup = ((state.refs && state.refs.racesetups) || []).find((x: SF.RaceSetup) => x.id === (state.settings || {}).lastSetupId);
       return [
         { id: 'start', t: 'Start the race', w: 'Home', icon: 'lights', sub: setup ? setup.name : '' },
-        { id: 'sensors', t: 'Test the sensors', w: 'Home', icon: 'check', sub: 'Lane Check' },
+        { id: 'sensors', t: 'Test the beams', w: 'Database', icon: 'check', sub: 'Beam Check', words: ['sensors', 'beam test'] },
         { id: 'live', t: 'Open the Live Race on a second screen', w: 'Live Race', icon: 'screen' },
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
-        { id: 'add:drivers', t: 'Add a driver', w: 'Database', icon: 'plus', words: ['new driver'] },
-        { id: 'add:slotcars', t: 'Add a slotcar', w: 'Database', icon: 'plus', words: ['new car'] },
-        { id: 'add:tracks', t: 'Add a track', w: 'Database', icon: 'plus', words: ['new track'] },
+        { id: 'add:drivers', t: 'Add a racer', w: 'Database', icon: 'plus', words: ['new racer', 'driver'] },
+        { id: 'add:slotcars', t: 'Add a car', w: 'Database', icon: 'plus', words: ['new car', 'slotcar'] },
+        { id: 'add:tracks', t: 'Add a strip', w: 'Database', icon: 'plus', words: ['new strip', 'track'] },
         { id: 'add:teams', t: 'Add a team', w: 'Database', icon: 'plus', words: ['new team'] },
         { id: 'add:racesetups', t: 'Add a race setup', w: 'Race Setup', icon: 'plus', words: ['new race setup'] },
         { id: 'help', t: 'Open Help', w: 'Help', icon: 'info', words: ['guides', 'manual'] },
@@ -395,18 +318,22 @@ const MainBar = (() => {
     // (the Edit button of a card, once the page is drawn)
     const clickEdit = async (id: string) => {
       for (let i = 0; i < 25; i++) {
-        const b = [...document.querySelectorAll('#view [data-edit]')].find(x => x.dataset.edit === id);
+        const b = [...document.querySelectorAll('#view [data-edit], #view [data-sys-edit], #view [data-rp-edit]')].find(x =>
+          [x.dataset.edit, x.dataset.sysEdit, x.dataset.rpEdit].includes(id)
+        );
         if (b) return (b.click(), true);
         await new Promise(r => setTimeout(r, 80));
       }
       return false;
     };
-    const SYSTEMS = {
-      penalties: 'penaltysystems',
-      rotation: 'rotationsetups',
-      multiclass: 'multiclasssystems'
-    };
-    const FORM = new Set(['drivers', 'slotcars', 'tracks', 'teams', 'racesetups', 'penaltysystems']);
+    // the race systems: the page of Race Setup, and the records it lists (read() of dragui.ts)
+    const SYSTEMS: [string, SF.Entity, 'profiles' | 'classes' | 'tyresystems' | 'trackweather' | 'ladders'][] = [
+      ['profiles', 'dragprofiles', 'profiles'],
+      ['classes', 'raceclasses', 'classes'],
+      ['tyres', 'tyresystems', 'tyresystems'],
+      ['weather', 'trackweather', 'trackweather'],
+      ['ladders', 'laddertemplates', 'ladders']
+    ];
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
     let gen = 0;
     const base = () => ({
@@ -417,25 +344,13 @@ const MainBar = (() => {
           ? Help.folders().map((h: SF.HelpFolder) => ({ id: h.id, title: h.title, note: h.note }))
           : []
     });
-    const ctxOf = (D: { sessions?: SF.ChampSavedSession[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
-      titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
-      unit: typeof Speed !== 'undefined' && Speed.distUnitOf ? Speed.distUnitOf(state.settings) : 'm',
-      champ: (c: unknown) => {
-        if (typeof Champ === 'undefined') return {};
+    const ctxOf = (d: Awaited<ReturnType<typeof DragUI.read>> | null): SF.FindContext => ({
+      titleOf: (e: string, x: unknown) =>
+        typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x as SF.RecordBase) : (x as { name: string }).name,
+      standing: (c: unknown) => {
+        if (!d) return {};
         try {
-          const cc = Champ.clean(c, true),
-            p = Champ.progress(cc, D.sessions || []),
-            nx = p.next ? cc.rounds[p.next.round] : null;
-          let leader = '';
-          if (typeof ChampPts !== 'undefined' && p.driven) {
-            const st = ChampPts.standings(cc, D.sessions || [], { drivers: D.drivers || [], teams: D.teams || [] });
-            leader = st.drivers && st.drivers[0] && st.drivers[0].total > 0 ? st.drivers[0].name : '';
-          }
-          return {
-            driven: p.driven,
-            leader,
-            next: nx ? Champ.roundLabel(cc, p.next!.round) + (nx.date ? ' · ' + Champ.dateText(nx.date, { short: true }) : '') : ''
-          };
+          return DragSystems.summary(d, c as SF.DragSeries);
         } catch {
           return {};
         }
@@ -445,7 +360,7 @@ const MainBar = (() => {
       const my = ++gen;
       const F = FI();
       if (!F) return;
-      index = F.build(base(), ctxOf({}));
+      index = F.build(base(), ctxOf(null));
       // (2.4.0 review, speed) drivers, cars, tracks, teams, layouts and sets are read as Home reads them: without their pictures (Find only needs names)
       const read = (e: SF.Entity) =>
         typeof referenceList === 'function' && typeof REFERENCE_ENTITIES !== 'undefined' && REFERENCE_ENTITIES.has(e)
@@ -453,44 +368,26 @@ const MainBar = (() => {
           : api.list
             ? Promise.resolve(api.list(e)).catch(() => [])
             : Promise.resolve([]);
-      const names: SF.Entity[] = [
-        'drivers',
-        'slotcars',
-        'tracks',
-        'teams',
-        'racesetups',
-        'championships',
-        'sessions',
-        'layouts',
-        'rowdesigns',
-        'chartdesigns',
-        'customwidgets',
-        'audiosets',
-        'imagesets'
-      ];
-      const subs = Object.keys(SYSTEMS);
-      const [lists, systems, backups] = await Promise.all([
+      const names: SF.Entity[] = ['drivers', 'slotcars', 'tracks', 'teams', 'layouts', 'customwidgets', 'audiosets', 'imagesets'];
+      const [lists, drag, backups] = await Promise.all([
         Promise.all(names.map(read)),
-        Promise.all(subs.map(s => read((SYSTEMS as Record<string, SF.Entity>)[s]))),
+        DragUI.read().catch(() => null),
         api.backupList ? Promise.resolve(api.backupList()).catch(() => null) : null
       ]);
       if (my !== gen) return;
-      const D = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
+      const D: Record<string, unknown> = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
+      if (drag) Object.assign(D, { racesetups: drag.setups, series: drag.series, events: drag.events, passes: drag.passes });
       const label = (sub: string) =>
         ((typeof SETUP_GROUPS !== 'undefined' ? SETUP_GROUPS.flatMap(g => g[1]) : []).find(t => t[0] === sub) || [sub, sub])[1];
-      D.systems = subs.map((sub, i) => ({
-        e: (SYSTEMS as Record<string, SF.Entity>)[sub],
-        sub,
-        label: label(sub).replace(/s$/, ''),
-        list: systems[i] || []
-      }));
+      const ONE: Record<string, string> = { profiles: 'Rule profile', classes: 'Class', tyres: 'Tyre system', ladders: 'Ladder template' };
+      D.systems = SYSTEMS.map(([sub, e, key]) => ({ e, sub, label: ONE[sub] || label(sub), list: (drag && drag[key]) || [] }));
       const last = backups && (backups.items || backups.list || backups)[0];
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
         ? ''
         : 'last backup ' + (h < 1 ? 'less than an hour ago' : h < 24 ? Math.round(h) + ' hours ago' : FI()!.dayText(last.date));
       Object.assign(D, base());
-      index = F.build(D, ctxOf(D));
+      index = F.build(D, ctxOf(drag));
       if (box && !box.hidden) update(true);
     };
     const settingsOf = (q: string) => {
@@ -550,7 +447,7 @@ const MainBar = (() => {
       const F = FI(),
         typed = !!String(query()).trim();
       if (of)
-        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">Races of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
+        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">Events of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
       const DEFAULT = ['all', 'driver', 'car', 'track', 'team', 'race', 'setup', 'champ', 'custom', 'help'];
       return F!.KINDS.filter(([k]) => k === 'all' || k === kind || (typed ? res.counts[k] : DEFAULT.includes(k)))
         .map(
@@ -562,7 +459,7 @@ const MainBar = (() => {
     const rowsHtml = () => {
       let g = '';
       if (!res.list.length)
-        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a track, a race, a setting or a Help topic.'}</li>`;
+        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a racer, a car, a strip, an event, a setting or a Help topic.'}</li>`;
       return res.list
         .map((x: any, i) => {
           // any: an item of Find (findindex.ts)
@@ -641,21 +538,25 @@ const MainBar = (() => {
         return to({ tab: 'settings', settingsSub: 'help' });
       }
       if (x.kind === 'race') {
-        if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });
-        return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });
+        if (a.id === 'again') return raceWith({ lastSetupId: x.setupId });
+        if (x.planned) return to({ tab: 'setup', setupSub: 'events', eventOpen: x.id });
+        RecordPage.openEvent(x.id);
+        return to({ tab: 'database', sub: 'results' });
       }
-      if (a.id === 'book') return to({ tab: 'database', sub: 'results', resultsSub: 'racing' });
-      if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id, champId: null, champTag: null });
+      if (a.id === 'book') {
+        RecordPage.reset();
+        return to({ tab: 'database', sub: 'results' });
+      }
+      if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id });
       if (x.kind === 'champ') {
-        if (a.id === 'home') return raceWith({ champId: x.id, champTag: null });
-        if (a.id === 'standings') {
-          if (typeof champView !== 'undefined') champView.id = x.id;
-          return to({ tab: 'database', sub: 'results', resultsSub: 'champs' });
-        }
-        await to({ tab: 'setup', setupSub: 'championships' });
+        DragSystems.reset();
+        if (a.id === 'standings') DragSystems.openSeries(x.id);
+        await to({ tab: 'setup', setupSub: 'series' });
+        if (a.id === 'standings') return;
         return clickEdit(x.id);
       }
-      if (['driver', 'car', 'track', 'team'].includes(x.kind)) {
+      if (x.kind === 'track') return to({ tab: 'database', sub: 'tracks', focusStrip: x.id });
+      if (['driver', 'car', 'team'].includes(x.kind)) {
         await to({ tab: 'database', sub: x.e });
         const item = await fresh();
         if (item && typeof openForm === 'function') openForm(x.e, item);
@@ -668,11 +569,8 @@ const MainBar = (() => {
         return;
       }
       if (x.kind === 'system' || x.kind === 'custom') {
+        DragSystems.reset();
         await to(x.page);
-        if (FORM.has(x.e) && typeof openForm === 'function') {
-          const item = await fresh();
-          if (item) return openForm(x.e, item);
-        }
         return clickEdit(x.id);
       }
     };
@@ -683,7 +581,11 @@ const MainBar = (() => {
     };
     const doIt = async (id: string) => {
       if (id === 'live') return api.liveOpen && api.liveOpen();
-      if (id === 'sensors') return homeThen('#sensortest');
+      if (id === 'sensors') {
+        if (!(await leave())) return;
+        Object.assign(state, { tab: 'database', sub: 'beamcheck' });
+        return render();
+      }
       if (id === 'start') return homeThen('#start');
       if (id === 'help') {
         if (!(await leave())) return;
@@ -730,7 +632,7 @@ const MainBar = (() => {
       if (!box) {
         box = document.createElement('div');
         box.className = 'mb-find-box';
-        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a driver, a car, a track, a race, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
+        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a racer, a car, a strip, an event, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
         document.body.append(box);
         const inp = box.querySelector('input');
         inp.oninput = () => {
@@ -801,7 +703,7 @@ const MainBar = (() => {
       moved = false;
       const inp = box.querySelector('input');
       inp.value = '';
-      index = FI()!.build(base(), ctxOf({}));
+      index = FI()!.build(base(), ctxOf(null));
       update();
       inp.focus();
       load();

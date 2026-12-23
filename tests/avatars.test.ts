@@ -19,7 +19,7 @@ ok('a damaged set (not an object, a number instead of a picture) is ignored', Av
 // the widget
 const d = W.def('avatar');
 ok('the Avatar widget has a choice of avatars, a Mirror tick box and the position and zoom', d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'imageSet,avatarMirror,frame' && d.options[0].kind === 'avatars' && d.options[0].type === 'imageset' && d.options[1].type === 'checkbox' && d.options[1].default === false);
-ok('its sample in the editor shows the standard avatar of the lane, or the letter when there are none', W.sampleOf(d, 2, { opt: {} }).includes(Av.STANDARD[2]) && W.sampleOf(d, 2, { opt: { imageSet: 'none' } }).includes('class="av"') && W.sampleOf(d, 0, { opt: { avatarMirror: true } }).includes('scaleX(-1)'));
+ok('its sample in the editor shows the standard avatar of the lane, or the letter when there are none', W.sampleOf(d, 1, { opt: {} }).includes(Av.STANDARD[1]) && W.sampleOf(d, 1, { opt: { imageSet: 'none' } }).includes('class="av"') && W.sampleOf(d, 0, { opt: { avatarMirror: true } }).includes('scaleX(-1)'));
 ok('a picture set of avatars is filled in by resolveOpt; any other kind of set is not', W.resolveOpt({ type: 'avatar', opt: { imageSet: 'a' } }, [{ id: 'a', kind: 'avatars', images: { 2: 'p' } }]).laneAvatars[2] === 'p' && W.resolveOpt({ type: 'avatar', opt: { imageSet: 'a' } }, [{ id: 'a', kind: 'fuel', images: ['p'] }]).laneAvatars === undefined);
 ok('avatarHtml: the frame, the zoom and the mirror, and a picture address cannot break out of the page', (() => { const h = W.avatarHtml('a"b<c', { avatarMirror: true, frame: { zoom: 2, x: 0, y: 0 } }); return h.startsWith('<span class="avframe"><img class="avimg"') && h.includes('src="a&quot;b&lt;c"') && h.includes('scale(2) scaleX(-1)'); })());
 

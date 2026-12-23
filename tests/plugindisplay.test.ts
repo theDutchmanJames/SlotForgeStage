@@ -21,7 +21,7 @@ for(const v of [{kind:'html',text:'<script>'},{kind:'text',text:'a',style:'color
 let deep: DisplayNodeTest={kind:'text',text:'x'};for(let i=0;i<7;i++)deep={kind:'column',children:[deep]};assert.throws(()=>D.view(deep));
 assert(!D.html({kind:'text',text:'<img src=x onerror=alert(1)>'}).includes('<img'));
 assert.throws(()=>D.view({kind:'bar',value:1e9,min:1e9,max:1e9}),/positive range/);
-const S=Preview.state({}),snapshot=D.cleanSnapshot(D.snapshot(S));assert.equal(snapshot.lanes.length,8);assert.equal(snapshot.lanes[0].values.name,'James');assert(!JSON.stringify(snapshot).includes('dataDir'));assert.throws(()=>D.cleanSnapshot({...snapshot,settings:{}}));
+const S=Preview.state({}),snapshot=D.cleanSnapshot(D.snapshot(S));assert.equal(snapshot.lanes.length,2);assert.equal(snapshot.lanes[0].values.name,S.carByLane(0).driverName);assert(!JSON.stringify(snapshot).includes('dataDir'));assert.throws(()=>D.cleanSnapshot({...snapshot,settings:{}}));
 const widget={...W.newWidget('pluginlane',0,0,0),opt:{pluginView:'example.race-display/pace',plugin_target:12,plugin_heading:'My pace'}};
 const req=D.request(widget);assert.equal(req.settings.target,12);assert.match(T.content(widget,{...S,pluginViews:{}}).html,/unavailable/);
 assert.deepEqual(D.request(JSON.parse(JSON.stringify(widget))),req,'Saved layouts retain stable selection and options');

@@ -225,7 +225,8 @@ Use the self-contained **Windows: run checks before building** guide above for a
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Complete automated regression chain. |
-| `npm run test:charts:electron` | Chart editor integration checks. |
+| `npm run typecheck` | TypeScript checks. |
+| `npm run lint` | ESLint. |
 
 On Windows, use `npm.cmd` in place of `npm` when working in PowerShell.
 
@@ -234,8 +235,7 @@ Additional focused checks are listed in `package.json`. Electron checks use isol
 | Folder | Contents |
 | --- | --- |
 | `renderer/` | App screens, race systems, widgets and display code. |
-| `native/` | Windows interface helpers and their source. |
-| `firmware/` | SlotForge Arduino firmware. |
+| `firmware/` | The Arduino / ESP32 sketch of the SlotForge Stage board. |
 | `tests/` | Automated model and integration tests. |
 | `tools/` | Build helpers and Electron verification scripts. |
 | `docs/` | Feature, interface and validation documentation. |

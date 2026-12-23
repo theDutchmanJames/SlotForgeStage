@@ -71,7 +71,7 @@ async function renderWidgetBuilder(box: any) {
           })
           .join('') +
         '</div>'
-      : '<div class="lempty"><p class="muted">No widgets yet. Combine a driver identity, timing values and system indicators: start with a canvas widget, then make it your own.</p></div>');
+      : '<div class="lempty"><p class="muted">No widgets yet. Combine a racer identity, timing values and system indicators: start with a canvas widget, then make it your own.</p></div>');
 
   box.onclick = async (ev: MouseEvent & { target: Element }) => {
     const b = ev.target.closest('button');
@@ -131,48 +131,21 @@ async function renderWidgetBuilder(box: any) {
 // (2.4.0) Widget Bench: what it is as four cards, the text with its variables sorted by subject, and on the right the widget itself on a sample
 // race screen (1000 units wide, as a 16:9 layout), in the colour of the lane chosen
 const WB_KIND_CARDS = {
-  textlane: ['alignleft', 'Text per driver', 'One for each lane'],
+  textlane: ['alignleft', 'Text per racer', 'One for each lane'],
   textrace: ['alignleft', 'Text for the race', 'Once on the screen'],
-  imagelane: ['square', 'Picture per driver', 'Changes with rules'],
+  imagelane: ['square', 'Picture per racer', 'Changes with rules'],
   imagerace: ['square', 'Picture for the race', 'Changes with rules']
 };
 const WB_VAR_GROUPS = [
-  ['Driver', ['name', 'nickname', 'callsign', 'team', 'car', 'lane', 'driver', 'drivers']],
-  ['Position', ['position', 'gap', 'champ', 'leader', 'interval', 'classpos']],
-  ['Laps & times', ['lap', 'laps', 'laptime', 'last', 'best', 'avg', 'median', 'record', 'speed', 'speedreal', 'fastest', 'trackrecord']],
-  ['Pits & penalties', ['pits', 'pit', 'penpoints', 'pentime']],
-  ['Distance', ['distance', 'distleft', 'lapstogo']],
-  ['Race', ['timeleft', 'elapsed', 'flag', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
+  ['Racer', ['name', 'nickname', 'callsign', 'team', 'car', 'class', 'lane']],
+  ['Staging & result', ['seed', 'status', 'dial', 'result', 'wins', 'passes', 'tyres']],
+  ['Times & speed', ['rt', 's60', 's330', 's660', 's1000', 'et', 'mph', 'kmh', 'scalemph', 'package', 'dialdelta']],
+  ['Of the event', ['bestet', 'lastet', 'avget', 'avgrt', 'lowet', 'lowetby', 'topspeed', 'topspeedby', 'bestrt', 'bestrtby', 'bump']],
+  ['Race', ['event', 'step', 'round', 'pair', 'state', 'shotclock', 'winner', 'reason', 'mov', 'movlen', 'next', 'ondeck']],
+  ['Strip', ['strip', 'rules', 'tree', 'trackc', 'airc', 'humidity', 'prep']]
 ];
 const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
-// Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace); returns how to put it back
-function wbPlayRace(st: any, k: number) {
-  // any: the sample race of the preview (Widgets' sample state, untyped)
-  const back: any[] = [], // any: a car of the sample race, and what it had before
-    now = st.now;
-  for (let l = 0; l < 8; l++) {
-    const c = st.carByLane?.(l);
-    if (!c || !Array.isArray(c.laps)) continue;
-    back.push([c, { n: c.laps.length, last: c.last, total: c.total, best: c.best }]);
-    const base = (c.best || 10200) * (1 + 0.011 * l);
-    for (let i = 0; i < k; i++) {
-      const lap = Math.round(base + 420 * Math.sin(i * 1.7 + l * 2.3) + 180 * Math.cos(i * 0.9));
-      c.laps.push(lap);
-      c.last = lap;
-      c.total = (c.total || 0) + lap;
-      c.best = Math.min(c.best || lap, lap);
-    }
-  }
-  st.now += k * 10200;
-  return () => {
-    for (const [c, b] of back) {
-      c.laps.length = b.n;
-      Object.assign(c, { last: b.last, total: b.total, best: b.best });
-    }
-    st.now = now;
-  };
-}
-// the eight lane colours of the app (frame.js)
+// the lane colours of the app (frame.js)
 const wbLaneColour = (i: number) => (typeof Frame !== 'undefined' && Frame.laneColour({ lane: i % 8 })) || '#2f9fc5';
 let wbVarCat = 'all',
   wbPrevLane = 0,
@@ -208,14 +181,8 @@ function renderWidgetBuilderEditor(box: any) {
     const sample = () => {
       if (wbPlay && typeof WidgetPreview !== 'undefined' && typeof Timing !== 'undefined')
         try {
-          const st = WidgetPreview.state({}, { scenario: 'race' }),
-            undo = wbPlayRace(st, Math.floor((Date.now() - wbPlay) / 1000) % 40);
-          let c;
-          try {
-            c = Timing.content({ ...w, lane }, st);
-          } finally {
-            undo(); // (the sample race is shared: it is put back as it was)
-          }
+          const { shared } = WidgetPreview.play({ moment: 'prestage', t: (Date.now() - wbPlay) % 20000 }),
+            c = Timing.content({ ...w, lane }, shared);
           if (c && c.html !== undefined) return c.html;
         } catch (e) {
           /* the fixed sample */
@@ -253,7 +220,7 @@ function renderWidgetBuilderEditor(box: any) {
       .join('')}</div></div></div></section>`;
   const imgBody =
     () => `<section class="wb-fold"><header><strong>Picture</strong><span>What it shows when no rule matches</span></header><div class="wb-foldbody"><div class="wb-picrow"><div class="inline">${pic(d.image, 'data-pic="fixed"', 'No picture yet')}</div><label class="wb-field">Fit<select id="wb-fit"><option value="contain"${d.fit === 'contain' ? ' selected' : ''}>Show the whole picture</option><option value="cover"${d.fit === 'cover' ? ' selected' : ''}>Fill the widget (may crop)</option></select></label></div></div></section>
-    <section class="wb-fold"><header><strong>Rules</strong><span>The first rule that is true shows its picture</span></header><div class="wb-foldbody"><p class="wb-hint">Numbers are compared as numbers (position, lap, best…); words without capitals (flag, name…).</p>
+    <section class="wb-fold"><header><strong>Rules</strong><span>The first rule that is true shows its picture</span></header><div class="wb-foldbody"><p class="wb-hint">Numbers are compared as numbers (et, rt, seed…); words without capitals (result, name…).</p>
     <div id="wb-rules">${
       d.rules
         .map(
@@ -299,7 +266,7 @@ function renderWidgetBuilderEditor(box: any) {
   })}<div class="wb-cols"><div class="wb-set">${kinds}${img ? imgBody() : textBody}${sizeBody}</div>
     <aside class="wb-preview" aria-label="Preview"><header><strong>On the race screen</strong>${
       lanes
-        ? `<span class="wk-lanes" role="group" aria-label="Sample lane">${Array.from({ length: 8 }, (_, i) => `<button type="button" class="${i === wbPrevLane ? 'on' : ''}" style="--c:${wbLaneColour(i)}" aria-pressed="${i === wbPrevLane}" data-wblane="${i}" title="Lane ${i + 1}">${i + 1}</button>`).join('')}</span>`
+        ? `<span class="wk-lanes" role="group" aria-label="Sample lane">${Array.from({ length: 2 }, (_, i) => `<button type="button" class="${i === wbPrevLane ? 'on' : ''}" style="--c:${wbLaneColour(i)}" aria-pressed="${i === wbPrevLane}" data-wblane="${i}" title="${i ? 'Right' : 'Left'} lane">${i ? 'R' : 'L'}</button>`).join('')}</span>`
         : ''
     }</header><div class="wb-screen"><div class="wb-stage" id="wb-prev">${preview()}</div></div><div class="wk-bar"><button type="button" class="btn" data-wbplay>${wbPlay ? '❚❚ Pause' : '▶ Play a race'}</button><span class="wb-hint">Sample values move like a real race.</span></div><p class="wb-hint">${
       img ? 'The fixed picture, or the picture of the first rule that is true, with sample values.' : 'With sample values.'

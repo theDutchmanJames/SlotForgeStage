@@ -74,7 +74,7 @@ ok('a layout keeps no border colour or thickness of its own (they belong to each
 // (2.11.0) the title is a layer of its own: a value never moves for it; only lists keep it as their heading
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/frame.js'), 'utf8');
-  ok('no value is pushed down by its title, except a widget that fills up with lines', !src.includes('underTitle') && src.includes('const TITLE_ROW = new Set([') && src.includes('if (fillsUp(w, v)) {'));
+  ok('no value is pushed down by its title, except a widget that is laid out in blocks from the top', !src.includes('underTitle') && src.includes('if (title && fillsUp(w) && title.offsetHeight) {'));
   ok('the figures (not the line) are centred, measured once per font', src.includes("inkCanvas.measureText('0')") && src.includes('m.actualBoundingBoxAscent'));
   ok('only a value centred from top to bottom moves', src.includes("cs.alignItems !== 'center'"));
 }

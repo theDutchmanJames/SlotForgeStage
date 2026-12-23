@@ -22,57 +22,37 @@ const WidgetViewLib = (function (root: any) {
   }
   // (l: the layout, for its widget theme)
   function classes(w: SF.Widget, l?: SF.WidgetLayout | null) {
-    const W = get('Widgets'),
-      d = W.def(w.type);
-    return (
-      (l ? get('WidgetThemes')?.classOf(w, l) || '' : '') +
-      (d?.button ? ' btnw' : '') +
-      W.alignClassOf(w) +
-      W.clockClassOf(w, l ? get('WidgetThemes')?.of(w, l) || '' : '') +
-      (d?.layout === 'chart' ? ' chart-widget' : '') +
-      (d?.layout === 'aio' ? ' aio-widget' : '')
-    );
+    const W = get('Widgets');
+    return (l ? get('WidgetThemes')?.classOf(w, l) || '' : '') + W.alignClassOf(w);
   }
-  // (2026-12) the widget's own Timing Colours, as CSS variables (frame.ts)
-  const timing = (w: SF.Widget, l: SF.WidgetLayout) => {
-    const css = get('Frame').timingColours?.(w, l);
-    return css ? ';' + css : '';
-  };
-  function style(w: SF.Widget, l: SF.WidgetLayout, { row = false } = {}) {
+  function style(w: SF.Widget, l: SF.WidgetLayout) {
     const W = get('Widgets'),
       F = get('Frame'),
       d = W.def(w.type),
       U = W.U,
       H = W.heightOf(l),
       c = W.colorsOf(w, l);
-    const stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), U);
-    const radius = row ? '' : F.corner(w, l, U);
-    return `left:${(w.x! / U) * 100}%;top:${(w.y! / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}${row ? '' : timing(w, l)}`;
+    const stripe = F.laneStripe(w, l, W.laneBackgroundOf(w, l), U);
+    const radius = F.corner(w, l, U);
+    return `left:${(w.x! / U) * 100}%;top:${(w.y! / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}`;
   }
-  function html(
-    w: SF.Widget,
-    l: SF.WidgetLayout,
-    content: string,
-    { row = false, extraClass = '', attributes = '', decoration = '' } = {}
-  ) {
+  function html(w: SF.Widget, l: SF.WidgetLayout, content: string, { extraClass = '', attributes = '', decoration = '' } = {}) {
     const W = get('Widgets'),
       F = get('Frame'),
-      stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
-    // (2026-12) a row cell takes the theme the Leaderboard Editor previews it in (l.widgetTheme) and its own Effects, glow and slant, as the live rows do
+      stripe = F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
     const T = get('WidgetThemes');
-    return `<div class="lw${extraClass}${classes(w, l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
+    return `<div class="lw${extraClass}${classes(w, l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l)}${T ? T.styleText(w, l) : ''}">${W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
   }
-  function mount(canvas: HTMLElement, w: SF.Widget, l: SF.WidgetLayout, o: { onButton?: (type: string) => void } = {}) {
+  function mount(canvas: HTMLElement, w: SF.Widget, l: SF.WidgetLayout) {
     const W = get('Widgets'),
       F = get('Frame'),
-      d = W.def(w.type),
       el = root.document.createElement('div'),
-      val = root.document.createElement(d.button ? 'button' : 'span');
+      val = root.document.createElement('span');
     el.className = 'lw live' + classes(w, l);
     val.className = 'lw-val';
     el.style.cssText = style(w, l);
     get('WidgetThemes')?.apply(el, w, l);
-    if (!d.button) val.style.cssText = W.valueStyleOf(w);
+    val.style.cssText = W.valueStyleOf(w);
     let tit = null;
     if (W.showTitleOf(w)) {
       tit = root.document.createElement('span');
@@ -87,41 +67,17 @@ const WidgetViewLib = (function (root: any) {
       el.style.setProperty('--lane-stripe', stripe.color);
       el.style.setProperty('--lane-size', stripe.size);
     }
-    if (d.button)
-      val.onclick = (ev: MouseEvent & { currentTarget: HTMLElement | null }) => {
-        ev?.currentTarget?.blur?.();
-        o.onButton?.(w.type);
-      };
     el.appendChild(val);
     canvas.appendChild(el);
     return { w, el, val, tit, layout: l, base: W.colorsOf(w, l), last: null };
   }
   const adapters = {
     text: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' }),
-    list: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'list' }),
-    aio: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'aio' }),
     composition: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'composition' }),
-    clock: (n: SF.WidgetViewNode) => get('Widgets').fitClock(n.el, n.w),
-    rows: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'rows' }),
-    delta: (n: SF.WidgetViewNode, o: { note?: unknown } | undefined) => {
-      const D = get('Delta');
-      n.el?.classList?.toggle?.('dlt-own', n.w?.typography?.mode === 'manual' || (!n.w?.typography?.mode && !!n.w?.textSize));
-      if (D?.fitQuick) D.fitQuick(n.val, undefined, o?.note);
-      else D?.fit(n.val);
-      // (the badge beside the value: the title stops before it; a badge below the value leaves it the whole width)
-      const title = n.el?.querySelector?.(':scope > .lw-title') as HTMLElement | null,
-        badge = n.val?.querySelector?.(':scope > .dlt:not(.dlt-col) > .dlt-badge') as HTMLElement | null;
-      if (title && badge) {
-        const room = n.val.offsetLeft + badge.offsetLeft - title.offsetLeft - 6;
-        title.style.maxWidth = room > 0 ? room + 'px' : title.style.maxWidth;
-      }
-    },
-    // Media and SVG charts already size their own content with CSS/viewBox.
-    media: () => {},
-    chart: () => {},
-    flow: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' })
+    // Media size their own content with CSS/viewBox.
+    media: () => {}
   };
-  // Embedded charts share the host's paint/fit lifecycle. Weak keys keep state
+  // Embedded components share the host's paint/fit lifecycle. Weak keys keep state
   // scoped to mounted DOM; removing a composition needs no timer cleanup.
   const componentCells = new WeakMap();
   function paintComponent(cell: SF.WidgetComponentCell) {
@@ -131,9 +87,7 @@ const WidgetViewLib = (function (root: any) {
     if (cell.html !== out.html) {
       val.innerHTML = out.html;
       cell.html = out.html;
-      cell.chartTrackFrame = null;
     }
-    if (out.chartTrack) get('ChartWidgets')?.updateTrack(cell, out, descriptor!.state);
   }
   function updateComponents(n: Pick<SF.WidgetViewNode, 'val'>, out: { components?: SF.WidgetComponentDescriptor[] } = {}) {
     if (!out.components?.length) return;
@@ -157,24 +111,12 @@ const WidgetViewLib = (function (root: any) {
   function fit(
     n: SF.WidgetViewNode,
     out: { components?: SF.WidgetComponentDescriptor[] } = {},
-    o: { cell?: boolean; refit?: unknown; note?: unknown } = {}
+    o: { cell?: boolean; refit?: unknown } = {}
   ) {
     if (!n?.val?.style || !n.el?.classList) return;
-    // (2026-12, the widget review) a widget drawn as cells (widgetcards.ts) is laid out and sized as the All-in-One cards are
-    const box = n.val.querySelector?.(':scope > .aio-box') as HTMLElement | null,
-      card = !!box && !get('AllInOne')?.TYPES.has(n.w.type);
-    if (!get('AllInOne')?.TYPES.has(n.w.type)) {
-      n.el.classList.toggle?.('aio-widget', card);
-      n.el.classList.toggle?.('cell-card', card);
-      n.el.classList.toggle?.('card-notitle', card && !!box!.dataset.notitle);
-    }
     if (!o.cell) get('Frame').present(n.el, n.w, n.layout, out, o.refit);
     if (!o.cell) get('Frame').fitTitle?.(n.el, n.w);
-    // (2026-12) a theme's flag (chip, plate, cloth, flooded glass) is words in a flag widget, which is otherwise a picture: fitted as text
-    // (2.10.3: and so is the flag as plain text: "YELLOW FLAG" ran out of a small widget)
-    const words = n.val.querySelector?.(':scope > .fl3') || (n.w.type === 'flag' && !n.val.firstElementChild && !!n.val.textContent);
-    const k = card ? 'aio' : kind(n.w) === 'media' && words ? 'text' : kind(n.w);
-    const result = (adapters as Record<string, (n: SF.WidgetViewNode, o: { note?: unknown }) => unknown>)[k](n, o);
+    const result = (adapters as Record<string, (n: SF.WidgetViewNode) => unknown>)[kind(n.w)](n);
     updateComponents(n, out);
     if (!o.cell) get('Frame').readable?.(n.el, n.w);
     return result;
@@ -187,36 +129,20 @@ const WidgetViewLib = (function (root: any) {
       if (w.opt?.[key] !== undefined) (opt as Record<string, unknown>)[key] = w.opt[key];
     return `data-wv-type="${esc(w.type)}" data-wv-fit="${esc(JSON.stringify({ opt, composition: !!w.opt?.composition, typography: w.typography }))}"`;
   }
-  // (audit 2026-11, speed) many cells at once: every size is cleared, then all are measured, then each is fitted, so the page is laid out once
-  // for the measuring, not once per cell
-  function fitCells(els: HTMLElement[], parent: { typography?: SF.WidgetTypography } = {}) {
-    const vals = els.map((el: HTMLElement) => el?.querySelector?.(':scope > .lw-val') || null);
-    vals.forEach((v: HTMLElement | null) => {
-      if (v) v.style.fontSize = '';
-    });
-    const pre = els.map((el: HTMLElement, i: number) =>
-      vals[i] && el.clientWidth ? { w: el.clientWidth, size: parseFloat(root.getComputedStyle(vals[i]).fontSize) || 20 } : null
-    );
-    els.forEach((el: HTMLElement, i: number) => {
-      if (pre[i]) fitCell(el, parent, pre[i]);
-    });
-  }
-  function fitCell(el: HTMLElement, parent: { typography?: SF.WidgetTypography } = {}, pre: { w: number; size: number } | null = null) {
+  function fitCell(el: HTMLElement, parent: { typography?: SF.WidgetTypography } = {}) {
     const val = el?.querySelector?.(':scope > .lw-val');
-    if (!val || !(pre ? pre.w : el.clientWidth)) return;
+    if (!val || !el.clientWidth) return;
     let saved: any = {}; // any: parsed JSON (data-wv-fit), read with a fallback for every field
     try {
       saved = JSON.parse(el.dataset.wvFit || '{}');
     } catch {
       /* older markup */
     }
-    if (!pre) val.style.fontSize = '';
-    const size = pre ? pre.size : parseFloat(root.getComputedStyle(val).fontSize) || 20;
+    val.style.fontSize = '';
+    const size = parseFloat(root.getComputedStyle(val).fontSize) || 20;
     const w = {
-      type: el.dataset.wvType || 'rowcell',
-      w: pre ? pre.w : el.clientWidth,
-      // Render-only size from the proportionally scaled row, never saved.
-      ...(!saved.typography && !parent.typography && el.closest('.rrow') ? { rowTextSize: size } : {}),
+      type: el.dataset.wvType || 'text',
+      w: el.clientWidth,
       opt: saved.opt || {},
       typography: saved.typography ||
         parent.typography || {
@@ -239,7 +165,6 @@ const WidgetViewLib = (function (root: any) {
     mount,
     fit,
     fitCell,
-    fitCells,
     attributes,
     updateComponents,
     adapters

@@ -1,7 +1,7 @@
 // What happens to a picture the person uploads (a driver, a slotcar, a widget, a picture set, the header or the logo).
 // Pure: it only decides; the canvas work is done by resizeImage in database.js.
 //
-// The quality setting (App Settings > General > Pictures):
+// The quality setting (App Settings > Display and units > Pictures):
 //  - original: the file is saved as it is (no resizing, no new compression, transparency and GIF animation stay). Only a picture that is longer than 4000 px or bigger than 12 MB is shrunk.
 //  - high: nothing is larger than 2000 px; a picture that fits is saved as it is.
 //  - standard: the small sizes of the older versions (the size each place was made for), re-saved at 85% quality.
@@ -17,7 +17,7 @@ const PictureLib = (function (root: any) {
   const DEFAULT_LEVEL = 'original';
   const CAPS = { original: 4000, high: 2000 };
   const MAX_KEEP = 12 * 1024 * 1024; // a file bigger than this is always re-saved smaller
-  const NOTE = ' How sharp uploaded pictures stay is set in App Settings > General > Pictures.';
+  const NOTE = ' How sharp uploaded pictures stay is set in App Settings > Display and units > Pictures.';
   const levelOf = (v: string | undefined) => (LEVELS.some(l => l[0] === v) ? v : DEFAULT_LEVEL);
   // file: { type, size }; dim: { width, height }; max: the size this place was made for (used by "standard")
   // Gives { keep: true } (save the file as it is) or { keep: false, width, height, mime, quality } (draw it at that size and save it again).

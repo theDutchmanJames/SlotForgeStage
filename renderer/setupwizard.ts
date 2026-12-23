@@ -487,7 +487,7 @@ const SetupWizardLib = (function (root: any) {
         assignments: { ...(S.settings.assignments || {}), [setup.id]: rows },
         setupGuide: { ...p, setupId: setup.id, v: VERSION }
       } as Partial<SF.Settings>);
-      if (!(await timingReady(x.lanes.length)) || EventPages.liveNow()) return;
+      if (!(await timingReady()) || EventPages.liveNow()) return;
       state.race = {
         setup,
         track: x.rec,

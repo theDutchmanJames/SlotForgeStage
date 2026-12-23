@@ -1,25 +1,8 @@
 // The types of set m2 (docs/typescript-plan.md, phase 8): the main-process and storage code of transfers,
 // plugins and the SQLite working store. Global names in the namespace SF, named after the file that makes or reads them.
 declare namespace SF {
-
-
-
-
   /** the items picked to export, by kind: their ids (transfer.ts collect and dependencies; App Settings > Import and Export, content packs) */
   type TransferPicks = Record<string, string[] | undefined>;
-  /** the class links of a stored Multi-Class system: its classes and each driver's class (record-cascades.ts clears and merges them) */
-  interface MultiClassLinks {
-    classes?: { id?: string; [field: string]: unknown }[];
-    driverClasses?: { driverId?: string; classId?: string }[];
-  }
-  /** the roster of a stored championship: its drivers and their teams (record-cascades.ts clears and merges them) */
-  interface ChampionshipRosterLinks {
-    roster?: { driver?: string; team?: string; [field: string]: unknown }[];
-  }
-
-
-
-
 
   /** a plugin's manifest after pluginpackage.ts manifest() checked it: the fields the main process reads by name (the rest is passed on as it is) */
   interface PluginStoredManifest {
@@ -88,22 +71,6 @@ declare namespace SF {
     pending?: PluginRequest | null;
     displayPending?: PluginRequest | null;
     displayFailed?: boolean;
-  }
-
-  /** a driver or a team of a championship race, as the page asks for its season (season-read.ts options checks it) */
-  interface ChampionshipRacePerson {
-    driverId?: string;
-    teamId?: string;
-    asTeam?: boolean;
-  }
-  /** where a championship's season is read from: the JSON database or the SQLite store (season-read.ts read; jsonSource makes the JSON one) */
-  interface SeasonReadSource {
-    championship(id: string): unknown;
-    sessions(id: string): Iterable<unknown>;
-    laps(id: string, p: ChampionshipRacePerson): Iterable<unknown>;
-    track(id: string): unknown;
-    /** reads ahead the laps of the counted races, for these drivers and teams */
-    prepare?(sessions: SF.Session[], people: ChampionshipRacePerson[]): void;
   }
 
   /** runs a program and calls back with its output: child_process.execFile, or a test's stand-in (voicereport.ts collect, opts.exec) */

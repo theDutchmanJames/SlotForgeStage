@@ -191,14 +191,6 @@ const WidgetFontsLib = (function (root: any) {
       notify(el, binding);
     });
   }
-  // Used by leaderboard HTML, which is also rendered without a live canvas.
-  function rowStyle(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout, header = false) {
-    if (!enabled(w, l)) return '';
-    const r = resolve(w, l),
-      role = header ? 'title' : 'value';
-    roles.forEach(k => load(r[k], r[k + 'Weight'] || 400));
-    return esc(`;font-family:${family(r[role])}${r[role + 'Weight'] ? ';font-weight:' + r[role + 'Weight'] : ''};${declarations(w, l)}`);
-  }
   async function scan() {
     if (typeof root.queryLocalFonts !== 'function')
       throw Error('Installed-font browsing is unavailable here. Use the desktop app, or choose a bundled font.');
@@ -311,7 +303,7 @@ const WidgetFontsLib = (function (root: any) {
         return c.font + c.weight + c.note;
       })
       .join('');
-    return `<section class="ws-section" data-ws-group="fonts"><h4>Fonts</h4><div class="ws-fields">${html}</div><div class="wf-preview" style="${esc(declarations(w, l))}" data-wf><small>BEST LAP · James</small><strong>01:23.456</strong><span>Tyres 75% · +0.250</span></div><div class="row"><button type="button" class="btn" data-ws-action="font-scan">Browse installed fonts</button><button type="button" class="btn" data-ws-action="font-highvis">High Visibility fonts</button><button type="button" class="btn" data-ws-action="font-reset">Use ${defaults ? 'original' : 'layout'} fonts</button></div><p class="muted hint">Bundled fonts work offline on every display. Installed fonts stay on this computer; other devices use Inter if missing. Fonts change lettering, not widget size. Text sizing and Shrink to fit still apply. Digital clock segments and icon artwork keep their design.</p></section>`;
+    return `<section class="ws-section" data-ws-group="fonts"><h4>Fonts</h4><div class="ws-fields">${html}</div><div class="wf-preview" style="${esc(declarations(w, l))}" data-wf><small>BEST ET · James</small><strong>1.0873</strong><span>R/T 0.043 · 24.6 mph</span></div><div class="row"><button type="button" class="btn" data-ws-action="font-scan">Browse installed fonts</button><button type="button" class="btn" data-ws-action="font-highvis">High Visibility fonts</button><button type="button" class="btn" data-ws-action="font-reset">Use ${defaults ? 'original' : 'layout'} fonts</button></div><p class="muted hint">Bundled fonts work offline on every display. Installed fonts stay on this computer; other devices use Inter if missing. Fonts change lettering, not widget size. Text sizing and Shrink to fit still apply. Digital clock segments and icon artwork keep their design.</p></section>`;
   }
   function change(w: SF.WidgetFontOwner, key: string, value: string | number) {
     const next = clean(w.fonts);
@@ -332,7 +324,7 @@ const WidgetFontsLib = (function (root: any) {
     family,
     weights,
     apply,
-    rowStyle,
+
     attributes,
     panel,
     controls,

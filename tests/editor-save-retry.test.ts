@@ -113,7 +113,7 @@ test('editor retries retain lap corrections and championship awards',async (t: i
   const lap=(await r.records.list('laps'))[0],scope=await r.records.editorScope();
   const command={scope,id:crypto.randomUUID(),operation:'update',args:['laps',lap.id,{noPersonalBest:true}]};
   await r.records.editorSave(command);const revision=await r.client.revision('laps',lap.id);await r.records.editorSave(command);assert.equal(await r.client.revision('laps',lap.id),revision);
-  assert.equal((await r.records.get('laps',lap.id)).noPersonalBest,true);assert.equal((await r.records.carStatistics(car.id)).mileage.laps,1);
+  assert.equal((await r.records.get('laps',lap.id)).noPersonalBest,true);
   await api!.update('sessions',session,{champ:{id:'champ',awarded:true}});assert.equal((await r.records.get('sessions',session)).champ.awarded,true);
   await assert.rejects(api!.update('sessions',session,{date:'changed'}),/championship/);await assert.rejects(api!.update('laps',lap.id,{time:20}),/eligibility/);
 });

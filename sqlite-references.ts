@@ -15,17 +15,10 @@ function page(s: SF.SqliteWorkSession, entity: string, value: unknown) {
     return { items, revision, next: rows.length > o.limit ? R.cursor(entity, revision, rows[o.limit - 1].ordinal) : null };
   });
 }
-function details(s: SF.SqliteWorkSession, entity: string, ids: string[], revision: string) {
-  R.selection(entity, ids, revision);
-  return s.transaction(() => {
-    if (!C.unchangedSince(s, [entity], revision)) throw Order.stale(); // (2.4.0 review)
-    return ids.map((id: string) => s.get(entity, id, true)?.value ?? null);
-  });
-}
 function project(s: SF.SqliteWorkSession, entity: string, id: string) {
   return R.project(entity, id, (parts: string[]) => {
     return C.read(s, entity, id, parts);
   });
 }
-module.exports = { page, details, project };
+module.exports = { page, project };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

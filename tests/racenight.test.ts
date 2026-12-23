@@ -2,66 +2,10 @@
 // Phase 2 (race night, 2.3.0): the sensor test, timing hardware that is found when it is plugged in, and the setup guide of a fresh install.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
-const ST = require('../renderer/sensortest.js'),
-  HD = require('../renderer/hwdetect.js'),
-  WZ = require('../renderer/setupwizard.js'),
-  SCHEMA = require('../schema.js');
+const HD = require('../renderer/hwdetect.js'), WZ = require('../renderer/setupwizard.js'), SCHEMA = require('../schema.js');
 
-// ---- the sensor test ----
-test('the sensor test counts crossings per lane, ignores a bouncing sensor, and names the lanes that saw no car', () => {
-  const T = ST.createTally(4);
-  assert.equal(ST.summary(T).text, 'No lane has seen a car yet. Drive a car over the line in every lane.');
-  ST.hit(T, 0, 1000);
-  ST.hit(T, 0, 1100); // (a bounce: 100 ms later)
-  ST.hit(T, 0, 6200);
-  ST.hit(T, 2, 1500);
-  assert.deepEqual(T.hits, [2, 0, 1, 0]);
-  assert.equal(T.lap[0], 5200, 'the lap time is from the first crossing, not the bounce');
-  assert.deepEqual(ST.summary(T), { ok: false, text: 'Lanes 2 and 4 have not seen a car yet.' });
-  ST.hit(T, 1, 2000);
-  assert.equal(ST.summary(T).text, 'Lane 4 has not seen a car yet.');
-  ST.hit(T, 3, 2500);
-  ST.hit(T, 5, 2600); // (a sensor of a lane that this race does not have)
-  const s = ST.summary(T);
-  assert.equal(s.ok, true);
-  assert.match(s.text, /Every lane has seen a car\..*lane 6, which this race does not have/);
-});
 
-test('a lap time the hardware measured itself (DS) is used as it is', () => {
-  const T = ST.createTally(2);
-  ST.hit(T, 1, 500, undefined);
-  ST.hit(T, 1, 520, 5432.1); // (a DS frame can arrive right after the previous one: its own measured time counts)
-  assert.equal(T.hits[1], 2);
-  assert.equal(T.lap[1], 5432.1);
-});
 
-test('every timing interface reports a crossing in the same shape: lane from 0', () => {
-  const link = () => {
-    const fs = new Set<(e: unknown) => void>();
-    return {
-      connected: true,
-      on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)),
-      emit: (e: unknown) => fs.forEach(f => f(e)),
-      count: () => fs.size
-    };
-  };
-  const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, SlotMega: { link: link() } };
-  const seen: (string | number)[][] = [];
-  const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: number, at: number) => seen.push(['tm', lane, at]));
-  g.Trackmate.link.emit({ type: 'hit', lane: 0, at: 10 });
-  g.Trackmate.link.emit({ type: 'block', lane: 0, at: 11 }); // (not a crossing)
-  const offA = ST.source('mega', {}, g).listen((lane: number, at: number) => seen.push(['mg', lane, at]));
-  g.SlotMega.link.emit({ type: 'hit', lane: 2, sector: 0, at: 20 });
-  g.SlotMega.link.emit({ type: 'hit', lane: 2, sector: 1, at: 21 }); // (a sector beam is not a crossing of the line)
-  assert.deepEqual(seen, [
-    ['tm', 1, 10],
-    ['mg', 2, 20]
-  ]);
-  [offT, offA].forEach(f => f());
-  assert.equal(g.Trackmate.link.count() + g.SlotMega.link.count(), 0, 'closing stops listening');
-  assert.equal(ST.source('ds', {}, g), null, 'DS Electronics is not supported (SlotForge Stage)');
-  assert.equal(ST.source('none', {}, g), null, 'no hardware: nothing to test');
-});
 
 // ---- hardware found when it is plugged in ----
 test('a plugged-in USB device: the remembered one connects, another remembered one is offered, a new one is asked about', () => {
@@ -76,8 +20,8 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
   assert.deepEqual(HD.decide(S, ch340, { chosen: 'plugin' }), { action: 'ask', hw: null });
   assert.deepEqual(
     HD.decide(S, { usbVendorId: 0x2341, usbProductId: 0x43 }, { chosen: 'plugin' }),
-    { action: 'ask', hw: 'mega' },
-    'an Arduino says so: probably a SlotForge board (Mega, Nano or Uno)'
+    { action: 'ask', hw: 'stage' },
+    'an Arduino says so: probably a SlotForge Stage board'
   );
   assert.deepEqual(
     HD.decide({ hwIgnored: ['1A86:7523'] }, ch340, { chosen: 'plugin' }),
@@ -91,12 +35,12 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
 test('the Home card asks what a new device is, or offers the remembered one for races', () => {
   const ask = HD.homeHtml([{ key: '1A86:7523', info: { usbVendorId: 0x1a86, usbProductId: 0x7523 }, action: 'ask', hw: null }]);
   assert.match(ask, /A USB device was plugged in: CH340 USB serial \(1A86:7523\)/);
-  ['data-detect-use="trackmate"', 'data-detect-use="mega"', 'data-detect-later', 'data-detect-ignore'].forEach(x =>
+  ['data-detect-use="trackmate"', 'data-detect-use="stage"', 'data-detect-later', 'data-detect-ignore'].forEach(x =>
     assert(ask.includes(x), x)
   );
   assert(
-    !ask.includes('data-detect-use="arduino"') && !ask.includes('data-detect-use="ds"'),
-    'the retired SlotForge box and DS Electronics are no answer'
+    ['arduino', 'ds', 'mega'].every(x => !ask.includes('data-detect-use="' + x + '"')),
+    'the boards of lap racing are no answer'
   );
   const sw = HD.homeHtml([{ key: '0403:6001', info: { usbVendorId: 0x0403, usbProductId: 0x6001 }, action: 'switch', hw: 'trackmate' }]);
   assert.match(sw, /Trackmate Interface is plugged in/); // (2.4.0: "The Trackmate is here", with why it asks)

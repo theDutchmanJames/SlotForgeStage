@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: the design pass checked again (docs/REMAKE-INVENTORY.md "Checked again"): the fixes that change no design. The Deslot field shows what the
-// race uses, the track length is not "(optional)" beside "Missing", chart designs and picture sets say which layouts use them, a Widget Builder card
+// race uses, the track length is not "(optional)" beside "Missing", picture sets say which layouts use them, a Widget Builder card
 // says when its text has a word it does not know (with better suggestions), and the cut-off texts.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -19,14 +19,14 @@ test('a value never saved shows what the race uses; no "(optional)" beside "Miss
   assert(has(code('renderer/formui.js'), "f.optional && f.optionalMark !== false ? ' <span class=\"muted\">(optional)</span>' : ''"));
 });
 
-test('which layouts use a chart design or a picture set', () => {
+test('which layouts use a picture set', () => {
   const layouts = [
-    { name: 'QA layout', widgets: [{ type: 'racechart', opt: { chartDesign: 'ch1' } }] },
+    { name: 'QA layout', widgets: [{ type: 'avatar', opt: { imageSet: 'ch1' } }] },
     {
       name: 'Club night TV',
       widgets: [
-        { type: 'flag', opt: { imageSet: 'img1' } },
-        { type: 'racechart', opt: { chartDesign: 'ch1' } }
+        { type: 'imagelane', opt: { imageSet: 'img1' } },
+        { type: 'avatar', opt: { imageSet: 'ch1' } }
       ]
     }
   ];
@@ -36,20 +36,18 @@ test('which layouts use a chart design or a picture set', () => {
   assert.deepEqual(C.layoutsUsing('ch', [layouts]), [], 'a whole id, not a part of one');
   assert.equal(C.usesLine(['QA layout']), 'Used in <b>1 layout</b> · QA layout');
   assert.equal(C.usesLine([]), '<span class="lt-none">Not in a layout yet</span>');
-  assert(has(code('renderer/charteditor.js'), '<div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div>'));
   assert(has(code('renderer/editor.js'), '<div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div>'));
 });
 
 test('the suggestions for a word a text does not know', () => {
   const sug = (type: string, text: string) => C.unknownWords({ type, opt: { text } }).map((u: { word: string; suggest: string }) => [u.word, u.suggest]);
-  assert.deepEqual(sug('textrace', '{racename} {racedist}'), [
-    ['racename', 'session'],
-    ['racedist', 'racedistance']
+  assert.deepEqual(sug('textrace', '{evnt} {roundname}'), [
+    ['evnt', 'event'],
+    ['roundname', 'round']
   ]);
-  assert.deepEqual(sug('textlane', '{lapsleft} {nmae} {bestlap} {xyz}'), [
-    ['lapsleft', 'lapstogo'],
+  assert.deepEqual(sug('textlane', '{bestett} {nmae} {xyz}'), [
+    ['bestett', 'bestet'],
     ['nmae', 'name'],
-    ['bestlap', 'best'],
     ['xyz', '']
   ]);
   assert(has(code('renderer/widgetworkshop.js'), '<small class="wk-warn" role="note">⚠ ${esc(LayoutCheck.advice(unknown[0], w.type))}'));
@@ -58,7 +56,6 @@ test('the suggestions for a word a text does not know', () => {
 test('the texts that were cut off', () => {
   const css = code('renderer/styles.css');
   assert(has(css, '@media (max-width:1500px){html .gx-sort>span{display:none}}'));
-  assert(has(code('renderer/database/recordbookview.js'), 'placeholder="Race or driver"'));
 });
 
 test('the look changes ("Quiet Pages")', () => {
@@ -68,7 +65,6 @@ test('the look changes ("Quiet Pages")', () => {
   assert(has(desk, "b.textContent = n.classList.contains('sn-open') ? 'Less ▴' : 'More ▾';"));
   assert(has(css, 'html .sn.sn-fold:not(.sn-open)>:is(.sn-more,.sn-use){display:none}'));
   assert(has(css, '.ss-t>.ss-hint{-webkit-line-clamp:2}'));
-  assert(has(code('renderer/championshipui.js'), '<button class="btn" id="chs-pdf" type="button">Export to PDF</button>'));
   assert(has(code('renderer/database/manager.js'), "${d.ready.ok ? 'Ready' : 'Not ready'}</span>"));
   assert(has(code('renderer/editor.js'), '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>'));
   const frame = code('renderer/frame.js');

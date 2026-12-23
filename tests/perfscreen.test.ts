@@ -251,19 +251,7 @@ ctx.Quiet = { skipped: () => (quietN += 50) };
 ctx.addEventListener = () => {};
 ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand([
-  'listnum.js',
-  'racelimit.js',
-  'multiclass.js',
-  'engine.js',
-  'heats.js',
-  'rotation.js',
-  'championship.js',
-  'champpoints.js',
-  'season.js',
   'speed.js',
-  'distance.js',
-  'stats.js',
-  'homestats.js',
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -272,40 +260,24 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'theme.js',
   'banner.js',
   'icons.js',
-  'delta.js',
   'avatars.js',
   'picmemo.js',
-  'boardorder.js',
-  'allinone.js',
-  'chartextras.js',
-  'chartwidgets.js',
   'widgets.js',
   'frame.js',
   'widgetthemes.js',
-  'laphighlights.js',
   'widgetview.js',
   'backdrop.js',
   'audiocalls.js',
   'announcer.js',
   'sound.js',
   'timing.js',
-  'rows.js',
   'richtext.js',
   'canvas.js',
   'liveshare.js',
   'widgetpreview.js',
-  'review.js',
-  'adjustpad.js',
-  'rotationwords.js',
-  'championshipwords.js',
-  'rotationdrag.js',
   'padui.js',
-  'livegrid.js',
-  'homegrid.js',
-  'homecards.js',
   'liveview.js',
   'setupwords.js',
-  'systemwords.js',
   'formui.js',
   'railform.js',
   'database.js',
@@ -316,9 +288,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'undo.js',
   'editordata.js',
   'editor.js',
-  'charteditor.js',
-  'rotationui.js',
-  'championshipui.js',
   'audiostudio.js',
   'audioedit.js',
   'widgetbuilder.js',
@@ -658,13 +627,6 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     );
     t = await links(false);
     say('...and off when it is not', t.includes('short links (1.60.6): off') && !t.includes('kept'));
-    {
-      const st = run<{ ready?: Record<string, unknown> }>('PicMemo.linkStats()');
-      say(
-        "1.60.8: the window's figures about the pictures made ready ahead of time reach the report (made, no room, waiting, ms)",
-        st.ready && ['made', 'left', 'waiting', 'ms'].every(k => typeof st.ready![k] === 'number')
-      );
-    }
     run('PicMemo.setLinks(true)');
   }
 
@@ -735,71 +697,6 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       })()
     );
   }
-  // ---------- 1.60.5: the Delta Timer badges ----------
-  {
-    P().watch()(); // a clean start
-    P().deltaNote('dlaptime', { why: 'first', how: 'roomy', steps: 0 });
-    say(
-      'nobody looks: a badge that is measured because its widget changed size is not counted (nothing runs)',
-      P().monitor().snapshot().delta.length === 0
-    );
-    const u = P().watch(),
-      wt = P().widgetTimer();
-    wt.note('dlaptime', { why: 'first', how: 'shrunk', steps: 2, m: { boxW: 59, boxH: 97, w: 62, h: 40, row: true } });
-    wt.note('dlaptime', { why: 'skip' });
-    P().deltaNote('dlaptime', { why: 'resize' });
-    const d = P().monitor().snapshot().delta;
-    say(
-      'somebody looks: the timer takes a note about a badge, and so does deltaNote (the resize of a widget): counted by type',
-      typeof wt.note === 'function' &&
-        d.length === 1 &&
-        d[0].type === 'dlaptime' &&
-        d[0].calls === 2 &&
-        d[0].measured === 1 &&
-        d[0].skipped === 1 &&
-        d[0].resize === 1 &&
-        d[0].shrunk === 1
-    );
-    say(
-      '...a note that does not fit (nothing, text) is left out without a fuss',
-      (() => {
-        try {
-          P().deltaNote('x', null);
-          P().deltaNote(5, { why: 'first' });
-          wt.note(undefined, undefined);
-          return P().monitor().snapshot().delta.length === 1;
-        } catch (x) {
-          return false;
-        }
-      })()
-    );
-    u();
-  }
-  // 1.60.7: a badge that is left alone with the smaller size found before is told as "skip" + "kept"
-  {
-    const u = P().watch(),
-      wt = P().widgetTimer();
-    wt.note('dlaptime', { why: 'first', how: 'shrunk', steps: 1, m: { boxW: 59, boxH: 97, w: 62, h: 40, row: true } });
-    wt.note('dlaptime', { why: 'skip', how: 'kept' });
-    wt.note('dlaptime', { why: 'skip', how: 'kept' });
-    const d = P().monitor().snapshot().delta;
-    say(
-      'the timer passes "kept" on: counted as left alone and as kept',
-      d.length === 1 && d[0].calls === 3 && d[0].skipped === 2 && d[0].kept === 2 && d[0].measured === 1
-    );
-    u();
-  }
-  {
-    const canvas = fs.readFileSync(R + 'renderer/canvas.js', 'utf8'),
-      { has } = require('./source.cjs');
-    say(
-      'canvas.js reports deferred delta resizing',
-      has(canvas, "PerfUI.deltaNote?.(n.w.type,{why:'resize'})") &&
-        canvas.includes('requestAnimationFrame') &&
-        has(canvas, "view().kind(n.w)==='delta'")
-    );
-  } // (compared without spaces, see source.cjs)
-
   {
     const u = P().watch();
     P().noteUpdate(1);

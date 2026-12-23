@@ -49,21 +49,16 @@ const resume = (s: ReviewSqliteStore) =>
     expectedRevision: s.revision('@meta', 'raceResume')
   });
 
-test('S2: reference and history revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
+test('S2: a page of references survives unrelated writes and goes stale on its own', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: SF.TestDbData) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
   });
   const s = f.open();
-  const page = s.referencePage('drivers', { limit: 1 }),
-    history = s.historySession('racing', 'missing', {}),
-    rev = page.revision;
+  const page = s.referencePage('drivers', { limit: 1 });
   assert.ok(page.next);
   resume(s);
   assert.equal(s.referencePage('drivers', { cursor: page.next, limit: 1 }).items.length, 1);
-  assert.equal(s.referenceDetails('tracks', ['t1'], rev)[0].name, 'Track 1');
-  assert.equal(history, null);
-  assert.doesNotThrow(() => s.historySession('racing', 'missing', { revision: rev }));
   s.command({
     id: id(),
     type: 'updateRecord',
@@ -72,8 +67,7 @@ test('S2: reference and history revisions survive unrelated writes and go stale 
     patch: { name: 'Renamed' },
     expectedRevision: s.revision('tracks', 't1')
   });
-  assert.throws(() => s.referenceDetails('tracks', ['t1'], rev), { code: 'CATALOGUE_CHANGED' });
-  assert.doesNotThrow(() => s.referenceDetails('drivers', ['d1'], rev));
+  assert.doesNotThrow(() => s.referencePage('drivers', { cursor: page.next, limit: 1 }), 'another list changed');
   s.command({
     id: id(),
     type: 'updateRecord',
@@ -119,25 +113,6 @@ test('S4: a request waiting behind another is timed from when the worker begins 
   await assert.rejects(timed.page('drivers'), /timed out/);
 });
 
-test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: SF.TestDbData) => {
-    d.tracks = [
-      { id: 'a', name: 'A' },
-      { id: 'b', name: 'B' }
-    ];
-    d.laps = [
-      { id: 'l1', trackId: 'a', time: 5000, invalid: true },
-      { id: 'l2', trackId: 'b', time: 5000 },
-      { id: 'l3', trackId: 'a', time: 5000 }
-    ];
-  });
-  const s = f.open();
-  const o = { boards: [{ key: 'glance' }], driverIds: [], grid: [], trackId: '' };
-  const result = s.transaction(() =>
-    require('../sqlite-home').summary(s, o, { last: null, cars: new Map(), tracks: new Map(), now: Date.now() })
-  );
-  assert.deepEqual([...result.trackOrder.keys()], ['a', 'b']);
-});
 
 test('S6: a new record of a collection joins its collection root; the field lookup index exists', async (t: import('node:test').TestContext) => {
   const f = await fixture(t);

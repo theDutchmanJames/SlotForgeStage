@@ -114,7 +114,5 @@ function rig(jitter: number) {
   ok('...and with 6 seconds neither is', !replay('trackmate-log-windows.txt', 6000).some(e => e.type === 'block' || e.type === 'free') && !replay('trackmate-log-linux.txt', 7000).some(e => e.type === 'block' || e.type === 'free')); }
 
 
-{ const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('./fixtures/lap-setup-fields.json'); // (the lap race setup of before: the pit hold goes with the lap engine, WP5)
-  ok('the Trackmate page explains the pit hold time of the race setup (a stand on the sensor serves a penalty), which is a field of the setup\'s rules', page.includes('stands on its sensor for the pit hold time of the race setup') && page.includes('serves a penalty') && sch.racesetups.fields.some((f: SF.SchemaFieldDef) => f.key === 'pitHold' && f.group === 'rules' && f.label!.startsWith('Sensor must be blocked for this long'))); }
 
 console.log(fails ? fails + ' FAILED' : 'trackmate: all PASSED'); process.exit(fails ? 1 : 0);

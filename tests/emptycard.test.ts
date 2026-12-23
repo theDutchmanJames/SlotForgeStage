@@ -1,12 +1,9 @@
 'use strict';
 // 2026-12 design review: the Empty Card (renderer/emptycard.js, SlotForgeRestyle.md "Empty Card"): what an empty list page shows. Every kind says what it
-// adds and has the one New button (it clicks the page's own button); the race systems of the Database form have ready-made starts, and every start only
-// fills in fields the form has, with values the form offers.
+// adds and has the one New button (it clicks the page's own button).
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const EC = require('../renderer/emptycard.js'),
-  schema = require('../schema.js');
-const S = schema.schema || schema.SCHEMA || schema.default || schema;
+const EC = require('../renderer/emptycard.js');
 
 test('every kind: a title, a lead, what it adds and the New button that clicks the page’s own', () => {
   for (const [k, d] of Object.entries(EC.KINDS) as [string, { one: string; adds: string[] }][]) {
@@ -18,35 +15,3 @@ test('every kind: a title, a lead, what it adds and the New button that clicks t
   }
   assert.equal(EC.html('nothing-like-this', { proxy: 'x' }), '');
 });
-
-test('the ready-made starts show only when the page asks, and give a copy of their values', () => {
-  assert.doesNotMatch(EC.html('penaltysystems', { proxy: 'add' }), /data-ec-start/);
-  const html = EC.html('penaltysystems', { proxy: 'add', starts: true });
-  assert.equal((html.match(/data-ec-start="/g) || []).length, 3);
-  const a = EC.startOf('penaltysystems', 0),
-    was = JSON.stringify(a);
-  a.name = 'changed';
-  assert.equal(JSON.stringify(EC.startOf('penaltysystems', 0)), was, 'a copy: the form may change it');
-  assert.equal(EC.startOf('penaltysystems', 9), null);
-  assert.equal(EC.startOf('fuelrules', 0), null, 'no Fuel Systems (SlotForge Stage)');
-  assert.equal(EC.startOf('rotation', 0), null, 'the pages with their own editor have no starts');
-});
-
-test('every start fills in fields its form has, with values the form offers', () => {
-  for (const [k, d] of Object.entries(EC.KINDS) as [string, { starts?: { name: string; values: Record<string, unknown> }[] }][]) {
-    if (!d.starts) continue;
-    const ent = S[k];
-    assert.ok(ent && Array.isArray(ent.fields), `${k} is a form of the Database`);
-    for (const st of d.starts)
-      for (const [key, v] of Object.entries(st.values)) {
-        const f = ent.fields.find((x: { key: string }) => x.key === key);
-        assert.ok(f, `${k} · ${st.name}: the form has ${key}`);
-        if (f.type === 'select') {
-          const opts = (f.options || []).map((o: unknown) => (Array.isArray(o) ? o[0] : o));
-          assert.ok(opts.includes(v), `${k} · ${st.name}: ${key} = ${v} is one of ${opts.join(', ')}`);
-        }
-        if (f.type === 'number') assert.equal(typeof v, 'number', `${k} · ${st.name}: ${key} is a number`);
-      }
-  }
-});
-

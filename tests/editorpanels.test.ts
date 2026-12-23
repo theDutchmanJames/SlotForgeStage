@@ -1,6 +1,6 @@
 'use strict';
-// 2.4.0, SlotForgeRestyle.md "Editor Panels": the panels of the Layout Editor and the Leaderboard Editor in the new look. The widget list is a rail
-// (Barlow folders with a count, quiet rows), the settings have a head with the lane as eight buttons, the arrange tools are pictures, and the
+// 2.4.0, SlotForgeRestyle.md "Editor Panels": the panels of the Layout Editor in the new look. The widget list is a rail
+// (Barlow folders with a count, quiet rows), the settings have a head with the lane as buttons, the arrange tools are pictures, and the
 // explanations fold to one line with More.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -15,14 +15,12 @@ test('the widget list: a folder says how many widgets it holds, the widgets are 
   assert.ok(/\.ed-pal \.pal-it:hover::after,html \.ed-pal \.pal-it:focus-visible::after\{opacity:1\}/.test(S), 'the + under the pointer');
 });
 
-test('the head of the settings: the lane as eight buttons that set the hidden Lane list', () => {
+test('the head of the settings: the lane as two buttons that set the hidden Lane list', () => {
   assert.ok(has(E, '<header class="ed-insp"><span class="insp-k">${kindLine}</span>'));
-  assert.ok(has(E, 'data-lanebtn="${l}" aria-pressed="${l === lane && follow !== true}"'));
-  assert.ok(has(E, 'data-lanebtn="follow"'), '2.5.2: and Followed, for a Solo session');
+  assert.ok(has(E, 'data-lanebtn="${l}" aria-pressed="${l === (lane ?? 0)}"'));
   assert.ok(has(E, '<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">'));
   assert.ok(has(E, 'pick.value = b.dataset.lanebtn;'));
   assert.ok(has(E, 'side.onchange({ target: pick });'));
-  assert.ok(has(E, "row ? 'Row cell'"), 'the Leaderboard Editor names a row cell');
 });
 
 test('the arrange tools are pictures with their words as the tooltip, and explanations fold', () => {

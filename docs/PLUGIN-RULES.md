@@ -1,5 +1,9 @@
 # Race rule plugins — API 1
 
+> **SlotForge Stage does not run these rules.** API 1 was made for lap races (fuel and tyre use, time per lap, points). A rule plugin can still be
+> installed, checked and tested, and its program is still prepared and validated, but a drag session never asks for one. The text below describes the API as
+> it was made; a rules API for drag racing is still to come (see STAGE-TODO.md).
+
 The fourth plugin milestone adds **bounded race rules**, selected under **Race Setup → Rules and Systems → Plugin race rules**. A setup chooses one rule plugin, so competing rule writers cannot silently override one another. None preserves the existing engine behaviour.
 
 Install, configure and start the plugin in App Settings → Plugins before opening a new race. Its standard plugin settings are used for that new race. The ready screen identifies the frozen rule set. Rule plugins are not supported in Time Token Sessions; a setup that selects one is rejected rather than ignoring it.

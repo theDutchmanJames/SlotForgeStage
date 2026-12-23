@@ -329,7 +329,7 @@ const GarageLib = (function (root: any) {
         : ctx.due(i)
           ? ['Service due', 'due']
           : !canRace(i)
-            ? [String(i.availability).trim(), 'off']
+            ? [String(i.availability).trim().replace('one driver', 'one racer'), 'off']
             : !ctx.laps(i) && !(ctx.stat(i) || {}).passes
               ? ['No passes yet', '']
               : null;

@@ -30,7 +30,7 @@ let subRun = 0; // numbers the drawings of the lists and of the results: an answ
 
 // Copy saved configurations, never results or live state. Other system editors
 // own their copy action because they also rebuild round IDs or clean their drafts.
-const COPY_SETUP_ENTITIES = new Set(['racesetups', 'penaltysystems']);
+const COPY_SETUP_ENTITIES = new Set(['racesetups']);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const databaseOrdered = <T>(entity: string, items: T[]) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
@@ -132,45 +132,19 @@ const ffl = (f: SF.DbField) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.fo
 function typedText(f: SF.DbField, v?: string | number | string[] | null) {
   if (!f.unit || dUnit() !== 'ft') return null;
   const one = (x: SF.Num) => (f.unit === 'mm' ? Speed.smallTyped(x, 'ft') : Speed.lengthTyped(x, 'ft'));
-  if (f.type === 'numberlist')
-    return String(v ?? '')
-      .split(',')
-      .map(x => x.trim())
-      .map(x => (x !== '' && Number.isFinite(Number(x)) ? String(one(x)) : x))
-      .join(', ');
-  if (f.type === 'tracklength' || f.type === 'number') {
-    const p = f.type === 'tracklength' ? Speed.parseLength(v) : v;
-    return p === '' || p === undefined || p === null ? '' : String(one(p as SF.Num));
-  }
-  return null;
+  if (f.type !== 'number') return null;
+  return v === '' || v === undefined || v === null ? '' : String(one(v as SF.Num));
 }
 // the attributes that let the form give back exactly what was kept when the text was not touched (feet are rounded, so the metres would drift at every save)
 const unitAttrs = (f: SF.DbField, v?: string | number | null) => {
   const t = typedText(f, v);
-  return t === null
-    ? ''
-    : ` data-du="ft" data-shown="${esc(t)}" data-keep="${esc(f.type === 'tracklength' ? Speed.parseLength(v) : (v ?? ''))}"`;
+  return t === null ? '' : ` data-du="ft" data-shown="${esc(t)}" data-keep="${esc(v ?? '')}"`;
 };
-// the value to keep for a field that was typed in feet or inches: the text that was not changed gives back what was saved, the rest is converted (a lane length one at a time)
+// the value to keep for a field that was typed in feet or inches: the text that was not changed gives back what was saved, the rest is converted
 function keptValue(f: SF.DbField, el: HTMLInputElement) {
   const txt = String(el.value).trim(),
     shown = String(el.dataset.shown ?? '').trim(),
     keep = el.dataset.keep ?? '';
-  if (f.type === 'numberlist') {
-    if (txt === shown) return String(keep);
-    const was = shown.split(',').map(x => x.trim()),
-      kept = String(keep)
-        .split(',')
-        .map(x => x.trim());
-    return ListNum.tidy(txt)
-      .split(',')
-      .map((x, i) => {
-        x = x.trim();
-        if (x === '' || !Number.isFinite(Number(x))) return x;
-        return x === was[i] && kept[i] !== undefined && kept[i] !== '' ? kept[i] : String(Speed.lengthKept(x, 'ft'));
-      })
-      .join(', ');
-  }
   if (txt === '') return '';
   if (txt === shown) return Number(keep);
   return f.unit === 'mm' ? Speed.smallKept(txt, 'ft') : Speed.lengthKept(txt, 'ft');
@@ -185,12 +159,6 @@ function cell(f: SF.DbField, v: any) {
   if (f.blank && (v === undefined || v === null || v === '')) return `<span class="muted">${esc(f.blank)}</span>`;
   if (v === undefined || v === null || v === '') return '';
   if (f.type === 'image') return v?._cataloguePicture ? catalogueImage(v, 'thumb') : `<img class="thumb" src="${esc(v)}" alt="">`;
-  if (f.type === 'tracklength')
-    return typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) // (2.4.0: a length kept as text is rounded too)
-      ? esc(Speed.lengthText(Number(v), dUnit()))
-      : Speed.parseLength(v) === ''
-        ? `${esc(v)} m`
-        : esc(v);
   {
     const t = typedText(f, v);
     if (t !== null) return esc(t);
@@ -278,33 +246,3 @@ function attachFrames(
       };
   });
 }
-
-// What a list/card column shows: a schema field, or a worked-out one written '@name'.
-const limitText = (i: SF.RaceSetup) => {
-  const laps = (n: unknown) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
-    mins = (n: unknown) => `${n} min`,
-    dist = () => (i.distance === '' || i.distance === undefined ? '' : Distance.text(Number(i.distance), Speed.distUnitOf(state.settings))); // (1.35.0: a distance, in metres or feet)
-  switch (i.sessionType) {
-    case 'race':
-      return i.raceBy === 'time'
-        ? i.duration === '' || i.duration === undefined
-          ? ''
-          : mins(i.duration)
-        : i.raceBy === 'distance'
-          ? dist()
-          : i.laps === '' || i.laps === undefined
-            ? ''
-            : laps(i.laps);
-    case 'timed':
-    case 'qualifying':
-      return i.duration === '' || i.duration === undefined ? '' : mins(i.duration);
-    case 'heats':
-      return i.heatBy === 'time'
-        ? `${mins(i.duration)} per heat`
-        : i.heatBy === 'distance'
-          ? `${dist()} per heat`
-          : `${laps(i.laps)} per heat`;
-    default:
-      return 'No limit';
-  }
-};

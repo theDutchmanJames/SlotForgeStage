@@ -3,9 +3,8 @@
 // The links between a widget and its copies are worked out by widgetlinks.js; the editors stay in widgetbuilder.js (Simple) and widgetstudio.js (Canvas).
 let wwFilter = 'all';
 const WW_U = 1000;
-async function wwLists(): Promise<{ layouts: SF.LayoutRecord[]; rowdesigns: SF.LayoutRecord[] }> {
-  const [layouts, rowdesigns] = await Promise.all([api.list('layouts').catch(() => []), api.list('rowdesigns').catch(() => [])]);
-  return { layouts, rowdesigns } as { layouts: SF.LayoutRecord[]; rowdesigns: SF.LayoutRecord[] };
+async function wwLists(): Promise<{ layouts: SF.LayoutRecord[] }> {
+  return { layouts: (await api.list('layouts').catch(() => [])) as SF.LayoutRecord[] };
 }
 const wwPerLane = (r: SF.SavedWidget) => !!(r.composition ? r.type !== 'textrace' : Widgets.def(r.type as string)?.perLane);
 // the list: a card for every widget, on a dark race screen, with its kind, where it is used, Edit and Add to a layout…
@@ -15,7 +14,7 @@ async function wwRenderList(box: HTMLElement, list: SF.SavedWidget[]) {
   const counts = { all: list.length, lane: list.filter(wwPerLane).length, race: list.filter(r => !wwPerLane(r)).length };
   const shown = list.filter(r => wwFilter === 'all' || (wwFilter === 'lane') === wwPerLane(r));
   const kindOf = (r: SF.SavedWidget) =>
-    `${wwPerLane(r) ? 'Per driver' : 'Once on screen'} · ${r.composition ? 'canvas' : (r.type || '').startsWith('image') ? 'picture' : 'text'}`;
+    `${wwPerLane(r) ? 'Per racer' : 'Once on screen'} · ${r.composition ? 'canvas' : (r.type || '').startsWith('image') ? 'picture' : 'text'}`;
   const card = (r: SF.SavedWidget) => {
     const u = usage.get(r.id) || [],
       w = wbToWidget(r, 0);
@@ -28,7 +27,7 @@ async function wwRenderList(box: HTMLElement, list: SF.SavedWidget[]) {
   };
   box.innerHTML = `<div class="wk"><div class="wk-strip"><button class="btn primary" id="newwb">＋ New widget</button><div class="gx-chips" role="group" aria-label="Show">${[
     ['all', 'All'],
-    ['lane', 'Per driver'],
+    ['lane', 'Per racer'],
     ['race', 'Once on screen']
   ]
     .map(
@@ -132,7 +131,7 @@ async function wwAddDialog(r: SF.SavedWidget, done?: () => unknown): Promise<any
       })
       .join(
         ''
-      )}</div><p class="muted wk-note">${wwPerLane(r) ? 'A per-driver widget is added for the next lane that does not have it yet; ' : ''}it goes to the top left of the layout. Move it in the Layout Editor.</p><div class="row appdlg-buttons"><button type="button" class="btn" data-ww-cancel>Cancel</button><button type="button" class="btn primary" data-ww-ok>Add to ${esc((layouts.find(l => l.id === pick) || {}).name || 'the layout')}</button></div>`;
+      )}</div><p class="muted wk-note">${wwPerLane(r) ? 'A per-racer widget is added for the next lane that does not have it yet; ' : ''}it goes to the top left of the layout. Move it in the Layout Editor.</p><div class="row appdlg-buttons"><button type="button" class="btn" data-ww-cancel>Cancel</button><button type="button" class="btn primary" data-ww-ok>Add to ${esc((layouts.find(l => l.id === pick) || {}).name || 'the layout')}</button></div>`;
   };
   draw();
   document.body.appendChild(d);

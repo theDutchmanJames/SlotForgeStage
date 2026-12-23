@@ -2,8 +2,7 @@
 // A theme changes how a widget looks (its frame, type, numbers, the position and the lane colour), never where it sits or what it shows.
 // The layout has one theme for all its widgets (layout.widgetTheme); a widget can have its own (widget.theme), which wins. No theme is Classic,
 // the look of before. The looks themselves are in widgetthemes.css, keyed on the classes and data attributes set here.
-// Pure functions that make class and attribute text, so they can be tested without a screen; decorate() marks the place and the fastest lap
-// after the widgets are painted.
+// Pure functions that make class and attribute text, so they can be tested without a screen.
 const WidgetThemesLib = (function (root: any) {
   // any: the page's window (or Node's globalThis), where the module is set
   const THEMES: [string, string][] = [
@@ -21,22 +20,17 @@ const WidgetThemesLib = (function (root: any) {
     w && w.theme === 'classic' ? '' : clean(w && w.theme) || layoutTheme(l);
   const esc = (v: unknown) =>
     String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-  // Slant: a slanted left side, right side or both, at an angle, for any widget (also Classic). A widget's own choice wins ('none' is no slant);
-  // without one, a theme can slant some kinds (Endurance: the position on the left, the gap on the right).
+  // Slant: a slanted left side, right side or both, at an angle, for any widget (also Classic).
   const SLANTS: [string, string][] = [
     ['none', 'None'],
     ['left', 'Left side'],
     ['right', 'Right side'],
     ['both', 'Both sides']
   ];
-  const THEME_SLANTS: Record<string, Record<string, string>> = { endurance: { position: 'left', gap: 'right' } };
   const ANGLE = { min: 3, max: 40, standard: 12 };
   const ownSlant = (w: { slant?: unknown } | null | undefined) => (SLANTS.some(x => x[0] === (w && w.slant)) ? (w!.slant as string) : '');
-  // the theme's slant for a kind of widget, '' when it has none
-  const themeSlant = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => THEME_SLANTS[of(w, l)]?.[w.type] || '';
-  const slantOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    const own = ownSlant(w),
-      s = own || themeSlant(w, l);
+  const slantOf = (w: SF.Widget) => {
+    const s = ownSlant(w);
     return s === 'none' ? '' : s;
   };
   const angleOf = (w: { slantAngle?: unknown } | null | undefined) => {
@@ -69,15 +63,10 @@ const WidgetThemesLib = (function (root: any) {
       page: '#0c1a2e',
       parts: {
         base: { panel: '#16304f', ink: '#ffffff', muted: '#7f93b0', line: '#2b5c94', accent: '#2b5c94' },
-        info: { panel: '#f3f5f8', ink: '#0c1a2e', muted: '#5b6b82', line: '#c9d2de' },
         label: { panel: '#0c1a2e', ink: '#7f93b0', muted: '#7f93b0', line: '#0c1a2e' },
         row: { panel: '#f3f5f8', ink: '#1d2b40', muted: '#5b6b82', line: '#d5dbe3' },
-        lap: { panel: '#e4e8ee', ink: '#5b6b82' },
-        lastlap: { panel: '#e4e8ee' },
-        position: { panel: '#1f3d66', ink: '#ffffff', line: '#1f3d66' },
         name: { ink: '#0c1a2e' },
-        nickname: { ink: '#0c1a2e' },
-        gap: { ink: '#c0262d' }
+        nickname: { ink: '#0c1a2e' }
       }
     },
     nightrace: {
@@ -92,22 +81,16 @@ const WidgetThemesLib = (function (root: any) {
           accent: '#00f0ff'
         },
         label: { panel: 'rgba(255,255,255,0)', panelHex: '#07060d', ink: '#7f86a8', muted: '#7f86a8', line: 'rgba(255,255,255,0)' },
-        lap: { ink: '#8a90b0' },
-        laptime: { ink: '#ffffff' },
         name: { ink: '#ffffff' },
-        nickname: { ink: '#ffffff' },
-        gap: { ink: '#00f0ff' }
+        nickname: { ink: '#ffffff' }
       }
     },
     heritage: {
       page: '#efe5cf',
       parts: {
         base: { panel: '#1d2a44', ink: '#f3e9d2', muted: '#f3e9d2', line: '#f3e9d2', accent: '#c8322b' },
-        info: { panel: '#c8322b', ink: '#f7eedb', muted: '#f7eedb', line: '#f3e9d2' },
         label: { panel: '#f7f0de', ink: '#1d2a44', muted: '#1d2a44', line: '#d8ccb0' },
-        row: { panel: '#f7f0de', ink: '#1d2a44', muted: '#6d6250', line: '#d8ccb0' },
-        lap: { ink: '#6d6250' },
-        gap: { ink: '#c8322b' }
+        row: { panel: '#f7f0de', ink: '#1d2a44', muted: '#6d6250', line: '#d8ccb0' }
       }
     },
     // (2026-12) Grand Prix TV: dark glass panels as on a Grand Prix broadcast, white header plates, the red only as an edge
@@ -122,9 +105,7 @@ const WidgetThemesLib = (function (root: any) {
           line: 'rgba(255,255,255,.1)',
           accent: '#e10600'
         },
-        label: { panel: 'rgba(21,21,30,0)', panelHex: '#1a1d23', ink: '#9b9ba8', muted: '#9b9ba8', line: 'rgba(21,21,30,0)' },
-        lap: { ink: '#9b9ba8' },
-        gap: { ink: '#ffffff' }
+        label: { panel: 'rgba(21,21,30,0)', panelHex: '#1a1d23', ink: '#9b9ba8', muted: '#9b9ba8', line: 'rgba(21,21,30,0)' }
       }
     }
   };
@@ -149,9 +130,6 @@ const WidgetThemesLib = (function (root: any) {
     const F = root.Frame;
     if (F && !F.modern?.(w, l) && Number(F.solidity?.(w, l)) < 0.5)
       Object.assign(out, { ink: t.parts.base.ink, muted: t.parts.base.muted });
-    // (a gap or a lap number on a widget filled with its lane colour has the text colour of the other lane widgets: the theme's own, a red,
-    // a bright blue or a grey made for the theme's surface, cannot be read on every lane colour)
-    if ((w.type === 'gap' || w.type === 'lap') && laneFilled(w, l)) out.ink = (t.parts.row || t.parts.base).ink ?? t.parts.base.ink;
     // (the Lane Colour widget is its lane colour)
     if (w.type === 'lanecolor' && lane !== null) {
       const c = root.Frame?.laneColour?.(w, l) || '';
@@ -162,48 +140,27 @@ const WidgetThemesLib = (function (root: any) {
   // the theme's own touches, each one a switch of the widget (on unless it is switched off): theme -> [key, label, the kinds it is for]
   const EXTRAS: Record<string, [string, string, string[], boolean?][]> = {
     endurance: [
-      ['italic', 'Italic (names, positions, the clock and the race info)', ['name', 'nickname', 'position', 'clock', 'info']],
+      ['italic', 'Italic names', ['name', 'nickname']],
       ['plate', 'Car-number plate before the name', ['name', 'nickname']],
-      ['leader', 'LEADER in the gap of the leader', ['gap']],
-      // (2026-12) the pit tags, the class band (Multi-Class) and the door-number plate (off to begin with: it changes the plate)
-      ['tags', 'IN PIT and OUT LAP after the name', ['name', 'nickname', 'callsign']],
-      ['classband', 'Class colour band beside the position (Multi-Class)', ['position'], false],
-      ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false],
-      // (2026-12) the position on the navy plate of the scoring board, gold for the leader: the theme's own position look, as a switch for a
-      // Widget Studio part or a widget that borrows it (off to begin with: a placed Endurance position has it already)
-      ['posplate', 'Position on a navy plate (gold for the leader)', ['position'], false]
+      ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false]
     ],
     nightrace: [
-      // (2026-12, the neon HUD on clear glass: cut corners, the neon edge, the place in a diamond; the light trail and the lane wash are Effects)
+      // (2026-12, the neon HUD on clear glass: cut corners, the neon edge; the light trail and the lane wash are Effects)
       ['cut', 'Cut corners', []],
       ['tubes', 'Neon edge (all round; a lane widget top and bottom)', []],
-      ['diamond', 'Place in a neon diamond', ['position']],
-      ['glow', 'Glow (the place, names, gaps, the fastest lap, the clock, the race info)', []],
-      ['leader', 'LEADER in the gap of the leader', ['gap']]
+      ['glow', 'Glow (names)', []]
     ],
     heritage: [
-      ['italic', 'Italic race info', ['info']],
-      ['roundel', 'Number roundel', ['position']],
       ['mark', 'Lane mark after the name', ['name', 'nickname']],
       ['frame', 'Pin-stripe frame', []],
-      ['leader', 'WINNING in the gap of the leader', ['gap']],
-      // (2026-12) the official programme: the rows a printed sheet with a dotted leader and typed figures; period objects for the header
+      // (2026-12) the official programme: the rows a printed sheet with a dotted leader and typed figures
       ['sheet', 'Printed results sheet (white page, dotted leader after the name)', []],
-      ['typewriter', 'Typewriter figures', []],
-      ['pennant', 'Race info on a red pennant', ['info']],
-      ['enamel', 'Original start lights as enamel bulbs in brass rims', ['lights']]
+      ['typewriter', 'Typewriter figures', []]
     ],
     grandprix: [
       ['bar', 'Lane bar before the name', ['name', 'nickname', 'callsign']],
-      ['p1', "The leader's position on white", ['position']],
-      ['plate', 'Race info on a white plate with a red edge', ['info']],
-      ['leader', 'LEADER in the gap of the leader', ['gap']],
-      ['tags', 'IN PIT and OUT LAP after the name', ['name', 'nickname', 'callsign']],
-      // (2026-12) the styling cues: the logo tile of the tower, a row that flashes when the car gains or loses a place, banners that wipe in,
-      // the glass blurring what is behind it
-      ['logo', 'Logo on a dark tile with a red edge (for the top of the tower)', ['logo']],
-      ['flash', 'Flash green or red when the car gains or loses a place', []],
-      ['wipe', 'Banners wipe in from the left', ['rcbanner', 'fastlap']],
+      // (2026-12) the styling cues: the logo tile, the glass blurring what is behind it
+      ['logo', 'Logo on a dark tile with a red edge', ['logo']],
       ['blur', 'Glass blur (the page behind is blurred)', []]
     ]
   };
@@ -215,11 +172,8 @@ const WidgetThemesLib = (function (root: any) {
   const extrasOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, withBorrowed = true) => {
     const t = of(w, l),
       x = (w.themeExtras || {}) as Record<string, unknown>;
-    // (a placed Race Info is made of tiles: the plate and the italic text are only for one that is a part of a Widget Studio widget)
-    const tiles = w.type === 'info' && Number.isFinite(w.w),
-      shows = (key: string) => !(tiles && (key === 'plate' || key === 'italic'));
     const own = (EXTRAS[t] || [])
-      .filter(([key, , kinds]) => fits(kinds, w.type) && shows(key))
+      .filter(([, , kinds]) => fits(kinds, w.type))
       .map(([key, label, , std]) => {
         const v = x[key];
         return { key, label, std: std !== false, on: v === undefined ? std !== false : v !== false, from: '' };
@@ -229,7 +183,7 @@ const WidgetThemesLib = (function (root: any) {
       .filter(o => o !== t)
       .flatMap(o =>
         EXTRAS[o]
-          .filter(([key, , kinds]) => fits(kinds, w.type) && shows(key))
+          .filter(([, , kinds]) => fits(kinds, w.type))
           .map(([key, label]) => ({
             key: `${o}:${key}`,
             label: `${label} (${themeName(o)})`,
@@ -287,10 +241,6 @@ const WidgetThemesLib = (function (root: any) {
     const g = glowOf(w);
     return (['text', 'border', 'stripe'] as const).filter(k => g[k]).map(k => [`--wg-${k}-s`, String(g[`${k}Strength`] / 100)]);
   };
-  const glowOn = (w: { glow?: unknown } | null | undefined) => {
-    const g = glowOf(w);
-    return g.text || g.border || g.stripe;
-  };
   // Effects, for any widget (also Classic), each on its own and at its own strength (10 to 100, standard 60), in the lane colour (else the
   // accent): the Light trail (a glowing line under the text, short, long or full), the Lane wash (the lane colour bleeding in from a side, a
   // third, half or the whole way) and Outlined text (the value drawn as a glowing outline). widget.effects = { trail, trailStrength,
@@ -320,7 +270,7 @@ const WidgetThemesLib = (function (root: any) {
   ];
   // the theme's effects for a kind of widget
   const THEME_FX: Record<string, Record<string, string[]>> = {
-    nightrace: { trail: [], wash: ['name', 'nickname'], outline: [] } // (2026-12: the lane colour washes into the name; the place is a neon diamond, a touch)
+    nightrace: { trail: [], wash: ['name', 'nickname'], outline: [] } // (2026-12: the lane colour washes into the name)
   };
   const themeEffect = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, part: string) => {
     if (!(THEME_FX[of(w, l)]?.[part] || []).includes(w.type)) return false;
@@ -369,17 +319,16 @@ const WidgetThemesLib = (function (root: any) {
     const f = effectsOf(w, l);
     return f.trail || f.wash || f.outline;
   };
-  // the lane colour the effects use: a themed widget has it already (attrs); a Classic one with an effect, or an All-in-One card (its lane
-  // edge), gets it here
+  // the lane colour the effects use: a themed widget has it already (attrs); a Classic one with an effect gets it here
   const fxLane = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    if (of(w, l) || laneOf(w) === null || !(fxOn(w, l) || root.AllInOne?.TYPES?.has?.(w.type))) return '';
+    if (of(w, l) || laneOf(w) === null || !fxOn(w, l)) return '';
     const c = root.Frame?.laneColour?.(w, l) || '';
     return /^#[0-9a-f]{3,8}$/i.test(c) ? c : '';
   };
   // the colour of the effects, when it is not the lane colour: a widget filled with its lane colour (Classic's lane rows) has them in its text
-  // colour, so an outline or a trail does not vanish into the surface (an All-in-One card's lane touches the same)
+  // colour, so an outline or a trail does not vanish into the surface
   const fxColour = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    if (laneOf(w) === null || !(fxOn(w, l) || root.AllInOne?.TYPES?.has?.(w.type))) return '';
+    if (laneOf(w) === null || !fxOn(w, l)) return '';
     const lane = String(root.Frame?.laneColour?.(w, l) || ''),
       c = root.Widgets?.colorsOf?.(w, l) || {};
     if (!lane || String(c.bg || '').toLowerCase() !== lane.toLowerCase()) return '';
@@ -400,7 +349,7 @@ const WidgetThemesLib = (function (root: any) {
   // (' wt-slant-left'); nothing for a plain Classic widget
   const classOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
     const t = of(w, l),
-      s = slantOf(w, l);
+      s = slantOf(w);
     return (
       (t ? ` wt wt-${t}` : '') +
       extrasOf(w, l, false)
@@ -514,7 +463,7 @@ const WidgetThemesLib = (function (root: any) {
         .map(([k, v]) => `;${k}:${v};`)
         .join('') +
       (fc => (fc ? `;--wfx-c:${fc};` : ''))(fxColour(w, l)) +
-      (slantOf(w, l) ? `;--wt-slant:${slantShare(w)}%;` : '') +
+      (slantOf(w) ? `;--wt-slant:${slantShare(w)}%;` : '') +
       glowVars(w)
         .map(([k, v]) => `;${k}:${v};`)
         .join('') +
@@ -551,7 +500,7 @@ const WidgetThemesLib = (function (root: any) {
       if (v) el.style?.setProperty?.(k, v[1]);
       else el.style?.removeProperty?.(k);
     }
-    if (slantOf(w, l)) el.style?.setProperty?.('--wt-slant', slantShare(w) + '%');
+    if (slantOf(w)) el.style?.setProperty?.('--wt-slant', slantShare(w) + '%');
     else el.style?.removeProperty?.('--wt-slant');
     const gv = glowVars(w);
     for (const k of ['--wg-text-s', '--wg-border-s', '--wg-stripe-s']) {
@@ -576,89 +525,6 @@ const WidgetThemesLib = (function (root: any) {
     const t = layoutTheme(l);
     if (t) el.classList.add('wt-canvas-' + t);
   }
-  // a lap time as seconds: 1.234, 1:02.345 (anything else is not a time)
-  const seconds = (text: string) => {
-    const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(text || '');
-    return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
-  };
-  // (a data attribute is only written when it changes: a paint runs many times a second)
-  const mark = (el: HTMLElement, key: 'wtP' | 'wtFast' | 'wtLead' | 'wtLeadrow' | 'wtFlash' | 'wtPit' | 'wtClass', v: string | null) => {
-    if (v === null) {
-      if (key in el.dataset) delete el.dataset[key];
-    } else if (el.dataset[key] !== v) el.dataset[key] = v;
-  };
-  // After a paint: the place of a Position widget (the leader can look different), the Gap widget of the leader (once it has a lap; the gap
-  // is empty for every car before its first lap, so that alone does not tell) and the fastest Best lap of the race (of all Best lap widgets,
-  // marked on the themed ones).
-  // S: the race frame of the paint (carByLane, rowOf), when there is one
-  // (2026-12) the place-change flash: a car whose place changed since the last paint (places change when cars cross the line) flashes for
-  // 1.2 s, up for a place gained, down for a place lost (also the car that was passed, at once)
-  const MOVED = new WeakMap<object, { pos: number; until: number; dir: string }>();
-  function flashOf(car: { laps?: unknown[] } | null, pos: number | undefined) {
-    if (!car || !Number.isInteger(pos)) return null;
-    const now = Date.now(),
-      r = MOVED.get(car);
-    if (!r) {
-      MOVED.set(car, { pos: pos as number, until: 0, dir: '' });
-      return null;
-    }
-    if (pos !== r.pos) {
-      r.dir = (pos as number) < r.pos ? 'up' : 'down';
-      r.until = now + 1200;
-      r.pos = pos as number;
-    }
-    return now < r.until ? r.dir : null;
-  }
-  function decorate(
-    nodes: { w: SF.Widget; el: HTMLElement; val: HTMLElement; layout?: SF.WidgetLayout }[] | null | undefined,
-    S?: { carByLane?: (lane: number) => { laps?: unknown[] } | null; rowOf?: (c: never) => { pos?: number } | undefined } | null
-  ) {
-    if (!nodes?.length) return;
-    const best: { el: HTMLElement; s: number; themed: boolean }[] = [];
-    // (2026-12) the standard widget parts of a Widget Studio widget with theme touches (.wc-part) are marked as a placed widget of their kind is,
-    // in the lane of the widget around them
-    const all = nodes.flatMap(n => {
-      const parts = n?.el?.querySelectorAll?.('.wc-part');
-      return parts?.length
-        ? [
-            n,
-            ...[...parts].map(el => ({
-              w: { type: (el as HTMLElement).dataset.wtK || '', lane: n.w.lane } as unknown as SF.Widget,
-              el: el as HTMLElement,
-              val: (el.querySelector('.lw-val') as HTMLElement | null) || (el as HTMLElement)
-            }))
-          ]
-        : [n];
-    });
-    all.forEach(n => {
-      if (!n?.el?.dataset) return;
-      const themed = !!n.el.classList?.contains?.('wt') || !!n.el.classList?.contains?.('wtb'); // (?.: a stand-in page in the tests may lack it; wtb: a widget that borrows a theme's touch)
-      if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
-      if (!themed) return;
-      // (2026-12) every widget of the leader's lane is marked, for a theme's leader row (Night Race lights it gold); the pit state of the car
-      // (in the pits, or on its out lap) and its class colour (Multi-Class), for the themes' tags and class band
-      if (Number.isInteger(n.w.lane) && S?.carByLane) {
-        const lc = S.carByLane(n.w.lane as number) as
-          ({ laps?: unknown[]; blockAt?: number | null; outlap?: boolean; classColor?: string } & Record<string, unknown>) | null;
-        mark(n.el, 'wtLeadrow', !!lc && !!lc.laps?.length && S?.rowOf?.(lc as never)?.pos === 1 ? '1' : null);
-        mark(n.el, 'wtFlash', flashOf(lc, S?.rowOf?.(lc as never)?.pos));
-        mark(n.el, 'wtPit', !lc ? null : lc.blockAt !== null && lc.blockAt !== undefined ? 'in' : lc.outlap ? 'out' : null);
-        const cc = lc && typeof lc.classColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(lc.classColor) ? lc.classColor : '';
-        mark(n.el, 'wtClass', cc ? '1' : null);
-        if (cc) n.el.style?.setProperty?.('--wt-class', cc);
-      }
-      if (n.w.type === 'position') {
-        const p = (n.val.querySelector?.('.pnum')?.textContent ?? n.val.textContent ?? '').trim(); // (the number, not the arrow of places gained)
-        mark(n.el, 'wtP', /^\d{1,2}$/.test(p) ? p : null);
-      } else if (n.w.type === 'gap') {
-        const c = Number.isInteger(n.w.lane) && S?.carByLane ? S.carByLane(n.w.lane as number) : null;
-        const lead = !!c && !!c.laps?.length && S?.rowOf?.(c as never)?.pos === 1;
-        mark(n.el, 'wtLead', lead ? '1' : null);
-      }
-    });
-    const min = Math.min(...best.map(b => (Number.isFinite(b.s) && b.s > 0 ? b.s : Infinity)));
-    best.forEach(b => b.themed && mark(b.el, 'wtFast', Number.isFinite(min) && b.s === min ? '1' : null));
-  }
   const api = {
     THEMES,
     TOKENS,
@@ -672,7 +538,7 @@ const WidgetThemesLib = (function (root: any) {
     WASH_REACH,
     effectsOf,
     themeEffect,
-    glowOn,
+
     EXTRAS,
     tokens,
     extrasOf,
@@ -684,7 +550,6 @@ const WidgetThemesLib = (function (root: any) {
     of,
     layoutTheme,
     ownSlant,
-    themeSlant,
     slantOf,
     angleOf,
     slantShare,
@@ -694,9 +559,7 @@ const WidgetThemesLib = (function (root: any) {
     partLook,
     styleText,
     apply,
-    canvas,
-    decorate,
-    seconds
+    canvas
   };
   root.WidgetThemes = api;
   if (typeof module !== 'undefined') module.exports = api;

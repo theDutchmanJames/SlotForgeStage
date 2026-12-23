@@ -7,7 +7,7 @@ const Schema = require('./schema');
 const FORMAT = 'slotforge-content-pack',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
-const ENTITIES = ['layouts', 'rowdesigns', 'chartdesigns', 'customwidgets', 'imagesets', 'audiosets', 'penaltysystems'];
+const ENTITIES = ['layouts', 'customwidgets', 'imagesets', 'audiosets'];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
 function assert(ok: unknown, message: string): asserts ok {
@@ -207,18 +207,17 @@ function validate(raw: any, appVersion?: string) {
     };
     walk(doc.root, 0);
   }
-  for (const entity of ['layouts', 'rowdesigns'])
-    for (const row of items[entity] || []) {
-      assert(Array.isArray(row.widgets) && row.widgets.length <= 300, 'Invalid widget list.');
-      for (const w of row.widgets) {
-        assert(object(w) && Widgets.def(w.type), 'Unsupported widget type.');
-        if (w.opt !== undefined) assert(object(w.opt), 'Invalid widget options.');
-        for (const k of ['x', 'y', 'w', 'h'])
-          if (w[k] !== undefined)
-            assert(typeof w[k] === 'number' && Number.isFinite(w[k]) && Math.abs(w[k]) <= 100000, 'Invalid widget geometry.');
-        if (w.opt?.composition) composition(w.opt.composition);
-      }
+  for (const row of items.layouts || []) {
+    assert(Array.isArray(row.widgets) && row.widgets.length <= 300, 'Invalid widget list.');
+    for (const w of row.widgets) {
+      assert(object(w) && Widgets.def(w.type), 'Unsupported widget type.');
+      if (w.opt !== undefined) assert(object(w.opt), 'Invalid widget options.');
+      for (const k of ['x', 'y', 'w', 'h'])
+        if (w[k] !== undefined)
+          assert(typeof w[k] === 'number' && Number.isFinite(w[k]) && Math.abs(w[k]) <= 100000, 'Invalid widget geometry.');
+      if (w.opt?.composition) composition(w.opt.composition);
     }
+  }
   for (const row of items.customwidgets || []) {
     assert(['textlane', 'textrace', 'imagelane', 'imagerace'].includes(row.type), 'Unsupported custom widget type.');
     if (row.composition) composition(row.composition);

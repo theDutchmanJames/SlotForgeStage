@@ -3,12 +3,10 @@
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'championships', 'dragevents'],
-    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems', 'dragevents'],
+    tracks: ['sessions', 'dragevents'],
+    drivers: ['sessions', 'teams', 'dragevents'],
     slotcars: ['sessions'],
-    laps: ['sessions'],
-    teams: ['championships'],
-    raceclasses: ['multiclasssystems']
+    laps: ['sessions']
   };
   return [
     ...new Set<string>([
@@ -22,15 +20,11 @@ function dependencies(entity: string) {
 }
 function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
   if (entity === 'raceclasses') {
-    // Remove current catalogue links, never frozen race/heat/championship history.
+    // Remove current catalogue links, never the copies kept in past events and results.
     for (const table of ['slotcars', 'drivers', 'teams'])
       d[table].forEach((row: { raceClass?: string }) => {
         if (row.raceClass === id) row.raceClass = '';
       });
-    d.multiclasssystems.forEach((p: SF.MultiClassLinks) => {
-      p.classes = (p.classes || []).filter(c => c.id !== id);
-      p.driverClasses = (p.driverClasses || []).filter(a => a.classId !== id);
-    });
   }
   if (entity === 'tracks') {
     const removedSessions = new Set<string | undefined>(
@@ -45,26 +39,7 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
       if (r.track === id) r.track = '';
     });
   }
-  if (entity === 'tracks')
-    d.championships.forEach((c: { rounds?: { track?: string }[] }) =>
-      (c.rounds || []).forEach(r => {
-        if (r.track === id) r.track = '';
-      })
-    ); // (a round with no track uses the track of its race setup)
-  if (entity === 'teams')
-    d.championships.forEach((c: SF.ChampionshipRosterLinks) =>
-      (c.roster || []).forEach(x => {
-        if (x.team === id) x.team = '';
-      })
-    );
-  if (entity === 'drivers')
-    d.championships.forEach((c: SF.ChampionshipRosterLinks) => {
-      if (Array.isArray(c.roster)) c.roster = c.roster.filter(x => x.driver !== id);
-    });
   if (entity === 'drivers') {
-    d.multiclasssystems.forEach((p: SF.MultiClassLinks) => {
-      if (Array.isArray(p.driverClasses)) p.driverClasses = p.driverClasses.filter(a => a.driverId !== id);
-    });
     d.teams.forEach((t: SF.Team) => {
       if (Array.isArray(t.drivers)) t.drivers = t.drivers.filter((x: string) => x !== id);
     });
@@ -94,12 +69,12 @@ function merge(
   intoId: unknown,
   relabelLapsWhere: (pred: (l: SF.Lap) => boolean, patch: { driverId: string; driverName?: unknown }) => void
 ) {
-  if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw new Error('Choose two drivers to merge.');
-  if (fromId === intoId) throw new Error('A driver cannot be merged into itself.');
+  if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw new Error('Choose two racers to merge.');
+  if (fromId === intoId) throw new Error('A racer cannot be merged into itself.');
   const from = (d.drivers || []).find((r: SF.Driver) => r.id === fromId),
     into = (d.drivers || []).find((r: SF.Driver) => r.id === intoId);
-  if (!from) throw new Error('The driver to merge was not found.');
-  if (!into) throw new Error('The driver to keep was not found.');
+  if (!from) throw new Error('The racer to merge was not found.');
+  if (!into) throw new Error('The racer to keep was not found.');
   const name = into.name;
   // (a session row is put back field by field when a merge fails: its standings get new objects, never changed in place)
   const relabel = (row: any) => {
@@ -154,22 +129,6 @@ function merge(
     const out: string[] = [];
     for (const x of t.drivers.map((x: string) => (x === fromId ? intoId : x))) if (x !== intoId || !out.includes(x)) out.push(x);
     t.drivers = out;
-  });
-  (d.championships || []).forEach((c: SF.ChampionshipRosterLinks) => {
-    if (!Array.isArray(c.roster) || !c.roster.some(x => x.driver === fromId)) return;
-    const kept = c.roster.some(x => x.driver === intoId);
-    c.roster = kept ? c.roster.filter(x => x.driver !== fromId) : c.roster;
-    c.roster.forEach(x => {
-      if (x.driver === fromId) x.driver = intoId;
-    });
-  });
-  (d.multiclasssystems || []).forEach((p: SF.MultiClassLinks) => {
-    if (!Array.isArray(p.driverClasses) || !p.driverClasses.some(a => a.driverId === fromId)) return;
-    const kept = p.driverClasses.some(a => a.driverId === intoId);
-    p.driverClasses = kept ? p.driverClasses.filter(a => a.driverId !== fromId) : p.driverClasses;
-    p.driverClasses.forEach(a => {
-      if (a.driverId === fromId) a.driverId = intoId;
-    });
   });
   for (const [table, definition] of Object.entries<any>(schema))
     // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)

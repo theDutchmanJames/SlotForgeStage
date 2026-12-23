@@ -6,28 +6,8 @@ const crypto = require('crypto');
 const schema = require('./schema');
 const DragPasses = require('./drag-passes'); // the drag passes and events in storage
 const CarStats = require('./renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
-const RaceLimit = require('./renderer/racelimit.js'); // what limits a race (1.62.0)
 
 const VERSION = 1;
-
-// 1.86.0: Track Call used to combine its action and its power behaviour in one
-// value. Race Settings now keeps those choices separately, so a setup is easier
-// to read and every timing interface can use the same rule.
-const legacyTrackCall = (value: unknown) => {
-  const old = String(value || 'yellowred');
-  const table = {
-    yellowred: ['yellowred', 'on', 'on'],
-    yellowredcut: ['yellowred', 'on', 'off'],
-    yellow: ['yellow', 'on', 'on'],
-    yellowcut: ['yellow', 'off', 'on'],
-    red: ['red', 'on', 'on'],
-    redcut: ['red', 'on', 'off'],
-    power: ['power', 'on', 'on'],
-    none: ['none', 'on', 'on']
-  };
-  const [trackCallAction, trackCallYellowPower, trackCallRedPower] = (table as Record<string, string[]>)[old] || table.yellowred;
-  return { trackCallAction, trackCallYellowPower, trackCallRedPower };
-};
 
 // Windows does not let a file be renamed while another process has it open. A short retry keeps a
 // harmless read (an antivirus scan, backup, or the Performance report) from turning into a failed save.
@@ -426,20 +406,6 @@ class Database {
     for (const name of Object.keys(schema)) {
       d[name] = d[name] || [];
       d.customFields[name] = d.customFields[name] || [];
-    }
-    for (const r of d.racesetups) {
-      if (r.firstLap === undefined) r.firstLap = 'skip'; // new in 0.32: the lap from the grid is not counted
-      RaceLimit.upgrade(r); // new in 1.62.0: the session type Timed race is a Race limited by a time
-      RaceLimit.upgradeScoring(r); // new in 1.65.0: heats limited by a time keep what they counted by (laps or points) in their own setting
-      if (r.trackCallAction === undefined) Object.assign(r, legacyTrackCall(r.trackcall));
-      if (r.trackCallYellowPower === undefined) r.trackCallYellowPower = 'on';
-      if (r.trackCallRedPower === undefined) r.trackCallRedPower = 'on';
-      // These per-setup overrides were deliberately retired: Adjust pads use the App Settings values.
-      ['trackcall', 'lightsAfter', 'yellowTarget', 'yellowPoints', 'padPoints', 'padDamage', 'padSeconds', 'padLaps', 'padChamp'].forEach(
-        k => {
-          delete r[k];
-        }
-      );
     }
     // new in 1.30.0: the laps since the last service. A car from before that has had no service yet, so every lap it has driven counts.
     for (const c of d.slotcars) if (!Number.isFinite(c.lapsSinceService)) c.lapsSinceService = CarStats.sinceOf(c);
@@ -977,6 +943,8 @@ class Database {
     let wrote = false;
     try {
       this.data = JSON.parse(JSON.stringify(data));
+      for (const [k, v] of Object.entries(this.data))
+        if (Array.isArray(v) && v.some(x => !x || typeof x !== 'object')) throw new Error('An item of ' + k + ' cannot be read.');
       this.ensure();
       this.saveNow();
       wrote = true;

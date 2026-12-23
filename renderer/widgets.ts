@@ -1,24 +1,17 @@
-// The widget register, the layout geometry (moving, resizing, snapping) and the built-in default layout.
+// The widget register and the layout geometry (moving, resizing, snapping).
 // The layout editor and the live timing page both read their widget list from REGISTRY.
 const WidgetsLib = (function (root: any) {
   // any: the page's window (or Node's globalThis), read for the sibling modules by name
   const U = 1000; // a layout is always 1000 units wide; its height follows the proportions
   const GRID = 5; // grid size in units
-  const LANES = 8; // most lanes a layout can use
+  const LANES = 2; // the lanes of a strip: left and right
   const MAG = 3; // how close (in units) another widget's edge pulls a moving widget (it was 8 before 1.46.1, wider than one grid step)
   const MIN = 5; // smallest widget size (one grid step: 0.5% of the width; it was 40 before 1.34.1)
 
   const PM = typeof module !== 'undefined' ? require!('./picmemo.js') : root.PicMemo; // the text of a picture is built once (1.60.2)
   const link = (src: string) => (PM && typeof PM.link === 'function' ? PM.link(src) : src); // a big picture as a short link, once the app has switched that on (1.60.6, picmemo.js): the page is not given the picture itself
   const SITE_AV = PM.site(),
-    SITE_IMG = PM.site(),
-    SITE_FLAG = PM.site(),
-    SITE_LIGHTS = PM.site();
-  const Dl = typeof module !== 'undefined' ? require!('./delta.js') : root.Delta; // the Delta Timers (what is compared, and the badge)
-  const Bo = typeof module !== 'undefined' ? require!('./boardorder.js') : root.BoardOrder; // the order of a leaderboard (Order by)
-  const Re = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // the one way a time is written
-  const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance; // Distance Racing: the distance widgets (the options, the words)
-  const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
+    SITE_IMG = PM.site();
   const Drg: typeof DragWidgetsLib = typeof module !== 'undefined' ? require!('./dragwidgets.js') : root.DragWidgets; // (SlotForge Stage) the Drag widgets
   const T = (type: string, label: string, group: string, o: any) => ({
     // any: a kind's own fields (its option list is a loose literal)
@@ -30,11 +23,9 @@ const WidgetsLib = (function (root: any) {
     h: 60,
     textSize: 30,
     options: [],
-    button: false,
     ...o,
-    ...(o.button ? {} : { sample: runtimeSample(type) })
+    sample: runtimeSample(type)
   });
-  const TIME_OPTIONS = [{ key: 'holdSeconds', label: 'Show finished lap for (seconds)', type: 'number', default: 3 }];
 
   const esc = (x?: string | number | null) =>
     String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
@@ -44,122 +35,8 @@ const WidgetsLib = (function (root: any) {
     return /^[#\w\s.,%()-]{1,60}$/.test(t) && !/url|expression|import|@/i.test(t) ? t : '';
   };
   const frameModule = () => (typeof module !== 'undefined' ? require!('./frame.js') : root.Frame);
-  const clampInt = (v: string | number | undefined, lo: number, hi: number, dflt: number) => {
-    const n = Math.round(Number(v));
-    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
-  };
 
-  // Last lap: newest first, top-left; fills a column from the top, then continues in the next column.
-  const LAST_OPTIONS = [
-    { key: 'lapsPerColumn', label: 'Laps per column', type: 'number', default: 1, min: 1, max: 30, step: 1 },
-    { key: 'columns', label: 'Columns (1 to 6)', type: 'number', default: 1, min: 1, max: 6, step: 1 },
-    { key: 'lapNumbers', label: 'Show lap numbers (when more than one lap is shown)', type: 'checkbox', default: true },
-    { key: 'rowGap', label: 'Space between lap rows', type: 'number', default: 3, min: 0, max: 16, step: 1 },
-    {
-      key: 'columnGap',
-      label: 'Extra space between columns',
-      type: 'number',
-      default: 0,
-      min: 0,
-      max: 160,
-      step: 1,
-      hint: 'Adds space between lap columns. 0 keeps the standard spacing. Scales with the widget; automatic sizing still keeps the laps inside it.'
-    },
-    { key: 'columnDivider', label: 'Divider between columns', type: 'checkbox', default: true },
-    {
-      key: 'lapColours',
-      label: 'Colour the laps: purple the fastest of the session, green a personal best, yellow slower',
-      type: 'checkbox',
-      default: false
-    },
-    {
-      key: 'latestLap',
-      label: 'Emphasise newest lap',
-      type: 'select',
-      default: 'row',
-      choices: [
-        ['row', 'Highlight first row'],
-        ['spotlight', 'Separate latest-lap header'],
-        ['none', 'No highlight']
-      ]
-    }
-  ];
-  // items: lap times as text, or { n: lap number, t: text }
-  function lapListHtml(items: any, perColumn: number | undefined, columns?: number, numbers = true, opt: any = {}) {
-    // any: a lap's text, or { n, t }: read as either; any: the widget's options (latestLap is tested with includes, which wants a string)
-    const per = clampInt(perColumn, 1, 30, 1),
-      cols = clampInt(columns, 1, 6, 1),
-      shown = items.slice(0, per * cols);
-    if (!shown.length) return '–';
-    if (per * cols === 1) return esc(shown[0]?.t !== undefined ? shown[0].t : shown[0]); // (a single lap's colour is the widget's text colour: timing.ts)
-    const emphasis = ['none', 'spotlight'].includes(opt.latestLap) ? opt.latestLap : 'row',
-      gap = clampInt(opt.rowGap, 0, 16, 3),
-      columnGap = clampInt(opt.columnGap, 0, 160, 0);
-    const row = (it: any, latest = false) =>
-      // any: an item of items
-      `<span class="lli${latest ? ' ll-newest' : ''}${it.c ? ' llc llc-' + esc(it.c) : ''}">${numbers && it.n !== undefined ? `<span class="lln">${esc(it.n)}</span>` : ''}<span class="llt">${esc(it.t !== undefined ? it.t : it)}</span></span>`;
-    const spotlight = emphasis === 'spotlight',
-      rest = spotlight ? shown.slice(1) : shown,
-      rows = Math.min(per, rest.length),
-      chunks = [];
-    for (let i = 0; i < rest.length; i += rows)
-      chunks.push(
-        `<span class="llcol">${rest
-          .slice(i, i + rows)
-          .map((it: any, j: number) => row(it, !spotlight && emphasis === 'row' && i + j === 0)) // any: an item of items
-          .join('')}</span>`
-      );
-    return `<span class="ll ll-layout${opt.columnDivider === false ? '' : ' ll-dividers'}" style="--ll-gap:${gap};--ll-column-gap:${columnGap};--ll-cols:${chunks.length || 1}">${spotlight ? `<span class="ll-latest"><small>Latest lap</small>${row(shown[0])}</span>` : ''}<span class="ll-columns">${chunks.join('')}</span></span>`;
-  }
-
-  // Custom text widgets: a line of text with {variables}. Unknown {words} stay as typed so a typo is easy to see.
-  const TEXT_LANE_VARS = [
-    ['name', 'Driver name'],
-    ['nickname', 'Nickname'],
-    ['callsign', 'Callsign'],
-    ['team', 'Team name'],
-    ['car', 'Slotcar'],
-    ['lane', 'Lane number'],
-    ['position', 'Position'],
-    ['lap', 'Current lap'],
-    ['laps', 'Laps completed'],
-    ['laptime', 'Current lap time'],
-    ['last', 'Last lap'],
-    ['best', 'Best lap'],
-    ['avg', 'Average lap'],
-    ['median', 'Median lap'],
-    ['record', 'Personal record lap'],
-    ['gap', 'Gap to leader'],
-    ['penpoints', 'Penalty points'],
-    ['pentime', 'Penalty time'],
-    ['champ', 'Championship points'],
-    ['pits', 'Pit stops made'],
-    ['pit', 'Last pit stop time'],
-    ['speed', 'Speed (scaled km/h)'],
-    ['speedreal', 'Speed (real km/h)'],
-    ['distance', 'Distance driven (84 m), or the lane has no length: a dash'],
-    ['distleft', 'Distance to go to the finish (19 m; a dash in a race with no laps or distance)'],
-    ['lapstogo', 'Laps to go (a dash in a race with no laps or distance)']
-  ];
-  const TEXT_RACE_VARS = [
-    ['clock', 'Race clock (counting up)'],
-    ['timeleft', 'Time left'],
-    ['lapsleft', 'Laps left'],
-    ['lapstotal', 'Lap limit'],
-    ['racedistance', 'Distance of the race (a dash when the race is not set to a distance)'],
-    ['leader', 'Leader'],
-    ['flag', 'Flag / race state'],
-    ['heat', 'Heat'],
-    ['track', 'Track name'],
-    ['session', 'Race setup name'],
-    ['type', 'Session type'],
-    ['sessionrecord', 'Session record lap'],
-    ['sessionrecordby', 'Session record driver'],
-    ['trackrecord', 'Track record lap'],
-    ['trackrecordby', 'Track record driver'],
-    ['yellowtarget', 'Yellow flag target lap time (empty when there is none)']
-  ];
-  // (SlotForge Stage) the words of a drag race are the ones that are offered; the lap words above stay known, so an older layout still opens
+  // the words of a drag race (dragframe.ts)
   const DfV: typeof DragFrameLib = typeof module !== 'undefined' ? require!('./dragframe.js') : root.DragFrame;
   const DRAG_LANE_VARS = DfV.LANE_VARS,
     DRAG_RACE_VARS = DfV.RACE_VARS;
@@ -172,419 +49,7 @@ const WidgetsLib = (function (root: any) {
     { key: 'vars', label: 'Variables: ' + vars.map((v: string[]) => '{' + v[0] + '} ' + v[1]).join(', '), type: 'note' }
   ];
 
-  // (2026-12) The Light style of the Start Lights: Original (the round lights, coloured by the theme's accent in the countdown), or a picture
-  // of its own drawn in the colour of the race state: Gantry (two lamps per light in housings on a beam), LED cluster, Light bar, Neon rings,
-  // Classic bulbs and Tower (the five lights one above the other). Each is one picture that scales to the widget; a picture set wins.
-  const LIGHT_STYLES: [string, string][] = [
-    ['theme', "The widget theme's own"],
-    ['classic', 'Original'],
-    ['gantry', 'Gantry'],
-    ['led', 'LED cluster'],
-    ['bar', 'Light bar'],
-    ['neon', 'Neon rings'],
-    ['bulbs', 'Classic bulbs'],
-    ['tower', 'Tower'],
-    ['ledbeam', 'LED beam (Endurance)'],
-    ['scoreboard', 'Scoring board (Endurance)'],
-    ['enamel', 'Enamel board (Heritage)'],
-    ['neongate', 'Neon gate (Night Race)']
-  ];
-  // (2026-12) the start lights, flag and clock of each widget theme: a widget that has no style of its own (or "The widget theme's own")
-  // takes its theme's; Classic keeps the look of before
-  const THEME_LIGHTS: Record<string, string> = { grandprix: 'gantry', endurance: 'ledbeam', heritage: 'enamel', nightrace: 'neongate' };
-  const THEME_FLAGS: Record<string, string> = { grandprix: 'chip', endurance: 'band', heritage: 'cloth', nightrace: 'flood' };
-  const THEME_CLOCKS: Record<string, string> = { grandprix: 'gpplate', endurance: 'scoring', heritage: 'drums', nightrace: 'trail' };
-  const themeStyle = (raw: unknown, theme: string, map: Record<string, string>) =>
-    (!raw || raw === 'theme') && map[theme] ? map[theme] : '';
-  // ("The widget theme's own" is no look by itself: without a theme it is Original)
-  const lightStyleOf = (opt: SF.WidgetOptions | null | undefined) =>
-    opt?.lightStyle !== 'theme' && LIGHT_STYLES.some(x => x[0] === opt?.lightStyle) ? (opt!.lightStyle as string) : 'classic';
-  // (a colour as it may sit in an id: the definitions of a picture are named after their style and colour, so two widgets that share a
-  // name share the same definitions)
-  const idOf = (style: string, c: string) => 'sl-' + style + '-' + c.replace(/[^0-9a-z]/gi, '');
-  const LIGHT_DRAW: Record<string, (on: number, c: string) => string> = {
-    // Endurance A: one housing, a navy header with the count, five square panels of 5 x 5 LEDs
-    ledbeam: (n, c) =>
-      `<svg class="slsvg slsvg-ledbeam" viewBox="44 38 378 82" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const x = 52 + i * 74,
-            on = i < n;
-          let dots = '';
-          for (let r = 0; r < 5; r++)
-            for (let q = 0; q < 5; q++) dots += `<circle cx="${x + 9 + q * 11}" cy="${57 + r * 11}" r="4" fill="${on ? c : '#1a2235'}"/>`;
-          return `<rect x="${x}" y="46" width="66" height="66" rx="6" fill="#060c17" stroke="#1a2c48" stroke-width="2"/>${on ? `<rect x="${x}" y="46" width="66" height="66" rx="6" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="6" style="filter:blur(4px)"/>` : ''}${dots}`;
-        })
-        .join('')}</svg>`,
-    // Endurance B: the white scoring board, a navy header with the count, round lamps in square bezels, the gold edge
-    scoreboard: (n, c) =>
-      `<svg class="slsvg slsvg-scoreboard" viewBox="46 40 374 78" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const x = 52 + i * 74,
-            on = i < n;
-          return `<rect x="${x}" y="46" width="66" height="66" rx="8" fill="#0c1a2e" stroke="#2b5c94" stroke-width="3"/><circle cx="${x + 33}" cy="79" r="23" fill="${on ? c : '#16243a'}"${on ? ` style="filter:drop-shadow(0 0 8px ${c})"` : ''}/>${on ? `<circle cx="${x + 27}" cy="72" r="7" fill="#fff" opacity=".45"/>` : ''}`;
-        })
-        .join('')}</svg>`,
-    // Heritage: a riveted enamel board, bulbs in brass rims
-    enamel: (n, c) =>
-      `<svg class="slsvg slsvg-enamel" viewBox="31 31 398 78" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const x = 70 + i * 80,
-            on = i < n;
-          return `<circle cx="${x}" cy="70" r="33" fill="#6d5426"/><circle cx="${x}" cy="70" r="30" fill="#b08d4a"/><circle cx="${x}" cy="70" r="25" fill="${on ? c : '#2c3c5c'}"${on ? ` style="filter:drop-shadow(0 0 7px ${c})"` : ''}/><circle cx="${x - 8}" cy="61" r="7" fill="#fff" opacity="${on ? '.45' : '.12'}"/>`;
-        })
-        .join('')}</svg>`,
-    // Night Race: the neon gate, five tall glass prisms with cut corners; a lit light floods its whole prism, a white-hot neon line in it
-    // (read from across the room: blocks of light, not dots); the header counts the lights
-    neongate: (n, c) => {
-      const id = idOf('neongate', c);
-      return `<svg class="slsvg slsvg-neongate" viewBox="2 28 456 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></linearGradient><filter id="${id}-f" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter><filter id="${id}-c" x="-300%" y="-20%" width="700%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const x = 12 + i * 90,
-            on = i < n,
-            d = `M${x + 10} 34H${x + 76}V130L${x + 66} 140H${x}V44Z`;
-          return on
-            ? `<path d="${d}" fill="${c}" opacity=".7" filter="url(#${id}-f)"/><path class="sl on" d="${d}" style="fill:url(#${id})" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M${x + 10} 34H${x + 40}L${x} 74V44Z" fill="#fff" opacity=".16"/><rect x="${x + 35}" y="56" width="6" height="62" rx="3" fill="#fff" filter="url(#${id}-c)"/><rect x="${x + 36}" y="56" width="4" height="62" rx="2" fill="#fff"/>`
-            : `<path class="sl" d="${d}" style="fill:rgba(30,8,20,.5)" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><rect x="${x + 36}" y="56" width="4" height="62" rx="2" fill="${c}" opacity=".22"/>`;
-        })
-        .join('')}</svg>`;
-    },
-    // (2026-12) five pods of two lamps, each its own picture in a row under the beam: the pods grow with the widget's height and the room
-    // between them spreads with its width (one picture of the whole gantry kept the lamps small in a wide widget)
-    gantry: (n, c) => {
-      const id = idOf('gantry', c);
-      const defs = `<defs><radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><filter id="${id}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
-      return `<span class="slsvg slsvg-gantry slrow" role="img" aria-label="Start lights">${[0, 1, 2, 3, 4]
-        .map(i => {
-          const on = i < n;
-          return `<svg class="slpod" viewBox="-6 -4 96 152" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${i ? '' : defs}<rect x="35" y="-4" width="14" height="10" fill="#2a2f36"/><rect x="0" y="4" width="84" height="140" rx="14" fill="#0b0d10" stroke="#30363f" stroke-width="3"/>${[
-            40, 108
-          ]
-            .map(
-              cy =>
-                `${on ? `<circle cx="42" cy="${cy}" r="33" fill="${c}" filter="url(#${id}-f)" opacity=".9"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="42" cy="${cy}" r="28" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>`
-            )
-            .join('')}</svg>`;
-        })
-        .join('')}</span>`;
-    },
-    led: (n, c) => {
-      const id = idOf('led', c),
-        pts: [number, number][] = [];
-      for (let r = -3; r <= 3; r++)
-        for (let q = -3; q <= 3; q++) {
-          const x = q * 11 + (r & 1 ? 5.5 : 0),
-            y = r * 9.6;
-          if (x * x + y * y <= 33 * 33) pts.push([x, y]);
-        }
-      return `<svg class="slsvg slsvg-led" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const cx = 52 + i * 104,
-            on = i < n;
-          return `<circle class="sl${on ? ' on' : ''}" cx="${cx}" cy="55" r="47" style="fill:#07080b" stroke="#2d333c" stroke-width="3"/>${on ? `<g filter="url(#${id})">${pts.map(([x, y]) => `<circle cx="${cx + x}" cy="${55 + y}" r="4.6" fill="${c}"/>`).join('')}</g>` : ''}${pts.map(([x, y]) => `<circle cx="${cx + x}" cy="${55 + y}" r="3.6" style="fill:${on ? `color-mix(in srgb,${c} 70%,#fff)` : '#1c2027'}"/>`).join('')}`;
-        })
-        .join('')}</svg>`;
-    },
-    bar: (n, c) => {
-      const id = idOf('bar', c);
-      return `<svg class="slsvg slsvg-bar" viewBox="-6 0 532 90" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,${c} 55%,#fff)"/><stop offset=".45" stop-color="${c}"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 70%,#000)"/></linearGradient><filter id="${id}-f" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter></defs><rect x="2" y="12" width="516" height="66" rx="14" fill="#07080b" stroke="#2d333c" stroke-width="3"/>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const x = 14 + i * 100,
-            on = i < n;
-          return `${on ? `<rect x="${x}" y="24" width="92" height="42" rx="7" fill="${c}" filter="url(#${id}-f)" opacity=".85"/>` : ''}<rect class="sl${on ? ' on' : ''}" x="${x}" y="24" width="92" height="42" rx="7" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}"/>${on ? `<rect x="${x + 6}" y="28" width="80" height="7" rx="3.5" fill="#fff" opacity=".35"/>` : ''}`;
-        })
-        .join('')}</svg>`;
-    },
-    neon: (n, c) => {
-      const id = idOf('neon', c);
-      return `<svg class="slsvg slsvg-neon" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const cx = 52 + i * 104;
-          return i < n
-            ? `<circle cx="${cx}" cy="55" r="40" fill="none" stroke="${c}" stroke-width="9" filter="url(#${id})"/><circle cx="${cx}" cy="55" r="30" fill="${c}" opacity=".28" filter="url(#${id})"/><circle class="sl on" cx="${cx}" cy="55" r="40" style="fill:none;stroke:color-mix(in srgb,${c} 55%,#fff)" stroke-width="4"/><circle cx="${cx}" cy="55" r="22" fill="${c}" opacity=".9" filter="url(#${id})"/><circle cx="${cx}" cy="55" r="12" style="fill:color-mix(in srgb,${c} 40%,#fff)"/>`
-            : `<circle class="sl" cx="${cx}" cy="55" r="40" style="fill:none;stroke:color-mix(in srgb,${c} 30%,#2a2f38)" stroke-width="4"/>`;
-        })
-        .join('')}</svg>`;
-    },
-    bulbs: (n, c) => {
-      const id = idOf('bulbs', c);
-      return `<svg class="slsvg slsvg-bulbs" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".45" stop-color="#8d949c"/><stop offset=".7" stop-color="#d9dde1"/><stop offset="1" stop-color="#5d646c"/></linearGradient><radialGradient id="${id}-o" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fffbe8"/><stop offset=".3" style="stop-color:color-mix(in srgb,${c} 75%,#fff6c8)"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 80%,#000)"/></radialGradient><radialGradient id="${id}-x" cx=".38" cy=".32" r=".8"><stop offset="0" style="stop-color:color-mix(in srgb,${c} 35%,#555)"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 20%,#0b0b0b)"/></radialGradient><filter id="${id}-f" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8"/></filter></defs>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const cx = 52 + i * 104,
-            on = i < n;
-          return `${on ? `<circle cx="${cx}" cy="55" r="44" fill="${c}" opacity=".55" filter="url(#${id}-f)"/>` : ''}<circle cx="${cx}" cy="55" r="44" fill="url(#${id}-c)"/><circle cx="${cx}" cy="55" r="36" fill="#101214"/><circle class="sl${on ? ' on' : ''}" cx="${cx}" cy="55" r="33" style="fill:url(#${id}-${on ? 'o' : 'x'})"/><ellipse cx="${cx - 11}" cy="42" rx="10" ry="6" fill="#fff" opacity="${on ? 0.7 : 0.25}" transform="rotate(-30 ${cx - 11} 42)"/>`;
-        })
-        .join('')}</svg>`;
-    },
-    tower: (n, c) => {
-      const id = idOf('tower', c);
-      return `<svg class="slsvg slsvg-tower" viewBox="0 -6 120 532" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect x="14" y="4" width="92" height="512" rx="20" fill="#07080b" stroke="#2d333c" stroke-width="3"/>${[
-        0, 1, 2, 3, 4
-      ]
-        .map(i => {
-          const cy = 56 + i * 102,
-            on = i < n;
-          return `${on ? `<circle cx="60" cy="${cy}" r="38" fill="${c}" filter="url(#${id})" opacity=".85"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="60" cy="${cy}" r="34" style="fill:${on ? c : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>${on ? `<circle cx="50" cy="${cy - 10}" r="9" fill="#fff" opacity=".45"/>` : ''}`;
-        })
-        .join('')}</svg>`;
-    }
-  };
-  // The start lights: five circles drawn as one picture that scales to the widget, so they stay round at any size or shape.
-  // pics: { on, off } pictures from a picture set (a light without a picture is drawn as a plain circle)
-  // pics: { on, off } (one lit and one unlit picture for all five lights), or { pick(i, lit) } that gives the picture of light i (0 to 4), as the picture grid of a set does
-  // (2026-12: room around the five lights, so they keep clear of the widget's edges)
-  // style: a Light style (LIGHT_STYLES); a style of its own is drawn in the colour (the countdown's red without one), unless a picture set has
-  // pictures for the lights
-  // (2026-12) the moment after the start, for 3 s, on the theme boards
-  const LIGHT_GO: Record<string, string> = {
-    gantry: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Lights out"><rect width="460" height="140" rx="4" fill="#fff"/><rect width="16" height="140" fill="#e10600"/><text x="40" y="54" font-family="SF Titillium,Segoe UI,sans-serif" font-weight="700" font-size="17" letter-spacing="3" fill="#606066">LIGHTS OUT</text><text x="38" y="104" font-family="SF Titillium,Segoe UI,sans-serif" font-weight="900" font-size="46" fill="#15151e">AND AWAY WE GO</text></svg>`,
-    ledbeam: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#21c25a"/><rect y="134" width="460" height="6" fill="#0b6a2c"/><text x="230" y="90" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#06210c">GREEN · GO</text></svg>`,
-    scoreboard: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#f3f5f8"/><rect y="134" width="460" height="6" fill="#21c25a"/><text x="230" y="44" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2.5" fill="#5b6b82">START</text><text x="230" y="102" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#0c1a2e">GREEN · GO</text></svg>`,
-    enamel: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="They're off"><path d="M0 8 H460 L428 70 L460 132 H0 L32 70 Z" fill="#c8322b"/><path d="M14 20 H440 L412 70 L440 120 H14 L42 70 Z" fill="none" stroke="#f7eedb" stroke-width="2"/><text x="230" y="90" text-anchor="middle" font-family="SF Barlow Condensed,Bahnschrift,sans-serif" font-style="italic" font-weight="900" font-size="58" fill="#f7eedb" stroke="#1d2a44" stroke-width="1.5" paint-order="stroke">THEY'RE OFF!</text></svg>`,
-    neongate: `<svg class="slsvg slsvg-go" viewBox="2 28 456 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Go"><defs><filter id="sl-ng-go" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs>${[
-      0, 1, 2, 3, 4
-    ]
-      .map(i => {
-        const x = 12 + i * 90;
-        return `<path d="M${x + 10} 34H${x + 76}V130L${x + 66} 140H${x}V44Z" fill="#19e07a" stroke="#c8ffe0" stroke-opacity=".8" stroke-width="2"/>`;
-      })
-      .join(
-        ''
-      )}<text x="230" y="118" text-anchor="middle" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="96" letter-spacing="6" fill="#19e07a" filter="url(#sl-ng-go)">GO</text><text x="230" y="118" text-anchor="middle" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="96" letter-spacing="6" fill="#fff" stroke="#03361b" stroke-width="5" paint-order="stroke">GO</text></svg>`
-  };
-  const lightsGoHtml = (style: string) => LIGHT_GO[style] || '';
-  const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string, style = 'classic', word = '') => {
-    void word; // (2026-12: the theme boards draw only their lights now; the word is kept in the memo key below)
-    const lit = (i: number) => i < on,
-      srcs = [0, 1, 2, 3, 4].map(i =>
-        pics ? (typeof pics.pick === 'function' ? pics.pick(i, lit(i)) : lit(i) ? pics.on : pics.off) : undefined
-      ); // (what picture each light has, looked at before the text is made: 1.60.2)
-    const draw = LIGHT_DRAW[style];
-    if (draw && !srcs.some(Boolean)) {
-      const c = /^#[0-9a-f]{3,8}$/i.test(String(cssVal(color) || '')) ? String(cssVal(color)) : '#d62828';
-      return PM.once(SITE_LIGHTS, [on, c, style, word], () => draw(Math.max(0, Math.min(5, Number(on) || 0)), c));
-    }
-    return PM.once(
-      SITE_LIGHTS,
-      [on, cssVal(color), ...srcs.map(x => x || '')],
-      () =>
-        `<svg class="slsvg" viewBox="-18 -16 536 132" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
-          0, 1, 2, 3, 4
-        ]
-          .map(i => {
-            const src = srcs[i],
-              cls = 'sl' + (lit(i) ? ' on' : '');
-            return src
-              ? `<image class="${cls}" href="${esc(link(src))}" x="${i * 100 + 4}" y="4" width="92" height="92" preserveAspectRatio="xMidYMid meet"/>`
-              : `<circle class="${cls}" cx="${50 + i * 100}" cy="50" r="42"${lit(i) && cssVal(color) ? ` style="fill:${cssVal(color)}"` : ''}/>`;
-          })
-          .join('')}</svg>`
-    );
-  };
-  // The Race flag widget's pictures, drawn like the pictures on the Live Race tiles (24 x 24, a rounded line in the text colour) with the colour of the
-  // flag filled in: a waving flag on a pole (it can be mirrored, for a flag on the right of the page) or a round LED. One picture that scales to the widget
-  // (the lights do the same). The chequered flag of the end of a heat or race is cut from the same curve as the cloth, so the squares bend with it.
-  const FLAG_COLORS = { ready: '#4c9aff', running: '#2ecc40', paused: '#8a93a0', yellow: '#ffd400', red: '#d62828' };
-  const FLAG_NAMES = {
-    ready: 'Pre-Race',
-    running: 'Racing (green flag)',
-    paused: 'Paused',
-    between: 'Heat finished (chequered flag)',
-    finished: 'Finished (chequered flag)',
-    yellow: 'Yellow flag',
-    red: 'Red flag'
-  };
-  const FLAG_STYLES = [
-    ['theme', "The widget theme's own"],
-    ['flags', 'Flags'],
-    ['leds', 'LEDs'],
-    ['text', 'Text (uses Race-state colours)'],
-    ['images', 'Image set (made under Customization > Picture sets)'],
-    ['chip', 'Race-control chip (Grand Prix TV)'],
-    ['band', 'Flag on a plate (Endurance)'],
-    ['cloth', 'Painted cloth flag (Heritage)'],
-    ['flood', 'Flooded glass (Night Race)']
-  ];
-  // What the widget shows. A widget made before there was a choice: a picture set or pictures of its own mean "images", the old "text" choice stays text, the rest is flags.
-  const flagStyleOf = (o: SF.WidgetOptions | null | undefined) => {
-    o = o || {};
-    if (FLAG_STYLES.some(x => x[0] === o.flagStyle)) return o.flagStyle;
-    return o.imageSet || ['ready', 'running', 'paused', 'between', 'finished', 'yellow', 'red'].some(k => o['img_' + k])
-      ? 'images'
-      : o.flagShow === 'text'
-        ? 'text'
-        : 'flags';
-  };
-  // (2026-12) the theme flags: the race state's word and its call, drawn the theme's way
-  const FLAG_WORDS: Record<string, [string, string]> = {
-    ready: ['READY', 'Pre-race'],
-    countdown: ['READY', 'Starting'],
-    running: ['GREEN', 'Track clear'],
-    paused: ['PAUSED', 'Track power off'],
-    between: ['CHEQUERED', 'Heat finished'],
-    finished: ['CHEQUERED', 'Finish'],
-    yellow: ['YELLOW', 'Slow down'],
-    red: ['RED', 'Race stopped']
-  };
-  const FLAG_TINT: Record<string, [string, string]> = {
-    ready: ['#4c9aff', '#fff'],
-    countdown: ['#4c9aff', '#fff'],
-    running: ['#2bd94a', '#06210c'],
-    paused: ['#8a93a0', '#fff'],
-    yellow: ['#ffd600', '#111'],
-    red: ['#e10600', '#fff']
-  };
-  const chequer = (id: string, a: string, b: string, size = 10) =>
-    `<pattern id="${id}" width="${size * 2}" height="${size * 2}" patternUnits="userSpaceOnUse"><rect width="${size * 2}" height="${size * 2}" fill="${a}"/><rect width="${size}" height="${size}" fill="${b}"/><rect x="${size}" y="${size}" width="${size}" height="${size}" fill="${b}"/></pattern>`;
-  // (Night Race: the glass floods with the flag colour, one big word; the colour alone tells the state from the back of the room)
-  const FLOOD_WORDS: Record<string, [string, string]> = {
-    ready: ['READY', 'Pre-race'],
-    countdown: ['READY', 'Starting'],
-    running: ['GREEN', 'Track clear'],
-    last: ['LAST LAP', 'One to go'],
-    paused: ['PAUSED', 'Power off'],
-    yellow: ['YELLOW', 'No overtaking'],
-    red: ['RED FLAG', 'Race stopped'],
-    fin: ['FINISH', '']
-  };
-  function themeFlagHtml(style: string, st: string, last = false) {
-    if (style === 'flood') {
-      const key = st === 'between' || st === 'finished' ? 'fin' : st === 'running' && last ? 'last' : FLOOD_WORDS[st] ? st : 'ready';
-      const [word, call] = FLOOD_WORDS[key];
-      return `<span class="fl3 fl3-nr" data-st="${key}"><b>${esc(word)}</b>${call ? `<small>${esc(call)}</small>` : ''}</span>`;
-    }
-    const [word, call] = FLAG_WORDS[st] || FLAG_WORDS.ready,
-      fin = st === 'between' || st === 'finished',
-      [bg, ink] = FLAG_TINT[st] || FLAG_TINT.ready;
-    const stKey = fin ? 'fin' : st;
-    if (style === 'chip')
-      return `<span class="fl3 fl3-chip" data-st="${esc(stKey)}"><b style="background:${fin ? '#fff' : bg};color:${fin ? '#15151e' : ink}">${fin ? '<i class="fl3-chq"></i>' : esc(word)}</b><span>${esc(call.toUpperCase())}</span></span>`;
-    const pole = `<path d="M5 3v19h2v-7c3-1 5 1 8 1s4-1 4-1V5s-1 1-4 1-5-2-8-1V3z"/>`;
-    if (style === 'band')
-      return `<span class="fl3 fl3-band" data-st="${esc(stKey)}"><i style="background:${fin ? 'repeating-conic-gradient(#fff 0 25%,#0c1a2e 0 50%) 0 0/.5em .5em' : bg}">${fin ? '' : `<svg viewBox="0 0 24 24" fill="${ink}">${pole}</svg>`}</i><span><b>${esc(fin ? 'CHEQUERED' : word)}</b><small>${esc(call)}</small></span></span>`;
-    // Heritage: a painted cloth flag on a wooden pole, its call typed below
-    const fill = fin ? 'url(#fl3-chq-he)' : { running: '#2e9e4e', yellow: '#f2c230', red: '#c8322b', paused: '#8a93a0' }[st] || '#3b6fb6';
-    return `<span class="fl3 fl3-cloth"><svg viewBox="0 0 260 130" role="img" aria-label="${esc(word)}"><defs>${chequer('fl3-chq-he', '#f7eedb', '#1d2a44')}<linearGradient id="fl3-fold" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#000" stop-opacity=".16"/><stop offset=".8" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs><rect x="20" y="6" width="8" height="122" rx="2" fill="#6b4a2a"/><circle cx="24" cy="6" r="6" fill="#b08d4a"/><path d="M28 12 C100 -4 160 34 240 14 L240 96 C160 116 100 78 28 94 Z" fill="${fill}" stroke="#1d2a44" stroke-width="3"/><path d="M28 12 C100 -4 160 34 240 14 L240 96 C160 116 100 78 28 94 Z" fill="url(#fl3-fold)"/></svg><small>${esc((fin ? 'Chequered' : word.charAt(0) + word.slice(1).toLowerCase()) + ' · ' + call)}</small></span>`;
-  }
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const chequeredStates = ['between', 'finished'],
-    isChequered = (st: string) => chequeredStates.includes(st),
-    fillOf = (st: string) => (isChequered(st) ? '#fff' : (FLAG_COLORS as Record<string, string>)[st] || FLAG_COLORS.ready);
-  const svg = (label: string, inner: string) =>
-    `<svg class="flagsvg" viewBox="2.5 2 17 21" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-  const flagGeometry = (() => {
-    const X0 = 5.5,
-      X1 = 18.5,
-      Y0 = 4.5,
-      H = 9,
-      wave = (x: number) => -1.3 * Math.sin((2 * Math.PI * (x - X0)) / (X1 - X0));
-    const pt = (x: number, y: number) => `${r2(x)} ${r2(y + wave(x))}`,
-      edge = (xa: number, xb: number, y: number, n: number) =>
-        Array.from({ length: n + 1 }, (_, i) => pt(xa + ((xb - xa) * i) / n, y)).join('L');
-    const cell = (i: number, j: number, cols: number, rows: number) => {
-      const xa = X0 + ((X1 - X0) * i) / cols,
-        xb = X0 + ((X1 - X0) * (i + 1)) / cols,
-        ya = Y0 + (H * j) / rows,
-        yb = Y0 + (H * (j + 1)) / rows;
-      return `M${edge(xa, xb, ya, 6)}L${edge(xb, xa, yb, 6)}Z`;
-    };
-    let dark = '';
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) dark += cell(i, j, 4, 3);
-    return { cloth: `M${edge(X0, X1, Y0, 26)}L${edge(X1, X0, Y0 + H, 26)}Z`, dark };
-  })();
-  // o.mirror: the pole on the right and the flag flying to the left (mirrored around the middle of the picture)
-  const flagHtml = (state: string, o?: { mirror?: boolean } | null) => {
-    const chequered = isChequered(state),
-      inner =
-        `<path d="M5.5 21.5V3"/><path d="M3.5 21.5h4"/><path d="${flagGeometry.cloth}" fill="${fillOf(state)}"/>` +
-        (chequered ? `<path d="${flagGeometry.dark}" fill="#111" stroke="none"/><path d="${flagGeometry.cloth}"/>` : '') +
-        (state === 'paused' ? '<path d="M10.8 7.6v4.6M13.8 8.2v4.6" stroke="#fff" stroke-width="1.8"/>' : '');
-    return svg(
-      (FLAG_NAMES as Record<string, string>)[state] || state,
-      o && o.mirror ? `<g transform="matrix(-1 0 0 1 22 0)">${inner}</g>` : inner
-    );
-  };
-  // The LED: a round lens in the colour of the flag, a glow around it and a base. The chequered state is a chequered lens (squares cut by the circle).
-  const ledGeometry = (() => {
-    const CX = 11,
-      CY = 10.4,
-      R = 5.6,
-      N = 64,
-      circle = Array.from({ length: N }, (_, i) => [CX + R * Math.cos((2 * Math.PI * i) / N), CY + R * Math.sin((2 * Math.PI * i) / N)]);
-    const cross = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-    const clip = (subject: number[][]) => {
-      // Sutherland-Hodgman: the part of a polygon inside the (convex, counter-clockwise) circle
-      let out = subject;
-      for (let i = 0; i < circle.length && out.length; i++) {
-        const a = circle[i],
-          b = circle[(i + 1) % circle.length],
-          input = out;
-        out = [];
-        input.forEach((p: number[], k: number) => {
-          const q = input[(k + 1) % input.length],
-            pin = cross(a, b, p) >= 0,
-            qin = cross(a, b, q) >= 0;
-          if (pin) out.push(p);
-          if (pin !== qin) {
-            const t = cross(a, b, p) / (cross(a, b, p) - cross(a, b, q));
-            out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-          }
-        });
-      }
-      return out;
-    };
-    const poly = (pts: number[][]) => (pts.length ? `M${pts.map((p: number[]) => `${r2(p[0])} ${r2(p[1])}`).join('L')}Z` : '');
-    let dark = '';
-    const n = 4,
-      step = (2 * R) / n;
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++)
-        if ((i + j) % 2 === 0) {
-          const x = CX - R + i * step,
-            y = CY - R + j * step;
-          dark += poly(
-            clip([
-              [x, y],
-              [x + step, y],
-              [x + step, y + step],
-              [x, y + step]
-            ])
-          );
-        }
-    return { CX, CY, R, dark };
-  })();
-  const ledHtml = (state: string) => {
-    const g = ledGeometry,
-      chequered = isChequered(state),
-      colour = fillOf(state);
-    return svg(
-      (FLAG_NAMES as Record<string, string>)[state] || state,
-      (chequered ? '' : `<circle cx="${g.CX}" cy="${g.CY}" r="7.5" stroke="${colour}" stroke-width="1.2" opacity=".45"/>`) +
-        `<path d="M7.6 18.2h6.8v3.3H7.6z"/><path d="M8.6 16.2v2M13.4 16.2v2"/>` +
-        `<circle cx="${g.CX}" cy="${g.CY}" r="${g.R}" fill="${colour}"/>` +
-        (chequered ? `<path d="${g.dark}" fill="#111" stroke="none"/><circle cx="${g.CX}" cy="${g.CY}" r="${g.R}"/>` : '') +
-        (state === 'paused'
-          ? '<path d="M9.6 7.8v5.2M12.6 7.8v5.2" stroke="#fff" stroke-width="1.8"/>'
-          : chequered
-            ? ''
-            : `<path d="M8.4 8.6a3.4 3.4 0 0 1 2.2-2" stroke="#fff" stroke-width="1.3" opacity=".7"/>`)
-    );
-  };
   // Custom image widgets: a fixed picture, or the first rule that matches picks another one. A rule compares a {variable} with a value.
   const IMG_OPS = [
     ['=', 'is'],
@@ -645,13 +110,6 @@ const WidgetsLib = (function (root: any) {
     const hit = ((opt && opt.rules) || []).find((r: SF.WidgetImageRule) => r.image && ruleHolds(r, vars));
     return hit ? hit.image : (opt && opt.image) || '';
   };
-  // a picture of the Race flag widget (a picture set): mirror flips it left to right
-  const flagImgHtml = (src: string, alt: string, mirror: boolean) =>
-    PM.once(
-      SITE_FLAG,
-      [src, alt || '', !!mirror],
-      () => `<img class="flagimg" src="${esc(link(src))}" alt="${esc(alt || '')}"${mirror ? ' style="transform:scaleX(-1)"' : ''}>`
-    );
   const imageHtml = (src: string | undefined, fit?: string) =>
     src
       ? PM.once(
@@ -662,16 +120,6 @@ const WidgetsLib = (function (root: any) {
         )
       : '';
 
-  // Race flag: one optional picture per state; a state without a picture shows its name instead.
-  const FLAG_STATES = [
-    ['ready', 'Pre-Race'],
-    ['running', 'Racing (green flag)'],
-    ['paused', 'Paused'],
-    ['between', 'Heat finished'],
-    ['finished', 'Finished (chequered flag)'],
-    ['yellow', 'Yellow flag'],
-    ['red', 'Red flag']
-  ];
   const SET_OPTION = (kind: string) => ({
     key: 'imageSet',
     label: 'Picture set (made under Customization > Picture sets)',
@@ -679,642 +127,14 @@ const WidgetsLib = (function (root: any) {
     kind,
     default: ''
   });
-  // Flag style: flags, LEDs, text or the pictures of a picture set (Customization > Picture sets). `when` says for which styles an option shows.
-  const FLAG_OPTIONS = [
-    { key: 'flagStyle', label: 'Show the race state as', type: 'select', default: 'theme', choices: FLAG_STYLES },
-    {
-      key: 'flagMirror',
-      label: 'Mirror the flag (the pole on the right, the flag flies to the left)',
-      type: 'checkbox',
-      default: false,
-      when: ['flags']
-    },
-    { ...SET_OPTION('flag'), when: ['images'] },
-    { key: 'imageMirror', label: 'Mirror the pictures (flip them left to right)', type: 'checkbox', default: false, when: ['images'] }
-  ];
-  // Start lights follow the race state too: for each state (the countdown lights them one by one) how many of the five lights are on, and in what colour
-  const LIGHT_STATES = FLAG_STATES;
-  // The picture grid of a Start lights set. A picture is stored under a key: `row` for all five lights, or `row_n` for light n (1 to 5).
-  // The rows are Lights off, Countdown (the row that used to be called Light on) and one per race state (the same states as the Race flag widget). A set made before the grid (only `on` and `off`) is a grid with two rows filled in.
-  const LIGHT_ROWS = [['off', 'Lights off'], ['on', 'Countdown'], ...FLAG_STATES];
-  const LIGHT_COLS = [['', 'All lights'], ...[1, 2, 3, 4, 5].map(n => [String(n), 'Light ' + n])];
-  const lightKey = (row: string, n: string) => (n ? row + '_' + n : row);
-  // The keys to look at, best first, for light i (0 to 4) of the Start lights in race state `state`: lit or not.
-  // A lit light in a race state looks for that state's picture of the light, then of all lights, and nowhere else: every row stands on its own, so a Countdown picture is only used for the countdown (1.28.1; before, a state with no picture borrowed the Countdown one).
-  // The countdown (and a state with no row of its own) uses Countdown. A light that is not lit uses Lights off.
-  const lightKeys = (state: string, i: number, lit: boolean) => {
-    const n = i + 1;
-    if (!lit) return ['off_' + n, 'off'];
-    return LIGHT_STATES.some(([k]) => k === state) ? [state + '_' + n, state] : ['on_' + n, 'on'];
-  };
-  const lightPic = (images: Record<string, string> | null | undefined, state: string, i: number, lit: boolean) => {
-    const im = images || {};
-    for (const k of lightKeys(state, i, lit)) if (im[k]) return im[k];
-    return '';
-  };
-  // Which key would a cell of the grid use if it had no picture of its own (so the editor can show it dimmed)? '' when nothing is behind it.
-  // A cell of one light uses the picture of all lights of its own row (every row stands on its own, 1.28.1); a cell of all lights has nothing behind it.
-  const lightBehind = (images: Record<string, string> | null | undefined, key: string) => {
-    const im = images || {},
-      m = /^([a-z]+)(?:_([1-5]))?$/.exec(key);
-    if (!m) return '';
-    return m[2] && im[m[1]] ? m[1] : '';
-  };
-  const LIGHT_COLORS = {
-    ready: '#4c9aff',
-    running: '#2ecc40',
-    paused: '#ffd400',
-    between: '#4c9aff',
-    finished: '#ffffff',
-    yellow: '#ffd400',
-    red: '#d62828'
-  };
-  const lightColor = (opt: SF.WidgetOptions | null | undefined, st: string) =>
-    (opt && opt['lightcol_' + st]) || (LIGHT_COLORS as Record<string, string>)[st] || '#4c9aff';
-  const lightCount = (opt: SF.WidgetOptions | null | undefined, st: string) => clampInt(opt && opt['lights_' + st], 0, 5, 0);
-  const LIGHTS_OPTIONS = [
-    {
-      key: 'lightStyle',
-      label: 'Light style',
-      type: 'select',
-      default: 'classic',
-      choices: LIGHT_STYLES,
-      hint: 'Original draws the round lights of before. Gantry, LED cluster, Light bar, Neon rings, Classic bulbs and Tower each draw the lights their own way, in the colour of the race state. A picture set wins over the style.'
-    },
-    SET_OPTION('lights'),
-    {
-      key: 'lightsnote',
-      type: 'note',
-      label:
-        'While the race counts down the lights come on one by one. For every other state of the race you can choose how many of the five lights are on, and their colour (a colour is used for round lights; a picture set shows the pictures it has for that state of the race, see Customization > Picture sets). Unset states follow the racing flags. These widget choices override the display of individual states.'
-    },
-    ...LIGHT_STATES.flatMap(([k, label]) => [
-      {
-        key: 'lights_' + k,
-        label: `${label}: lights on`,
-        type: 'select',
-        default: '0',
-        choices: [
-          ['0', 'None'],
-          ['1', '1 light'],
-          ['2', '2 lights'],
-          ['3', '3 lights'],
-          ['4', '4 lights'],
-          ['5', 'All 5 lights']
-        ]
-      },
-      { key: 'lightcol_' + k, label: `${label}: colour`, type: 'color', default: (LIGHT_COLORS as Record<string, string>)[k] }
-    ])
-  ];
-  const CLOCK_STYLES = [
-    ['theme', "The widget theme's own"],
-    ['classic', 'Original'],
-    ['digital', 'Digital'],
-    ['pitwall', 'Pit Wall'],
-    ['led', 'LED board'],
-    ['gpplate', 'Plate (Grand Prix TV)'],
-    ['scoring', 'Scoring tile (Endurance)'],
-    ['drums', 'Scoreboard drums (Heritage)'],
-    ['enamel', 'Enamel plate (Heritage)'],
-    ['trail', 'Light trail (Night Race)']
-  ];
-  // (2026-12) the clock styles drawn by Clock fitting (the others are text that the widget fits as any value)
-  const FITTED_CLOCKS = ['digital', 'pitwall', 'led'];
-  // Resolve old choices without rewriting saved layouts: plain clocks remain plain.
-  const clockStyleOf = (w: SF.Widget | null | undefined) => {
-    const s = w?.type === 'clock' ? w.opt?.style : '';
-    return s === 'timing' ? 'pitwall' : s !== 'theme' && CLOCK_STYLES.some(x => x[0] === s) ? s : 'classic';
-  };
-  // the clock style a widget shows: its own, else (none, or "The widget theme's own") its theme's
-  const clockStyleIn = (w: SF.Widget | null | undefined, theme: string) =>
-    themeStyle(w?.opt?.style, theme, THEME_CLOCKS) || clockStyleOf(w);
-  const lightStyleIn = (opt: SF.WidgetOptions | null | undefined, theme: string) =>
-    themeStyle(opt?.lightStyle, theme, THEME_LIGHTS) || lightStyleOf(opt);
-  // (a widget from before the choice keeps what it had: pictures, the old text; only one that would be Flags takes the theme's)
-  const flagStyleIn = (o: SF.WidgetOptions | null | undefined, theme: string) =>
-    (flagStyleOf({ ...(o || {}), flagStyle: undefined }) === 'flags' && themeStyle(o?.flagStyle, theme, THEME_FLAGS)) ||
-    (o?.flagStyle === 'theme' ? 'flags' : flagStyleOf(o));
-  // the choice the editor shows: a widget without a choice of its own that would be Flags shows "The widget theme's own"
-  const flagChoiceOf = (o: SF.WidgetOptions | null | undefined) => (!o?.flagStyle && flagStyleOf(o) === 'flags' ? 'theme' : flagStyleOf(o));
-  const clockClassOf = (w: SF.Widget | null | undefined, theme = '') => {
-    const s = w?.type === 'clock' ? clockStyleIn(w, theme) : 'classic';
-    return s === 'classic' ? '' : ` clock-${s}`;
-  };
-  const CLOCK_OPTIONS = [
-    {
-      key: 'style',
-      label: 'Clock style',
-      type: 'select',
-      default: 'classic',
-      choices: CLOCK_STYLES,
-      hint: 'Original uses your normal text settings. Digital uses seven-segment digits. Pit Wall separates seconds and tenths with a race-status label. LED board shows the time as glowing dots on a black board, like a scoreboard beside the track.'
-    },
-    { key: 'countdown', label: 'Count down when the race has a time limit', type: 'checkbox', default: true },
-    { key: 'flagColour', label: 'Follow flags — green, yellow and red text', type: 'checkbox', default: true }
-  ];
-  const CLOCK_SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgecd', 'abc', 'abcdefg', 'abfgcd'];
-  const CLOCK_STATES = {
-    running: ['RACING', 'GREEN FLAG'],
-    yellow: ['CAUTION', 'YELLOW FLAG'],
-    red: ['STOPPED', 'RED FLAG'],
-    paused: ['PAUSED', 'PAUSED'],
-    ready: ['READY', 'READY'],
-    countdown: ['STARTING', 'STARTING'],
-    finished: ['FINISHED', 'CHEQUERED FLAG'],
-    between: ['FINISHED', 'CHEQUERED FLAG']
-  };
-  function clockHtml(
-    w: SF.Widget,
-    time: string,
-    state = 'running',
-    remaining = false,
-    more: { theme?: string; share?: number; lap?: number; laps?: number; final?: boolean } = {}
-  ) {
-    const style = clockStyleIn(w, more.theme || '');
-    if (style === 'classic') return esc(time);
-    const say = remaining ? 'Time left' : 'Elapsed';
-    // (2026-12) the theme clocks: big plain figures first, the theme in the frame
-    if (style === 'gpplate') {
-      const bar =
-        remaining && Number.isFinite(more.share)
-          ? `<span class="ck-gp-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, more.share as number)) * 100)}%"></i></span>`
-          : '';
-      return `<span class="ck ck-gp"><small>${say}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b>${bar}</span>`; // (ck-pad: the fit measures text, so an invisible figure keeps the edge clear)
-    }
-    // Night Race: big neon figures; under them the race as a light trail that fills to the finish (the time, else the laps); magenta in
-    // the last 10 seconds or on the last lap
-    if (style === 'trail') {
-      const lapRace = !remaining && !!more.lap && !!more.laps,
-        // (a finished race: the trail reaches the finish)
-        share = isChequered(state) ? 1 : remaining ? more.share : lapRace ? ((more.lap as number) - 1) / (more.laps as number) : undefined,
-        bar = Number.isFinite(share)
-          ? `<span class="ck-nr-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, share as number)) * 100)}%"></i></span>`
-          : '';
-      return `<span class="ck ck-nr${more.final ? ' ck-final' : ''}"><small>${lapRace ? `Lap ${more.lap} / ${more.laps}` : say}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b>${bar}</span>`;
-    }
-    if (style === 'scoring')
-      return `<span class="ck ck-sc"><small>${remaining ? 'To go' : 'Elapsed'}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b></span>`;
-    if (style === 'drums')
-      return `<span class="ck ck-dr"><small>${remaining ? 'Time to go' : 'Elapsed'}</small><span class="ck-dr-t">${[...time]
-        .map(c => (/\d/.test(c) ? `<i>${c}</i>` : `<u>${esc(c)}</u>`))
-        .join('')}<s class="ck-pad" aria-hidden="true">0</s></span></span>`;
-    if (style === 'enamel')
-      return `<span class="ck ck-en"><span><small>${remaining ? 'Time to go' : 'Elapsed'}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b></span>${more.lap && more.laps ? `<span class="ck-en-r"><b>${more.lap}</b><small>of ${more.laps}</small></span>` : ''}</span>`;
-    const label = (CLOCK_STATES as Record<string, string[]>)[state] || CLOCK_STATES.ready;
-    if (style === 'digital')
-      return `<span class="rc-digital" role="img" aria-label="${esc(time + ' · ' + label[0])}">${[...time].map(c => (/\d/.test(c) ? `<span class="rc-digit" aria-hidden="true">${[...'abcdefg'].map(s => `<i class="rc-seg-${s}${CLOCK_SEGMENTS[Number(c)].includes(s) ? ' on' : ''}"></i>`).join('')}</span>` : `<span aria-hidden="true" class="rc-punct ${c === ':' ? 'rc-colon' : 'rc-dot'}"></span>`)).join('')}</span>`;
-    // LED board: the time as glowing dots on a black board; red, or the colour of the flag while the clock follows the flags
-    if (style === 'led') {
-      const flag = w.opt?.flagColour !== false && ['running', 'yellow', 'red'].includes(state) ? ` data-flag="${state}"` : '';
-      return `<span class="rc-led"${flag} role="img" aria-label="${esc(time + ' · ' + label[0])}"><span class="rc-led-time" aria-hidden="true">${esc(time)}</span></span>`;
-    }
-    const [whole, tenth] = time.split('.');
-    return `<span class="rc-pitwall"><span class="rc-pw-head"><b>${label[0]}</b></span><span class="rc-pw-display"><span class="rc-pw-whole"><strong>${esc(whole)}</strong><small>MINUTES : SECONDS</small></span><span class="rc-pw-fraction"><strong>.${esc(tenth || '0')}</strong><small>TENTHS</small></span></span><span class="rc-pw-foot"><span>${remaining ? 'REMAINING' : 'ELAPSED'}</span><span>${label[1]}</span></span></span>`;
-  }
-  function fitClock(el: HTMLElement, w: SF.Widget) {
-    if (w?.type !== 'clock' || !FITTED_CLOCKS.includes(clockStyleOf(w) || '') || !el?.querySelector) return;
-    const v = el.querySelector('.lw-val');
-    if (!v) return;
-    v.style.transform = '';
-    if (!el.hasAttribute?.('data-wd-padding')) {
-      v.style.top = '0px';
-      v.style.bottom = '0px';
-    }
-    const padding = root.getComputedStyle?.(v),
-      p = (k: string) => parseFloat(padding?.[k]) || 0;
-    const width = v.clientWidth - p('paddingLeft') - p('paddingRight'),
-      height = v.clientHeight - p('paddingTop') - p('paddingBottom');
-    if (width <= 0 || height <= 0) return;
-    const F = frameModule(),
-      manual = w.typography?.mode === 'manual' || (!w.typography?.mode && !!w.textSize),
-      requested = F?.typography(w).valueSize * (el.clientWidth / (w.w || 1000));
-    if (clockStyleOf(w) === 'led') {
-      // Roboto Mono: every character is .6 of the size wide
-      const top = 0;
-      el.style.setProperty('--rc-led-top', top + 'px');
-      const chars = v.querySelector('.rc-led-time')?.textContent.length || 7;
-      const available = Math.min((height - top) * 0.7, (width - 24) / (chars * 0.62));
-      el.style.setProperty('--rc-led-size', Math.max(1, Math.min(available, manual ? requested * 1.2 : available)) + 'px');
-    } else if (clockStyleOf(w) === 'digital') {
-      const count = v.querySelectorAll('.rc-digit').length,
-        punct = v.querySelectorAll('.rc-punct').length;
-      const available = Math.min(height * 0.82, (width - 16) / (count * 0.66 + punct * 0.23));
-      el.style.setProperty('--rc-digit-height', Math.max(1, Math.min(available, manual ? requested * 1.4 : available)) + 'px');
-    } else {
-      const compact = height < 125 || width < 260;
-      el.classList.toggle('rc-compact', compact);
-      const digits = v.querySelector('.rc-pw-whole strong')?.textContent.length || 5;
-      const available = Math.min(height * (compact ? 0.72 : 0.4), (width - 32) / (digits * 0.62 + 1.6));
-      el.style.setProperty('--rc-number', Math.max(1, Math.min(available, manual ? requested : available)) + 'px');
-    }
-  }
-  const GAP_OPTIONS = [
-    {
-      key: 'display',
-      label: 'Display',
-      type: 'select',
-      default: 'time',
-      choices: [
-        ['time', 'Time gap'],
-        ['laps', 'Estimated gap in laps'],
-        ['both', 'Time and estimated laps']
-      ],
-      hint: 'The lap estimate converts the adjusted timing gap using the leader’s median valid lap. It stays as a time gap until there is enough lap data.'
-    },
-    {
-      key: 'to',
-      label: 'Gap to',
-      type: 'select',
-      default: 'leader',
-      choices: [
-        ['leader', 'The leader'],
-        ['ahead', 'The car ahead (interval)']
-      ],
-      hint: 'The interval is the time to the car one place ahead, as on a Grand Prix timing tower.'
-    }
-  ];
-  // (2026-12) the broadcast widgets: the Race Control banner (the race state as a coloured block and a message), the Fastest Lap banner and the
-  // Starting Grid (removed in 2.11.0)
-  const RCB_OPTIONS = [
-    {
-      key: 'quiet',
-      label: 'Only show a message when the race is not under green',
-      type: 'checkbox',
-      default: false,
-      hint: 'Under green the banner is empty. Set its Background to None so nothing shows until the next flag, the last lap or the finish.'
-    }
-  ];
-  const FLB_OPTIONS = [
-    { key: 'code', label: 'Show the driver as a three-letter code (SVE)', type: 'checkbox', default: true },
-    { key: 'recent', label: 'Only show it for 15 seconds after a new fastest lap', type: 'checkbox', default: false }
-  ];
-  // (2026-12) the Gap Line: every car on one line, placed by its gap to the leader; two cars close together are marked as a battle
-  const GAPLINE_OPTIONS = [
-    { key: 'code', label: 'Show the drivers as three-letter codes (SVE)', type: 'checkbox', default: false },
-    {
-      key: 'battle',
-      label: 'Mark a battle when two cars are this close (seconds; 0: never)',
-      type: 'number',
-      default: 1,
-      min: 0,
-      max: 10,
-      step: 0.1
-    }
-  ];
   // (2026-12) Driver Name: the name, or a three-letter code as on a timing tower (the callsign, else the first three letters of the name)
   const NAME_OPTIONS = [{ key: 'code', label: 'Show as a three-letter code (SVE)', type: 'checkbox', default: false }];
-  // (2026-12) Position: an arrow with the places gained or lost over the car's last lap
-  const POSITION_OPTIONS = [{ key: 'arrows', label: 'Arrow for places gained or lost on the last lap', type: 'checkbox', default: false }];
   // the three-letter code of a driver: the callsign, else the first three letters of the name (no spaces), in capitals
   const codeOf = (c: { callsign?: string | null; driverName?: string | null } | null | undefined) =>
     String((c && c.callsign) || String((c && c.driverName) || '').replace(/[^\p{L}\p{N}]/gu, ''))
       .slice(0, 3)
       .toUpperCase();
-  const RECORD_OPTIONS = [{ key: 'showName', label: 'Show who set it', type: 'checkbox', default: true }];
-  const LEADER_OPTIONS = [
-    { key: 'design', label: 'Row design', type: 'rowdesign', default: '' },
-    {
-      key: 'countOver',
-      label: 'Count over',
-      type: 'select',
-      default: 'heat',
-      choices: [
-        ['heat', 'This race or heat'],
-        ['all', 'All heats and rounds so far']
-      ],
-      hint: 'In a race of heats, or a race of a championship that gives points, "All heats and rounds so far" lists every driver of the race, with the race that is racing counted as it stands, and every column remembers what came before: the total time and the laps add up, the best lap is the best of all, the average and the median lap are those of all laps, the points add up. A race of a championship is in the order of the standings of the championship, and its points are the points of the championship. Columns that cannot add up (the lap that is running, fuel, tyres, penalties) show the car that is on track now and a dash for a driver who is not racing. In any other race this setting does nothing.'
-    },
-    {
-      key: 'from',
-      label: 'From place',
-      type: 'number',
-      default: 1,
-      min: 1,
-      max: 99,
-      step: 1,
-      hint: 'The first place the leaderboard shows. 1 shows from the leader.'
-    },
-    {
-      key: 'to',
-      label: 'To place',
-      type: 'number',
-      default: 0,
-      min: 0,
-      max: 99,
-      step: 1,
-      hint: 'The last place the leaderboard shows. 0 shows to the last place. With From place 5 and To place 8 it shows places 5 to 8.'
-    },
-    {
-      key: 'orderBy',
-      label: 'Order by',
-      type: 'select',
-      default: 'position',
-      rerender: true,
-      choices: Bo.CHOICES,
-      hintOf: (v: string) => Bo.hintOf(v)
-    },
-    {
-      key: 'orderDir',
-      label: 'Best or worst on top',
-      type: 'select',
-      default: 'best',
-      show: (o: SF.WidgetOptions) => Bo.isOrdered(o),
-      choices: Bo.DIRECTIONS
-    },
-    {
-      key: 'scale',
-      rowsOnly: true,
-      label: 'Size of the rows',
-      type: 'range',
-      default: 100,
-      min: 20,
-      max: 100,
-      step: 1,
-      unit: '%',
-      hint: '100% is as large as fits in the widget frame: with many drivers the rows shrink as a whole (text with them) so all of them stay inside. Less makes them smaller.'
-    },
-    {
-      key: 'gaps',
-      rowsOnly: true,
-      label: 'Space between the columns',
-      type: 'range',
-      default: 100,
-      min: 0,
-      max: 100,
-      step: 1,
-      unit: '%',
-      hint: '100% keeps the columns where the design has put them. Less closes up the blank space between them: the rows get narrower, so they can be drawn larger and the text gets bigger. Good for a tall, narrow widget.'
-    },
-    {
-      key: 'fill',
-      rowsOnly: true,
-      label: 'Fill the frame',
-      type: 'select',
-      default: 'off',
-      choices: [
-        ['off', 'Off: the rows keep the shape of the design'],
-        ['rows', 'Taller rows'],
-        ['gaps', 'More space between the rows']
-      ],
-      hint: 'In a tall frame the rows keep the shape of the design and the empty space is under the last row. Taller rows: the rows grow taller until they fill the frame (the text keeps its size). More space between the rows: they keep their shape and the empty space goes between them. A frame that the rows already fill (for example a wide frame with many drivers) does not change. Size of the rows still applies: at 50% the board fills half the frame.'
-    },
-    {
-      key: 'driverBy',
-      classic: true,
-      label: 'Driver column shows',
-      type: 'select',
-      default: 'name',
-      choices: [
-        ['name', 'Name'],
-        ['nickname', 'Nickname'],
-        ['callsign', 'Callsign']
-      ]
-    },
-    { key: 'colHead', classic: true, label: 'Names of the columns above them', type: 'checkbox', default: true },
-    { key: 'colFlag', classic: true, label: 'Driver flag', type: 'checkbox', default: true },
-    { key: 'colLaps', classic: true, label: 'Laps', type: 'checkbox', default: true },
-    { key: 'colBest', classic: true, label: 'Best lap', type: 'checkbox', default: true },
-    { key: 'colGap', classic: true, label: 'Gap to leader', type: 'checkbox', default: true },
-    { key: 'colCallsign', classic: true, label: 'Callsign column', type: 'checkbox', default: false },
-    { key: 'colNickname', classic: true, label: 'Nickname column', type: 'checkbox', default: false },
-    { key: 'colLast', classic: true, label: 'Last lap', type: 'checkbox', default: false },
-    { key: 'colCurrent', classic: true, label: 'Current lap time', type: 'checkbox', default: false }
-  ];
-  const optOf = (o: SF.WidgetOptions | null | undefined, key: string) => {
-    const d = LEADER_OPTIONS.find(x => x.key === key);
-    return o && o[key] !== undefined ? o[key] : d!.default;
-  };
-  // rows: [{ pos, flag, name, nickname, callsign, laps, best, last, current, gap, color, bg }] (already formatted text)
-  // the columns of the classic leaderboard (what shows, its heading, whether it is the driver) and what stands in them
-  const leaderColumns = (opt: SF.WidgetOptions): [string, string, unknown][] => {
-    const on = (k: string) => optOf(opt, k),
-      by = on('driverBy');
-    return [
-      ['Pos', 'pos', true],
-      ['', 'flag', on('colFlag')],
-      ['Driver', by, true],
-      ['Callsign', 'callsign', on('colCallsign') && by !== 'callsign'],
-      ['Nickname', 'nickname', on('colNickname') && by !== 'nickname'],
-      ['Laps', 'laps', on('colLaps')],
-      ['Best', 'best', on('colBest')],
-      ['Last', 'last', on('colLast')],
-      ['Current', 'current', on('colCurrent')],
-      ['Gap', 'gap', on('colGap')]
-    ].filter(c => c[2]) as [string, string, unknown][];
-  };
-  const leaderCols = (opt: SF.WidgetOptions) =>
-    leaderColumns(opt).map(([head, key]) => ({
-      key,
-      head: key === 'pos' ? '' : head,
-      name: ['name', 'nickname', 'callsign'].includes(key)
-    }));
-  const leaderCell = (r: SF.LeaderboardRow, k: string) =>
-    k === 'flag' ? (r.flag ? `<span class="fi fi-${esc(String(r.flag).toLowerCase())}"></span>` : '') : esc(r[k]);
-  function leaderHtml(rows: SF.LeaderboardRow[], opt: SF.WidgetOptions) {
-    const cols = leaderColumns(opt),
-      cell = leaderCell;
-    return `<table class="lb">${rows
-      .map((r: SF.LeaderboardRow) => {
-        const F = frameModule(),
-          stripe = F
-            ? F.laneStripe({ laneColorStyle: r.laneColorStyle, w: 1000, h: 70, transparency: r.laneTransparency }, null, cssVal(r.laneBg))
-            : { cls: '', css: '' },
-          style = `${cssVal(r.bg) ? 'background:' + cssVal(r.bg) + ';' : ''}${cssVal(r.color) ? 'color:' + cssVal(r.color) + ';' : ''}${stripe.css}`;
-        // Keep the classic markup byte-for-byte when no stripe was requested.
-        if (!stripe.cls)
-          return `<tr${Number.isInteger(r.lane) ? ` data-lap-lane="${r.lane}"` : ''}${cssVal(r.bg) || cssVal(r.color) ? ` style="${cssVal(r.bg) ? 'background:' + cssVal(r.bg) + ';' : ''}${cssVal(r.color) ? 'color:' + cssVal(r.color) : ''}"` : ''}>${cols.map(c => `<td class="lb-${c[1]}">${cell(r, c[1])}</td>`).join('')}</tr>`;
-        return `<tr${Number.isInteger(r.lane) ? ` data-lap-lane="${r.lane}"` : ''} class="${stripe.cls.trim()}" style="${style}">${cols.map(c => `<td class="lb-${c[1]}">${cell(r, c[1])}</td>`).join('')}</tr>`;
-      })
-      .join('')}</table>`;
-  }
 
-  // The Heat List: every heat of a heat-based race with its drivers, and who won it. heat: the heat info of the race (idx: the heat that is racing or is next, by: what the heats
-  // are counted by, list: [{ name, label, drivers: [{lane, name}], rows: [{pos, name, points, laps, tm, fin}] }]); phase: the state of the race.
-  const HEATLIST_OPTIONS = [
-    {
-      key: 'show',
-      label: 'Heats shown',
-      type: 'select',
-      default: 'all',
-      choices: [
-        ['all', 'All heats'],
-        ['upcoming', 'From the heat that is racing'],
-        ['near', 'The heat that is racing and the two after it']
-      ],
-      hint: 'The heat that is racing (or is next) is marked.'
-    },
-    {
-      key: 'detail',
-      label: 'Result of a finished heat',
-      type: 'select',
-      default: 'winner',
-      choices: [
-        ['winner', 'The winner'],
-        ['all', 'Every place'],
-        ['none', 'Nothing']
-      ]
-    },
-    { key: 'lanes', label: 'Lane numbers in front of the drivers', type: 'checkbox', default: true },
-    { key: 'figures', label: 'Points, laps or time next to the names of the result', type: 'checkbox', default: true }
-  ];
-  const hlOn = (o: SF.WidgetOptions | null | undefined, k: string) => {
-    const d = HEATLIST_OPTIONS.find(x => x.key === k);
-    return o && o[k] !== undefined ? o[k] : d!.default;
-  };
-  const timeText = (ms: number) => Re.fmtTime(ms);
-  const hlFigure = (r: SF.HeatLiteRow, by: string) =>
-    by === 'points'
-      ? String(r.points || 0)
-      : by === 'time'
-        ? r.tm !== undefined && r.tm !== null
-          ? timeText(r.tm) + (r.fin === 0 ? '*' : '')
-          : r.fin === 0
-            ? 'DNF'
-            : ''
-        : `${r.laps}`;
-  function heatListHtml(heat: SF.HeatWidgetInfo, phase: string, opt: SF.WidgetOptions) {
-    const all = (heat && heat.list) || [];
-    if (!all.length) return '\u2013';
-    const racing = ['countdown', 'running', 'paused', 'review'].includes(phase),
-      idx = Math.max(0, heat.idx || 0),
-      by = heat.by || 'laps';
-    const items = all.map((x: SF.HeatLiteEntry, i: number) => ({
-      ...x,
-      state: i < idx ? 'done' : i === idx ? (racing ? 'current' : 'next') : 'later'
-    }));
-    const show = hlOn(opt, 'show'),
-      start = show === 'all' ? 0 : Math.max(0, Math.min(idx, items.length - (show === 'near' ? 3 : 1)));
-    const shown = show === 'all' ? items : show === 'near' ? items.slice(start, start + 3) : items.slice(start);
-    const detail = hlOn(opt, 'detail'),
-      withNums = hlOn(opt, 'lanes') !== false,
-      figs = hlOn(opt, 'figures') !== false;
-    const cellOf = (x: SF.HeatLiteEntry) => {
-      if (detail === 'none' || !x.rows || !x.rows.length) return '';
-      const rows = detail === 'all' ? x.rows : x.rows.filter((r: SF.HeatLiteRow) => r.pos === 1);
-      return rows
-        .map(
-          (r: SF.HeatLiteRow) =>
-            `${detail === 'all' ? esc(r.pos) + ' ' : '\u2605 '}${esc(r.name)}${figs && hlFigure(r, by) ? ' ' + esc(hlFigure(r, by)) : ''}`
-        )
-        .join(' \u00b7 ');
-    };
-    return `<table class="hlw">${shown.map((x: SF.HeatLiteEntry & { state: string }) => `<tr class="hlw-${x.state}"><td class="hlw-n">${esc(x.name)}</td><td class="hlw-d">${(x.drivers || []).map((d: SF.HeatLiteDriver) => `${withNums && d.lane >= 0 ? d.lane + 1 + ': ' : ''}${esc(d.name)}`).join(' \u00b7 ')}</td><td class="hlw-win">${cellOf(x)}</td></tr>`).join('')}</table>`;
-  }
-  // The Next Heat widget (1.62.0): the drivers of the heat that comes next, with their lanes. heat and phase are those of the Heat List. The heat at heat.idx is the one that is racing
-  // (countdown, running, paused) or has just finished and waits for the check (review), so the next one is the heat after it; before the start and between two heats it is the heat at heat.idx.
-  const NEXTHEAT_OPTIONS = [
-    {
-      key: 'howmany',
-      label: 'Heats shown',
-      type: 'select',
-      default: '1',
-      choices: [
-        ['1', 'The next heat'],
-        ['2', 'The next two heats'],
-        ['3', 'The next three heats']
-      ]
-    },
-    { key: 'title', label: 'Name of the heat above the drivers', type: 'checkbox', default: true },
-    { key: 'lanes', label: 'Lane numbers in front of the drivers', type: 'checkbox', default: true },
-    {
-      key: 'layout',
-      label: 'The drivers are shown',
-      type: 'select',
-      default: 'list',
-      choices: [
-        ['list', 'One under the other'],
-        ['line', 'On one line']
-      ]
-    },
-    {
-      key: 'countdown',
-      label: 'Countdown of the break between two heats',
-      type: 'checkbox',
-      default: true,
-      hint: 'Shown with the next heat while the race counts down to its start (a break set in the Race Setup).'
-    }
-  ];
-  const nhOn = (o: SF.WidgetOptions | null | undefined, k: string) => {
-    const d = NEXTHEAT_OPTIONS.find(x => x.key === k);
-    return o && o[k] !== undefined ? o[k] : d!.default;
-  };
-  const clockSecs = (s: number) => {
-    const n = Math.max(0, Math.round(Number(s) || 0)),
-      h = Math.floor(n / 3600),
-      m = Math.floor((n % 3600) / 60),
-      x = String(n % 60).padStart(2, '0');
-    return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
-  };
-  function nextHeatHtml(heat: SF.HeatWidgetInfo, phase: string, opt: SF.WidgetOptions) {
-    const all = (heat && heat.list) || [];
-    if (!all.length) return '–';
-    const racing = ['countdown', 'running', 'paused', 'review'].includes(phase),
-      idx = Math.max(0, heat.idx || 0),
-      first = racing ? idx + 1 : idx;
-    if (first >= all.length) return `<span class="nhw-none">${racing ? 'This is the last heat' : 'Race finished'}</span>`;
-    const many = Math.max(1, Math.min(3, Math.floor(Number(nhOn(opt, 'howmany'))) || 1)),
-      withNums = nhOn(opt, 'lanes') !== false,
-      line = nhOn(opt, 'layout') === 'line';
-    const count = Number(heat.count) || 0,
-      left = Number(heat.breakLeft) || 0;
-    const blocks = all.slice(first, first + many).map((x: SF.HeatLiteEntry, k: number) => {
-      const i = first + k,
-        ds = (x.drivers || [])
-          .slice()
-          .sort((a: SF.HeatLiteDriver, b: SF.HeatLiteDriver) => (a.lane < 0 ? 1e6 : a.lane) - (b.lane < 0 ? 1e6 : b.lane) || 0);
-      const name = esc(x.name) + (count && i < count ? ` of ${count}` : ''),
-        head = nhOn(opt, 'title') === false ? '' : `<div class="nhw-t">${k === 0 ? 'Next: ' : ''}${name}</div>`;
-      const who = ds.map((d: SF.HeatLiteDriver) => `${withNums && d.lane >= 0 ? d.lane + 1 + ': ' : ''}${esc(d.name)}`);
-      const body = line
-        ? `<div class="nhw-d">${who.join(' · ')}</div>`
-        : `<div class="nhw-d nhw-list">${who.map((w: string) => `<div>${w}</div>`).join('')}</div>`;
-      const note = k === 0 && heat.picking && i === idx ? '<div class="nhw-c">The lanes are picked before the start</div>' : '';
-      const clock =
-        k === 0 && phase === 'between' && left > 0 && nhOn(opt, 'countdown') !== false
-          ? `<div class="nhw-c">Starts in ${clockSecs(left)}</div>`
-          : '';
-      return `<div class="nhw-b">${head}${body}${clock}${note}</div>`;
-    });
-    return `<div class="nhw">${blocks.join('')}</div>`;
-  }
-  // The Total Time widget (1.63.0): how long a driver has been racing. It counts up from the start and stops when the car has finished (all its laps or its distance driven, or the time is up and
-  // it has crossed the line). Over the heats of a heat race it can add up the heats that are done and the one that is racing. scope: this race or heat / all heats so far / both. penalties: with
-  // the time penalties and the corrections of the review (the time the results count) or without them (the time on the clock).
-  const TOTALTIME_OPTIONS = [
-    {
-      key: 'scope',
-      label: 'Time of',
-      type: 'select',
-      default: 'heat',
-      choices: [
-        ['heat', 'This race or heat'],
-        ['all', 'All heats so far (the heats that are done, plus this one)'],
-        ['both', 'Both: this heat, with all heats so far beside it']
-      ]
-    },
-    {
-      key: 'penalties',
-      label: 'Penalties',
-      type: 'select',
-      default: 'with',
-      choices: [
-        ['with', 'With penalties: the time the results count'],
-        ['without', 'Without penalties: the time on the clock']
-      ]
-    }
-  ];
-  const ttScope = (o: SF.WidgetOptions | null | undefined) => (o && (o.scope === 'all' || o.scope === 'both') ? o.scope : 'heat'),
-    ttPenalties = (o: SF.WidgetOptions | null | undefined) => !(o && o.penalties === 'without');
-  // v: { heat, all } in milliseconds (a missing or not finite one is a dash)
-  function totalTimeHtml(v: { heat: number; all: number }, opt: SF.WidgetOptions) {
-    const sc = ttScope(opt),
-      text = (x: number) => Re.fmtTime(x); // (a time that is not a number is a dash)
-    return sc === 'all'
-      ? text(v && v.all)
-      : sc === 'both'
-        ? `${text(v && v.heat)}<small class="rn">${text(v && v.all)} in all</small>`
-        : text(v && v.heat);
-  }
   // Picture framing: zoom (1 to 4) and where the picture sits. x and y run from -1 to 1 (0 = centred); the picture can
   // never be moved so far that the frame shows an empty edge.
   const frameOf = (f: SF.PictureFrame | null | undefined) => ({
@@ -1343,58 +163,9 @@ const WidgetsLib = (function (root: any) {
     if (!o.imageSet) return o;
     const set = (sets || []).find((x: SF.ImageSet) => x.id === o.imageSet);
     if (!set) return o;
-    if (w.type === 'lights' && set.kind === 'lights')
-      return { ...o, lightOn: (set.images || {}).on || '', lightOff: (set.images || {}).off || '', lightImages: set.images || {} };
     if (w.type === 'avatar' && set.kind === 'avatars') return { ...o, laneAvatars: set.images || {} };
-    if (w.type === 'flag' && set.kind === 'flag') {
-      const r = { ...o };
-      FLAG_STATES.forEach(([k]) => {
-        r['img_' + k] = (set.images || {})[k] || '';
-      });
-      return r;
-    }
     return o;
   }
-  // 1.60.8: the pictures of the Start lights widgets of a layout, in the order they are needed (the countdown first: each light off, then on; then the rest of the set), so they can be made ready
-  // before the race (PicMemo.prepare). sets: the picture sets as the race has them. A widget with pictures of its own (lightImages) counts too.
-  const lightSetPictures = (images: Record<string, string> | null | undefined) => {
-    const im = images || {},
-      out: string[] = [],
-      seen = new Set(),
-      add = (x: string | number) => {
-        if (typeof x === 'string' && x && !seen.has(x)) {
-          seen.add(x);
-          out.push(x);
-        }
-      };
-    for (let i = 0; i < 5; i++) {
-      add(lightPic(im, 'countdown', i, false));
-      add(lightPic(im, 'countdown', i, true));
-    }
-    Object.keys(im).forEach(k => add(im[k]));
-    return out;
-  };
-  const lightPictures = (layout: SF.WidgetLayout | null | undefined, sets: SF.ImageSet[] | null | undefined) => {
-    const out: string[] = [],
-      seen = new Set();
-    ((layout && layout.widgets) || []).forEach((w: SF.Widget) => {
-      if (!w || w.type !== 'lights') return;
-      lightSetPictures(resolveOpt(w, sets).lightImages).forEach(x => {
-        if (!seen.has(x)) {
-          seen.add(x);
-          out.push(x);
-        }
-      });
-    });
-    return out;
-  };
-  const prepareLights = (layout: SF.WidgetLayout | null | undefined, sets: SF.ImageSet[] | null | undefined) => {
-    try {
-      return PM && typeof PM.prepare === 'function' ? PM.prepare(lightPictures(layout, sets)) : 0;
-    } catch (x) {
-      return 0;
-    }
-  }; // (making pictures ready is never worth a failure of the race screen)
   // an avatar or a slotcar picture in its round (or square) frame, with the position and zoom of the widget; mirror flips the picture left to right inside the frame
   const avatarHtml = (src: string, opt: SF.WidgetOptions | null | undefined) => {
     const ft = frameTransform(opt && opt.frame),
@@ -1411,7 +182,7 @@ const WidgetsLib = (function (root: any) {
   const TEAM_OPTION = { key: 'team', label: 'Team to show', type: 'team', default: '' };
   const TEAMPIC_OPTIONS = [TEAM_OPTION, { key: 'frame', label: 'Picture position and zoom', type: 'frame', from: 'team' }];
   const AVATAR_OPTIONS = [
-    { ...SET_OPTION('avatars'), label: 'Avatars for a driver without a picture (sets are made under Customization > Picture sets)' },
+    { ...SET_OPTION('avatars'), label: 'Avatars for a racer without a picture (sets are made under Customization > Picture sets)' },
     { key: 'avatarMirror', label: 'Mirror the pictures (flip them left to right)', type: 'checkbox', default: false },
     { key: 'frame', label: 'Picture position and zoom', type: 'frame', from: 'avatar' }
   ];
@@ -1455,107 +226,12 @@ const WidgetsLib = (function (root: any) {
     }
   ];
 
-  // Speed: average speed over a lap from the track length. Real = the car's actual speed; scaled = as if the car were full size (1:1).
-  const SPEED_OPTIONS = [
-    {
-      key: 'mode',
-      label: 'Show',
-      type: 'select',
-      default: 'scaled',
-      choices: [
-        ['scaled', 'Scaled speed (as a real car)'],
-        ['real', 'Real speed (the slotcar itself)']
-      ]
-    },
-    {
-      key: 'unit',
-      label: 'Unit',
-      type: 'select',
-      default: 'kmh',
-      choices: [
-        ['kmh', 'Kilometres per hour'],
-        ['mph', 'Miles per hour']
-      ]
-    },
-    {
-      key: 'source',
-      label: 'Based on',
-      type: 'select',
-      default: 'last',
-      choices: [
-        ['last', 'Last lap'],
-        ['best', 'Best lap'],
-        ['average', 'Average lap']
-      ]
-    },
-    { key: 'showUnit', label: 'Show the unit (km/h or mph)', type: 'checkbox', default: true }
-  ];
-
-  // Penalty points of a driver, and the time penalty they have turned into
-  const PENALTY_OPTIONS = [
-    {
-      key: 'show',
-      label: 'Show',
-      type: 'select',
-      default: 'points',
-      choices: [
-        ['points', 'Penalty points'],
-        ['time', 'Time penalty (seconds)'],
-        ['both', 'Both']
-      ]
-    }
-  ];
-
-  // Championship points of a heat or round robin race (needs "The overall winner is: Points")
-  const CHAMP_OPTIONS = [
-    {
-      key: 'live',
-      label: 'Count the current heat as if it ended now (turn off to count finished heats only)',
-      type: 'checkbox',
-      default: true
-    }
-  ];
-
-  // Race Laps: the laps of the race as a whole (the leader's lap, not the lap of one driver), counting up (7/20) or down (13 laps left)
-  const RACELAPS_OPTIONS = [
-    {
-      key: 'lapCount',
-      label: 'Count',
-      type: 'select',
-      default: 'up',
-      rerender: true,
-      choices: [
-        ['up', 'Up: the lap the leader is on (7/20)'],
-        ['down', 'Down: the laps left (13)']
-      ]
-    },
-    {
-      key: 'lapTotal',
-      label: 'Show the number of laps of the race when counting up (7/20)',
-      type: 'checkbox',
-      default: true,
-      show: (o: SF.WidgetOptions) => !o || o.lapCount !== 'down'
-    }
-  ];
-  const lapCountOf = (o: SF.WidgetOptions | null | undefined) => (o && o.lapCount === 'down' ? 'down' : 'up'),
-    lapTotalOn = (o: SF.WidgetOptions | null | undefined) => !(o && o.lapTotal === false);
   const runtimeSample = (type: string) => (lane: number | null, widget: Partial<SF.Widget>) => {
     const preview = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return preview.content({ ...widget, type, lane: lane || 0 }).html;
   };
   const REGISTRY = [
-    // ---- Race ----
-    T('clock', 'Race Clock', 'Race', { title: 'Race clock', w: 200, options: CLOCK_OPTIONS }),
-    T('racelaps', 'Race Lap Counter', 'Race', { title: 'Race laps', w: 140, options: RACELAPS_OPTIONS }),
-    T('lights', 'Start Lights', 'Race', { title: 'Start lights', w: 180, options: LIGHTS_OPTIONS }),
-    T('flag', 'Race Flag', 'Race', { title: 'Race flag', w: 180, optsLabel: 'Flag style', options: FLAG_OPTIONS }),
-    T('info', 'Race Info', 'Race', { title: 'Race info', w: 300 }),
-    T('rcbanner', 'Race Control Banner', 'Race', { title: 'Race control', w: 620, h: 70, options: RCB_OPTIONS }),
-    T('fastlap', 'Fastest Lap Banner', 'Race', { title: 'Fastest lap', w: 340, h: 90, options: FLB_OPTIONS }),
-    T('leaderboard', 'Leaderboard', 'Race', { w: 420, h: 220, textSize: 18, options: LEADER_OPTIONS }),
-    T('heatlist', 'Heat List', 'Race', { title: 'Heat list', w: 460, h: 200, textSize: 18, options: HEATLIST_OPTIONS }),
-    T('nextheat', 'Next Heat', 'Race', { title: 'Next heat', w: 300, h: 160, textSize: 22, options: NEXTHEAT_OPTIONS }),
-    T('logo', 'Logo', 'Race', {
+    T('logo', 'Logo', 'Custom', {
       w: 200,
       h: 100,
       noTitle: true,
@@ -1574,12 +250,12 @@ const WidgetsLib = (function (root: any) {
       ]
     }),
     // ---- Driver ----
-    T('name', 'Driver Name', 'Driver', { title: 'Name', perLane: true, w: 200, options: NAME_OPTIONS }),
-    T('nickname', 'Driver Nickname', 'Driver', { title: 'Nickname', perLane: true, w: 170 }),
-    T('callsign', 'Driver Callsign', 'Driver', { title: 'Callsign', perLane: true, w: 100 }),
-    T('avatar', 'Driver Avatar', 'Driver', { title: 'Avatar', perLane: true, w: 80, h: 80, options: AVATAR_OPTIONS }),
-    T('driverflag', 'Driver Flag', 'Driver', { title: 'Driver flag', perLane: true, w: 90 }),
-    T('lanecolor', 'Lane Colour', 'Driver', { title: 'Lane colour', perLane: true, w: 60 }),
+    T('name', 'Racer Name', 'Racer', { title: 'Name', perLane: true, w: 200, options: NAME_OPTIONS }),
+    T('nickname', 'Racer Nickname', 'Racer', { title: 'Nickname', perLane: true, w: 170 }),
+    T('callsign', 'Racer Callsign', 'Racer', { title: 'Callsign', perLane: true, w: 100 }),
+    T('avatar', 'Racer Avatar', 'Racer', { title: 'Avatar', perLane: true, w: 80, h: 80, options: AVATAR_OPTIONS }),
+    T('driverflag', 'Racer Flag', 'Racer', { title: 'Racer flag', perLane: true, w: 90 }),
+    T('lanecolor', 'Lane Colour', 'Racer', { title: 'Lane colour', perLane: true, w: 60 }),
     // ---- Slotcar ----
     T('carpicture', 'Slotcar Picture', 'Slotcar', { title: 'Slotcar picture', perLane: true, w: 160, h: 100, options: CARPIC_OPTIONS }),
     T('makelogo', 'Car Make Logo', 'Slotcar', {
@@ -1591,67 +267,9 @@ const WidgetsLib = (function (root: any) {
       options: MAKELOGO_OPTIONS
     }),
     T('carname', 'Slotcar Name', 'Slotcar', { title: 'Slotcar', perLane: true, w: 260 }),
-    T('penalty', 'Penalty Points', 'Slotcar', { title: 'Penalty', perLane: true, w: 150, options: PENALTY_OPTIONS }),
-    T('speed', 'Slotcar Speed', 'Slotcar', { title: 'Speed', perLane: true, w: 190, options: SPEED_OPTIONS }),
     // ---- Team ----
     T('teamname', 'Team Name', 'Team', { title: 'Team', perLane: true, w: 220, options: [TEAM_OPTION] }),
     T('teampicture', 'Team Picture', 'Team', { title: 'Team picture', perLane: true, w: 100, h: 100, options: TEAMPIC_OPTIONS }),
-    // ---- Position and Progress ----
-    T('position', 'Position in Race', 'Position and Progress', { title: 'Position', perLane: true, w: 70, options: POSITION_OPTIONS }),
-    T('gap', 'Gap to Leader', 'Position and Progress', { title: 'Gap to leader', perLane: true, w: 130, options: GAP_OPTIONS }), // (2026-12: or the interval to the car ahead)
-    T('lap', 'Lap Number', 'Position and Progress', { title: 'Lap', perLane: true, w: 100 }),
-    T('lapstogo', 'Laps To Go', 'Position and Progress', { title: 'Laps to go', perLane: true, w: 170, options: Ds.LAPSTOGO_OPTIONS }),
-    T('distance', 'Distance Driven', 'Position and Progress', {
-      title: 'Distance driven',
-      perLane: true,
-      w: 200,
-      options: Ds.DISTANCE_OPTIONS
-    }),
-    T('distleft', 'Distance To Go', 'Position and Progress', {
-      title: 'Distance to go',
-      perLane: true,
-      w: 200,
-      options: Ds.DISTLEFT_OPTIONS
-    }),
-    T('gapline', 'Gap Line', 'Position and Progress', {
-      title: 'Gap to the leader',
-      w: 900,
-      h: 140,
-      textSize: 18,
-      options: GAPLINE_OPTIONS
-    }),
-    T('champpoints', 'Championship Points', 'Position and Progress', { title: 'Points', perLane: true, w: 150, options: CHAMP_OPTIONS }),
-    // ---- Lap Times and Records ----
-    T('laptime', 'Current Lap Time', 'Lap Times and Records', { title: 'Lap time', perLane: true, w: 150, options: TIME_OPTIONS }),
-    T('totaltime', 'Total Time', 'Lap Times and Records', { title: 'Total time', perLane: true, w: 200, options: TOTALTIME_OPTIONS }), // (1.63.0: how long the driver has been racing, see totalTimeHtml)
-    T('lastlap', 'Lap Times List', 'Lap Times and Records', { title: 'Last lap', perLane: true, options: LAST_OPTIONS }),
-    T('bestlap', 'Best Lap (this session)', 'Lap Times and Records', { title: 'Best lap', perLane: true }),
-    T('avglap', 'Average Lap', 'Lap Times and Records', { title: 'Average lap', perLane: true }),
-    T('medlap', 'Median Lap', 'Lap Times and Records', { title: 'Median lap', perLane: true }),
-    T('pitstop', 'Pitstop Time', 'Lap Times and Records', { title: 'Pitstop time', perLane: true, w: 150 }),
-    T('recordlap', 'Personal Best Lap', 'Lap Times and Records', { title: 'Record lap time', perLane: true }),
-    T('sessionrecord', 'Session Record Lap', 'Lap Times and Records', { title: 'Session record lap', w: 220, options: RECORD_OPTIONS }),
-    T('trackrecord', 'Track Record', 'Lap Times and Records', { title: 'Track record (ever set)', w: 220, options: RECORD_OPTIONS }),
-    // ---- Sectors ---- (2026-12: from the sector sensors of a SlotForge Nano, Uno or Mega; sectors.ts)
-    ...[1, 2, 3].map(n => T('sector' + n, 'Sector ' + n, 'Sectors', { title: 'Sector ' + n, perLane: true, w: 150 })),
-    ...[1, 2, 3].map(n => T('bestsector' + n, 'Best Sector ' + n, 'Sectors', { title: 'Best sector ' + n, perLane: true, w: 150 })),
-    // ---- Delta Timers ----
-    // Delta Timers: the ordinary widget's time on the left and, on the right, a green (faster) or red (slower) badge with the difference (see delta.js)
-    ...Object.keys(Dl.KINDS).map(type => {
-      const k = Dl.KINDS[type];
-      return T(type, k.label, 'Delta Timers', {
-        title: k.title,
-        perLane: true,
-        w: k.record ? 340 : 290,
-        options: [...Dl.optionsFor(type), ...(type === 'dlaptime' ? TIME_OPTIONS : k.record ? RECORD_OPTIONS : [])]
-      });
-    }),
-    T('racechart', 'Race Chart', 'Charts', {
-      w: 480,
-      h: 300,
-      textSize: 16,
-      options: [{ key: 'chartDesign', label: 'Saved chart design', type: 'chartdesign', default: '', rerender: true }]
-    }),
     // ---- Custom ----
     T('textlane', 'Custom text (per lane)', 'Custom', {
       hidden: true,
@@ -1667,38 +285,8 @@ const WidgetsLib = (function (root: any) {
       options: textOpts(DRAG_RACE_VARS, TEXT_RACE_DEFAULT)
     }),
     T('imagelane', 'Custom image (per lane)', 'Custom', { hidden: true, perLane: true, w: 150, h: 150, noTitle: true }),
-    T('imagerace', 'Custom image (race)', 'Custom', { hidden: true, w: 150, h: 150, noTitle: true }),
-    // ---- Controls ----
-    T('start', 'Start Button', 'Controls', { w: 140, title: 'Start', button: true, sample: 'Start' }),
-    T('pause', 'Pause / Resume Button', 'Controls', { w: 170, title: 'Pause / Resume', button: true, sample: 'Pause' }),
-    T('stop', 'Stop Button', 'Controls', { w: 120, title: 'Stop', button: true, sample: 'Stop' }),
-    T('yellow', 'Yellow Flag Button', 'Controls', { w: 170, title: 'Yellow flag', button: true, sample: 'Yellow flag' }),
-    T('red', 'Red Flag Button', 'Controls', { w: 150, title: 'Red flag', button: true, sample: 'Red flag' })
+    T('imagerace', 'Custom image (race)', 'Custom', { hidden: true, w: 150, h: 150, noTitle: true })
   ];
-  REGISTRY.splice(
-    REGISTRY.map(x => x.group).lastIndexOf('Position and Progress') + 1,
-    0,
-    ...[
-      ['classname', 'Class'],
-      ['classposition', 'Class position'],
-      ['classgap', 'Gap to class leader'],
-      ['classpoints', 'Class points'],
-      ['classbest', 'Class best lap']
-    ].map(([type, label]) => T(type, label, 'Multi-Class', { perLane: true, w: 180, h: 85, textSize: 32 }))
-  );
-  REGISTRY.unshift(
-    ...Aio.DEFINITIONS.map(([type, label, w, h]: [string, string, number, number]) =>
-      T(type, label, 'All-in-One', {
-        perLane: !['aiorace', 'aiohead', 'aiosectortower'].includes(type),
-        layoutOnly: true,
-        w,
-        h,
-        noTitle: true,
-        textSize: 30,
-        options: Aio.options(type)
-      })
-    )
-  );
   // (SlotForge Stage) the Drag widgets come first; they write their own header, so a lane chip and a badge can stand beside the title
   REGISTRY.unshift(
     ...Drg.KINDS.map(k =>
@@ -1720,10 +308,6 @@ const WidgetsLib = (function (root: any) {
     T('pluginlane', 'Plugin lane widget', 'Plugins', { perLane: true, layoutOnly: true, w: 240, h: 160, textSize: 28, noTitle: true }),
     T('pluginrace', 'Plugin race widget', 'Plugins', { layoutOnly: true, w: 400, h: 220, textSize: 28, noTitle: true })
   );
-  // (SlotForge Stage) what only a lap race has: kept so an older layout still opens, but not offered and empty in a drag race. It goes with the lap engine.
-  const DRAG_TOO = new Set(['Drag', 'Driver', 'Team', 'Plugins', 'Custom']),
-    DRAG_TYPES = new Set(['carpicture', 'makelogo', 'carname', 'logo']);
-  for (const d of REGISTRY) d.lapOnly = !DRAG_TOO.has(d.group) && !DRAG_TYPES.has(d.type);
   // (2.4.0 review, speed) looked up in a map, built again whenever the list grows; the live page asks this for every widget on every frame
   const DEF_MAP = new Map();
   let defLen = -1;
@@ -1735,33 +319,10 @@ const WidgetsLib = (function (root: any) {
     }
     return DEF_MAP.get(type);
   };
-  // All content previews use the same formatter as the live race. Controls keep
-  // their static labels; they have no simulated hardware action.
-  const sampleOf = (d: SF.WidgetKind, lane: number | null, widget: Partial<SF.Widget>) => {
-    if (!d) return '';
-    if (d.button) return (Number.isFinite(widget?.w) && root.WidgetCards?.button(d.type, d.sample || d.label)) || d.sample || d.label;
-    return runtimeSample(d.type)(lane, widget);
-  };
+  // All content previews use the same formatter as the live race.
+  const sampleOf = (d: SF.WidgetKind, lane: number | null, widget: Partial<SF.Widget>) => (d ? runtimeSample(d.type)(lane, widget) : '');
   const uid = () => Math.random().toString(36).slice(2, 10);
   const heightOf = (layout: SF.WidgetLayout) => Math.round((U * layout.ratioH) / layout.ratioW);
-  // A layout as a page without buttons shows it (the Live Race pages, the fullscreen view): the control widgets (Start, Pause, Stop, the flags) are left out,
-  // and widgets of lanes the track does not have too. When the controls sat at the bottom, the empty strip they leave is cut off, with the same margin below the
-  // widgets as there is above them, so the widgets fill the page. { layout, cut }: the layout to build (the proportions changed when something was cut) and how many units were cut.
-  const withoutControls = (layout: SF.WidgetLayout, lanes: number) => {
-    const H = heightOf(layout),
-      has = (w: SF.Widget) => {
-        const d = def(w.type);
-        return d && (!d.perLane || w.lane! < lanes);
-      };
-    const shown = layout.widgets.filter((w: SF.Widget) => has(w) && !def(w.type).button),
-      gone = layout.widgets.some((w: SF.Widget) => has(w) && def(w.type).button);
-    if (!gone || !shown.length) return { layout, cut: 0 };
-    const top = Math.max(0, Math.min(...shown.map((w: SF.Widget) => w.y!))),
-      h = Math.min(H, Math.max(1, Math.round(Math.max(...shown.map((w: SF.Widget) => w.y! + w.h)) + top)));
-    if (h >= H) return { layout, cut: 0 };
-    return { layout: { ...layout, ratioH: (layout.ratioW * h) / U }, cut: H - h };
-  };
-
   // ---- geometry ----
   // Snap a position (or a moving edge): pull to a nearby edge of another widget, otherwise to the grid.
   // snap: false = free (whole units), true = the grid and the magnets, 'grid' = the grid only (hold Ctrl while dragging).
@@ -1940,19 +501,15 @@ const WidgetsLib = (function (root: any) {
   }
   // A widget mirrored left to right also swaps its left and right text alignment (center stays) and flips its pictures when it has a Mirror setting.
   // Gives only what changes: { titleAlign, valueAlign, opt } (opt is a complete new copy of the widget's settings).
-  const MIRROR_KEYS = ['carMirror', 'avatarMirror', 'flagMirror', 'imageMirror'];
+  const MIRROR_KEYS = ['carMirror', 'avatarMirror'];
   function mirrorSettings(w: SF.Widget) {
     const d = def(w.type),
       out: { titleAlign?: string; valueAlign?: string; opt?: SF.WidgetOptions } = {},
       swap = (a: string | undefined) => (a === 'left' ? 'right' : a === 'right' ? 'left' : a);
-    if (!d.button) {
-      const t = titleAlignOf(w);
-      if (t !== 'center') out.titleAlign = swap(t);
-      {
-        const v = valueAlignOf(w);
-        if (v !== 'center') out.valueAlign = swap(v);
-      } // (a Leaderboard has no text alignment: valueAlignOf says center)
-    }
+    const t = titleAlignOf(w),
+      v = valueAlignOf(w);
+    if (t !== 'center') out.titleAlign = swap(t);
+    if (v !== 'center') out.valueAlign = swap(v);
     const keys = MIRROR_KEYS.filter(k => (d.options || []).some((o: SF.WidgetOptionSpec) => o.key === k));
     if (keys.length) {
       out.opt = { ...(w.opt || {}) };
@@ -1999,35 +556,25 @@ const WidgetsLib = (function (root: any) {
   }
 
   // Explicit presentation adapters. Saved layouts retain only their existing type.
-  const LAYOUT_GROUPS = {
-    list: ['lastlap'],
-    rows: ['leaderboard'],
-    delta: ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dpitstop', 'dsessionrecord', 'dtrackrecord'],
-    media: [
-      'lights',
-      'flag',
-      'logo',
-      'avatar',
-      'driverflag',
-      'lanecolor',
-      'carpicture',
-      'makelogo',
-      'teampicture',
-      'imagelane',
-      'imagerace',
-      ...Drg.TYPES
-    ],
-    chart: ['racechart'],
-    flow: ['heatlist', 'nextheat', 'sessionrecord', 'trackrecord', 'classname']
-  };
+  const MEDIA = new Set([
+    'logo',
+    'avatar',
+    'driverflag',
+    'lanecolor',
+    'carpicture',
+    'makelogo',
+    'teampicture',
+    'imagelane',
+    'imagerace',
+    ...Drg.TYPES
+  ]);
   for (const d of REGISTRY) {
-    d.layout = Object.entries(LAYOUT_GROUPS).find(([, types]) => types.includes(d.type))?.[0] || (Aio.TYPES.has(d.type) ? 'aio' : 'text');
+    d.layout = MEDIA.has(d.type) ? 'media' : 'text';
     d.updates = ['name', 'nickname', 'callsign', 'carname'].includes(d.type) ? 'identity' : 'frame';
   }
   function layoutOfWidget(w: any) {
-    // any: a widget (its opt.style is tested with includes, which wants a string)
+    // any: a widget of a layout
     if (w.opt?.composition) return 'composition';
-    if (w.type === 'clock' && FITTED_CLOCKS.includes(clockStyleOf(w) || '')) return 'clock';
     return def(w.type)?.layout || 'text';
   }
 
@@ -2067,11 +614,9 @@ const WidgetsLib = (function (root: any) {
     const lc = (layout && layout.laneColors && w.lane !== null && w.lane !== undefined && layout.laneColors[w.lane]) || {};
     const F = frameModule(),
       mode = F ? F.laneStyle(w, layout) : 'full';
-    if (w.type === 'clock' && w.opt?.flagColour !== false)
-      return { color: 'var(--clock-green)', bg: F?.modern(w, layout) ? F.baseColour(w, layout) : w.bgColor || '' };
     if (F?.modern(w, layout)) return { color: w.textColor || '', bg: F.baseColour(w, layout) };
     if (mode !== 'full' && def(w.type)?.perLane)
-      return { color: w.textColor || (w.bgColor ? (F.hex(w.bgColor) ? Dl.onColor(w.bgColor) : lc.text || '') : ''), bg: w.bgColor || '' };
+      return { color: w.textColor || (w.bgColor ? (F.hex(w.bgColor) ? F.onColor(w.bgColor) : lc.text || '') : ''), bg: w.bgColor || '' };
     return { color: w.textColor || lc.text || '', bg: w.bgColor || lc.bg || '' };
   };
   const laneBackgroundOf = (w: any, layout: SF.WidgetLayout | undefined) =>
@@ -2087,7 +632,7 @@ const WidgetsLib = (function (root: any) {
   const valueStyleOf = (w: SF.Widget) => {
     const a = valueAlignOf(w),
       justify = a === 'left' ? 'flex-start' : a === 'right' ? 'flex-end' : 'center',
-      own = !!w.valueAlign && w.type !== 'leaderboard';
+      own = !!w.valueAlign;
     // (bold, the standard, is the theme's weight; italic off is the theme's style: a theme's italics are a switch of the theme)
     const weight = w.valueBold === false ? '400' : 'var(--wt-weight,600)',
       italic = w.valueItalic ? 'font-style:italic;' : 'font-style:var(--wt-style,normal);';
@@ -2098,10 +643,9 @@ const WidgetsLib = (function (root: any) {
     // The title is a layer of its own in the corner (2.11.0): it never moves the value (Frame.fitTitle).
     // Kept titleSpace data from older layouts is still ignored.
     const pos = `left:12px;right:12px;top:6px;text-align:${a};`;
-    return `font-size:${(w.titleSize || 12) / 10}cqw;${w.type === 'clock' ? 'color:var(--muted);' : ''}${w.titleBold ? 'font-weight:700;' : ''}${pos}`;
+    return `font-size:${(w.titleSize || 12) / 10}cqw;${w.titleBold ? 'font-weight:700;' : ''}${pos}`;
   };
   // Alignment of the title and of the text (the value) in a widget: left, center or right. The standard is what the widgets always did: title left, value centered.
-  // The Leaderboard has no text alignment (its columns come from the layout you make); a Leaderboard still has a title. A header cell of a row design follows its column.
   const ALIGNS = [
     ['left', 'Left'],
     ['center', 'Center'],
@@ -2109,12 +653,12 @@ const WidgetsLib = (function (root: any) {
   ];
   const alignOf = (v: string | undefined, standard: string) => (ALIGNS.some(a => a[0] === v) ? v : standard);
   const titleAlignOf = (w: SF.Widget) => alignOf(w && w.titleAlign, 'left'),
-    valueAlignOf = (w: SF.Widget) => (w && w.type === 'leaderboard' ? 'center' : alignOf(w && w.valueAlign, 'center'));
+    valueAlignOf = (w: SF.Widget) => alignOf(w && w.valueAlign, 'center');
   const alignClassOf = (w: SF.Widget) =>
     (titleAlignOf(w) === 'left' ? '' : titleAlignOf(w) === 'center' ? ' ta-c' : ' ta-r') +
     (valueAlignOf(w) === 'center' ? '' : valueAlignOf(w) === 'left' ? ' va-l' : ' va-r');
   const titleOf = (w: SF.Widget) => (w.title && w.title.trim()) || def(w.type).title || def(w.type).label;
-  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).button && !def(w.type).ownTitle;
+  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).ownTitle;
   // dir: 'vertical' | 'horizontal' | 'both'; count lanes give count - 1 evenly spaced lines
   function guidesFor(count: number, dir: string, W: number, H: number) {
     const at = (len: number, i: number) => Math.round(((len * i) / count) * 100) / 100,
@@ -2173,157 +717,19 @@ const WidgetsLib = (function (root: any) {
     return { x: b.x - srcBox.x, y: b.y - srcBox.y };
   };
 
-  // (2026-12) The built-in layouts for a track of two and of three or four lanes, in the Night Race theme: the Race Overview and the start
-  // lights across the top, a Driver Dashboard per lane, for two lanes Head to Head under them. No race controls: the race window and the
-  // second screen leave them out (the Race Control bar has them), so the cards have the room.
-  function laneLayout(lanes: 2 | 4) {
-    const L: SF.WidgetLayout = {
-      id: 'default-' + lanes,
-      name: `Default layout, ${lanes === 2 ? 'two' : 'four'} lanes`,
-      ratioW: 16,
-      ratioH: 9,
-      widgets: [],
-      guides: { v: [], h: [] },
-      laneColors: [],
-      widgetTheme: 'nightrace'
-    };
-    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number) => {
-      const g = newWidget(type, lane, x, y);
-      g.w = w;
-      g.h = h;
-      L.widgets.push(g);
-    };
-    add('aiorace', 10, 10, 770, lanes === 2 ? 100 : 90);
-    add('lights', 790, 10, 200, lanes === 2 ? 100 : 90);
-    if (lanes === 2) {
-      add('aiodriver', 10, 120, 485, 300, 0);
-      add('aiodriver', 505, 120, 485, 300, 1);
-      add('aiohead', 10, 430, 980, 122);
-    } else for (let lane = 0; lane < 4; lane++) add('aiodriver', lane % 2 ? 505 : 10, lane < 2 ? 108 : 334, 485, 218, lane);
-    return L;
-  }
-  // the lanes of a track: a number, or (an older track) a list of its lanes
-  const trackLanes = (track: { lanes?: unknown; laneCount?: unknown } | null | undefined) =>
-    Array.isArray(track?.lanes) ? track!.lanes.length : Math.floor(Number(track?.lanes) || Number(track?.laneCount) || 0);
-  // The built-in layout: a header, one row per lane (up to eight) under a row with the names of the columns, and the race controls (which the race
-  // window and the second screen leave out: the Race Control bar has them, 2.4.0). With the lanes of the track (2026-12): a track of two lanes
-  // has the two-lane layout, of three or four the four-lane one; more lanes (or none known) the rows.
-  function defaultLayout(lanes?: number) {
-    if (lanes === 1 || lanes === 2) return laneLayout(2);
-    if (lanes === 3 || lanes === 4) return laneLayout(4);
-    const L: SF.WidgetLayout = {
-      id: 'default',
-      name: 'Default layout',
-      ratioW: 16,
-      ratioH: 9,
-      widgets: [],
-      guides: { v: [], h: [] },
-      laneColors: []
-    };
-    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number) => {
-      const g = newWidget(type, lane, x, y);
-      g.w = w;
-      g.h = h;
-      L.widgets.push(g);
-    };
-    add('clock', 10, 10, 200, 60);
-    add('info', 220, 10, 330, 60);
-    add('flag', 560, 10, 200, 60);
-    add('lights', 770, 10, 220, 60);
-    // (2.4.0) eight lanes; the names of the columns once, as a header row, so a cell has no title of its own over its value
-    const COLS: [string, number, number, string][] = [
-      ['position', 30, 60, 'Pos'],
-      ['name', 95, 255, 'Driver'],
-      ['lap', 355, 95, 'Lap'],
-      ['laptime', 455, 135, 'Lap time'],
-      ['lastlap', 595, 135, 'Last lap'],
-      ['bestlap', 735, 135, 'Best lap'],
-      ['gap', 875, 115, 'Gap']
-    ];
-    COLS.forEach(([, x, w, text]) => {
-      add('textrace', x, 78, w, 22);
-      const g = L.widgets[L.widgets.length - 1];
-      g.opt = { text };
-      g.textSize = '9';
-      g.textColor = '#98a0ab';
-    });
-    for (let lane = 0; lane < 8; lane++) {
-      const y = 104 + lane * 47,
-        h = 43;
-      add('lanecolor', 10, y, 14, h, lane);
-      COLS.forEach(([type, x, w]) => add(type, x, y, w, h, lane));
-    }
-    L.widgets.forEach((g: SF.Widget) => {
-      if (g.lane !== null && g.lane !== undefined) g.showTitle = false;
-    });
-    add('start', 10, 490, 150, 62);
-    add('pause', 170, 490, 170, 62);
-    add('stop', 350, 490, 120, 62);
-    add('yellow', 480, 490, 170, 62);
-    add('red', 660, 490, 150, 62);
-    return L;
-  }
-
-  const picSites = { av: SITE_AV, img: SITE_IMG, flag: SITE_FLAG, lights: SITE_LIGHTS }; // (where the text of the pictures is kept: for the tests)
   const api = {
     layoutOfWidget,
-    clockHtml,
-    fitClock,
-    lightPictures,
-    lightSetPictures,
-    prepareLights,
-    picSites,
-    heatListHtml,
-    hlOn,
-    hlFigure,
-    nhOn,
-    clockSecs,
-    leaderCols,
-    leaderCell,
-    HEATLIST_OPTIONS,
-    nextHeatHtml,
-    NEXTHEAT_OPTIONS,
-    totalTimeHtml,
-    TOTALTIME_OPTIONS,
-    ttScope,
-    ttPenalties,
-    laneLayout,
-    trackLanes,
+
     cssVal,
-    lightsHtml,
-    flagHtml,
-    ledHtml,
-    flagStyleOf,
-    flagStyleIn,
-    flagChoiceOf,
-    themeFlagHtml,
-    lightStyleIn,
-    clockStyleIn,
-    lightsGoHtml,
-    THEME_LIGHTS,
-    THEME_FLAGS,
-    THEME_CLOCKS,
-    FLAG_STYLES,
-    FLAG_COLORS,
-    lightColor,
-    LIGHT_STYLES,
-    lightStyleOf,
-    lightCount,
-    LIGHT_ROWS,
-    LIGHT_COLS,
-    lightKey,
-    lightKeys,
-    lightPic,
-    lightBehind,
+
     IMG_OPS,
     ruleHolds,
     pickImage,
     imageHtml,
-    flagImgHtml,
+
     avatarHtml,
     fillText,
-    TEXT_LANE_VARS,
-    TEXT_RACE_VARS,
+
     DRAG_LANE_VARS,
     DRAG_RACE_VARS,
     TEXT_LANE_DEFAULT,
@@ -2350,25 +756,17 @@ const WidgetsLib = (function (root: any) {
     titleAlignOf,
     valueAlignOf,
     alignClassOf,
-    lapCountOf,
-    lapTotalOn,
+
     sampleOf,
     frameOf,
     frameTransform,
     panFrame,
     zoomFrame,
-    lapListHtml,
+
     codeOf,
-    leaderHtml,
-    clampInt,
-    FLAG_STATES,
-    CLOCK_STYLES,
-    clockStyleOf,
-    clockClassOf,
-    GAP_OPTIONS,
+
     resolveOpt,
     heightOf,
-    withoutControls,
     moveWidget,
     resizeWidget,
     snapLines,
@@ -2379,8 +777,7 @@ const WidgetsLib = (function (root: any) {
     mirrorSettings,
     MIRROR_KEYS,
     scaleGroup,
-    newWidget,
-    defaultLayout
+    newWidget
   };
   root.Widgets = api;
   if (typeof module !== 'undefined') module.exports = api;

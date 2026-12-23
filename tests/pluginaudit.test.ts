@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const P=require('../pluginpackage'),{Store}=require('../pluginstore'),Packs=require('../contentpacks'),D=require('../renderer/plugindisplay'),E=require('../renderer/engine');
+const P=require('../pluginpackage'), {Store}=require('../pluginstore'), Packs=require('../contentpacks'), D=require('../renderer/plugindisplay');
 /** A car as ruleplugin.js context reads it: its lap times and the laps that do not count (bad, invalid, removed, pit laps). */
 interface PluginAuditCar { laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[] }
 const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
@@ -27,20 +27,13 @@ test('content-pack rollback cannot change pack identity',()=>{
  const loaded=new Packs.Store(store.file,'1.99.2');assert.match(loaded.error,/rollback identity/i);assert.throws(()=>loaded.rollback('test.pack'));
 });
 
-test('truncated display laps retain an explicit absolute index origin',()=>{
- const S=require('../renderer/widgetpreview').state({}),car=S.carByLane(0);car.laps=Array.from({length:130},(_,i)=>10000+i);car.invalid=[29,30,129];
- const sample=D.cleanSnapshot(D.snapshot(S)).lanes[0];
- assert.equal(sample.lapStartIndex,30);assert.equal(sample.lapTimesMs[0],10030);assert.deepEqual(sample.invalidLapIndices,[30,129]);
- const old=D.snapshot(S);old.lanes.forEach((l: { lapStartIndex?: number })=>delete l.lapStartIndex);assert.doesNotThrow(()=>D.cleanSnapshot(old),'Older API 1 senders still accepted');
- const fractional=D.snapshot(S);fractional.lanes[0].invalidLapIndices=[30.5];assert.throws(()=>D.cleanSnapshot(fractional));
- const outside=D.snapshot(S);outside.lanes[0].invalidLapIndices=[130];assert.throws(()=>D.cleanSnapshot(outside));
-});
-
-test('native disqualified heats do not acquire plugin score fields',()=>{
- const entries=[{driverId:'a',driverName:'James'},{driverId:'b',driverName:'Sam'}];
- const heat=E.createHeatRace({participants:entries,schedule:[[{p:0,lane:0},{p:1,lane:1}]],lanes:2,resultBy:'points',points:[10,8]});
- const race=E.createRace({type:'race',laps:20,entries:heat.entries()});race.start(0);race.cross(0,10000);race.cross(1,11000);race.stop(11000);race.cars[0].dq=true;heat.record(race);
- assert(heat.overall().every((row: object)=>!Object.hasOwn(row,'pluginPoints')));
+test('Display API 1 keeps its lap samples: a drag race has none, and samples that do not add up are refused',()=>{
+ const S=require('../renderer/widgetpreview').state({}),snap=()=>D.snapshot(S),lane=(l: Record<string, unknown>)=>{const s=snap();Object.assign(s.lanes[0],l);return s;};
+ const none=D.cleanSnapshot(snap()).lanes[0];assert.deepEqual([none.lapStartIndex,none.lapTimesMs,none.invalidLapIndices],[0,[],[]]);
+ const old=snap();old.lanes.forEach((l: { lapStartIndex?: number })=>delete l.lapStartIndex);assert.doesNotThrow(()=>D.cleanSnapshot(old),'Older API 1 senders still accepted');
+ const laps={lapStartIndex:30,lapTimesMs:Array.from({length:100},(_,i)=>10030+i)};
+ assert.deepEqual(D.cleanSnapshot(lane({...laps,invalidLapIndices:[30,129]})).lanes[0].invalidLapIndices,[30,129]);
+ for(const invalidLapIndices of [[30.5],[130],[29]])assert.throws(()=>D.cleanSnapshot(lane({...laps,invalidLapIndices})));
 });
 
 test('tool remains locked through display refresh and empty numeric input stays empty',async()=>{

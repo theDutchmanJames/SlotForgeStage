@@ -425,18 +425,5 @@ const SettingsSheet = (() => {
       h.after(b);
     });
   }
-  // a dependent setting: the rows after a switch that need it, until the next switch (only where a page marks them, see dependents())
-  function dependents(root: Element) {
-    if (!isEl(root)) return;
-    root.querySelectorAll('.ss-row.ss-switchrow input.ss-switch').forEach((sw: HTMLInputElement) => {
-      const r = sw.closest('.ss-row');
-      const next: Element[] = [];
-      for (let s = r.nextElementSibling; s && s.classList.contains('ss-sub'); s = s.nextElementSibling) next.push(s);
-      if (!next.length) return;
-      const sync = () => next.forEach(x => x.classList.toggle('ss-off', !sw.checked));
-      sw.addEventListener('change', sync);
-      sync();
-    });
-  }
-  return { fresh, convert, row, kit, segmented, stepper, folds, dependents, split, labelText };
+  return { fresh, convert, row, kit, segmented, stepper, folds, split, labelText };
 })();

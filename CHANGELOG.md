@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — in progress
+## 0.9.0 — first test version
 
 SlotForge Stage, forked from SlotForge Timing 2.12.2, becomes a slot car drag racing app.
 
@@ -12,3 +12,9 @@ SlotForge Stage, forked from SlotForge Timing 2.12.2, becomes a slot car drag ra
 - **Standing on its own.** No Paddock, shared library, Telemetry, Circuit track import or timing-legacy link.
 - **The drag engine:** units, rule profiles, strips, the tree, the run state machine, the judge, events, records, the simulator and time slips.
 - **The SlotForge Stage board firmware** for Mega, Uno/Nano and ESP32 (SFSTAGE protocol), with the app link and a virtual board.
+- **The race window:** calling, staging, tree, result, reruns, fouls and undo, with the race screen, the time slip and a card per lane.
+- **Events:** qualifying, ladders, bracket races with dial-ins, match races, King of the Hill, index classes, series and records with a backup rule.
+- **Pages:** Home, setup guide, Database with Beam Check, Record Book, statistics, Race Setup with rule profiles, and drag calculators.
+- **Screens:** 26 drag widgets, six ready-made race screens, result screens, time slips to print or save, phone pages and a Race Director page.
+- **Continue after a crash:** a race that was interrupted comes back on Home.
+- **The lap racing of SlotForge Timing is gone:** its engine, pages, widgets, board sketch and tests.

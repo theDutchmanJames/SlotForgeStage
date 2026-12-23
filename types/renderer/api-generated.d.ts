@@ -90,36 +90,16 @@ declare namespace SF {
     list(entity: any): Promise<any>;
     /** asks 'db:get' */
     getRecord?(entity: any, id: any): Promise<any>;
-    /** asks 'db:home-statistics' */
-    homeStatistics?(options: any): Promise<any>;
-    /** asks 'db:home-sessions' */
-    homeSessions?(options: any): Promise<any>;
-    /** asks 'db:race-season' */
-    raceSeason(options: any): Promise<any>;
-    /** asks 'db:race-charts' */
-    raceCharts(ids: any): Promise<any>;
-    /** asks 'db:race-inputs' */
-    raceInputs(options: any): Promise<any>;
     /** asks 'db:editor-read' */
     editorRead?(kind: any, entity: any, value: any): Promise<any>;
     /** asks 'db:reference-page' */
     referencePage?(entity: any, options: any): Promise<any>;
-    /** asks 'db:reference-details' */
-    referenceDetails?(entity: any, ids: any, revision: any): Promise<any>;
-    /** asks 'db:history-page' */
-    historyPage?(pool: any, options: any): Promise<any>;
-    /** asks 'db:history-session' */
-    historySession(pool: any, id: any, options: any): Promise<any>;
-    /** asks 'db:car-statistics' */
-    carStatistics(id: any): Promise<any>;
-    /** asks 'db:driver-progress' */
-    driverProgress(id: any): Promise<any>;
     /** asks 'db:drag-passes' */
     dragPasses(query: any): Promise<any>;
     /** asks 'db:catalogue' */
     catalogue?(entity: any, options: any): Promise<any>;
     /** asks 'db:catalogue-picture' */
-    cataloguePicture?(entity: any, id: any, revision: any): Promise<any>;
+    cataloguePicture(entity: any, id: any, revision: any): Promise<any>;
     /** asks 'db:add' */
     add(entity: any, item: any): Promise<any>;
     /** asks 'db:update' */
@@ -185,8 +165,6 @@ declare namespace SF {
     exportPdf(html: any, name: any): Promise<any>;
     /** asks 'png:export' */
     exportPng(html: any, name: any): Promise<any>;
-    /** asks 'share:save' */
-    shareSave(text: any, name: any, kind: any): Promise<any>;
     /** asks 'custom:list' */
     customFields(entity: any): Promise<any>;
     /** asks 'custom:add' */
@@ -236,8 +214,6 @@ declare namespace SF {
     onHomeChanged(f: any): any;
     /** asks 'live:fullscreen' */
     liveFullscreen(on: any): Promise<any>;
-    /** asks 'win:fullscreen' */
-    windowFullscreen(on: any): Promise<any>;
     /** asks 'live:open' */
     liveOpen(): Promise<any>;
     /** asks 'net:status' */

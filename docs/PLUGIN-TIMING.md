@@ -1,8 +1,12 @@
 # Timing plugins — API 1
 
+> **In SlotForge Stage** the `lap` inputs of lane 1 (left) and lane 2 (right) are the finish beams: the app runs the tree, the ET runs from the green and
+> there is no reaction time. `pit` and `call` inputs and the outputs (lights, lane power) are part of the contract but a drag session does not use them. A
+> contract with beam roles is still to come (see STAGE-TODO.md).
+
 Timing plugins run in the trusted background runtime described in [PLUGIN-RUNTIME.md](PLUGIN-RUNTIME.md). One optional timing contribution per plugin registers a driver in **App Settings → Timing Hardware → Plugin Interface**. Installed plugins are discovered from their manifests; no edit to SlotForge's source is required.
 
-The app supplies the styled setup page, lane mapping, digital-level decoder and race adapter. Plugin authors supply device communication. Lap inputs go through the existing race engine, including formation laps, minimum-lap filtering, fuel, tyres, penalties, flags, Service Stop, race review and records. Virtual Rival lanes do not acquire physical cars or lane relay outputs. Results and resume checkpoints record the plugin ID, version, package digest, settings digest and lane configuration. Settings values themselves are not copied into that provenance record.
+The app supplies the styled setup page, lane mapping, digital-level decoder and race adapter. Plugin authors supply device communication. Results and resume checkpoints record the plugin ID, version, package digest, settings digest and lane configuration. Settings values themselves are not copied into that provenance record.
 
 This is a software integration API, not certification for any device. Physical hardware and timing accuracy have not been tested. Runtime API 1 packages support JavaScript and assets; packaged native `.node`, DLL and executable dependencies are not supported. Pure JavaScript/network drivers can use Node APIs. A driver that requires an external library or service must document and verify that dependency separately. Rich plugin-rendered pages and dynamic discovery pickers are later work; this version uses the existing text, number, checkbox and choice setting schemas.
 
@@ -13,7 +17,7 @@ This is a software integration API, not certification for any device. Physical h
 3. In **Timing Hardware**, choose **Plugin interface** as the hardware in use.
 4. Open **Plugin Interface**, select the driver, choose lane count and channel assignments, then **Save settings**.
 5. Choose **Connect**, and check covered/clear states under **Diagnostics**. Channels start at zero. A sensor already covered at connection must clear before it can count a crossing.
-6. Choose shared, separate or no pit sensors. Pit hold time, Service Stop, minimum lap time and track-call behaviour still come from Race Setup.
+6. Leave the pit sensors on **none**: a drag session does not read them.
 
 Connection is explicit, even when the trusted plugin starts automatically. Disconnect and stop the plugin before changing its own generated settings. Save, start it again in Plugins, then reconnect. Lane assignments cannot change while connected. Plugin mutation and timing-source changes are locked while a race owns the interface, including the ready screen and results review.
 

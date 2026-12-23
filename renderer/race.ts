@@ -60,6 +60,7 @@ async function renderRace() {
   const [drivers, cars, classes, profiles, audioSets, layouts, imageSets, teams, ladders] = await Promise.all(
     ['drivers', 'slotcars', 'raceclasses', 'dragprofiles', 'audiosets', 'layouts', 'imagesets', 'teams', 'laddertemplates'].map(list)
   );
+  await CarMakers.load(); // (the logos of the car makes: dragscreen.ts gives them to the Car Make Logo widget)
   if (!current()) return;
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
   const template = ladders.find(t => t.id === setup.ladderTemplate) as unknown as Record<string, unknown> | undefined;
@@ -136,7 +137,7 @@ async function renderRace() {
     linkFault: ''
   };
   const L = live;
-  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><div class="dr-body"><div data-dr-part="big" class="drs-big" hidden></div><div data-dr-part="screen"></div><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
+  host.innerHTML = `<div id="raceactive" class="dr-window rc-on"><div class="rc-bar dr-bar" data-dr-part="bar"><div data-dr-part="barin"></div><details class="rc-tools dr-tools"><summary class="btn">Tools</summary><div class="rc-menu" data-dr-part="tools"></div></details></div><p class="perfline muted" data-dr-part="perf" hidden></p><div class="perfvis" id="perfvis" hidden></div><div class="dr-body"><div data-dr-part="big" class="drs-big" hidden></div><div data-dr-part="screen"></div><div class="dr-deck"><div class="dr-main"><div data-dr-part="review"></div><div data-dr-part="over"></div><div class="dr-lanes" style="--n:${laneIds.length}" data-dr-part="lanes"></div><div data-dr-part="keys"></div><div data-dr-part="runs"></div></div><div class="dr-side"><div data-dr-part="col"></div></div></div></div></div>`;
   const part = (k: string) => host.querySelector(`[data-dr-part="${k}"]`) as HTMLElement | null;
   const setHtml = (el: HTMLElement | null, html: string) => {
     if (!el) return;
@@ -242,10 +243,31 @@ async function renderRace() {
     if (p) for (const l of laneIds) if (p.lanes[l]) out[l] = ses.nameOf(p.lanes[l]);
     return out;
   };
+  // a name as the audio set says it: the nickname or the callsign when the set asks for it, written as it sounds, or a recording
+  function spoken(name: string | undefined): { id: string; said: string } {
+    const e = name ? ses.state.entrants.find(x => x.name === name) : null;
+    if (!e) return { id: '', said: name || '' };
+    const set = audioSet as unknown as SF.AudioSet,
+      dr = (state.refs.drivers || []).find((d: SF.Driver) => d.id === e.driverId) as SF.Driver | undefined,
+      by = set.driverBy === 'nickname' || set.driverBy === 'callsign' ? String((dr && dr[set.driverBy]) || '').trim() : '';
+    return { id: e.driverId || '', said: AudioBooth.spoken(set.names, e.driverId, by || name) };
+  }
   function say(call: string, vars: Record<string, string>) {
     if (!audioSet || typeof Sound === 'undefined') return;
     try {
-      Sound.say(audioSet as unknown as SF.AudioSet, call, vars as unknown as SF.SoundVars);
+      const who = spoken(vars.driver);
+      Sound.say(
+        audioSet as unknown as SF.AudioSet,
+        call,
+        {
+          ...vars,
+          ...(vars.driver ? { driver: who.said } : {}),
+          ...(vars.other ? { other: spoken(vars.other).said } : {})
+        } as SF.SoundVars,
+        null,
+        undefined,
+        { driverId: who.id }
+      );
     } catch {
       /* a voice problem never stops the race */
     }
@@ -255,7 +277,7 @@ async function renderRace() {
     if (!audioSet || typeof Sound === 'undefined' || !Sound.ambientFor) return;
     for (const e of events)
       try {
-        Sound.ambientFor(audioSet as unknown as SF.AudioSet, e, {} as SF.SoundVars, null, null);
+        Sound.ambientFor(audioSet as unknown as SF.AudioSet, e);
       } catch {
         /* a sound problem never stops the race */
       }
@@ -320,6 +342,7 @@ async function renderRace() {
   // (resolves when the race as it is now is kept: the results are saved only after that, both write the same recovery)
   function checkpoint(): Promise<void> {
     if (!api.saveResume || L.saved) return Promise.resolve();
+    if (!L.started && typeof PerfUI !== 'undefined') PerfUI.raceStarted(); // (the Performance line: the worst figures count from here)
     L.started = true;
     if (cpOn) {
       cpAgain = true;
@@ -346,7 +369,6 @@ async function renderRace() {
           setup: r.setup,
           track: r.track,
           rows: r.rows,
-          ...(r.champ ? { champ: r.champ } : {}),
           drag: { storageRunId, state: ses.state }
         }
       });
@@ -967,12 +989,15 @@ async function renderRace() {
   L.frame = frame;
   function paint() {
     if (!L.alive || !host.isConnected || state.tab !== 'race') return; // (parked behind another tab: app.ts paints it again when it is shown)
+    const perf = typeof PerfUI !== 'undefined' ? PerfUI.phases() : null,
+      began = perf ? performance.now() : 0;
     if (L.screen)
       try {
         L.screen.paint();
       } catch (x) {
         console.error(x); // (the race screen never stops the race)
       }
+    if (perf) perf('race screen');
     const snap = ses.snapshot(nowUs());
     const sNow = stateNow(snap);
     const [clock, note] = clockOf(snap, sNow.key);
@@ -1036,6 +1061,20 @@ async function renderRace() {
     const rv = L.review ? reviewVm() : null;
     setHtml(part('review'), rv ? DragControl.reviewHtml(rv) : '');
     setHtml(part('tools'), toolsHtml());
+    if (perf) {
+      perf('controls and lists');
+      PerfUI.noteUpdate(performance.now() - began);
+    }
+  }
+  // the Performance line (App Settings › Performance), and what the report says about this race
+  let perfOff = () => {};
+  if (typeof PerfUI !== 'undefined') {
+    PerfUI.race = () => ({
+      name: ses.state.name,
+      widgets: host.querySelectorAll('.drs-stage .lw, .canvas.live .lw').length,
+      lanes: laneIds.length
+    });
+    if (state.settings && state.settings.perfLine) perfOff = PerfUI.line(part('perf'));
   }
   L.paint = paint;
   L.repaintNow = paint;
@@ -1080,8 +1119,7 @@ async function renderRace() {
         profileId: profileRec ? profileRec.id : '',
         date
       }),
-      ...(ses.state.resumed ? { resumed: ses.state.resumed } : {}),
-      ...(r.champ ? { champ: r.champ } : {})
+      ...(ses.state.resumed ? { resumed: ses.state.resumed } : {})
     };
     L.saving = true;
     L.msg = 'Saving the results…';
@@ -1095,13 +1133,6 @@ async function renderRace() {
       L.rescue = null;
       const cleared = await Promise.resolve(api.clearResume ? api.clearResume() : true).catch(() => false);
       L.msg = `Saved ${passes.length} passes.${cleared ? '' : ' Its recovery could not be removed: Home may offer it again; choose Delete there.'}`;
-      // (the next race is a normal race until a session of the championship is loaded again)
-      if (r.champ && state.settings && state.settings.champTag)
-        try {
-          state.settings = (await api.setSettings({ champTag: null })) || state.settings;
-        } catch {
-          /* the card on Home stays as it was */
-        }
     } catch (x) {
       L.saving = false;
       L.rescue = { session, passes };
@@ -1154,7 +1185,6 @@ async function renderRace() {
     state.tab = 'home';
     if (to === 'results' && savedId) {
       state.focusSession = savedId;
-      state.resultsSub = 'racing';
       state.tab = 'database';
       state.sub = 'results';
     } else if (to === 'setup') state.tab = 'setup';
@@ -1269,6 +1299,8 @@ async function renderRace() {
     if (L.screen) L.screen.publish(); // (it only sends what changed, and a sign of life once a second)
   }, 50);
   L.leave = () => {
+    perfOff();
+    if (typeof PerfUI !== 'undefined') PerfUI.race = null;
     if (L.screen) L.screen.leave();
     clearInterval(ticker);
     clearTimeout(L.timer);

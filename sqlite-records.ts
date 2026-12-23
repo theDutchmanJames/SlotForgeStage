@@ -244,7 +244,7 @@ function removeRecord(
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems', 'dragevents'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'dragevents'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   const lapKey = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' } as Record<string, string | undefined>)[table];
@@ -288,10 +288,10 @@ function removeRecord(
 // own place (replace keeps lap_index and the derived tables right); the cars stay the same, so their lap counters do not change.
 function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, expectedIntoRevision }: any) {
   // any: command payload (checked here)
-  if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw Error('Choose two drivers to merge.');
-  if (fromId === intoId) throw Error('A driver cannot be merged into itself.');
-  if (!s.get('drivers', fromId)) throw Error('The driver to merge was not found.');
-  if (!s.get('drivers', intoId)) throw Error('The driver to keep was not found.');
+  if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw Error('Choose two racers to merge.');
+  if (fromId === intoId) throw Error('A racer cannot be merged into itself.');
+  if (!s.get('drivers', fromId)) throw Error('The racer to merge was not found.');
+  if (!s.get('drivers', intoId)) throw Error('The racer to keep was not found.');
   s.expect('drivers', fromId, expectedFromRevision);
   s.expect('drivers', intoId, expectedIntoRevision);
   const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table, as record-cascades reads them
@@ -301,7 +301,7 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems', 'dragevents'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'dragevents'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   data.laps = s

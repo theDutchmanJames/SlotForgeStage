@@ -5,13 +5,11 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
 
-test('Timing Desk Connect connects also when "connect when the app starts" is off', () => {
-  const desk = code('renderer/hwdeskview.js');
-  assert(has(desk, 'tmAutoConnect(true)'));
-  assert(has(desk, 'mgAutoConnect(true)'));
-  assert(has(desk, "plugin: () => typeof ptConnect === 'function' && ptConnect()"));
-  assert(has(code('renderer/hardwareui.js'), '(!t.auto && !force)'));
-  assert(has(code('renderer/megaui.js'), '(!t.auto && !force)'));
+test('Connect on the Trackmate page connects also when "connect when the app starts" is off', () => {
+  const ui = code('renderer/hardwareui.js'),
+    at = ui.indexOf("$('hw-conn').onclick");
+  assert(at > 0);
+  assert(!ui.slice(at, at + 400).includes('.auto'), 'the choice is for the start of the app only');
 });
 
 test('a remembered device is not connected by itself when its auto-connect is off', () => {
@@ -20,7 +18,8 @@ test('a remembered device is not connected by itself when its auto-connect is of
     dev = { vid: 0x2341, pid: 0x43 };
   assert.equal(D.decide({ tmDevice: dev }, info, { chosen: 'trackmate' }).action, 'connect');
   assert.equal(D.decide({ tmDevice: dev, tmAuto: false }, info, { chosen: 'trackmate' }).action, 'none');
-  assert.equal(D.decide({ mgDevice: dev, mgAuto: false }, info, { chosen: 'mega' }).action, 'none'); // (1.1.0: a SlotForge board; the retired box's abDevice is not offered)
+  assert.equal(D.decide({ stageDevice: dev }, info, { chosen: 'stage' }).action, 'connect');
+  assert.equal(D.decide({ mgDevice: dev }, info, { chosen: 'mega' }).action, 'ask', 'a board of lap racing is not one it knows');
   assert.equal(D.decide({ dsDevice: dev }, info, { chosen: 'ds' }).action, 'ask', 'a DS device remembered before is not one SlotForge Stage knows');
 });
 
@@ -40,9 +39,6 @@ test('the port question of the Trackmate page is kept for a redraw, and a droppe
   assert(has(tm, 'if (id !== null) api.hwChosen(id);'));
 });
 
-test('SlotForge board start-up commands and bytes read after Disconnect belong to their own connection', () => {
-  const mg = code('renderer/megaui.js');
-  assert(has(mg, 'if (!mg.open || mg.gen !== gen) return;'));
-  assert(has(mg, 'if (mg.open && mg.gen === gen && value && value.length) L.feed(value);'));
+test('bytes read after Disconnect are not used', () => {
   assert(has(code('renderer/hardwareui.js'), 'if (hw.open && value && value.length) tmReceive(value);'));
 });

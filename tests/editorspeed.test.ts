@@ -93,7 +93,7 @@ test('anything but the numbers changed: drawn and fitted afresh', () => {
 test('a frame of the sample race fits again only the widgets whose shape or colour changed', () => {
   const L = code('renderer/layouttry.js');
   assert.ok(has(L, 'if (sameLook && patchDigits(val, last, html) && fitHolds(val, w)) return;'));
-  assert.ok(has(L, "look = o ? [o.color, o.bg, o.disabled].join('|') : '';"), 'a colour change (a car in the pits) is painted');
+  assert.ok(has(L, "look = o ? [o.color, o.bg].join('|') : '';"), 'a colour change is painted');
 });
 
 test('the editor reads the canvas height once, and measures every widget before it fits any', () => {

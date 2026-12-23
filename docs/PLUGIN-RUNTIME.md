@@ -96,7 +96,7 @@ An optional `manifest.display` contributes data-rendered widgets, custom pages a
 
 ## Race rules
 
-An optional `manifest.rules` contribution appears in Race Setup → Rules and Systems. Its `rules(context)` export prepares a bounded program before racing. Fuel/tyre modifiers, lap-time consequences and competition bonuses run through the existing engine, without per-crossing worker requests. Results and recovery retain the exact program and provenance. See [Rule API 1](PLUGIN-RULES.md) for the supported expressions, ordering and limits.
+An optional `manifest.rules` contribution prepares a bounded race-rule program ([PLUGIN-RULES.md](PLUGIN-RULES.md)). SlotForge Stage checks it but does not use it in a session.
 
 ## Verification
 

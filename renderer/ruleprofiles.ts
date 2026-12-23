@@ -471,7 +471,7 @@ const RuleProfilesLib = (function (root: any) {
         {
           key: 'launch',
           label: 'Launch',
-          hint: 'Relay: the board switches the lane on at green (proxy racing, no driver).',
+          hint: 'Relay: the board switches the lane on at green (proxy racing, no racer).',
           type: 'seg',
           options: [
             ['driver', 'The racer'],

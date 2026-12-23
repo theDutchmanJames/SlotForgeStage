@@ -61,7 +61,7 @@ const FrameLib = (function (root: any) {
   }; // (three decimals: a half unit on a page of 1000 is 0.05cqw)
   const style = (bgColor: string, w: SF.FrameWidget, classic: string, layout: SF.FrameLayout, U: any) => {
     // any: as widthCss
-    if (modern(w, layout)) return modernStyle(bgColor, w, classic, layout, U);
+    if (modern(w, layout)) return modernStyle(w, layout, U);
     const bg = safe(bgColor) || 'var(--panel)',
       m = mode(w),
       t = transparency(w, layout),
@@ -154,37 +154,13 @@ const FrameLib = (function (root: any) {
 
   // New settings are opt-in. Missing properties continue to resolve from the
   // original layout/widget settings, so opening an old layout never migrates it.
-  // (2026-12) Timing Colours: how a time is coloured against the others, as on a Grand Prix timing screen (the sector widgets, the last-laps
-  // bars). 'theme': each widget theme's own shades (allinone.css, --tc-*); 'custom': these four, in every theme.
-  const TIMING_KEYS = ['tcBestColor', 'tcPbColor', 'tcSlowColor', 'tcNoneColor'];
-  const TIMING_DEFAULTS = {
-    tcSource: 'theme',
-    tcBestColor: '#a44bf5',
-    tcPbColor: '#2bd94a',
-    tcSlowColor: '#ffd600',
-    tcNoneColor: '#5b6470'
-  };
   // black or white text on a colour, whichever reads better
-  const inkOn = (c: string) => {
-    const n = parseInt(c.slice(1), 16) || 0;
-    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#0b0d10' : '#ffffff';
+  const onColor = (c: string) => {
+    const n = parseInt(String(c).slice(1), 16) || 0;
+    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#000' : '#fff';
   };
-  // the widget's own colours as CSS variables (nothing when it follows its theme)
-  function timingColours(w: SF.FrameWidget = {}, l: SF.FrameLayout = {}) {
-    const a = appearance(w, l) as Record<string, unknown>;
-    if (a.tcSource !== 'custom') return '';
-    return ['best', 'pb', 'slow', 'none']
-      .map((k, i) => {
-        const c = hex(a[TIMING_KEYS[i]]) || (TIMING_DEFAULTS as Record<string, string>)[TIMING_KEYS[i]];
-        return `--tc-${k}:${c};--tc-${k}-ink:${inkOn(c)}`;
-      })
-      .join(';');
-  }
   const PALETTE = ['#2f9fc5', '#76a747', '#e64d59', '#f0c329', '#ae82e8', '#f39436', '#e882b0', '#c4ccd8'];
   const APP_CHOICES = {
-    lapAppearance: ['both', 'surface', 'glow'],
-    lapSource: ['event', 'lane'],
-    tcSource: ['theme', 'custom'],
     fill: ['solid', 'gradient', 'none'],
     source: ['theme', 'lane', 'custom'],
     gradientSource: ['theme', 'lane', 'custom'],
@@ -193,8 +169,7 @@ const FrameLib = (function (root: any) {
     accent: ['shade', 'lane', 'custom', 'none'],
     edge: ['top', 'left', 'right'],
     depth: ['follow', '0', '35', '55', '75'],
-    spacing: ['legacy', 'compact', 'comfortable', 'custom'],
-    highlightTarget: ['background', 'text', 'text-border']
+    spacing: ['legacy', 'compact', 'comfortable', 'custom']
   };
   const APP_NUMBERS = {
     paddingTop: [0, 60, 1],
@@ -202,8 +177,6 @@ const FrameLib = (function (root: any) {
     paddingBottom: [0, 60, 1],
     paddingLeft: [0, 60, 1],
     contentGap: [0, 40, 1],
-    lapIntensity: [5, 70, 1],
-    lapDuration: [200, 1500, 50],
     gradientOpacity: [0, 100, 1],
     angle: [0, 359, 1],
     borderShade: [-100, 100, 1],
@@ -226,25 +199,13 @@ const FrameLib = (function (root: any) {
       const v = number(a[k], lo, hi, null, step);
       if (v !== null) (out as Record<string, unknown>)[k] = v;
     }
-    for (const k of [
-      'baseColor',
-      'gradientColor',
-      'borderColor',
-      'accentColor',
-      'lapColor',
-      'lapPbColor',
-      'lapRecordColor',
-      ...TIMING_KEYS
-    ])
+    for (const k of ['baseColor', 'gradientColor', 'borderColor', 'accentColor'])
       if (hex(a[k])) (out as Record<string, unknown>)[k] = hex(a[k]);
-    for (const k of ['separatePadding', 'highlights', 'lapEnabled', 'lapKeepRecords'])
-      if (typeof a[k] === 'boolean') (out as Record<string, unknown>)[k] = a[k];
+    if (typeof a.separatePadding === 'boolean') out.separatePadding = a.separatePadding;
     return out;
   }
-  // (Lap Highlights and Timing Colours do not change the frame: setting them keeps a widget's original look)
-  const frameKey = (k: string) => !k.startsWith('lap') && !k.startsWith('tc');
   const modern = (w: SF.FrameWidget | null | undefined, l: SF.FrameLayout) =>
-    !!(Object.keys(cleanAppearance(l?.widgetAppearance)).some(frameKey) || Object.keys(cleanAppearance(w?.appearance)).some(frameKey));
+    !!(Object.keys(cleanAppearance(l?.widgetAppearance)).length || Object.keys(cleanAppearance(w?.appearance)).length);
   function appearance(w: SF.FrameWidget = {}, l: SF.FrameLayout = {}) {
     const oldLane = laneStyle(w, l),
       oldOpacity = 100 - transparency(w, l),
@@ -277,21 +238,9 @@ const FrameLib = (function (root: any) {
       paddingBottom: 10,
       paddingLeft: 10,
       contentGap: 12,
-      highlights: true,
-      highlightTarget: 'background',
       gradientSource: bound ? 'lane' : 'theme',
       gradientColor: '#299ec3',
       gradientOpacity: 100,
-      lapEnabled: true,
-      lapAppearance: 'both',
-      lapSource: 'event',
-      lapKeepRecords: true,
-      lapIntensity: 30,
-      lapDuration: 500,
-      lapColor: '#ffffff',
-      lapPbColor: '#38d27a',
-      lapRecordColor: '#b575ff',
-      ...TIMING_DEFAULTS,
       ...gradientDefaults(l?.widgetAppearance),
       ...cleanAppearance(l?.widgetAppearance),
       ...gradientDefaults(w?.appearance),
@@ -326,13 +275,11 @@ const FrameLib = (function (root: any) {
             ? 'var(--line)'
             : tint(baseColour(w, l), shade);
   }
-  function modernStyle(eventBg: string, w: SF.FrameWidget, _classic: string, l: SF.FrameLayout, U: number | undefined) {
+  function modernStyle(w: SF.FrameWidget, l: SF.FrameLayout, U: number | undefined) {
     const a = appearance(w, l),
-      base = baseColour(w, l),
-      event = a.highlights && a.highlightTarget === 'background' && safe(eventBg) && safe(eventBg) !== base ? safe(eventBg) : '',
-      colour = event || base;
-    let bg = fade(colour, 100 - a.surfaceOpacity);
-    if (a.fill === 'gradient' && !event) {
+      base = baseColour(w, l);
+    let bg = fade(base, 100 - a.surfaceOpacity);
+    if (a.fill === 'gradient') {
       const seed =
         a.gradientSource === 'custom'
           ? a.gradientColor
@@ -344,7 +291,7 @@ const FrameLib = (function (root: any) {
       const start = `color-mix(in srgb, ${seed} ${a.gradientOpacity}%, ${base})`;
       bg = `linear-gradient(${a.angle}deg, ${fade(start, 100 - a.surfaceOpacity)}, ${fade(base, 100 - a.surfaceOpacity)})`;
     }
-    if (a.fill === 'none' && !event) bg = 'transparent';
+    if (a.fill === 'none') bg = 'transparent';
     const border = sourceColour(a.border, a.borderColor, a.borderShade, w, l) || 'transparent';
     return {
       background: bg,
@@ -542,7 +489,7 @@ const FrameLib = (function (root: any) {
   }
   // (a widget theme: the theme's surface and page instead of the app theme's, widgetthemes.ts)
   const themeTokens = (w: SF.FrameWidget, l: SF.FrameLayout) => root.WidgetThemes?.tokens?.(w, l) || null;
-  function surfaceSamples(w: SF.FrameWidget, l: SF.FrameLayout, eventBg?: string) {
+  function surfaceSamples(w: SF.FrameWidget, l: SF.FrameLayout) {
     const p0 = palette();
     if (!p0) return null;
     const T = themeTokens(w, l),
@@ -554,79 +501,22 @@ const FrameLib = (function (root: any) {
       const seed = a.gradientSource === 'custom' ? a.gradientColor : a.gradientSource === 'lane' ? laneColour(w, l) || p.accent : p.accent;
       ends = [mixHex(seed, base, a.gradientOpacity / 100), base];
     }
-    const event = a.highlights && a.highlightTarget === 'background' && safe(eventBg) !== baseColour(w, l) && hex(eventBg);
-    if (event) ends = [event, event];
-    const opacity = a.fill === 'none' && !event ? 0 : a.surfaceOpacity / 100;
+    const opacity = a.fill === 'none' ? 0 : a.surfaceOpacity / 100;
     return Array.from({ length: 9 }, (_, i) => mixHex(mixHex(ends[0], ends[1], i / 8), p.bg, opacity));
   }
-  function inkFor(w: SF.FrameWidget, l: SF.FrameLayout, eventBg: string | undefined) {
+  function inkFor(w: SF.FrameWidget, l: SF.FrameLayout) {
     const p = palette(),
-      points = surfaceSamples(w, l, eventBg);
+      points = surfaceSamples(w, l);
     if (!p || !points) return '';
     // a themed widget keeps its theme's text colour while it reads well on what is behind it
     const T = themeTokens(w, l),
       own = hex(T?.ink),
       a = appearance(w, l),
-      themeSurface =
-        a.source === 'theme' &&
-        a.fill !== 'none' &&
-        a.surfaceOpacity >= 50 &&
-        !(a.highlights && a.highlightTarget === 'background' && eventBg);
+      themeSurface = a.source === 'theme' && a.fill !== 'none' && a.surfaceOpacity >= 50;
     if (own && themeSurface && Math.min(...points.map(x => contrast(own, x))) >= 3) return 'var(--ink)';
     return [own || p.ink, '#101820', '#ffffff'].sort(
       (x, y) => Math.min(...points.map(p => contrast(y, p))) - Math.min(...points.map(p => contrast(x, p)))
     )[0];
-  }
-  const stateInkCache = new Map();
-  function stateInk(w: SF.FrameWidget, l: SF.FrameLayout, colour: string) {
-    const p = palette(),
-      seed = hex(colour);
-    if (!seed || !p) return safe(colour);
-    const a = appearance(w, l),
-      key = JSON.stringify([
-        seed,
-        p,
-        themeTokens(w, l)?.panelHex,
-        themeTokens(w, l)?.page,
-        baseColour(w, l),
-        a.fill,
-        a.gradientSource,
-        a.gradientColor,
-        a.gradientOpacity,
-        laneColour(w, l),
-        a.surfaceOpacity
-      ]);
-    if (stateInkCache.has(key)) return stateInkCache.get(key);
-    const points = surfaceSamples(w, l),
-      score = (c: string) => Math.min(...points!.map(bg => contrast(c, bg)));
-    let best = seed,
-      bestScore = score(seed);
-    // Preserve the hue, using the smallest light/dark adjustment that reads well.
-    if (bestScore < 4.5)
-      outer: for (let step = 1; step <= 40; step++)
-        for (const end of ['#000000', '#ffffff']) {
-          const c = mixHex(end, seed, step / 40),
-            s = score(c);
-          if (s > bestScore) {
-            best = c;
-            bestScore = s;
-          }
-          if (s >= 4.5) {
-            best = c;
-            break outer;
-          }
-        }
-    if (stateInkCache.size >= 128) stateInkCache.clear();
-    stateInkCache.set(key, best);
-    return best;
-  }
-  function stateText(w: SF.FrameWidget, l: SF.FrameLayout, out: SF.FrameColours = {}) {
-    const a = appearance(w, l);
-    if (!a.highlights || a.highlightTarget === 'background') return '';
-    // Background + contrast text is the renderer's event signal. A plain lane
-    // swatch has no contrast text, so its lane colour is not a race warning.
-    const colour = out.bg && out.color ? safe(out.bg) : w.type === 'clock' && w.opt?.flagColour !== false ? safe(out.color) : '';
-    return colour ? stateInk(w, l, colour) : '';
   }
   // Applied to both editor and live DOM. No timing state is changed.
   function present(el: SF.FrameElement, w: SF.SizedFrameWidget, l: SF.FrameLayout, out: SF.FrameColours = {}, refit: unknown) {
@@ -640,7 +530,7 @@ const FrameLib = (function (root: any) {
     if (enhanced) {
       el.classList.add('ws-appearance');
       el.dataset.wsDepth = a.depth;
-      Object.assign(el.style, modernStyle(out.bg || baseColour(w, l), w, 'var(--line)', l, 1000));
+      Object.assign(el.style, modernStyle(w, l, 1000));
       el.style.setProperty('--wf', String(solidity(w, l)));
       if (a.depth === 'follow') el.style.removeProperty('--depth');
       else el.style.setProperty('--depth', String(Number(a.depth) / 100));
@@ -661,24 +551,11 @@ const FrameLib = (function (root: any) {
     }
     if (enhanced || type) {
       if (t.textSource === 'custom' && hex(w.textColor)) el.style.color = hex(w.textColor);
-      else if (a.highlights && out.color) el.style.color = out.color;
-      else el.style.color = t.textSource === 'theme' ? 'var(--ink)' : enhanced ? inkFor(w, l, out.bg) : w.textColor || '';
+      else if (out.color) el.style.color = out.color;
+      else el.style.color = t.textSource === 'theme' ? 'var(--ink)' : enhanced ? inkFor(w, l) : w.textColor || '';
     }
-    // Follow flags is the clock's explicit text-colour choice, independent of surface highlights.
-    if (w.type === 'clock' && w.opt?.flagColour !== false) el.style.color = out.color || 'var(--clock-green)';
-    const stateColour = stateText(w, l, out);
-    if (stateColour) {
-      el.dataset.wsStateText = '';
-      el.style.setProperty('--ws-state-ink', stateColour);
-      el.style.color = stateColour;
-      if (a.highlightTarget === 'text-border') {
-        el.style.borderColor = stateColour;
-        el.style.borderWidth = `max(1px, ${Math.max(1, a.borderWidth) / 10}cqw)`;
-      }
-    } else {
-      delete el.dataset.wsStateText;
-      el.style.removeProperty('--ws-state-ink');
-    }
+    delete el.dataset.wsStateText; // (set by a colour rule: widgetdesign.ts)
+    el.style.removeProperty('--ws-state-ink');
     const split = a.separatePadding,
       hadSplit = el.dataset.wdPadding !== undefined;
     el.toggleAttribute('data-wd-padding', split);
@@ -699,7 +576,7 @@ const FrameLib = (function (root: any) {
     // Rules may change even when the displayed number does not. Restore the base first.
     if (w.designRules?.length && !enhanced) {
       Object.assign(el.style, style(out.bg || baseColour(w, l), w, 'var(--line)', l, 1000));
-      if (!type) el.style.color = stateColour || out.color || root.Widgets?.colorsOf(w, l)?.color || w.textColor || 'var(--ink)';
+      if (!type) el.style.color = out.color || root.Widgets?.colorsOf(w, l)?.color || w.textColor || 'var(--ink)';
       const stripe = laneStripe(w, l, laneColour(w, l));
       el.classList.remove('lcstripe-top', 'lcstripe-side', 'lcstripe-right');
       if (stripe.cls) el.classList.add(stripe.cls.trim());
@@ -707,7 +584,7 @@ const FrameLib = (function (root: any) {
       el.style.setProperty('--lane-size', stripe.size || '0px');
     }
     root.WidgetDesign?.decorate(el, w, out, l);
-    // (Neon glow of the border, widgetthemes.css: the border's own colour as it is painted now, also a race-state or design-rule colour;
+    // (Neon glow of the border, widgetthemes.css: the border's own colour as it is painted now, also a design-rule colour;
     // a border that is off has no glow)
     const borderNow = el.style.borderColor;
     if (borderNow && borderNow !== 'transparent') el.style.setProperty('--wg-border', borderNow);
@@ -850,7 +727,7 @@ const FrameLib = (function (root: any) {
     // title as the heading above them: over them it would cover the first one.
     const value = el?.querySelector?.(':scope > .lw-val') as HTMLElement | null;
     if (!value?.style) return;
-    if (title && fillsUp(w, value) && title.offsetHeight) {
+    if (title && fillsUp(w) && title.offsetHeight) {
       value.style.top = headingRoom(title) + 'px';
       value.dataset.heading = '1';
     } else if (value.dataset?.heading) {
@@ -859,26 +736,8 @@ const FrameLib = (function (root: any) {
       delete value.dataset.heading;
     }
   }
-  const TITLE_ROW = new Set([
-    'leaderboard',
-    'heatlist',
-    'nextheat',
-    'lastlap',
-    'racechart',
-    'aiosectortower',
-    // (the cards made of cells fill the whole widget: allinone.ts)
-    'aiolane',
-    'aiotiming',
-    'aiodriver',
-    'aiosectors',
-    'aiobestsectors'
-  ]);
-  // (the Lap Times List with one lap is a value, not a list)
   // (a widget made in the Widget Studio and a plugin's widget are laid out in blocks from the top: those keep the heading too)
-  const fillsUp = (w: SF.FrameWidget, v: HTMLElement) =>
-    !!w.opt?.composition || w.type === 'pluginlane' || w.type === 'pluginrace'
-      ? true
-      : TITLE_ROW.has(w.type || '') && (w.type !== 'lastlap' || !!v.querySelector(':scope > .ll'));
+  const fillsUp = (w: SF.FrameWidget) => !!w.opt?.composition || w.type === 'pluginlane' || w.type === 'pluginrace';
   const headingRoom = (title: HTMLElement) => Math.round(title.offsetTop + title.offsetHeight + 4);
   // A line of text has room above and below its figures, and not the same in every font: the figures themselves go on the middle line of the widget.
   // Measured on a 0, once per font, so the values of one row of lanes keep one baseline whatever their letters are.
@@ -944,18 +803,7 @@ const FrameLib = (function (root: any) {
     if (!v || !box.cw || !box.ch) return false;
     const t = typography(w),
       scale = box.width / (w.w || box.cw);
-    const rowHeader = el.classList.contains('rcell') && el.parentElement?.classList.contains('rrow-head');
-    const rowSize = el.classList.contains('rcell') && Number.isFinite(w.rowTextSize) ? Math.max(1, w.rowTextSize!) : null;
-    // Row headers already scale with their saved design. A widget-size floor
-    // must not enlarge them again inside a proportionally reduced header cell.
-    const valueMin = rowHeader
-        ? 1
-        : rowSize !== null
-          ? Math.min(6, rowSize)
-          : t.mode === 'manual'
-            ? Math.max(6, Math.min(t.minSize, t.valueSize * scale))
-            : t.minSize,
-      supportMin = rowSize !== null ? Math.min(6, rowSize) : t.mode === 'manual' ? 6 : Math.min(11, t.minSize);
+    const valueMin = t.mode === 'manual' ? Math.max(6, Math.min(t.minSize, t.valueSize * scale)) : t.minSize;
     // A previous small-frame warning must not hide text from the next fit measurement.
     el.classList.remove('wf-crowded');
     v.style.transform = '';
@@ -963,19 +811,12 @@ const FrameLib = (function (root: any) {
     fitTitle(el, w);
     const kind = w.layoutKind || root.Widgets?.layoutOfWidget(w) || 'text';
     const simple = !v.children.length,
-      list = kind === 'list' && v.querySelector(':scope > .ll'),
       composition = kind === 'composition' && v.querySelector(':scope > .wc-root');
-    const aio = kind === 'aio',
-      richText = kind === 'text' || kind === 'flow';
-    const rows = kind === 'rows',
-      handled = simple || richText || list || composition || aio || rows;
-    if (!handled) return false;
+    if (!simple && kind !== 'text' && !composition) return false;
     // Explicit spacing wins. Otherwise use a modest screen-pixel safety margin.
-    const pad = el.classList.contains('rcell')
-      ? Math.min(2, el.clientHeight * 0.1, el.clientWidth * 0.06)
-      : el.classList.contains('ws-spacing')
-        ? parseFloat(el.style.getPropertyValue('--ws-padding')) || 0
-        : Math.min(10, el.clientWidth * 0.06, el.clientHeight * 0.06);
+    const pad = el.classList.contains('ws-spacing')
+      ? parseFloat(el.style.getPropertyValue('--ws-padding')) || 0
+      : Math.min(10, el.clientWidth * 0.06, el.clientHeight * 0.06);
     el.classList.add('wf-fitted');
     Object.assign(v.style, {
       left: pad + 'px',
@@ -988,37 +829,17 @@ const FrameLib = (function (root: any) {
     });
     if (el.hasAttribute?.('data-wd-padding'))
       for (const side of ['top', 'right', 'bottom', 'left']) v.style[side] = el.style.getPropertyValue('--wd-pad-' + side);
-    if (fillsUp(w, v)) {
+    if (fillsUp(w)) {
       const title = el.querySelector(':scope > .lw-title') as HTMLElement | null;
       if (title && title.offsetHeight) v.style.top = Math.max(parseFloat(v.style.top) || 0, headingRoom(title)) + 'px';
     }
     let ok = true;
-    if (rows) {
-      const table = v.querySelector(':scope > .lb');
-      if (table) {
-        // Keep the chosen type size when it fits; shrink the complete classic
-        // table together so column spacing and flag proportions stay intact.
-        const max = parseFloat(root.getComputedStyle(v).fontSize) || t.valueSize;
-        const fits = () => textFits(table, v) && table.scrollWidth <= v.clientWidth + 1 && table.scrollHeight <= v.clientHeight + 1;
-        ok = fits();
-        if (!ok && (t.mode === 'auto' || t.shrink))
-          ok = fitSize(
-            Math.min(max, t.minSize / 0.8),
-            max,
-            (size: number) => {
-              v.style.fontSize = size + 'px';
-            },
-            fits
-          ).fits;
-      } else root.Rows?.fitText(v);
-    } else if (composition) {
+    if (composition) {
       root.WidgetCompose?.fit(el, w);
       ok = !el.classList.contains('wc-crowded');
-    } else if (aio) {
-      ok = root.AllInOne?.fit(v, w, { scale, valueMin, supportMin, t }) !== false;
-    } else if (simple || richText || list) {
+    } else {
       const numeric = /^[\d\s+−—:.,%×/-]+$/.test(v.textContent);
-      // (a short phrase in a wide widget reads as one line: "14 laps to go"; a choice of the widget's own wins)
+      // (a short phrase in a wide widget reads as one line: "1st on the ladder"; a choice of the widget's own wins)
       const phrase =
         simple &&
         !numeric &&
@@ -1026,21 +847,10 @@ const FrameLib = (function (root: any) {
         !w.typography?.longText &&
         v.textContent.length <= 28 &&
         v.clientWidth > v.clientHeight * 1.8;
-      v.style.whiteSpace = !rowHeader && !phrase && (simple || richText) && t.longText === 'wrap' && !numeric ? 'normal' : 'nowrap';
+      v.style.whiteSpace = !phrase && t.longText === 'wrap' && !numeric ? 'normal' : 'nowrap';
       v.style.overflowWrap = 'normal';
-      let initial = t.mode === 'manual' ? (rowSize ?? t.valueSize * scale) : Math.min(512, Math.max(v.clientWidth, v.clientHeight));
-      // Fit the whole grid uniformly, including lap numbers and column gaps.
-      if (list) {
-        if (t.mode === 'manual') initial = Math.max(valueMin, rowSize ?? t.valueSize * scale) / 0.8;
-        list.style.maxWidth = 'none';
-        list.style.flexShrink = '0';
-        list.style.setProperty('--ll-space', scale + 'px');
-        list.style.setProperty(
-          '--lap-number-ch',
-          String(Math.max(1, ...[...list.querySelectorAll('.lln')].map(n => n.textContent.trim().length)))
-        );
-      }
-      const min = list ? valueMin / 0.8 : valueMin;
+      const initial = t.mode === 'manual' ? t.valueSize * scale : Math.min(512, Math.max(v.clientWidth, v.clientHeight));
+      const min = valueMin;
       const computed = root.getComputedStyle(v),
         tabular = /^(?:"?SF (?:Inter|Roboto Mono|Barlow Condensed)|"?Segoe UI)/.test(computed.fontFamily) || equalDigits(computed);
       // (2.4.0 review, speed) plain text in a font with equal-width digits: the same fit holds while only digits change (read by LiveCanvas)
@@ -1053,7 +863,6 @@ const FrameLib = (function (root: any) {
         t.mode,
         t.shrink,
         t.longText,
-        w.numberFormat,
         tabular ? v.textContent.replace(/\d/g, '0') : v.textContent,
         w.opt,
         w.fonts,
@@ -1111,8 +920,7 @@ const FrameLib = (function (root: any) {
 
   const api = {
     fitTitle,
-    timingColours,
-    TIMING_KEYS,
+    onColor,
     LANE_STYLES,
     ownLaneStyle,
     layoutLaneStyle,
@@ -1154,7 +962,6 @@ const FrameLib = (function (root: any) {
     textFits,
     equalDigits,
     inkFor,
-    stateText,
     themeKey,
     APP_CHOICES,
     APP_NUMBERS,

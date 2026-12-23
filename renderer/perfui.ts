@@ -91,20 +91,9 @@ const PerfUI: any = (() => {
     watchers > 0
       ? {
           now: pnow,
-          add: (type: string, drawMs: number, writeMs: number, fitMs: number) => mon().widget(type, drawMs, writeMs, fitMs),
-          note: (type: string | undefined, what: unknown) => mon().delta(type, what)
+          add: (type: string, drawMs: number, writeMs: number, fitMs: number) => mon().widget(type, drawMs, writeMs, fitMs)
         }
       : null;
-  // (1.60.5) a Delta Timer badge was measured because its widget or the window changed size (canvas.js): only counted while somebody looks
-  const deltaNote = (type: string | number, what: unknown) => {
-    if (watchers > 0) {
-      try {
-        mon().delta(type, what);
-      } catch (x) {
-        /* a note that does not fit is left out */
-      }
-    }
-  };
   // something that happened, for the report ("Live Race window opened"); the race starting also starts the worst figures and the rows of the report again
   const mark = (txt: string | null) => {
     try {
@@ -311,7 +300,6 @@ const PerfUI: any = (() => {
     noteUpdate,
     phases,
     widgetTimer,
-    deltaNote,
     mark,
     raceStarted,
     line,

@@ -630,9 +630,7 @@ const SettingsRail = (() => {
       if (typeof SettingsSheet !== 'undefined') {
         const parts = secs.length
           ? secs.filter(s => !s.el.hidden).map(s => s.el.querySelector(':scope > .tm-content') || s.el)
-          : [...canvas.querySelectorAll(cfg.body || ':scope > *')].filter(
-              n => !n.matches('.sr-tabsource,#hwuse,#hwnote,#hwhero,#hwdiag,.hd-box,.sr-sectabs')
-            );
+          : [...canvas.querySelectorAll(cfg.body || ':scope > *')].filter(n => !n.matches('.sr-tabsource,.sr-sectabs'));
         parts.forEach(p => {
           if (p.closest && p.closest('.pp-frame')) return; // (the Parallel Port page keeps its own controls)
           if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)

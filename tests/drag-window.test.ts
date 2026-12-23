@@ -1,6 +1,6 @@
 // The race window of SlotForge Stage (renderer/race.ts) run for real against a stand-in page and app interface: what must hold whatever the window looks
 // like. The computer stays awake during a race and is let go after it; a race that never started is not kept; an interrupted race comes back from its
-// checkpoint with its championship tag; the results are saved once and are not lost when saving fails; the second screens get the race and get all of it
+// checkpoint; the results are saved once and are not lost when saving fails; the second screens get the race and get all of it
 // again when they ask; the commentary never breaks the race and stops with it; the hardware is left safe; TrackMate gives an ET.
 const { test, afterEach } = require('node:test'),
   assert = require('node:assert/strict'),
@@ -98,7 +98,7 @@ function page(over: { settings?: Record<string, unknown>; store?: Record<string,
     state: { tab: 'race', race: null, settings: { timingHw: 'manual', ...over.settings } }
   });
   ctx.window = ctx;
-  for (const f of require('./renderer-scripts.cjs').expand(['audiocalls.js', 'hardware.js', 'race.js']))
+  for (const f of require('./renderer-scripts.cjs').expand(['carmakers.js', 'audiocalls.js', 'hardware.js', 'race.js']))
     if (f !== 'dialogs.js') vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
   const live = () => vm.runInContext('live', ctx);
   const names = (n: string) => log.filter(x => x[0] === n);
@@ -108,7 +108,6 @@ function page(over: { settings?: Record<string, unknown>; store?: Record<string,
 }
 type Page = ReturnType<typeof page>;
 const strip = { id: 't1', name: 'Clubhouse Strip', scale: '1:24', timedFt: 660, lanes: 2 };
-const champ = { id: 'ch1', name: 'Club Cup', round: 1, roundId: 'r1', session: 1, sessionId: 'a1' };
 const race = (extra: object = {}) => ({
   setup: { id: 'x1', name: 'Club Night', sessionType: 'match', bestOf: 1, track: 't1', audioSet: 'a1', askConditions: 'no' },
   track: strip,
@@ -187,27 +186,25 @@ test('the computer stays awake from the first pair until the results are saved, 
   assert.equal(q.keys.size, 0, 'the race keys are gone');
 });
 
-test('an interrupted race comes back from its checkpoint: the passes, the pair that was on, the championship tag, one storage id', async () => {
+test('an interrupted race comes back from its checkpoint: the passes, the pair that was on, one storage id', async () => {
   const p = page();
-  const L = await open(p, race({ champ, setup: { ...race().setup, bestOf: 3 } }));
+  const L = await open(p, race({ setup: { ...race().setup, bestOf: 3 } }));
   runPair(p);
   L.act('accept');
   L.act('call'); // (a pair is on when the app stops)
   await wait(20);
   const snaps = p.names('saveResume');
   const snap = snaps[snaps.length - 1][1];
-  assert.deepEqual(snap.race.champ, champ);
   assert.equal(snap.race.setup.name, 'Club Night');
   close(p);
   // the app starts again; Home gives the race back with its snapshot (landing.ts, resumego)
   const q = page();
-  const M = await open(q, { setup: snap.race.setup, track: snap.race.track, rows: snap.race.rows, champ: snap.race.champ, resume: snap });
+  const M = await open(q, { setup: snap.race.setup, track: snap.race.track, rows: snap.race.rows, resume: snap });
   assert.equal(M.phase, 'between', 'it waits for the director');
   assert.equal(vm.runInContext('raceActive()', q.ctx), true, 'and it is kept behind another tab');
   assert.equal(M.ses.state.passes.length, 2);
   assert.ok(M.ses.state.current, 'the pair that was on is called again');
   await wait(20);
-  assert.deepEqual(q.names('saveResume')[0][1].race.champ, champ);
   runPair(q);
   M.act('accept');
   if (!M.ses.state.done) {
@@ -217,7 +214,6 @@ test('an interrupted race comes back from its checkpoint: the passes, the pair t
   await wait(30);
   const saved = q.names('saveSession');
   assert.equal(saved.length, 1);
-  assert.deepEqual(saved[0][1].champ, champ);
   assert.equal(saved[0][1].saveKey, snap.race.drag.storageRunId, 'the same storage id: main never keeps the race twice');
   assert.equal(saved[0][1].resumed, 1);
   close(q);
@@ -240,9 +236,9 @@ test('a recovery that cannot be read is a new race: the director is told, and no
   }
 });
 
-test('the results are saved once; the recovery goes, and the next race has no championship tag', async () => {
-  const p = page({ settings: { champTag: { champId: 'ch1' } } });
-  const L = await open(p, race({ champ }));
+test('the results are saved once; the recovery goes', async () => {
+  const p = page();
+  const L = await open(p, race());
   runPair(p);
   L.act('foul'); // (Change…)
   assert.ok(L.review && p.parts.review.innerHTML, 'the director judges the pair');
@@ -261,7 +257,6 @@ test('the results are saved once; the recovery goes, and the next race has no ch
   assert.equal(saved[0][2].length, 2, 'a pass per lane');
   assert.equal(saved[0][1].kind, 'drag');
   assert.equal(p.names('clearResume').length, 1);
-  assert.equal(p.ctx.state.settings.champTag, null);
   assert.equal(L.phase, 'finished');
   close(p);
 });

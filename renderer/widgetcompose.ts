@@ -39,7 +39,6 @@ const WidgetComposeLib = (function (root: any) {
     flag: '⚑',
     trophy: '🏆',
     clock: '◷',
-    pit: '⚒',
     warning: '⚠',
     check: '✓',
     up: '▲',
@@ -50,53 +49,11 @@ const WidgetComposeLib = (function (root: any) {
     none: ''
   };
   const GROUPS = {
-    'Driver & car': '#69bcd2',
-    'Position & timing': '#82aaf6',
-    'Race progress': '#b4bdc9',
-    'Pits & penalties': '#e1b65d'
+    'Racer & car': '#69bcd2',
+    'Times & results': '#82aaf6',
+    'Event & strip': '#b4bdc9'
   };
-  const EXTRA = [
-    ['inpit', 'In pits', 'Pits & penalties', 'boolean', '', false],
-    ['driverstatus', 'Driver status', 'Driver & car', 'text', '', 'On track'],
-    ['gaplaps', 'Gap to leader (estimated laps)', 'Position & timing', 'text', '', '+0.2 laps'],
-    ['total', 'Total time including penalties', 'Position & timing', 'number', 's', 182.315]
-  ];
-  const NUMERIC = {
-    lane: '',
-    position: '',
-    lap: '',
-    laps: '',
-    laptime: 's',
-    last: 's',
-    best: 's',
-    avg: 's',
-    median: 's',
-    record: 's',
-    penpoints: '',
-    pentime: 's',
-    pits: '',
-    pit: 's',
-    clock: 's',
-    timeleft: 's',
-    lapsleft: '',
-    lapstotal: '',
-    champ: '',
-    speed: 'km/h',
-    speedreal: 'km/h',
-    lapstogo: 'laps',
-    sessionrecord: 's',
-    trackrecord: 's',
-    yellowtarget: 's'
-  };
-  const group = (k: string) =>
-    /^(name|nickname|callsign|team|car|lane)$/.test(k)
-      ? 'Driver & car'
-      : /^(pen|pit)/.test(k)
-        ? 'Pits & penalties'
-        : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
-          ? 'Race progress'
-          : 'Position & timing';
-  const DRAG_NUMERIC: Record<string, string> = {
+  const NUMERIC: Record<string, string> = {
     seed: '',
     dial: 's',
     rt: 's',
@@ -128,49 +85,21 @@ const WidgetComposeLib = (function (root: any) {
     airc: '\u00b0C',
     humidity: '%'
   };
-  const DRAG_GROUP = (k: string) =>
+  const groupOf = (k: string) =>
     /^(name|nickname|callsign|team|car|class|lane|tyres)$/.test(k)
-      ? 'Driver & car'
+      ? 'Racer & car'
       : /^(event|step|round|pair|state|shotclock|next|ondeck|strip|rules|tree|trackc|airc|humidity|prep)$/.test(k)
-        ? 'Race progress'
-        : 'Position & timing';
+        ? 'Event & strip'
+        : 'Times & results';
   function catalog(scope = 'lane') {
-    const W = widgets(),
-      lap = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS],
-      drag = [...(scope === 'lane' ? W.DRAG_LANE_VARS : []), ...W.DRAG_RACE_VARS],
-      own = new Set(drag.map(x => x[0]));
-    return [
-      // (SlotForge Stage) the values of a drag race first; the lap race ones after them (lap: known, so an older widget opens, but not offered)
-      ...drag.map(([key, label]) => ({
-        key,
-        label,
-        group: DRAG_GROUP(key),
-        type: Object.hasOwn(DRAG_NUMERIC, key) ? 'number' : 'text',
-        unit: DRAG_NUMERIC[key] || '',
-        lap: false
-      })),
-      ...lap
-        .filter(([key]) => !own.has(key))
-        .map(([key, label]) => ({
-          key,
-          label,
-          group: group(key),
-          type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-          unit: (NUMERIC as Record<string, string>)[key] || '',
-          lap: true
-        })),
-      ...(scope === 'lane'
-        ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
-            key,
-            label,
-            group,
-            type,
-            unit,
-            sample,
-            lap: true
-          }))
-        : [])
-    ];
+    const W = widgets();
+    return [...(scope === 'lane' ? W.DRAG_LANE_VARS : []), ...W.DRAG_RACE_VARS].map(([key, label]) => ({
+      key,
+      label,
+      group: groupOf(key),
+      type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
+      unit: NUMERIC[key] || ''
+    }));
   }
   const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   const object = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -213,7 +142,7 @@ const WidgetComposeLib = (function (root: any) {
         icon: Object.hasOwn(ICONS, n.icon) ? n.icon : 'flag',
         image: /^data:image\/(png|jpeg|webp|gif);base64,/i.test(n.image || '') ? n.image : '',
         fit: n.fit === 'cover' ? 'cover' : 'contain',
-        component: String(n.component || 'bestlap'),
+        component: String(n.component || 'avatar'),
         options: object(n.options) ? clone(n.options) : {},
         // (2026-12) the theme touches switched on for a standard widget part: '<theme>:<touch>' keys, true only
         ...(object(n.themeExtras) && Object.keys(n.themeExtras).some(k => n.themeExtras[k] === true && /^[a-z]+:[a-z0-9]+$/.test(k))
@@ -261,16 +190,14 @@ const WidgetComposeLib = (function (root: any) {
           ? raw.root
           : {
               kind: 'column',
-              children: [{ kind: 'value', key: 'name', label: 'Driver' }]
+              children: [{ kind: 'value', key: 'name', label: 'Racer' }]
             },
         0
       )!
     };
   }
   function components(scope?: string) {
-    return widgets().REGISTRY.filter(
-      (d: SF.WidgetKind) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
-    );
+    return widgets().REGISTRY.filter((d: SF.WidgetKind) => !d.hidden && d.type !== 'lanecolor' && (scope === 'lane' || !d.perLane));
   }
   const decode = (v: string) =>
     String(v ?? '')
@@ -316,8 +243,8 @@ const WidgetComposeLib = (function (root: any) {
           : r.conditions.every((c: SF.ComposeCondition) => test(c, values)))
     );
   }
-  // (SlotForge Stage) an ET, split or margin has 4 decimals, a reaction time 3, a real speed 2
-  const dragDigits = (key: string, unit: string) =>
+  // an ET, split or margin has 4 decimals, a reaction time 3, a real speed 2
+  const digitsOf = (key: string, unit: string) =>
     /^(rt|avgrt|bestrt)$/.test(key)
       ? 3
       : key === 'shotclock' || key === 'movlen'
@@ -338,7 +265,7 @@ const WidgetComposeLib = (function (root: any) {
     if (typeof v !== 'number') return String(v);
     const def = meta?.find(x => x.key === key),
       unit = def?.unit || '',
-      digits = n.decimals ?? (def && !def.lap ? dragDigits(key, String(unit)) : unit === 's' ? 3 : unit === '×' ? 2 : unit === 'L' ? 1 : 0);
+      digits = n.decimals ?? (def ? digitsOf(key, unit) : 0);
     return v.toFixed(digits) + (n.unit === false || !unit ? '' : unit === '%' ? '%' : ' ' + unit);
   }
   function render(raw: unknown, values: any = {}, o: SF.ComposeRenderOptions = {}) {
@@ -370,7 +297,7 @@ const WidgetComposeLib = (function (root: any) {
         const html = typeof out === 'string' ? out : out?.html || '';
         const look = (d && o.part?.(n)) || { cls: '', attr: '' }; // (2026-12: the theme touches switched on for this part)
         body = d
-          ? `<div class="wc-standard${widgets().clockClassOf({ type: n.component, opt: n.options })}${look.cls}" ${look.attr} data-wc-component="${esc(n.id)}" data-standard="${esc(n.component)}" ${root.WidgetView ? root.WidgetView.attributes({ type: n.component, opt: n.options }) : ''} data-clock-style="${esc(n.options.style || 'classic')}" style="${out?.color ? `color:${widgets().cssVal(out.color)};` : ''}${out?.bg ? `background:${widgets().cssVal(out.bg)};` : ''}"><span class="lw-val">${html}</span></div>`
+          ? `<div class="wc-standard${look.cls}" ${look.attr} data-wc-component="${esc(n.id)}" data-standard="${esc(n.component)}" ${root.WidgetView ? root.WidgetView.attributes({ type: n.component, opt: n.options }) : ''} style="${out?.color ? `color:${widgets().cssVal(out.color)};` : ''}${out?.bg ? `background:${widgets().cssVal(out.bg)};` : ''}"><span class="lw-val">${html}</span></div>`
           : '<span class="wc-label">Component unavailable in this scope</span>';
       } else if (['bar', 'ring', 'gauge'].includes(n.kind)) {
         const v = values[n.key],
@@ -394,7 +321,7 @@ const WidgetComposeLib = (function (root: any) {
     }
     return `<div class="wc-root" data-wc-scope="${o.scope || 'lane'}">${draw(doc.root)}</div>`;
   }
-  function sampleValues(scope: string, scenario = 'racing', lane = 0) {
+  function sampleValues(scope: string, scenario = '', lane = 0) {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.values(scope, scenario, lane);
   }
@@ -551,8 +478,6 @@ const WidgetComposeLib = (function (root: any) {
     KINDS,
     ICONS,
     GROUPS,
-    NUMERIC,
-    EXTRA,
     esc,
     clean,
     catalog,

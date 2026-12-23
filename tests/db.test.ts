@@ -22,9 +22,6 @@ const db = new Database(file);
       db.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).ruleProfile === undefined
   );
 }
-db.add('penaltysystems', { name: 'P' });
-db.remove('penaltysystems', db.list('penaltysystems')[0].id);
-ok('penalty systems can be added and removed', db.list('penaltysystems').length === 0);
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-dmg-')),
     f = path.join(dir, 'db.json');
@@ -201,26 +198,6 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'a field saved before groups existed has no group: it is shown in More, and it can be moved',
     o.listCustomFields('slotcars')[0].group === undefined && o.setCustomFieldGroup('slotcars', 'a1', 'technical').group === 'technical'
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.6.0: rotation setups
-  const rot = w.add('rotationsetups', { name: 'Club night', participants: 8, lanes: 4, heats: [] }),
-    setup = w.add('racesetups', { name: 'Heats', sessionType: 'heats', rotation: rot.id }),
-    other = w.add('racesetups', { name: 'Other', rotation: 'x' });
-  ok(
-    'rotation setups can be added, and are kept in the file',
-    w.list('rotationsetups').length === 1 &&
-      new Database(f).list('rotationsetups')[0].name === 'Club night' &&
-      new Database(f).list('rotationsetups')[0].participants === 8
-  );
-  w.update('rotationsetups', rot.id, { name: 'Friday' });
-  ok('...and changed', new Database(f).list('rotationsetups')[0].name === 'Friday');
-  w.remove('rotationsetups', rot.id);
-  ok(
-    'deleting a rotation setup removes it (a drag race setup chooses none any more: its old value stays as it was, SlotForge Stage)',
-    w.list('rotationsetups').length === 0 && !!w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id) && !!w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id)
   );
 }
 // 1.30.0: the statistics of a slotcar: Laps Driven and Laps Since Last Interval are counted when a session is saved, and follow when laps are removed

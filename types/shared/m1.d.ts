@@ -44,32 +44,6 @@ declare namespace SF {
     until: number;
     last: number;
   }
-  /** what Home asks of the race history (dashboard-read.ts options checks it; api.homeStatistics): the track, the cards and the grid */
-  interface HomeStatisticsRequest {
-    trackId: string;
-    boards: { key: string; count: number; period: string; scope: string }[];
-    grid: { driverId: string; color: string }[];
-    driverIds: string[];
-    /** the date of today on the race computer (ISO) */
-    now: string;
-  }
-  /** the distance and laps of one car for the Mileage card (dashboard-read.ts summarize): the metres per track */
-  interface HomeMileage {
-    carId: string;
-    name: string | undefined;
-    picture: string;
-    laps: number;
-    dist: Map<string, number>;
-  }
-  /** what the race screen asks of the database before a race (race-read.ts options checks it; api.raceInputs): the setup and the grid */
-  interface RaceInputRequest {
-    trackId: string;
-    setup: SF.RaceSetup;
-    rows: { driverId?: string; carId?: string; teamId?: string }[];
-    championship: boolean;
-    /** the catalogue revision the page read (a newer one: the page reads again) */
-    revision?: string;
-  }
   /** what the index of the backups knows of one backup (backup-index.ts record): where it is, its kind and note, what it held, when it was made */
   interface BackupIndexItem {
     path: string;

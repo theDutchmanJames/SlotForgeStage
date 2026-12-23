@@ -1043,9 +1043,6 @@ const DragHomeLib = (function (root: any) {
       state.raceCheckInput = {
         hasSetup: !!v.setup,
         setupName: v.setup ? String(v.setup.name || '') : '',
-        issues: v.checks.bad.map(x => x.text),
-        lanes: D.laneIds(v.strip).length,
-        trackName: v.strip ? String(v.strip.name || '') : '',
         items: [
           ...v.checks.bad.map(x => ({
             level: 'bad',
@@ -1102,13 +1099,10 @@ const DragHomeLib = (function (root: any) {
         ]
       } as typeof state.raceCheckInput;
       state.raceCheckChips = {
-        hasSetup: !!v.setup,
-        audioName: '',
         drivers: d.racers.length,
         cars: d.cars.length,
-        tracks: d.strips.length,
-        passes: d.passes.length
-      } as typeof state.raceCheckChips;
+        tracks: d.strips.length
+      };
       if (typeof MainBar !== 'undefined' && MainBar.lights) MainBar.lights();
     }
     const header = homeHeaderHtml(state.settings),
@@ -1344,7 +1338,7 @@ const DragHomeLib = (function (root: any) {
         return again();
       }
       if (b.id === 'resumego' && resume && resume.race) {
-        if (EventPages.liveNow() || !(await timingReady(D.laneIds(resume.race.track as unknown as Rec).length))) return;
+        if (EventPages.liveNow() || !(await timingReady())) return;
         state.race = { setup: resume.race.setup, track: resume.race.track, rows: resume.race.rows, resume } as unknown as typeof state.race;
         state.tab = 'race';
         return root.render();
@@ -1363,7 +1357,7 @@ const DragHomeLib = (function (root: any) {
       }
       if (k.hStart !== undefined) {
         if (v.checks.bad.length || EventPages.liveNow()) return;
-        if (!(await timingReady(D.laneIds(v.strip).length)) || EventPages.liveNow()) return;
+        if (!(await timingReady()) || EventPages.liveNow()) return;
         const rain = rainAt(G.byId(d.trackweather, v.setup!.trackWeather) as Rec | null, new Date());
         if (
           rain &&

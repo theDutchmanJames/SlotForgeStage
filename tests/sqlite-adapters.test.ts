@@ -76,18 +76,18 @@ test('service reset, settings and championship awards are versioned and transact
   assert.equal(s.get('sessions',b).value.champ.awarded,true);
 });
 
-for(const type of ['drivers','slotcars','tracks','laps','raceclasses','multiclasssystems','layouts','penaltysystems']) {
+for(const type of ['drivers','slotcars','tracks','laps','raceclasses','layouts','dragprofiles']) {
   test('cascade parity with JSON for '+type,async (t: import('node:test').TestContext)=>{
     const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class'; // any: the legacy database as JSON (see data)
-    source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.multiclasssystems=[{id:'multi',classes:[{id:'class'}],driverClasses:[{driverId:'d',classId:'class'}]}];source.layouts=[{id:'layout'}];source.penaltysystems=[{id:'pen',name:'Penalties'}];
-    source.racesetups=[{id:'setup',track:'t',multiClass:'multi',layout:'layout',layout2:'layout',penaltySystem:'pen'}];source.championships=[{id:'champ',rounds:[{track:'t',picture:image}],roster:[{driver:'d',team:'team'}]}];
+    source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.layouts=[{id:'layout'}];source.dragprofiles=[{id:'rules',name:'Pro tree'}];
+    source.racesetups=[{id:'setup',track:'t',layout:'layout',layout2:'layout',ruleProfile:'rules'}];
     const f=fixture(t,source),legacy=new Database(path.join(f.dir,'legacy.json'));legacy.replaceAll(source);const sql=f.store();
     const command=final();const sid=sql.command(command).sessionId;await legacy.saveSessionAsync(command.session,command.laps);
     const lap=sql.sessionLaps(sid)[0].id;
-    const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',multiclasssystems:'multi',layouts:'layout',penaltysystems:'pen'};
+    const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',layouts:'layout',dragprofiles:'rules'};
     sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as Record<string, string>)[type],expectedRevision:type==='laps'?1:type==='slotcars'?1:0});
     legacy.remove(type,type==='laps'?legacy.data.laps[0].id:(ids as Record<string, string>)[type]);await legacy.saved();
-    for(const entity of ['racesetups','teams','championships','multiclasssystems']) {
+    for(const entity of ['racesetups','teams','slotcars','drivers']) {
       const actual=all(sql,entity),expected=legacy.data[entity];
       for(const row of actual) {const other=expected.find((r: Record<string, unknown>)=>r.id===row.id);for(const key of Object.keys(row))assert.deepEqual(row[key],other?.[key],entity+'/'+key);}
       assert.equal(actual.length,expected.length,entity);

@@ -1,6 +1,6 @@
 'use strict';
-// 2.4.0: the last screens in the new look: the startup window (start lights), Circuit design (the file as a drop card, no ring around the body), the
-// record tables (a note wraps), an empty Results and Records (a card), the race folders with the Lane Desk off.
+// 2.4.0: the last screens in the new look: the startup window (start lights), Circuit design (the file as a drop card, no ring around the body), and
+// the pages with nothing in them (a card).
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
@@ -25,9 +25,11 @@ test('the startup window: the checkered strip, the little drag tree (prestage an
   assert.match(css, /BarlowCondensed-BoldItalic\.ttf/);
 });
 
-test('Results and Records: a note in the record tables wraps; an empty page is a card', () => {
-  const css = read('styles.css'),
-    res = fs.readFileSync(path.join(R, 'database', 'results.js'), 'utf8');
-  assert.ok(css.includes('td.actions{white-space:normal;min-width:84px;max-width:150px}'));
-  assert.match(res, /card\(\s*'flag',\s*'No races yet',\s*'No results yet\./);
+test('an event, a record book and a series with nothing in them say so in a card, with what to do', () => {
+  const ui = read('dragui.ts'),
+    ev = read('eventpages.ts');
+  assert.match(ui, /const none = \(title: string, text: string, button = ''\)/);
+  assert.match(ev, /G\.none\('No results yet', 'The standings, the ladder and every time slip show here once the event has been raced\.'\)/);
+  assert.match(read('recordpage.ts'), /G\.none\('No passes yet', 'Every pass goes in the Record Book by itself/);
+  assert.match(read('dragsystems.ts'), /G\.none\('No round raced yet', '/);
 });

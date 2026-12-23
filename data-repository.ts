@@ -24,55 +24,11 @@ class DataRepository {
       ...Object.fromEntries(keys.filter((k: string) => r[k] !== undefined).map((k: string) => [k, r[k]]))
     }));
   }
-  homeStatistics(options: unknown) {
-    return require('./dashboard-read').home(require('./dashboard-read').jsonSource(this.db), options);
-  }
-  homeSessions(options: unknown) {
-    return require('./dashboard-read').navigation(require('./dashboard-read').jsonSource(this.db), options);
-  }
-  raceSeason(options: unknown) {
-    const S = require('./season-read');
-    return S.read(S.jsonSource(this.db), options);
-  }
-  raceCharts(ids: string[]) {
-    return require('./display-read').charts(require('./race-read').jsonSource(this.db), ids);
-  }
-  raceInputs(options: unknown) {
-    return require('./race-read').read(require('./race-read').jsonSource(this.db), options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
-    const history = require('./setup-history-read');
-    return history.KINDS.includes(kind)
-      ? history.json(this.db, kind, entity, value)
-      : require('./editor-read').read(require('./editor-read').jsonSource(this.db), kind, entity, value);
+    return require('./editor-read').read(require('./editor-read').jsonSource(this.db), kind, entity, value);
   }
   referencePage(entity: string, options: unknown) {
     return require('./reference-read').jsonPage(this.db, entity, options);
-  }
-  referenceDetails(entity: string, ids: string[], revision: string) {
-    return require('./reference-read').jsonDetails(this.db, entity, ids, revision);
-  }
-  historyReferences(rows: unknown) {
-    return require('./history-read').jsonReferences(this.db, rows);
-  }
-  // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids: unknown) {
-    const held = new Set<string>(this.db.data.sessions.map((s: SF.Session) => s.id));
-    return require('./history-read')
-      .knownRequest(ids)
-      .filter((id: string) => held.has(id));
-  }
-  historyPage(pool: string, options: unknown) {
-    return require('./history-read').jsonPage(this.db, pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return require('./history-read').jsonSession(this.db, pool, id, options);
-  }
-  carStatistics(id: string) {
-    return require('./history-read').jsonCar(this.db, id);
-  }
-  driverProgress(id: unknown) {
-    return require('./driver-progress').jsonDriver(this.db, id);
   }
   dragPasses(query: unknown) {
     return require('./drag-passes').jsonPasses(this.db, query);

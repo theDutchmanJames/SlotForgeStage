@@ -207,27 +207,25 @@ const PluginDisplayLib = (function (root: any) {
             (typeof x === 'string' && x.length <= 500)
         )
       );
-    const T = root.Timing || (typeof module !== 'undefined' ? require!('./timing') : null),
-      now = S.now;
+    const T = root.Timing || (typeof module !== 'undefined' ? require!('./timing') : null);
     return {
       api: 1,
       session: String(S.raceId || 'preview'),
       preview: !!S.preview,
       phase: String(S.phase || 'ready'),
-      elapsedMs: Math.max(0, S.eng.elapsed(now)),
-      track: String(S.track?.name || '').slice(0, 200),
-      race: scalar(T.composeValues(S, null, now)),
+      elapsedMs: Math.max(0, Number(S.elapsedMs) || 0),
+      track: String(S.trackName || '').slice(0, 200),
+      race: scalar(T.composeValues(S, null)),
       lanes: Array.from({ length: 8 }, (_, lane) => {
         const c = S.carByLane(lane);
         return c
           ? {
               lane,
-              values: scalar(T.composeValues(S, c, now)),
-              lapStartIndex: Math.max(0, (c.laps || []).length - 100),
-              lapTimesMs: (c.laps || []).slice(-100),
-              invalidLapIndices: (c.invalid || [])
-                .filter((i: number) => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
-                .slice(-100)
+              values: scalar(T.composeValues(S, c)),
+              // (Display API 1 has the lap times of a lane: a drag race has none)
+              lapStartIndex: 0,
+              lapTimesMs: [],
+              invalidLapIndices: []
             }
           : null;
       }).filter(Boolean)

@@ -28,7 +28,7 @@ const TR_GROUPS: [string, string[]][] = [
   ['Teams', ['teams']],
   ['Rules and systems', ['dragprofiles', 'raceclasses', 'laddertemplates', 'tyresystems', 'trackweather']],
   ['Series', ['dragseries']],
-  ['Layouts and widgets', ['layouts', 'rowdesigns', 'chartdesigns', 'imagesets', 'customwidgets']],
+  ['Layouts and widgets', ['layouts', 'imagesets', 'customwidgets']],
   ['Sounds', ['audiosets']],
   ['Events', ['dragevents', 'sessions']]
 ];
@@ -38,8 +38,6 @@ const ORDER_DEPS = [
   'drivers',
   'teams',
   'layouts',
-  'rowdesigns',
-  'chartdesigns',
   'imagesets',
   'audiosets',
   'dragprofiles',
@@ -151,16 +149,6 @@ function trFileName(first: string, n: number) {
 }
 
 // ---- automatic backups: the schedule ----
-function autoBackupText(st: SF.AutoBackupStatus | null | undefined) {
-  if (!st) return '';
-  if (st.running) return 'Making a backup now…';
-  const last = st.lastAt ? new Date(st.lastAt).toLocaleString() : '';
-  if (st.ok === false)
-    return `The last automatic backup failed${st.failedAt ? ' (' + new Date(st.failedAt).toLocaleString() + ')' : ''}: ${st.error}${last ? ' The last good one is from ' + last + '.' : ''}`;
-  if (!last)
-    return st.on ? 'No automatic backup yet: the first one is made a minute or two after the app starts.' : 'Automatic backups are off.';
-  return `Last backup: ${last}${st.bytes ? ', ' + abSize(st.bytes) : ''}. ${st.count} kept in the folder.`;
-}
 function bvScheduleHtml(st: SF.AutoBackupStatus | null | undefined) {
   if (!st) return '<p class="muted">Automatic backups work in the desktop app.</p>';
   return `<div class="bv-card"><div class="bv-ch"><h4>Schedule</h4><small>when backups are made by themselves</small><span class="bv-sp"></span><label class="bv-on"><input type="checkbox" id="ab-on"${st.on ? ' checked' : ''}> On</label></div>
@@ -301,7 +289,7 @@ async function renderTransferSettings(box: any) {
             Object.entries(bk.counts || {})
               .map(([e, n]) => `<li>${n} ${esc(trKind(e, n))}</li>`)
               .join('') || '<li>no items</li>'
-          }${bk.laps ? `<li>${bk.laps} laps</li>` : ''}</ul>
+          }${bk.laps ? `<li>${bk.laps} ${bk.laps === 1 ? 'pass' : 'passes'}</li>` : ''}</ul>
       <p><strong>Restoring replaces everything you have now</strong> with the contents of this file. What you have now is first saved as a backup “Before a restore”.</p>
       <div class="row"><button class="btn primary" id="bk-apply">Replace everything with this backup</button><button class="btn" id="bk-cancel">Cancel</button></div></div>`
         : ''

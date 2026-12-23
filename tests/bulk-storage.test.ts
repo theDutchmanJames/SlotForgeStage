@@ -31,14 +31,14 @@ test('import remaps links and custom fields, strips Paddock, survives reopen and
  const session=store.get('sessions',sessions[0].id,true).value,lap=store.get('laps',store.sessionLaps(session.id)[0].id).value;
  assert.notEqual(lap.carId,'c');assert.equal(session.standings[0].carId,lap.carId);assert.equal(session.paddockDelivery,undefined);
  assert.equal(store.get('slotcars',lap.carId,true).value.picture,image);assert.equal(store.get('slotcars',lap.carId).value.paddock,undefined);
- assert.equal(store.get('drivers',lap.driverId).value.custom.club,'A');assert.equal(store.historyPage('racing').sessions.items.length,2);
+ assert.equal(store.get('drivers',lap.driverId).value.custom.club,'A');assert.equal(store.page('sessions').length,2);
  store.close();const reopened=new WorkingStore(work);try{assert.deepEqual(reopened.command(command),result);assert.equal(reopened.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n,2);}finally{reopened.close();}
 });
 test('import disk failure rolls back records, assets, indexes and receipt',async (t: import('node:test').TestContext)=>{
  const {store,db}=await fixture(t),before=store.statement('SELECT count(*) n FROM records').get().n;
  store.checkpoint=(stage: string)=>{if(stage==='import-written')throw Error('disk full');};
  assert.throws(()=>store.command({id:'fail',type:'importItems',bundle:Transfer.collect(db.data,{sessions:['s']})}),/disk full/);
- assert.equal(store.statement('SELECT count(*) n FROM records').get().n,before);assert.equal(store.receipt('fail'),null);assert.equal(store.sessionLaps('s').length,1);
+ assert.equal(store.statement('SELECT count(*) n FROM records').get().n,before);assert.equal(store.receipt('fail'),null);assert.equal(store.page('laps').length,1);
 });
 test('snapshot includes uncheckpointed WAL writes, media and receipt; restore leaves active copy unchanged',async (t: import('node:test').TestContext)=>{
  const {store,dir,work}=await fixture(t);store.command({id:'edit',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:0,patch:{name:'Latest'}});
@@ -122,18 +122,18 @@ test('oversized legacy transfer files fail before parsing or importing',async (t
  const {dir}=await fixture(t),file=path.join(dir,'oversized.json'),fd=fs.openSync(file,'wx');try{fs.ftruncateSync(fd,Bulk.MAX_TRANSFER+1);}finally{fs.closeSync(fd);}
  assert.throws(()=>Bulk.inspect(file),/size limit/);
 });
-test('SQLite content packs preserve saved layout styles and remap linked chart designs',async (t: import('node:test').TestContext)=>{
+test('SQLite content packs preserve saved layout styles and remap linked picture sets',async (t: import('node:test').TestContext)=>{
  const {store,work}=await fixture(t),Widgets=require('../renderer/widgets');
- const chart=store.command({id:'chart',type:'addRecord',entity:'chartdesigns',item:{name:'Comparison',style:'bars'}});
- const widget=Widgets.newWidget('racechart',0,0,0);widget.opt={chartDesign:chart.recordId};
+ const set=store.command({id:'set',type:'addRecord',entity:'imagesets',item:{name:'Avatars',kind:'avatars',images:{}}});
+ const widget=Widgets.newWidget('avatar',0,0,0);widget.opt={imageSet:set.recordId};
  const styles=[{id:'club',name:'Club',style:{appearance:{baseColor:'#123456'}}}];
  const layout=store.command({id:'layout',type:'addRecord',entity:'layouts',item:{name:'Race night',ratioW:16,ratioH:9,widgets:[widget],widgetStyles:styles}});store.close();
  const client=new Client();try{
   await client.openWorking(work);const bulk=new (require('../bulk-storage').SqliteBulkStorage)(client);
   const pack=await bulk.createPack({layouts:[layout.recordId]},{id:'club.test',name:'Club collection',author:'Club',license:'CC0-1.0',version:'1.0.0',minAppVersion:'1.99.2'},[],'2.0.0');
-  assert.equal(pack.items.chartdesigns[0].id,chart.recordId);const result=await bulk.importItems({format:Transfer.FORMAT,fileVersion:1,items:pack.items,customFields:{}},{commandId:'pack-copy'});assert.equal(result.layouts,1);
+  assert.equal(pack.items.imagesets[0].id,set.recordId);const result=await bulk.importItems({format:Transfer.FORMAT,fileVersion:1,items:pack.items,customFields:{}},{commandId:'pack-copy'});assert.equal(result.layouts,1);
   const rows=await client.page('layouts');assert.equal(rows.length,2);const copy=(await client.get('layouts',rows[1].id,true)).value;
-  assert.notEqual(copy.widgets[0].opt.chartDesign,chart.recordId);assert.deepEqual(copy.widgetStyles,styles);assert.equal((await client.get('chartdesigns',copy.widgets[0].opt.chartDesign)).value.style,'bars');
+  assert.notEqual(copy.widgets[0].opt.imageSet,set.recordId);assert.deepEqual(copy.widgetStyles,styles);assert.equal((await client.get('imagesets',copy.widgets[0].opt.imageSet)).value.name.replace(/ \(.*/,''),'Avatars');
  }finally{await client.close();}
 });
 for(const [name,sql] of [

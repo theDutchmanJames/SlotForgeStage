@@ -1,4 +1,4 @@
-// The types of set r2 of docs/typescript-plan.md, phase 8 (the layout editor, the championships, the database manager, the sounds, the setup
+// The types of set r2 of docs/typescript-plan.md, phase 8 (the layout editor, the database manager, the sounds, the setup
 // wizard and the smaller screens beside them): what those files make and pass around that the shared types do not already name.
 declare namespace SF {
   /** a DOM event as a screen's handler gets it (an on... property or addEventListener on an element of the page): its target is an element
@@ -130,11 +130,9 @@ declare namespace SF {
     redraw: () => void;
     drawCanvas: (changed?: Widget[]) => void;
     drawGeometry: (group: Widget[]) => void;
-    drawRows: () => void;
     drawSide: () => void;
     /** (2026-12) the lines of the side panel that say how things are set, without drawing its fields again */
     refreshLines: (typed?: Node | null) => void;
-    refreshAssets: () => void;
     toUnits: (ev: { clientX: number; clientY: number }, rect: DOMRect) => { x: number; y: number };
     gesture: (start: PointerEvent, apply: (ev: PointerEvent) => void, finish: (draw: boolean) => void) => void;
     groupResize: (e: PointerEvent, handle: string) => void;
@@ -151,78 +149,9 @@ declare namespace SF {
     gap?: number;
     header?: boolean;
     states?: boolean;
-    /** (2026-12) a row design: 'classic' keeps its rows Classic in a themed leaderboard */
-    rowTheme?: string;
     /** a layout: the lane colour style of its widgets */
     laneColorStyle?: string;
   }
-  /** a session of a championship round, driven with one of the race setups (championship.ts cleanSession) */
-  interface ChampSession {
-    id: string;
-    setup: string;
-    /** the share of the points a race counts for: 100, 50 or 0 */
-    share: number;
-    skipped?: boolean;
-  }
-  /** a round of a championship (championship.ts cleanRound): its date as YYYY-MM-DD, or as it was typed */
-  interface ChampRound {
-    id: string;
-    name: string;
-    track: string;
-    date: string;
-    sessions: ChampSession[];
-  }
-  /** a driver of a championship's roster: the team, and the round the driver joins in (championship.ts clean) */
-  interface ChampRosterEntry {
-    driver: string;
-    team: string;
-    from: number;
-  }
-  /** points given or taken by hand, with the reason (championship.ts cleanAdj) */
-  interface ChampAdjustment {
-    id: string;
-    driver: string;
-    points: number;
-    reason: string;
-    round: string;
-    date: string;
-  }
-  /** the fields of a championship (championship.ts clean makes every one of them): the rounds, the roster and the rules of the points */
-  interface ChampFields {
-    name: string;
-    rounds: ChampRound[];
-    roster: ChampRosterEntry[];
-    guestRule: boolean;
-    points: number[];
-    pointsMode: string;
-    pointsRest: number;
-    bonusFast: number;
-    bonusFastTop: number;
-    bonusPole: number;
-    bonusStart: number;
-    drops: number;
-    teamMode: string;
-    teamBest: number;
-    tie: string;
-    sprintRound: string;
-    teamRace: string;
-    teamMin: number;
-    adjustments?: ChampAdjustment[];
-  }
-  /** (merged into SF.Championship, types/shared/records.d.ts: the record as saved holds the fields of a championship; one read from the
-   * database is checked by championship.ts clean before it is used) */
-  interface Championship extends Partial<ChampFields> {}
-  /** a championship as championship.ts clean makes it: a saved one (SF.Championship, cleaned), or a draft (blank, or clean without keepId)
-   * that has no id until it is saved */
-  type ChampRecord = ChampFields & {
-    id?: string;
-    /** (a record: it is saved as SF.Championship) */
-    [extra: string]: unknown;
-  };
-  /** a saved championship, cleaned (championship.ts clean of a record read from the database, keeping its id) */
-  type SavedChamp = ChampRecord & {
-    id: string;
-  };
   // the option specs the Layout Editor's side panel reads besides the shared fields (editor.ts sideHtml)
   interface WidgetOptionSpec {
     /** the option holds pictures of the widget's own (hidden while a picture set is chosen) */
@@ -236,7 +165,7 @@ declare namespace SF {
     text: string;
     file: string;
     mode?: string;
-    /** the conditions of the sentence ({ driver, top, time, gap }, sound.ts passes) */
+    /** the conditions of the sentence ({ driver }, sound.ts passes) */
     only?: unknown;
   }
   /** a call of an audio set (sound.ts): on or off, its sentences, how often it may come, and the settings of an ambient sound. Numbers may be
@@ -248,12 +177,8 @@ declare namespace SF {
     coolFor?: string;
     vol?: number | string;
     delay?: number | string;
-    who?: string;
-    near?: number | string;
-    cut?: boolean;
     fadeIn?: number | string;
     fadeOut?: number | string;
-    redPause?: boolean;
   }
   /** (merged into SF.AudioSet, types/shared/records.d.ts) an audio set as the sound plays it (sound.ts; the audiosets record). Numbers may
    * be the text a form kept */
@@ -262,7 +187,6 @@ declare namespace SF {
     rate?: number | string;
     pitch?: number | string;
     volume?: number | string;
-    preDelay?: number | string;
     ambVolume?: number | string;
     ambDuck?: boolean;
     ambDuckLevel?: number | string;
@@ -276,13 +200,9 @@ declare namespace SF {
   }
   /** the words of a call (sound.ts say: vars), by the name of the word in the sentence */
   type SoundVars = Record<string, unknown>;
-  /** what the race knows about a call (sound.ts: facts): the driver, the place, a time and the gaps (ms) */
+  /** what the race knows about a call (sound.ts: facts): the racer it is about */
   interface SoundFacts {
     driverId?: string;
-    place?: number;
-    time?: number;
-    gap?: number | null;
-    behind?: number;
   }
   /** what a call plays (sound.ts choose): a recording, words, or both */
   interface SoundWhat {
@@ -322,10 +242,9 @@ declare namespace SF {
   interface AmbientBackend {
     play(url: string, vol: number, ended: () => void, o: { loop?: boolean }): AmbientHandle | null;
   }
-  /** an ambient sound of the set that plays (sound.ts ambStart): for which car (key), its fade and whether it is fading out */
+  /** an ambient sound of the set that plays (sound.ts ambStart): its fade and whether it is fading out */
   interface AmbientItem {
     id: string;
-    key: string;
     set: AudioSet;
     call: AudioCall;
     h: AmbientHandle | null;
@@ -337,7 +256,6 @@ declare namespace SF {
   /** an ambient sound waiting for its delay (sound.ts ambPlay) */
   interface AmbientPending {
     id: string;
-    key: string;
     timer: unknown;
   }
   /** what the sound keeps while it runs (sound.ts S, Sound.state: the tests look in and replace the backends and the timers) */
@@ -356,7 +274,6 @@ declare namespace SF {
       pending: AmbientPending[];
       duck: boolean;
       log: { id: string; file: string; volume: number; loop: boolean }[];
-      redPaused?: boolean;
     };
     later: (fn: () => void, ms: number) => unknown;
     unlater: (t: unknown) => void;
@@ -486,14 +403,6 @@ declare namespace SF {
   /** a layout whose saved widget styles widgetdesign.ts reads and writes: widgetStyles is a list of { id, name, style } there (checked by
    * cleanStyles), not the record WidgetLayout names */
   type StyledLayout = Omit<WidgetLayout, 'widgetStyles'> & { widgetStyles?: unknown };
-  /** a cell of the Driver stats grid (drivergrid.ts, on the rules of livegrid.ts): where it starts (column, row), its span, and what it shows */
-  type DriverGridBoard = GridBoard<{ cell: string; label?: boolean }>;
-  /** the grid of the Driver stats page (drivergrid.ts clean; the setting driverGrid) */
-  interface DriverGridDef {
-    cols: number;
-    rows: number;
-    boards: DriverGridBoard[];
-  }
   /** the lists Home has read, for the setup guide (setupwizard.ts render) */
   interface SetupGuideLists {
     tracks?: Track[];

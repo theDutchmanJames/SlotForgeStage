@@ -265,7 +265,7 @@ const Help = (() => {
           id: 'live',
           title: 'Live Race',
           note: 'The race on a TV, a tablet or a phone',
-          body: `<ul><li>The <b>Live Race</b> button opens the pages for the public: race timing, the leaderboard, results, a racer’s figures, the database to look at, and your racing rules.</li>
+          body: `<ul><li>The <b>Live Race</b> button opens the pages for the public: the race screen, the results, a racer’s figures, the database to look at, and your racing rules.</li>
             <li><b>Open on a second screen</b> puts them in a window for a TV; <b>Full screen</b> fills it. Until a race starts it shows Home for the audience.</li>
             <li>Only the Race Director page changes anything. Other devices need the password for it.</li></ul>`
         },
@@ -273,11 +273,11 @@ const Help = (() => {
           id: 'widgetworkshop',
           title: 'Widget Workshop',
           note: 'Where a widget is used, Add to a layout, Simple or Canvas, Play a race',
-          body: `<ul><li>The Widget Builder shows every widget as a card on a race screen, with <b>Used in</b>: the layouts and leaderboard rows that have it.</li>
+          body: `<ul><li>The Widget Builder shows every widget as a card on a race screen, with <b>Used in</b>: the layouts that have it.</li>
             <li><b>Add to a layout…</b> puts the widget on a layout you choose (at the top left; a per-racer widget on the next lane that does not have it yet). Move it in the Layout Editor.</li>
             <li>When you save a widget that layouts use, it asks to <b>update</b> them: their copies take the new content and keep their place and size. Choose <b>Keep their copies</b> to leave them as they are.</li>
             <li><b>Simple / Canvas</b> beside Save: a simple text widget becomes a canvas with one text block, and a canvas with one text block becomes simple again.</li>
-            <li>The preview shows all eight lanes in their colours. <b>Play a race</b> lets the sample values move like a real race: the tree, reaction times and ETs.</li>
+            <li><b>Play a race</b> lets the sample values move like a real race: the tree, reaction times and ETs.</li>
             <li>A picture rule can have more conditions with <b>+ and…</b>: all of them must hold (a trophy when the position is 1 and the ET is under 1.1 s).</li></ul>`
         },
         {
@@ -333,18 +333,11 @@ const Help = (() => {
             <li>Each action is one step: <b>Undo</b> brings everything back.</li></ul>`
         },
         {
-          id: 'charteditor',
-          title: 'Charts',
-          note: 'Designs for the chart widgets',
-          body: `<ul><li><b>Customization › Chart Editor</b> keeps the designs of the charts you put on a layout: what they show, their colours, axes and labels.</li>
-            <li>The preview uses a sample race. A design never changes a time. Copy one to try something else.</li></ul>`
-        },
-        {
           id: 'custom',
           title: 'Customization',
-          note: 'Layouts, rows, results, audio and pictures',
-          body: `<ul><li><b>Layout Editor</b> makes the race screen and a second display out of widgets. <b>Leaderboard Editor</b> makes the rows of the lists.</li>
-            <li><b>Race Results Screen</b> and <b>Results Wall</b> choose what is shown after a race.</li>
+          note: 'Layouts, widgets, results, audio and pictures',
+          body: `<ul><li><b>Layout Editor</b> makes the race screen and a second display out of widgets.</li>
+            <li><b>Race Results Screen</b> chooses the look of what is shown after a race.</li>
             <li><b>Audio sets</b> choose what the voice says. <b>Picture sets</b> hold your own pictures for the lights and the portraits; what you leave empty is drawn by the app.</li>
             <li><b>Widget Builder</b> makes widgets of your own.</li></ul>`
         },
@@ -360,9 +353,9 @@ const Help = (() => {
           id: 'widgetfonts',
           title: 'Widget fonts',
           note: 'Bundled fonts and High Visibility',
-          body: `<ul><li>Select a widget in the Layout Editor and open <b>Title &amp; text → Fonts</b>. Choose separate title, value and supporting-text fonts and weights. <b>Follow layout</b> uses the defaults under the toolbar's <b>Widget appearance → Fonts</b>. Supporting text can follow the value font. Leaderboard Editor cells have font controls too.</li>
+          body: `<ul><li>Select a widget in the Layout Editor and open <b>Title &amp; text → Fonts</b>. Choose separate title, value and supporting-text fonts and weights. <b>Follow layout</b> uses the defaults under the toolbar's <b>Widget appearance → Fonts</b>. Supporting text can follow the value font.</li>
             <li>Inter, Barlow Condensed and Roboto Mono are bundled for offline use. <b>High Visibility fonts</b> chooses Inter Black for titles and values, with bold Inter for supporting details. It changes fonts only; use the existing sizing, spacing and contrast controls for further adjustments.</li>
-            <li>Fonts apply to normal widgets, All-in-One cards and Builder content. Automatic and manual sizing still apply; text refits after fonts load. Enlarge crowded widgets to keep labels readable. Digital clock segments, icons and artwork keep their design.</li></ul>`
+            <li>Fonts apply to normal widgets and Builder content. Automatic and manual sizing still apply; text refits after fonts load. Enlarge crowded widgets to keep labels readable. Icons and artwork keep their design.</li></ul>`
         },
         {
           id: 'widgetlocalfonts',
@@ -378,15 +371,15 @@ const Help = (() => {
           note: 'Display styles, readable text and conditional settings',
           body: `<ul><li>Content controls depend on the chosen display style.</li>
             <li>Automatic sizing fits the available space. Manual sizing adds an optional <b>Shrink to fit</b> switch. Text has a readable minimum; pictures yield space to words but retain a usable size. Enlarge a crowded widget or show fewer fields.</li>
-            <li>Layout, row, chart and Builder previews use an isolated sample race and the same display calculations as live timing. They never change your current race. State-dependent choices only appear in the relevant situation: a red-light colour needs a red light. Saved chart and leaderboard designs control their content, including sorting and displayed places. Select a design or picture before expecting its content to appear.</li></ul>`
+            <li>Layout and Builder previews use an isolated sample race and the same display calculations as live timing. They never change your current race. State-dependent choices only appear in the relevant situation: a red-light colour needs a red light. Select a picture before expecting its content to appear.</li></ul>`
         },
         {
           id: 'widgettext',
           title: 'Widget text and sizing',
           note: 'Automatic or manual sizes, pictures and readable text',
-          body: `<ul><li><b>Title &amp; text</b> offers Automatic and Manual sizing. Manual can set the primary value, supporting text and labels on composite cards. Titles have their own size and alignment. Sizes use a layout 1000 units wide and scale with the display.</li>
-            <li><b>Automatic</b> fits the available content area. Single values grow with the widget; lists and All-in-One cards reserve space for an enabled title. <b>Manual</b> keeps your chosen size, with optional <b>Shrink to fit</b>. Titles, values, supporting text and labels can be set as low as 6. The automatic minimum is measured in screen pixels; a smaller manual value is respected. Keep larger sizes for screens viewed from a distance.</li>
-            <li>Long names and descriptions can wrap, fit on one line or shorten with an ellipsis. Picture, avatar and gauge size can be adjusted separately. Chart axes and specialised graphics retain their own content controls. Automatic contrast chooses text for the background; Theme and Custom are optional.</li></ul>`
+          body: `<ul><li><b>Title &amp; text</b> offers Automatic and Manual sizing. Manual can set the primary value, supporting text and labels. Titles have their own size and alignment. Sizes use a layout 1000 units wide and scale with the display.</li>
+            <li><b>Automatic</b> fits the available content area. Single values grow with the widget; lists reserve space for an enabled title. <b>Manual</b> keeps your chosen size, with optional <b>Shrink to fit</b>. Titles, values, supporting text and labels can be set as low as 6. The automatic minimum is measured in screen pixels; a smaller manual value is respected. Keep larger sizes for screens viewed from a distance.</li>
+            <li>Long names and descriptions can wrap, fit on one line or shorten with an ellipsis. Picture, avatar and gauge size can be adjusted separately. Specialised graphics retain their own content controls. Automatic contrast chooses text for the background; Theme and Custom are optional.</li></ul>`
         },
         {
           id: 'widgetdefaults',
@@ -394,7 +387,7 @@ const Help = (() => {
           note: 'Shared appearance with individual overrides',
           body: `<ul><li>The toolbar's <b>Widget appearance</b> button sets defaults for this layout, including future widgets. Save defaults to apply them; Cancel discards the dialog changes. A widget's own setting wins. <b>Back to standard</b> in a widget's subject (Background, Border, Stripe…) clears only that subject's settings, so it follows the layout again.</li>
             <li><b>Copy the look</b> and <b>Paste the look</b> (Saved styles) transfer the whole look: theme, background, border, stripe, shape, fonts and text, glow, effects, slant, flash and colour rules. Between two widgets of the same kind their own colours and style go along too. Lane, place, size, title text and what is shown stay. Select several widgets to paste on all of them. Undo and Redo restore settings.</li>
-            <li>Existing layouts retain their original styling until you change it. New Lane colour controls use the standard lane palette if no colour is saved. A global widget has no lane accent. Leaderboard row designs keep their own row controls; outer widget appearance is separate.</li></ul>`
+            <li>Existing layouts retain their original styling until you change it. New Lane colour controls use the standard lane palette if no colour is saved. A global widget has no lane accent.</li></ul>`
         },
         {
           id: 'widgetstyles',
@@ -404,10 +397,9 @@ const Help = (() => {
         },
         {
           id: 'widgetformat',
-          title: 'Number formatting and spacing',
-          note: 'Visible precision, text effects and content arrangements',
-          body: `<ul>          <li><b>Numbers</b> (under Text) changes visible decimal places, fractional digit size, signs and unit placement. Original clocks also offer leading minutes. Numeric fields in All-in-One cards and lists can use it; racer names and chart axes are untouched. Digital and Pit Wall clocks retain their own formatting. Recorded timing precision and race calculations never change.</li>
-            <li><b>Text outline &amp; shadow</b> adds a thin outline or soft shadow to help lettering stand out. Choose its colour to suit the background. Advanced spacing can set each edge separately and adjust the gaps within All-in-One cards. Their Content options include compact arrangements and avatar beside/above the name or text only.</li></ul>`
+          title: 'Text effects and spacing',
+          note: 'Outline, shadow and the space inside a widget',
+          body: `<ul>            <li><b>Text outline &amp; shadow</b> adds a thin outline or soft shadow to help lettering stand out. Choose its colour to suit the background. Advanced spacing can set each edge separately.</li></ul>`
         },
         {
           id: 'widgetrules',
@@ -439,8 +431,8 @@ const Help = (() => {
           id: 'audioconditions',
           title: 'Audio conditions and playback',
           note: 'Fallbacks, profiles and repeat limits',
-          body: `<ul><li><b>Conditions</b> can select a racer, a class, an ET or a margin. All conditions must match. Matching conditional variations take precedence over unconditional fallbacks. Preview call plays example text; Check conditions checks a labelled example event, not the live race.</li>
-            <li><b>Minimum time between calls</b> applies per racer or to the whole call. Voice &amp; Playback sets the voice, volume, rate, commentary expiry. Calls about the tree, a foul and the winner interrupt. Important result calls do not expire behind ordinary commentary. Playback diagnostics explains skipped messages.</li>
+          body: `<ul><li><b>Conditions</b> can keep a sentence for one racer. It is then said instead of the sentences for anyone when the call is about that racer. Preview call plays example text; Check conditions checks a labelled example event, not the live race.</li>
+            <li><b>Minimum time between calls</b> applies per racer or to the whole call. Voice &amp; Playback sets the voice, volume, rate and how long commentary may wait. The call before the start interrupts. The winner of a round or the final does not expire behind ordinary commentary. Playback diagnostics explains skipped messages.</li>
             <li>Racers can be called by name, nickname or callsign. Voice &amp; Playback includes <b>Voice report</b>, which lists voices available to the app. It can be copied for troubleshooting.</li></ul>`
         },
         {
@@ -479,7 +471,7 @@ const Help = (() => {
           id: 'lanepower',
           title: 'Lane power',
           note: 'A relay per lane that the board switches',
-          body: `<ul><li>With a relay per lane the board can switch the track power. The rule profile says when: always on, on at the green (a proxy race without drivers), or off after a foul.</li>
+          body: `<ul><li>With a relay per lane the board can switch the track power. The rule profile says when: always on, on at the green (a proxy race, the board drives), or off after a foul.</li>
             <li>The board switches the power off and both red bulbs on when the app stops or the cable comes out, after three seconds.</li>
             <li>Test it in Beam Check. Take the car off the lane, or hold it.</li></ul>`
         },
@@ -566,7 +558,7 @@ const Help = (() => {
           id: 'contentpacks',
           title: 'Content Packs and plugins',
           note: 'Share collections; manage trusted extensions',
-          body: `<ul><li>Open <b>App Settings → Content Packs</b>. Choose a <b>.slotforge-pack</b>, review its author and contents, then install. Packs contain existing layouts, widget compositions, charts, leaderboards, image and audio sets and colour palettes. Scripts, CSS, HTML and remote assets are rejected.</li>
+          body: `<ul><li>Open <b>App Settings → Content Packs</b>. Choose a <b>.slotforge-pack</b>, review its author and contents, then install. Packs contain existing layouts, widget compositions, image and audio sets and colour palettes. Scripts, CSS, HTML and remote assets are rejected.</li>
             <li><b>Add to my content</b> imports editable copies with their dependencies. Find them in the usual editors. <b>Apply theme</b> changes your Custom palette only when you choose it.</li>
             <li>Disable or remove a pack to stop using its library. Existing copies, edits and applied themes remain. An update refreshes the library only; one previous version is available for rollback.</li>
             <li><b>Create and share</b> exports selected content and dependencies. Personal database links must be removed first. Export installed packs separately when backing them up; database backups contain your copied content, not the library. Pack changes are locked during a race and results review.</li>

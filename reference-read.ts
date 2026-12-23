@@ -63,26 +63,5 @@ function jsonPage(db: SF.JsonDatabaseHandle & { list(entity: string): SF.RecordB
     );
   return { items, revision, next: rows.length > offset + o.limit ? cursor(entity, revision, offset + o.limit - 1) : null };
 }
-function selection(entity: string, ids: unknown, revision: unknown) {
-  check(entity);
-  if (
-    !Array.isArray(ids) ||
-    ids.length > 32 ||
-    ids.some(id => typeof id !== 'string' || !id) ||
-    new Set<unknown>(ids).size !== ids.length ||
-    typeof revision !== 'string'
-  )
-    throw Error('Invalid reference selection.');
-}
-function jsonDetails(
-  db: SF.JsonDatabaseHandle & { getRecord(entity: string, id: string): unknown },
-  entity: string,
-  ids: string[],
-  revision: string
-) {
-  selection(entity, ids, revision);
-  if (C.jsonRevision(db) !== revision) throw C.stale();
-  return ids.map((id: string) => db.getRecord(entity, id));
-}
-module.exports = { ENTITIES, check, options, project, cursor, selection, jsonPage, jsonDetails };
+module.exports = { ENTITIES, check, options, project, cursor, jsonPage };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

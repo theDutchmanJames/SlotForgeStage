@@ -74,9 +74,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     if (f.type === 'ref' || f.type === 'members')
       state.refs[f.ref] = typeof referenceList === 'function' && s.imageFrom !== f.key ? await referenceList(f.ref) : await api.list(f.ref);
     else if (f.type === 'checklist' && f.optionsFrom) state.refs[f.optionsFrom] = await api.list(f.optionsFrom); // (SlotForge Stage: the classes of a setup)
-  if (e === 'racesetups') state.refs.championships = await api.list('championships'); // (1.71.0: the box Used by in the form of a race setup names the championships that use it)
+  if (e === 'racesetups') state.refs.dragevents = await api.list('dragevents'); // (the delete question names the planned events of a setup)
   if (s.used) state.refs[s.used.entity] = await api.list(s.used.entity); // (1.73.0: the box Used by in the form of a system names the race setups that choose it)
-  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, penalty systems): the delete question names
+  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rule profiles, tyre systems): the delete question names
   // the setups too
   const setupKeys =
     e === 'racesetups' || s.used
@@ -121,7 +121,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     });
   };
   const cols = s.list
-    ? s.list.map((k: string) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => columnCell(f, i) })) // any: a schema field (state.schema is untyped); any: dynamic key (a record of any kind, read by its schema's keys)
+    ? s.list.map((k: string) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => cell(f, i[f.key]) })) // any: a schema field (state.schema is untyped); any: dynamic key (a record of any kind, read by its schema's keys)
     : [
         ...s.fields.map((f: any) => ({ label: fl(f), get: (i: any) => cell(f, i[f.key]) })), // any: a schema field (state.schema is untyped); any: dynamic key (a record of any kind, read by its schema's keys)
         ...custom.map((f: any) => ({ label: f.label, get: (i: any) => esc((i.custom || {})[f.id] ?? '') })) // any: a custom field (api.customFields); any: dynamic key (a record of any kind, read by its schema's keys)
@@ -217,7 +217,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
                     v = f.virtual ? f.virtual.get(i) : i[k];
                   return v === undefined || v === null || v === ''
                     ? ''
-                    : `<div class="gd"><span class="muted">${esc(fl(f))}</span> ${columnCell(f, i)}</div>`;
+                    : `<div class="gd"><span class="muted">${esc(fl(f))}</span> ${cell(f, i[f.key])}</div>`;
                 })
           ).join('') +
           (s.gallery && (i[s.gallery]?._catalogueGallery || i[s.gallery]?.length)
@@ -269,33 +269,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
       <div class="rsfacts"><div class="rslv"><span class="k">Runs</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
       <section class="rslinked" aria-label="Rules of ${esc(t)}"><div class="rslinked-head"><strong>Rule profile</strong><span>${esc(rsCtx(i).profile || 'Standard rules')}</span></div></section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
-  };
-  // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
-  const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as Record<string, string[]>)[e] : null;
-  const sysCard = (i: any) => {
-    // any: dynamic key (a record of any kind, read by its schema's keys)
-    const t = titleOf(e, i),
-      used = s.used ? (state.refs[s.used.entity] || []).filter((r: any) => r && r[s.used.key] === i.id) : []; // any: dynamic key (a record of any kind, read by its schema's keys)
-    const facts = (s.card || [])
-      .map((k: string) => {
-        const f = columnOf(s, k);
-        if (!f) return '';
-        const v = f.virtual ? f.virtual.get(i) : i[k];
-        return v === undefined || v === null || v === ''
-          ? ''
-          : `<div class="gd"><span class="muted">${esc(fl(f))}</span> ${columnCell(f, i)}</div>`;
-      })
-      .join('');
-    return `<article class="rscard syscard ss-${sysLook![1]}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(sysLook![0], { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(s.label)}</div><div class="rsname">${esc(t)}</div></div>${rowMark(e, i)}</div>
-      <div class="rsfacts sysfacts">${facts || '<p class="muted">The standard settings.</p>'}</div></div>
-      <section class="rslinked" aria-label="Race setups that use ${esc(t)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + (used.length === 1 ? ' race setup' : ' race setups') : 'Not used yet'}</span></div>${
-        used.length
-          ? `<div class="rspills">${used
-              .slice(0, 3)
-              .map((r: SF.RecordBase) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
-              .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
-          : '<p class="rslinked-empty">Choose it under Rules and systems in a race setup.</p>'
-      }</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   const rsFilter =
     e !== 'racesetups'
@@ -406,23 +379,16 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       mode
     })}${bar}${gxBody}</div>`;
   else {
-    // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
-    const ecShow =
-      !items.length && !(paged && paging.search) && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
     box.innerHTML =
-      `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add"${ecShow ? ' hidden' : ''}>＋ New ${esc(s.label.toLowerCase())}</button>
-      ${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${ecShow ? '' : toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
+      `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add">＋ New ${esc(s.label.toLowerCase())}</button>
+      ${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
       (e === 'racesetups'
         ? rsBody
         : items.length && mode === 'grid'
-          ? sysLook
-            ? `<div class="rscards syscards">${items.map(sysCard).join('')}</div>`
-            : gridHtml(items)
+          ? gridHtml(items)
           : items.length
             ? tableHtml(items, viewCols || cols)
-            : ecShow
-              ? EmptyCard.html(e, { proxy: 'add', starts: true })
-              : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
+            : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
   }
   if (paged) {
     // (2.4.0) the pager: where you are, then small icon buttons with their names as tooltips and for screen readers
@@ -484,14 +450,14 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       await remount();
     }
   };
-  // (2.4.0 review) the delete question names what still uses the record: the race setups that choose it, the championships that drive a race setup
+  // (2.4.0 review) the delete question names what still uses the record: the race setups that choose it, the planned events of a race setup
   const usedText = (list: SF.RecordBase[]) => {
     const ids = new Set(list.map((i: SF.RecordBase) => i.id)),
       names =
         e === 'racesetups'
-          ? (state.refs.championships || [])
-              .filter((c: any) => (c.rounds || []).some((r: any) => (r.sessions || []).some((x: any) => ids.has(x.setup)))) // any: a championship (its rounds and sessions read with a fallback); any: a round; any: a session
-              .map((c: SF.Championship) => String(c.name || '').trim() || '(unnamed)')
+          ? (state.refs.dragevents || [])
+              .filter((ev: SF.RecordBase) => ev.status === 'planned' && ids.has(ev.setupId as string))
+              .map((ev: SF.RecordBase) => String(ev.name || '').trim() || '(unnamed)')
           : s.used
             ? (state.refs[s.used.entity] || [])
                 .filter((r: any) => r && ids.has(r[s.used.key])) // any: dynamic key (a record that links to this kind, by its field)
@@ -503,7 +469,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
               : [];
     if (!names.length) return '';
     const what =
-      e === 'racesetups' ? (names.length === 1 ? 'championship' : 'championships') : names.length === 1 ? 'race setup' : 'race setups';
+      e === 'racesetups' ? (names.length === 1 ? 'planned event' : 'planned events') : names.length === 1 ? 'race setup' : 'race setups';
     return `\n\nStill used by ${names.length} ${what}: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}. ${names.length === 1 ? 'It keeps' : 'They keep'} a link to it that no longer works; choose another one there.`;
   };
   const gxDelete = async (list: SF.RecordBase[]): Promise<any> => {
@@ -511,9 +477,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     // (2.4.0, SlotForgeRestyle.md "Driver Sheet") one driver: what goes, Retire or Merge first, and the name typed for a driver with results
     if (e === 'drivers' && list.length === 1 && typeof DbSheet !== 'undefined' && typeof document !== 'undefined') {
       const it = list[0],
-        laps = s.linked !== false ? await api.linkedLaps(e, it.id) : 0,
-        r = DbSheet.recordOf('drivers', it.id, await api.list('sessions').catch(() => []));
-      const pick = await DbSheet.askDeleteDriver(titleOf(e, it), { races: r.races, laps: laps || r.laps, records: r.records });
+        r = DbSheet.recordOf('drivers', it.id, await api.dragPasses({ limit: 20000 }).catch(() => []));
+      const pick = await DbSheet.askDeleteDriver(titleOf(e, it), r);
       if (pick === 'retire') return garageRetire([it], true);
       if (pick === 'merge') return garageMerge(it, await referenceList('drivers'));
       if (pick !== 'delete') return false;
@@ -676,10 +641,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       return mountManager(box, e);
     } // (Race Setups: the kind to show)
     if (b.dataset.rskind) return openForm(e, null, { sessionType: b.dataset.rskind }); // (Race Setups: Start from a kind)
-    if (b.dataset.ecStart !== undefined && typeof EmptyCard !== 'undefined') {
-      const v = EmptyCard.startOf(e, Number(b.dataset.ecStart)); // (the Empty Card: a ready-made start opens the New form filled in)
-      if (v) return openForm(e, null, v);
-    }
     if (b.dataset.viewbar) {
       if (viewBars.has(b.dataset.viewbar)) viewBars.delete(b.dataset.viewbar);
       else viewBars.add(b.dataset.viewbar);
@@ -738,14 +699,4 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     state.focusCar = null;
     await viewItem(id);
   } // Home may focus a car beyond the current page.
-  if (e === 'drivers' && state.focusDriver) {
-    const id = state.focusDriver;
-    state.focusDriver = null;
-    await viewItem(id);
-  } // (2.5.4) Open in Drivers on a driver's page of the Record Book
-  if (e === 'tracks' && state.focusTrack) {
-    const id = state.focusTrack;
-    state.focusTrack = null;
-    await viewItem(id);
-  } // (2.5.5) Open in Tracks on a track's statistics
 }

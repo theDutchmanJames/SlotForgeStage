@@ -3,15 +3,11 @@
 .lw.wf-fitted>.lw-val{overflow:hidden}
 .lw.wf-crowded::before{content:'Enlarge widget or show fewer fields';position:absolute;inset:24px 4px 4px;z-index:8;font:11px/1.3 sans-serif;background:var(--panel);color:var(--ink);padding:3px;border-radius:3px;pointer-events:none;align-content:center;text-align:center}
 .lw.wf-crowded>.lw-val{visibility:hidden}
-.lw.wf-fitted .ll{line-height:1.12;column-gap:.55em}
-.lw.wf-fitted .lln{min-width:calc(var(--lap-number-ch,2)*1ch);margin-right:.35em}
+
 .lw.wf-fitted .wc-text{overflow-wrap:normal}
 .ws-control{display:grid;gap:6px;margin:12px 0;font-size:13px;min-width:0}.ws-control>small{font-weight:400;color:var(--muted);line-height:1.45}.ws-control select,.ws-control input{min-width:0;max-width:100%}.ws-control input[type=checkbox]{justify-self:start}.ws-control input[type=color]{height:32px;width:100%}
 .lw.ws-spacing:not(.aio-widget)>.lw-val{padding:var(--ws-padding)}
-.lw.ws-spacing.aio-widget .aio-content{padding:0}
-.lw.ws-type[data-ws-icon] .aio-avatar{width:var(--ws-icon);height:var(--ws-icon)}
-.lw.ws-type[data-ws-long=ellipsis] :is(.aio-who>strong,.aio-who>span){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lw.ws-type[data-ws-long=fit] :is(.aio-who>strong,.aio-who>span){white-space:nowrap;overflow-wrap:normal}
+
 .lw.ws-type[data-ws-icon]:not(.aio-widget)>.lw-val>:is(img,.avframe){max-width:min(100%,var(--ws-icon));max-height:min(100%,var(--ws-icon));object-fit:contain}
 .lw.ws-appearance[data-ws-depth="0"] .lw-val{box-shadow:none}
 .sidegroup>.ws-control{margin:12px 10px}.sidegroup>.ws-control>*{min-width:0;white-space:normal;overflow-wrap:anywhere}.sidegroup .ws-inherit{margin:0 10px;font-size:11px;white-space:normal}.sidegroup>.row{margin:10px;flex-wrap:wrap}.ws-defaults{max-width:640px}.ws-defaults details{padding:10px}
@@ -43,39 +39,18 @@
 @media(pointer:coarse){.ws-section>.ws-group-reset{min-height:44px}:is(#side,.ws-defaults) .sidegroup>summary{min-height:44px}}
 /* Only text is recoloured: tyre icons, gauges, badges and chart series retain
    their own meaning. Removing the attribute restores inline/theme colours. */
-.lw[data-ws-state-text]>:is(.lw-val,.lw-title,.lw-lane),.lw[data-ws-state-text] .lw-val :is(.rc-pw-whole strong,.rc-pw-fraction strong){color:var(--ws-state-ink)!important}
+.lw[data-ws-state-text]>:is(.lw-val,.lw-title,.lw-lane){color:var(--ws-state-ink)!important}
 
 .lw.widget-error>.lw-val{visibility:hidden}
 .lw.widget-error::before{content:attr(data-widget-error);position:absolute;inset:24px 4px 4px;z-index:9;background:var(--panel);color:var(--ink);font:12px/1.4 sans-serif;text-align:center;align-content:center;border-radius:4px}
 
 /* Presentation controls remain opt-in; no geometry or content is migrated. */
-.wd-number{display:inline;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wd-value{display:inline-block;max-width:100%;text-align:inherit}
-.wd-value>.wd-number{display:block;line-height:1.35}
-.wd-fraction{font-weight:inherit;line-height:inherit}
-.wd-unit{font-size:.55em;white-space:nowrap;margin-left:.25em}
-.wd-unit.wd-unit-below{display:block;margin:0;line-height:1.25}
+
 .wd-rule{min-width:0;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;display:grid;gap:10px}
 .wd-rule>legend{font-weight:650;padding:0 6px}.wd-rule>.ws-control{margin:0}.wd-rule .row{flex-wrap:wrap}
 .wd-rule-preview{padding:16px;border:2px solid var(--line);border-radius:12px;font-size:20px;text-align:center}
 .wd-style-tools{border-top:1px solid var(--line);padding-top:10px}.wd-style-tools>summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:10px}.wd-style-tools .row{display:flex;flex-wrap:wrap;gap:8px}
-.lw[data-wd-padding].aio-widget .aio-content{padding:0}
-.lw[data-wd-padding].aio-widget .aio-heading{line-height:1.5}
-.lw[data-wd-gap] :is(.aio-content){gap:var(--wd-gap)}
-.lw[data-wd-gap] .aio-cells{--g:var(--wd-gap)}
 
-/* Last Laps keeps column order, with a separate bounded title row in Frame. */
-.lw.wf-fitted .ll.ll-layout{display:flex;flex-direction:column;gap:calc(var(--ll-gap,3)*var(--ll-space,1px));line-height:1.14;font-size:.8em;text-align:left;max-width:100%;min-width:0}
-.ll-layout .ll-columns{display:grid;grid-template-columns:repeat(var(--ll-cols,2),minmax(0,1fr));gap:calc(.7em + var(--ll-column-gap,0)*var(--ll-space,1px));min-width:0}
-.ll-layout .llcol{display:flex;flex-direction:column;gap:calc(var(--ll-gap,3)*var(--ll-space,1px));min-width:0}
-.ll-layout.ll-dividers .llcol+.llcol{border-left:1px solid color-mix(in srgb,currentColor 24%,transparent);padding-left:.35em}
-.ll-layout .lli{display:flex;align-items:baseline;justify-content:space-between;gap:.25em;padding:.06em .12em;min-width:0;border-radius:3px;white-space:nowrap}
-.lw.wf-fitted .ll-layout .lln{margin-right:0;flex:none;opacity:.55;font-size:max(6px,.72em)}
-.ll-layout .llt{font-variant-numeric:tabular-nums;white-space:nowrap}
-.ll-layout .ll-newest,.ll-layout .ll-latest{background:color-mix(in srgb,currentColor 12%,transparent);box-shadow:inset 3px 0 var(--lane-stripe,currentColor)}
-.ll-layout .ll-newest .lln{opacity:1}.ll-layout .ll-latest{padding:.12em .25em;border-radius:4px}
-.ll-layout .ll-latest>small{display:block;font-size:max(6px,.45em);text-transform:uppercase;letter-spacing:.04em;opacity:.8}
-.ll-layout .ll-latest .lli{font-size:1.12em}
 /* Fuel values never take a column away from the bar. Tyre gauges keep their own layout. */
 /* (2026-12) the folders with subfolders (widgetpanel.ts, SlotForgeRestyle.md "Setting Lines"): a folder says in a few words how it is set, and so does
    each subfolder, one line high; an amber dot is a setting of the widget's own */
@@ -132,10 +107,7 @@ html #side .field.touches>.lbl{display:block;color:var(--muted);font-size:12px;m
 html #side .field.touches>.lbl:empty{display:none}
 /* (a subfolder that is one row of tools already has its name) */
 html #side :is([data-sub^='arrange|Align'],[data-sub='arrange|Layer']) .field.arrf>label:first-child{display:none}
-html #side .insp-lanes>button.insp-follow{flex:0 0 auto;max-width:none;padding:0 5px;font-size:11px}
-/* the lights of one race state */
-html #side .field.sub-state{grid-template-columns:minmax(0,1fr) 92px 40px}
-html #side .field.sub-state>:is(.lbl,select,input){grid-column:auto;width:auto;max-width:100%}
+
 /* the settings you seldom need, and the way back */
 html #side .sub-more{border-top:1px dashed var(--line);margin-top:4px}
 html #side .sub-more>summary{list-style:none;cursor:pointer;padding:9px 0 5px;color:var(--accent-text);font-size:12px;font-weight:600}
@@ -147,7 +119,7 @@ html #side .sub-reset:hover{color:var(--ink)}
 html #side :is(.sub-b,.ws-quick) .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 html #side :is(.sub-b,.ws-quick) .row>.btn{padding:6px 10px;font-size:12px}
 html #side :is(.sub-b,.ws-quick) .ws-control:not(.ws-line){margin:8px 0}
-html #side .sub-b .lap-settings-preview{position:relative;isolation:isolate;margin:8px 0 0;border-radius:12px;padding:12px;background:var(--panel);border:1px solid var(--line)}
+
 @media(pointer:coarse){html #side :is(.ws-sub,.sub-more)>summary,html #side .sub-reset{min-height:44px}}
 @media(prefers-reduced-motion:reduce){html #side :is(.sub-b,.ws-quick) input[type=checkbox],html #side :is(.sub-b,.ws-quick) input[type=checkbox]::after{transition:none}}
 /* Find a setting */

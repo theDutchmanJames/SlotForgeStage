@@ -70,7 +70,6 @@ declare namespace SF {
     valueItalic?: boolean;
     laneColorStyle?: string;
     appearanceStyle?: string;
-    numberFormat?: { digits: number; units: 'beside' | 'below' | 'hidden'; fraction: number; sign: boolean; clock: boolean };
     /** it follows the layout's look */
     follow?: boolean;
     /** the Widget Builder design it came from */
@@ -86,8 +85,6 @@ declare namespace SF {
   }
   /** a widget's options: each kind uses its own (WidgetKind.options); a value is missing until it is changed from the default */
   interface WidgetOptions {
-    /** color, 2 kinds */
-    amberColor?: string;
     /** select, 7 kinds */
     arrangement?: string;
     /** select, 9 kinds */
@@ -96,64 +93,16 @@ declare namespace SF {
     avatar?: boolean;
     /** checkbox */
     avatarMirror?: boolean;
-    /** checkbox, 9 kinds */
-    badgeBold?: boolean;
-    /** checkbox, 9 kinds */
-    badgeItalic?: boolean;
-    /** range, 9 kinds */
-    badgeOutline?: number;
-    /** range, 9 kinds */
-    badgeScale?: number;
-    /** select, 2 kinds */
-    barStyle?: string;
-    /** select */
-    barValues?: string;
-    /** checkbox */
-    barWarning?: boolean;
     /** checkbox, 3 kinds */
     car?: boolean;
     /** checkbox */
     carMirror?: boolean;
-    /** chartdesign */
-    chartDesign?: string;
-    /** checkbox */
-    colBest?: boolean;
-    /** checkbox */
-    colCallsign?: boolean;
-    /** checkbox */
-    colCurrent?: boolean;
-    /** checkbox */
-    colFlag?: boolean;
-    /** checkbox */
-    colFuel?: boolean;
-    /** checkbox */
-    colGap?: boolean;
-    /** checkbox */
-    colLaps?: boolean;
-    /** checkbox */
-    colLast?: boolean;
-    /** checkbox */
-    colNickname?: boolean;
-    /** checkbox */
-    colPace?: boolean;
-    /** checkbox */
-    colTyres?: boolean;
-    /** checkbox */
-    columnDivider?: boolean;
-    /** number */
-    columnGap?: number;
     /** number */
     columns?: number;
     /** select, 6 kinds */
     compare?: string;
     /** checkbox, 2 kinds */
     countdown?: boolean;
-    /** select */
-    countOver?: string;
-    /** number */
-    critAt?: number;
-    /** color, 2 kinds */
-    critColor?: string;
     /** select, 11 kinds */
     decimals?: string;
     /** rowdesign */
@@ -172,22 +121,12 @@ declare namespace SF {
     display?: string;
     /** select */
     driverBy?: string;
-    /** color, 3 kinds */
-    dueColor?: string;
-    /** color, 9 kinds */
-    equalColor?: string;
-    /** color, 9 kinds */
-    fasterColor?: string;
     /** checkbox */
     figures?: boolean;
     /** select */
     fill?: string;
     /** select */
     fit?: string;
-    /** checkbox */
-    flagColour?: boolean;
-    /** checkbox */
-    flagMirror?: boolean;
     /** select */
     flagStyle?: string;
     /** checkbox */
@@ -202,28 +141,12 @@ declare namespace SF {
     gap?: boolean;
     /** range */
     gaps?: number;
-    /** select, 2 kinds */
-    gapTo?: string;
     /** range */
     gaugeScale?: number;
     /** checkbox */
     glow?: boolean;
-    /** color */
-    helpColor?: string;
-    /** checkbox */
-    hideNo?: boolean;
-    /** color */
-    hinderColor?: string;
-    /** number, 2 kinds */
-    holdSeconds?: number;
-    /** select */
-    howmany?: string;
-    /** select, 3 kinds */
-    iconLayout?: string;
     /** image */
     image?: string;
-    /** checkbox */
-    imageMirror?: boolean;
     /** imageset, 9 kinds */
     imageSet?: string;
     /** checkbox, 2 kinds */
@@ -234,62 +157,16 @@ declare namespace SF {
     lap?: string;
     /** select */
     lapCount?: string;
-    /** checkbox */
-    lapNumbers?: boolean;
-    /** number */
-    lapsPerColumn?: number;
-    /** checkbox */
-    lapTotal?: boolean;
     /** checkbox, 2 kinds */
     last?: boolean;
-    /** checkbox */
-    lastLap?: boolean;
-    /** select */
-    latestLap?: string;
     /** select, 2 kinds */
     layout?: string;
     /** checkbox */
     leader?: boolean;
-    /** select, 6 kinds */
-    leftShows?: string;
-    /** color */
-    lightcol_between?: string;
-    /** color */
-    lightcol_finished?: string;
-    /** color */
-    lightcol_paused?: string;
-    /** color */
-    lightcol_ready?: string;
-    /** color */
-    lightcol_red?: string;
-    /** color */
-    lightcol_running?: string;
-    /** color */
-    lightcol_yellow?: string;
-    /** select */
-    lights_between?: string;
-    /** select */
-    lights_finished?: string;
-    /** select */
-    lights_paused?: string;
-    /** select */
-    lights_ready?: string;
-    /** select */
-    lights_red?: string;
-    /** select */
-    lights_running?: string;
-    /** select */
-    lights_yellow?: string;
     /** checkbox */
     live?: boolean;
     /** select, 3 kinds */
     look?: string;
-    /** number */
-    lowAt?: number;
-    /** color */
-    lowColor?: string;
-    /** checkbox */
-    mandatory?: boolean;
     /** number, 2 kinds */
     maxItems?: number;
     /** select, 7 kinds */
@@ -297,55 +174,7 @@ declare namespace SF {
     /** select, 2 kinds */
     mode?: string;
     /** checkbox */
-    multipliers?: boolean;
-    /** checkbox */
     names?: boolean;
-    /** text */
-    noneText?: string;
-    /** color */
-    normalColor?: string;
-    /** color */
-    offColor?: string;
-    /** color */
-    okColor?: string;
-    /** select */
-    orderBy?: string;
-    /** select */
-    orderDir?: string;
-    /** color, 2 kinds */
-    outColor?: string;
-    /** number */
-    ownClearingAir?: number;
-    /** number */
-    ownClearingDir?: number;
-    /** number */
-    ownClearingTrack?: number;
-    /** number */
-    ownClearingWind?: number;
-    /** number */
-    ownCloudyAir?: number;
-    /** number */
-    ownCloudyDir?: number;
-    /** number */
-    ownCloudyTrack?: number;
-    /** number */
-    ownCloudyWind?: number;
-    /** number */
-    ownDryAir?: number;
-    /** number */
-    ownDryDir?: number;
-    /** number */
-    ownDryTrack?: number;
-    /** number */
-    ownDryWind?: number;
-    /** number */
-    ownWetAir?: number;
-    /** number */
-    ownWetDir?: number;
-    /** number */
-    ownWetTrack?: number;
-    /** number */
-    ownWetWind?: number;
     /** checkbox */
     pace?: boolean;
     /** checkbox|select, 2 kinds */
@@ -360,20 +189,8 @@ declare namespace SF {
     preset?: string;
     /** checkbox */
     progress?: boolean;
-    /** color */
-    pushColor?: string;
-    /** checkbox */
-    raceFlag?: boolean;
-    /** color, 2 kinds */
-    redColor?: string;
     /** checkbox */
     repairs?: boolean;
-    /** number */
-    rowGap?: number;
-    /** number */
-    sampleLaps?: number;
-    /** color */
-    saveColor?: string;
     /** range */
     scale?: number;
     /** select */
@@ -382,80 +199,10 @@ declare namespace SF {
     segments?: number;
     /** select, 12 kinds */
     show?: string;
-    /** checkbox */
-    showAir?: boolean;
-    /** checkbox */
-    showBox?: boolean;
-    /** checkbox, 2 kinds */
-    showdamage?: boolean;
-    /** checkbox */
-    showDegrees?: boolean;
-    /** checkbox */
-    showDir?: boolean;
-    /** checkbox, 2 kinds */
-    showflags?: boolean;
-    /** checkbox, 2 kinds */
-    showfuel?: boolean;
-    /** checkbox */
-    showGrip?: boolean;
-    /** checkbox */
-    showIcon?: boolean;
-    /** checkbox */
-    showLeft?: boolean;
-    /** checkbox, 5 kinds */
-    showName?: boolean;
-    /** checkbox, 2 kinds */
-    showNext?: boolean;
-    /** checkbox, 2 kinds */
-    showNone?: boolean;
-    /** checkbox */
-    showOff?: boolean;
-    /** checkbox, 2 kinds */
-    showPct?: boolean;
-    /** checkbox, 2 kinds */
-    showpenalty?: boolean;
-    /** checkbox */
-    showPercent?: boolean;
-    /** checkbox, 2 kinds */
-    showpits?: boolean;
-    /** checkbox */
-    showRef?: boolean;
-    /** checkbox, 2 kinds */
-    showresources?: boolean;
-    /** checkbox */
-    showRing?: boolean;
-    /** checkbox */
-    showsystems?: boolean;
-    /** checkbox */
-    showTeam?: boolean;
-    /** checkbox */
-    showTemperature?: boolean;
-    /** checkbox */
-    showTrack?: boolean;
-    /** checkbox, 2 kinds */
-    showtyres?: boolean;
-    /** checkbox */
-    showUnit?: boolean;
-    /** checkbox */
-    showWear?: boolean;
-    /** checkbox, 2 kinds */
-    showweather?: boolean;
-    /** checkbox */
-    showWind?: boolean;
-    /** color, 9 kinds */
-    slowerColor?: string;
-    /** color, 3 kinds */
-    soonColor?: string;
     /** select */
     source?: string;
-    /** color, 2 kinds */
-    standColor?: string;
-    /** checkbox */
-    stint?: boolean;
     /** select, 10 kinds */
     style?: string;
-    /** select, 6 kinds */
-    targetLane?: string;
     /** team, 2 kinds */
     team?: string;
     /** text, 3 kinds */
@@ -472,14 +219,8 @@ declare namespace SF {
     total?: boolean;
     /** checkbox */
     track?: boolean;
-    /** select */
-    trackDrawing?: string;
     /** checkbox */
     tyres?: boolean;
-    /** select */
-    tyreShow?: string;
-    /** checkbox */
-    tyreWarn?: boolean;
     /** select, 3 kinds */
     unit?: string;
     /** select */
@@ -487,15 +228,7 @@ declare namespace SF {
     /** select, 2 kinds */
     update?: string;
     /** select */
-    valuePlacement?: string;
-    /** select */
     values?: string;
-    /** color */
-    warnColor?: string;
-    /** checkbox */
-    warnColour?: boolean;
-    /** select */
-    warningText?: string;
     /** checkbox */
     weather?: boolean;
     /** select */
@@ -535,16 +268,6 @@ declare namespace SF {
     gradientOpacity?: number;
     gradientSource?: string;
     highlights?: boolean;
-    highlightTarget?: string;
-    lapAppearance?: string;
-    lapColor?: string;
-    lapDuration?: number;
-    lapEnabled?: boolean;
-    lapIntensity?: number;
-    lapKeepRecords?: boolean;
-    lapPbColor?: string;
-    lapRecordColor?: string;
-    lapSource?: string;
     radiusPixels?: number | null;
     spacing?: string;
     strength?: string;
@@ -595,12 +318,9 @@ declare namespace SF {
     /** (set for every kind when the registry loads) */
     layout?: string;
     layoutOnly?: boolean;
-    /** (SlotForge Stage) only a lap race has it: kept for older layouts, not offered */
-    lapOnly?: boolean;
     /** (SlotForge Stage) the widget writes its own title */
     ownTitle?: boolean;
     noTitle?: boolean;
-    optsLabel?: string;
     title?: string;
     updates?: string;
   }
@@ -627,7 +347,6 @@ declare namespace SF {
     fallback?: unknown;
     from?: string;
     noneLabel?: string;
-    liveTrackOnly?: boolean;
     /** shown only when this says so, for the widget's options */
     show?(o: WidgetOptions): boolean;
     hintOf?(v: string, opt?: WidgetOptions): string;
@@ -651,8 +370,6 @@ declare namespace SF {
     id?: string;
     note?: string;
     kind?: string;
-    /** a row design: how its class view looks (a mode name) */
-    classView?: string;
     radius?: number | '';
     bgImage?: string;
     bgFit?: string;
@@ -660,10 +377,6 @@ declare namespace SF {
     widgetFonts?: Record<string, unknown>;
     widgetStyles?: Record<string, unknown>;
     widgetTransparency?: number | '';
-    /** a row design's header */
-    headerH?: number;
-    headerText?: string;
-    headerBg?: string;
     bgBlur?: number;
     bgBrightness?: number;
     bgSaturation?: number;

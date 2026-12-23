@@ -119,20 +119,21 @@ ok('...a SlotForge Timing backup or export is refused with a clear message', ['s
   ok('...when a message does not fit, the race window is asked to send everything again (live:resync reaches it through the preload script)', /e\.sender\.send\('live:resync'\)/.test(mainText) && /ipcRenderer\.on\('live:resync'/.test(pre) && /onLiveResync/.test(pre) && /api\.onLiveResync\(/.test(raceText));
   ok('...and the resync request makes the race window send its static part and the race again (drag-window.test.ts runs it)', /onLiveResync\(\(\) => publish\(true\)\)/.test(raceText));
   { // the handler of main.js itself, run against stand-ins: the whole state is put together, passed on as it came, and a message that does not fit is answered with a request
-    const m = mainText.match(/ipcMain\.on\(\s*'live:push',\s*safe\('live:push', \(e, d\) => \{[\s\S]*?\n\s*\}\)\s*\);/), LS = require(path.join(root, 'renderer', 'liveshare.js')), RE = require(path.join(root, 'renderer', 'engine.js'));
+    const m = mainText.match(/ipcMain\.on\(\s*'live:push',\s*safe\('live:push', \(e, d\) => \{[\s\S]*?\n\s*\}\)\s*\);/), LS = require(path.join(root, 'renderer', 'liveshare.js'));
     const live: any = { stat: null, dyn: null }, relayed: any[] = [], broadcast: any[] = [], handlers: Record<string, (e: unknown, d: unknown) => void> = {}, asked: unknown[] = [], net = { server: { broadcast: (a: unknown, b: unknown) => broadcast.push([a, b]) } }; // any: wire data (the state main.js keeps, as it put it together); any: wire data (what it relays); any: wire data (what it broadcasts)
     if (m) new Function('ipcMain', 'live', 'LiveShare', 'relay', 'net', 'safe', m[0])({ on: (n: string, f: (e: unknown, d: unknown) => void) => { handlers[n] = f; } }, live, LS, (...a: unknown[]) => relayed.push(a), net, (_name: string, f: unknown) => f); // (safe: main.js wraps the handlers so that an exception is logged and not shown as a dialog)
-    const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i })), r = RE.createRace({ type: 'practice', entries, minLap: 800 }); r.start(0);
-    const S = LS.sender(), cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
-    const e = { sender: { send: (c: unknown) => asked.push(c) } }, push = (t: number) => { const msg = S.pack(cx(t), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
-    r.cross(0, 6000); r.cross(1, 6100); push(6200); r.cross(0, 12000); push(12100); r.cross(0, 18000); r.cross(1, 18200); push(18300);
-    ok('main.js (its own handler, run here) keeps the whole state: the laps of all the messages, as a whole list', !!m && !!live.dyn && live.dyn.cars[0].laps.length === 3 && live.dyn.cars[1].laps.length === 2 && live.dyn.seq === 3 && asked.length === 0);
-    ok('...and passes every message on as it came (windows and phones put them together themselves)', relayed.length === 3 && relayed.every(x => x[0] === 'live:push' && x[2] === e.sender) && relayed[1][1].cars[0].laps.from === 1 && broadcast.length === 3 && broadcast[2][0] === 'push' && broadcast[2][1].seq === 3);
-    r.cross(0, 24000); S.pack(cx(24100), 24100); // this one never arrives
-    r.cross(1, 25000); push(25100);
-    ok('...a message that does not fit (one was lost): the state is dropped rather than made wrong, and the race window is asked to send everything again', live.dyn === null && asked.length === 1 && asked[0] === 'live:resync' && relayed.length === 4);
-    S.reset(); push(26000);
-    ok('...the everything-message after that makes the state whole again', live.dyn && live.dyn.cars[0].laps.length === 4 && live.dyn.cars[1].laps.length === 3 && asked.length === 1); }
+    const frame = require('../renderer/dragsample.js').frame, S = LS.sender();
+    const state = (o: object) => ({ raceId: 'x', frame: frame('staged'), phase: 'ready', bookVer: 1, book: { slips: [{ id: 's1' }] }, rows: [], show: { view: '' }, over: false, canUndo: false, notice: '', acks: [], ...o });
+    const e = { sender: { send: (c: unknown) => asked.push(c) } }, push = (o: object, t: number) => { const msg = S.pack(state(o), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
+    push({}, 0); push({ phase: 'running', frame: frame('running') }, 600); push({ phase: 'after', frame: frame('finished') }, 1200);
+    ok('main.js (its own handler, run here) keeps the whole state: the newest phase and frame, with the book that came in the first message only', !!m && !!live.dyn && live.dyn.phase === 'after' && live.dyn.book.slips.length === 1 && live.dyn.seq === 3 && asked.length === 0);
+    ok('...and passes every message on as it came (windows and phones put them together themselves)', relayed.length === 3 && relayed.every(x => x[0] === 'live:push' && x[2] === e.sender) && !('book' in relayed[1][1]) && broadcast.length === 3 && broadcast[2][0] === 'push' && !('book' in broadcast[2][1]));
+    const two = { bookVer: 2, book: { slips: [{ id: 's1' }, { id: 's2' }] } };
+    S.pack(state({ phase: 'ready', ...two }), 1800); // the one with the new book never arrives
+    push({ phase: 'running', ...two }, 2400);
+    ok('...a message that does not fit (the one with the new time slips was lost): the state is dropped rather than made wrong, and the race window is asked to send everything again', live.dyn === null && asked.length === 1 && asked[0] === 'live:resync' && relayed.length === 4);
+    S.reset(); push({ phase: 'running', ...two }, 3000);
+    ok('...the everything-message after that makes the state whole again', live.dyn && live.dyn.phase === 'running' && live.dyn.book.slips.length === 2 && asked.length === 1); }
   ok('a Live Race page (second screen or phone) that misses a message fetches the whole state and carries on', /V\.needsSync\(\)/.test(viewText) && /api\.liveGet\(\)/.test(viewText));
   ok('a window that opens late is given what main.js put together (live:get; 2.5.0: and whether the race computer left the race)', mainText.includes("ipcMain.handle('live:get', () => ({ stat: live.stat, dyn: live.dyn, ...(live.closed ? { closed: true } : {}) }));")); }
 

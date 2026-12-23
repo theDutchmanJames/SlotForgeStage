@@ -16,17 +16,11 @@ const NAMES = {
   drivers: 'Driver',
   teams: 'Team',
   racesetups: 'RaceSetup',
-  penaltysystems: 'PenaltySystem',
   layouts: 'Layout',
   raceclasses: 'RaceClass',
-  multiclasssystems: 'MultiClassSystem',
   audiosets: 'AudioSet',
   customwidgets: 'CustomWidget',
   imagesets: 'ImageSet',
-  rotationsetups: 'RotationSetup',
-  championships: 'Championship',
-  chartdesigns: 'ChartDesign',
-  rowdesigns: 'RowDesign',
   carmakers: 'CarMaker',
   dragprofiles: 'RuleProfileRecord',
   tyresystems: 'TyreSystem',
@@ -36,86 +30,8 @@ const NAMES = {
   dragevents: 'DragEventRecord'
 };
 const BY_HAND = ['sessions', 'laps'];
-// values a select field also accepts beyond its options (older data, or what the code takes as well): racesetups.heatEven 'yes' or true
-const ALSO = {
-  'racesetups.sessionType': ['"practice"', '"race"', '"heats"', '"shootout"', '"solo"', '"timed"']
-};
-// (SlotForge Stage, WP1) the lap-race fields of a race setup and a track that the drag schema no longer has: the lap engine (engine.ts, heats,
-// distance, timing ...) still reads them until it is removed (WP5), so they keep their old types here. Remove an entry with the code that reads it.
-const LEGACY: Record<string, Record<string, string>> = {
-  racesetups: {
-    shootRounds: 'string',
-    shootLanes: '"keep" | "rotate"',
-    shootBreak: 'Num',
-    shootBreakAuto: '"no" | "yes"',
-    soloSwitch: '"button" | "auto"',
-    rotation: 'string',
-    participants: '"drivers" | "teams"',
-    heatCars: '"driver" | "lanes"',
-    teamDriver: '"order" | "random" | "chosen"',
-    heatPlan: '"manual" | "perdriver" | "roundrobin" | "rotation"',
-    heats: 'Num',
-    heatsEach: 'Num',
-    heatEven: '"no" | "yes" | true | false',
-    heatSeeding: '"random" | "mixed" | "speed"',
-    breakSeconds: 'Num',
-    breakAuto: '"no" | "yes" | true | false',
-    raceBy: '"laps" | "time" | "distance"',
-    heatBy: '"laps" | "time" | "distance"',
-    laps: 'Num',
-    distance: 'Num',
-    distanceMode: '"same" | "laps" | "manual"',
-    laneDistances: 'string',
-    distanceRound: '"up" | "nearest"',
-    distanceMax: 'Num',
-    duration: 'Num',
-    compareBy: '"laps" | "distance"',
-    endRule: '"all" | "leader"',
-    resultBy: '"laps" | "points" | "time"',
-    resultByTime: '"lapstime" | "laps" | "points"',
-    unfinished: '"below" | "estimate"',
-    points: 'string',
-    fastestBonus: 'Num',
-    countBy: '"total" | "average" | "best"',
-    bestHeats: 'Num',
-    dropWorst: '"no" | "yes" | true | false',
-    tieBreak: '"default" | "bestlap" | "wins" | "time"',
-    finals: '"none" | "a" | "ab"',
-    finalMode: '"places" | "added"',
-    finalLaps: 'Num',
-    finalDuration: 'Num',
-    finalDistance: 'Num',
-    lightsMin: 'Num',
-    lightsMax: 'Num',
-    redFlagSeconds: 'Num',
-    restartAfterRed: '"resume" | "countdown"',
-    firstLap: '"skip" | "count"',
-    pitHold: 'Num',
-    trackCallAction: '"yellowred" | "yellow" | "red" | "power" | "none"',
-    trackCallYellowPower: '"on" | "off"',
-    trackCallRedPower: '"on" | "off"',
-    trackcallWindow: 'Num',
-    penaltySystem: 'string',
-    multiClass: 'string',
-    rulePlugin: 'string',
-    startPower: '"on" | "off"',
-    trackCallSummary: 'unknown'
-  },
-  tracks: {
-    length: 'Num',
-    laneModifier: '"none" | "bends" | "measured"',
-    outsideLane: '"last" | "first"',
-    laneSpacing: 'Num',
-    netTurns: 'Num',
-    laneLengths: 'string',
-    sectors: 'Num',
-    sectorNames: 'string',
-    targetLap: 'Num',
-    minLap: 'Num',
-    maxLap: 'Num',
-    deslotTime: 'Num'
-  }
-};
+// values a select field also accepts beyond its options (older data, or what the code takes as well)
+const ALSO: Record<string, string[]> = {};
 const quote = (v: unknown) => JSON.stringify(String(v));
 // the type of a field as it is stored
 function typeOf(f: SF.SchemaFieldDef, where = '') {
@@ -138,10 +54,7 @@ function typeOf(f: SF.SchemaFieldDef, where = '') {
     case 'select': {
       const values = [...new Set((f.options || []).map((o: unknown) => (Array.isArray(o) ? o[0] : o)))];
       return values.length
-        ? [
-            ...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))),
-            ...((ALSO as Record<string, string[]>)[where] || [])
-          ].join(' | ')
+        ? [...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))), ...(ALSO[where] || [])].join(' | ')
         : 'string';
     }
     case 'members':
@@ -194,11 +107,6 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
       if (label) out.push(`    /** ${label} */`);
       out.push(`    ${/^[A-Za-z_$][\w$]*$/.test(f.key) ? f.key : quote(f.key)}?: ${typeOf(f, key + '.' + f.key)};`);
     }
-    for (const [k, t] of Object.entries(LEGACY[key] || {}))
-      if (!seen.has(k)) {
-        out.push(`    /** (lap race, until WP5) */`);
-        out.push(`    ${k}?: ${t};`);
-      }
     out.push('  }');
   }
   const unused = Object.keys(ALSO).filter(

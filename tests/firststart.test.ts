@@ -7,13 +7,13 @@ const { DatabaseSync } = require('node:sqlite');
 const { code } = require('./source.cjs');
 const LAP_FILES = [
   'sqlite-bulk.js',
-  'sqlite-dashboard.js',
+  'drag-passes.js',
   'sqlite-records.js',
   'sqlite-store.js',
   'sqlite-working.js'
 ];
 
-test('the laps of a race, a driver or a track are found through the lap index first', () => {
+test('the passes of a session, a racer or a strip are found through the lap index first', () => {
   for (const f of LAP_FILES) {
     const S = code(f);
     assert.ok(!S.includes('FROM lap_index l JOIN records r'), f + ' still lets SQLite walk every lap in order');

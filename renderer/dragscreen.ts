@@ -183,7 +183,7 @@ const DragScreenLib = (function (root: any) {
     frame: () => SF.DragFrame;
     setup: Record<string, any>; // any: the race setup record
     layouts: SF.Layout[];
-    imageSets: unknown[];
+    imageSets: SF.ImageSet[];
     teams: SF.Team[];
     cars: Record<string, unknown>[];
     drivers: Record<string, unknown>[];
@@ -206,7 +206,7 @@ const DragScreenLib = (function (root: any) {
       statKey = '';
     const show = { view: '', runId: '', auto: true }; // the result screen that is up ('' = the race screen)
     const acks: [string, boolean, string][] = [];
-    const sender = LiveShare.dragSender();
+    const sender = LiveShare.sender();
     const club = String(settings().appName || settings().clubName || '');
     const find = (id: unknown) => o.layouts.find(x => x.id === id) || null;
     const made: Record<string, SF.Layout> = {};
@@ -218,16 +218,21 @@ const DragScreenLib = (function (root: any) {
     };
     const layoutMain = () => find(o.setup.layout) || own(DragLayouts.forStep(stepNow()));
     const layoutSecond = () => find(o.setup.layout2) || layoutMain();
-    const lookOf = (lay: SF.Layout) =>
-      typeof RaceOver !== 'undefined' ? RaceOver.lookOf(settings().resultsLook, (lay as { widgetTheme?: unknown }).widgetTheme) : '';
+    const lookOf = (lay: SF.Layout) => DragResult.lookOf(settings().resultsLook, (lay as { widgetTheme?: unknown }).widgetTheme);
 
-    // the pictures of the racers and the cars, once
-    const pics: Record<string, { avatar: string; car: string }> = {};
+    // the pictures of the racers, the cars, their makes and the teams, once
+    const pics: NonNullable<SF.DragSharedInput['pics']> = {};
     for (const e of ses.state.entrants) {
       const d = (o.drivers.find(x => x.id === e.driverId) || {}) as Record<string, unknown>,
-        c = (o.cars.find(x => x.id === e.carId) || {}) as Record<string, unknown>;
+        c = (o.cars.find(x => x.id === e.carId) || {}) as Record<string, unknown>,
+        t = o.teams.find(x => !!d.team && x.id === d.team);
       const p = (...v: unknown[]) => String(v.find(x => typeof x === 'string' && x) || '');
-      pics[e.id] = { avatar: p(d.avatar, d.picture, d.photo), car: p(c.picture, c.photo) };
+      pics[e.id] = {
+        avatar: p(d.avatar, d.picture, d.photo),
+        car: p(c.picture, c.photo),
+        make: root.CarMakers ? root.CarMakers.logoOf(c.manufacturer) : '',
+        team: p(t && t.picture)
+      };
     }
     const extra = () => ({
       pics,
@@ -397,18 +402,14 @@ const DragScreenLib = (function (root: any) {
         box.innerHTML = '<div class="canvas live"></div>';
         const cv = box.firstElementChild as HTMLElement | null;
         if (!cv || !cv.style) return; // (a page without real elements: the tests)
-        nodes = LiveCanvas.build(
-          cv,
-          Widgets.withoutControls(lay as unknown as Parameters<typeof Widgets.withoutControls>[0], 2).layout,
-          2,
-          {
-            maxH: 0,
-            imageSets: o.imageSets as SF.ImageSet[]
-          }
-        );
+        nodes = LiveCanvas.build(cv, lay, 2, { maxH: 0 });
         drawn = key;
       }
-      LiveCanvas.paint(nodes, F.shared(f, { nowUs: f.at, layout: lay, ...extra() }));
+      LiveCanvas.paint(
+        nodes,
+        F.shared(f, { nowUs: f.at, layout: lay, ...extra() }),
+        typeof PerfUI !== 'undefined' ? PerfUI.widgetTimer() : null
+      );
     }
     function set(view: string, runId = show.runId, auto = false) {
       show.view = view;
@@ -439,6 +440,7 @@ const DragScreenLib = (function (root: any) {
         });
       }
       const b = makeBook(f);
+      if (root.PluginDisplayClient) root.PluginDisplayClient.demandLayout(lay, F.shared(f, { nowUs: f.at, layout: lay })); // (the second screen draws a plugin's widgets from here)
       const msg = sender.pack(
         {
           raceId: o.raceId,
@@ -451,7 +453,8 @@ const DragScreenLib = (function (root: any) {
           over: over(),
           canUndo: !L.saved && ses.canUndo(),
           notice: String(L.msg || ''),
-          acks: acks.slice(-12)
+          acks: acks.slice(-12),
+          pluginViews: root.PluginDisplayClient ? root.PluginDisplayClient.raceViews('race') : {}
         },
         performance.now()
       );
