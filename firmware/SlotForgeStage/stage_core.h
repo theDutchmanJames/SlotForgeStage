@@ -23,7 +23,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFSTAGE_FW_VERSION "1.2.0"
+#define SFSTAGE_FW_VERSION "1.2.1"
 #define SFSTAGE_PROTO_VERSION 1
 
 namespace sfs {
@@ -432,6 +432,7 @@ class Core {
   uint32_t lastBlk[NIN];         // when the last reported block was (low 32 bits; I_LOCK while its lockout runs)
   uint8_t edgeN[NIN];            // level changes in this window (N)
   uint32_t noiseT;               // when the window began
+  uint32_t noiseSaid;            // the beams the app was told keep switching (N)
   // the buttons
   uint8_t btnRaw, btnOn;         // bit b: its contact now / pressed (filtered)
   uint32_t btnT[NBTN];           // when the contact last changed (low 32 bits)
@@ -693,7 +694,9 @@ inline void Core::btnDetach(uint8_t i) {
   if (code == NOPIN) return;
   pinFn[code] = 0xFF;
   hw->setMode(code, freeMode(code));
-  if (i == BTN_STOP) halted = false;  // (no button, nothing to release: the power is off and stays off until the app asks for it)
+  // (a stop stays until RESUME, also when its button gets another pin; a button that was down counts as let go)
+  if (btnOn & (1u << i)) event((uint8_t)(EV_BTN + i), hw->nowUs());
+  btnOn = (uint8_t)(btnOn & ~(1u << i));
 }
 inline void Core::btnPoll(uint64_t now) {
   for (uint8_t i = 0; i < NBTN; i++) {
@@ -820,6 +823,9 @@ inline void Core::emitEvent(uint8_t code, uint64_t t) {
   emit(b.b);
 }
 inline void Core::emitNoise(uint8_t i) {
+  if (queueFree() < 24) return;  // (no room: noiseCheck sends it as soon as there is, never dropped and forgotten)
+  if (ist[i] & I_NOISY) noiseSaid |= 1UL << i;
+  else noiseSaid &= ~(1UL << i);
   LineBuf b;
   b.str(SFS_F("N "));
   b.lane((uint8_t)(i / NROLES));
@@ -862,7 +868,7 @@ inline void Core::noiseCheck(uint64_t now) {
         }
       }
     }
-    if ((ist[i] ^ was) & I_NOISY) emitNoise(i);
+    if (((ist[i] & I_NOISY) != 0) != (((noiseSaid >> i) & 1) != 0)) emitNoise(i);
   }
 }
 
@@ -1135,7 +1141,7 @@ inline void Core::emitQ() {
   b.sp();
   b.num(tst);
   emit(b.b);
-  if (halted != qHalt || (!qValid && S.b.pin[BTN_STOP] != NOPIN)) emit(halted ? SFS_F("H 1") : SFS_F("H 0"));
+  if (halted != qHalt || (!qValid && (halted || S.b.pin[BTN_STOP] != NOPIN))) emit(halted ? SFS_F("H 1") : SFS_F("H 0"));
   qHalt = halted;
   qValid = true;
   qPower = pw;
@@ -1652,7 +1658,7 @@ inline void Core::cmdOption(char** f, uint8_t nf) {
   }
 }
 
-// FORGET: every function back to no pin, every option to its default (not saved until SAVE)
+// FORGET: every function back to no pin, every option to its default (not saved until SAVE). After the stop button the power still waits for RESUME
 inline void Core::cmdForget() {
   if (tstate == 'r') { emitError(SFS_F("refused: tree running")); return; }
   endTests();

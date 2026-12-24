@@ -57,6 +57,8 @@ declare namespace SF {
     tree: string;
     decimals: number;
     rtDecimals: number;
+    /** as in the frame (left out: the setting) */
+    speedUnit?: DragSpeedUnit;
     labels: Record<Drag.Lane, string>;
     strip: { name: string; scale: number; timedFt: number; carLengthMm: number; beams: Drag.Beam[] };
     /** the strip's ET record before the event, µs, and how close a second pass must be to back a new one up */
@@ -84,6 +86,7 @@ declare namespace SF {
     rounds: number;
     bestOf?: number;
     recordUs?: number | null;
+    speedUnit?: DragSpeedUnit;
     /** the passes, oldest first (session.ts PassRow, or the saved laps) */
     passes: Record<string, unknown>[];
   }

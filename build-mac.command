@@ -10,8 +10,8 @@
 #   add --no-pause to not wait for Enter at the end
 #
 # What it makes in "dist" (one app for Apple Silicon and Intel Macs):
-#   SlotForgeStage-x.y.z-mac.dmg   open it and drag SlotForge Stage onto Applications
-#   SlotForgeStage-x.y.z-mac.zip   the same app in a zip, nothing to install
+#   SlotForgeStage-x.y.z-mac-universal.dmg   open it and drag SlotForge Stage onto Applications
+#   SlotForgeStage-x.y.z-mac-universal.zip   the same app in a zip, nothing to install
 # "Install" here means: the app is copied to /Applications (or to the Applications folder in your home folder, when you may
 # not write to /Applications). It needs no password and touches nothing else.
 #
@@ -135,8 +135,8 @@ main() {
 
   say ""
   say " This makes the files you can share:"
-  say "   dist/SlotForgeStage-x.y.z-mac.dmg   (open it and drag the app onto Applications; for Apple Silicon and Intel Macs)"
-  say "   dist/SlotForgeStage-x.y.z-mac.zip   (the same app in a zip, nothing to install)"
+  say "   dist/SlotForgeStage-x.y.z-mac-universal.dmg   (open it and drag the app onto Applications; for Apple Silicon and Intel Macs)"
+  say "   dist/SlotForgeStage-x.y.z-mac-universal.zip   (the same app in a zip, nothing to install)"
   say " It needs Node.js (https://nodejs.org) and an internet connection the first time. It takes a few minutes."
   say " If macOS offers to install the command line developer tools along the way, choose Install, then run this file again."
   say ""
@@ -177,8 +177,8 @@ main() {
   fi
   say ""
   say " Step 3 of 3: making the programs..."
-  dmg="$ROOT/dist/SlotForgeStage-$version-mac.dmg"
-  zip="$ROOT/dist/SlotForgeStage-$version-mac.zip"
+  dmg="$ROOT/dist/SlotForgeStage-$version-mac-universal.dmg"
+  zip="$ROOT/dist/SlotForgeStage-$version-mac-universal.zip"
   rm -f "$dmg" "$zip"
   rm -rf "$ROOT/dist/mac" "$ROOT/dist/mac-arm64" "$ROOT/dist/mac-universal" # (what an earlier run left must not be mistaken for the result of this one)
   if ! npm run dist:mac; then

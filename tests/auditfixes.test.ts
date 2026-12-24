@@ -40,12 +40,8 @@ test('SQLite: after the worker crashed, the next request starts a new worker and
 });
 
 test('Resume asks for the timing hardware before the interrupted race opens', () => {
-  assert(
-    has(
-      code('renderer/draghome.js'),
-      "if (b.id === 'resumego' && resume && resume.race) { if (EventPages.liveNow() || !(await timingReady())) return;"
-    )
-  );
+  assert(has(code('renderer/draghome.js'), "if (b.id === 'resumego' && resume && resume.race) { return EventPages.bringBack(resume);"));
+  assert(has(code('renderer/eventpages.js'), 'if (liveNow() || !(await timingReady())) return; state.race = {'));
 });
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
@@ -100,11 +96,20 @@ test('hardware: locks, watchdog, heartbeats, a lost device connects itself again
   const HD = require('../renderer/hwdetect.js');
   const info = { usbVendorId: 1, usbProductId: 2 },
     settings = { tmDevice: { vid: 1, pid: 2 } };
-  assert.equal(HD.decide(settings, info, { chosen: 'trackmate', open: false, racing: true }).action, 'none', 'not during a race...');
+  assert.equal(
+    HD.decide(settings, info, { chosen: 'trackmate', open: false, racing: true }).action,
+    'connect',
+    'in a race too: it may be connected later'
+  );
   assert.equal(
     HD.decide(settings, info, { chosen: 'trackmate', open: false, racing: true, faulted: true }).action,
     'connect',
-    '...unless the race lost exactly this device'
+    'and the device a race lost'
+  );
+  assert.equal(
+    HD.decide(settings, info, { chosen: 'stage', open: false, racing: true }).action,
+    'none',
+    'never another one than the race uses'
   );
 });
 
@@ -125,7 +130,10 @@ test('Live screens and phones: commands for the right race, logins that last, pr
   assert(has(view, 'if (held.length < 200) held.push(d);'), 'messages during a resync are kept');
   assert(
     has(view, 'const out = { ...cmd, ...(raceId ? { raceId } : {}), cid };') &&
-      has(code('renderer/dragphone.js'), "if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye'].includes(D.dphOp)) cmd.run = f.runId;"),
+      has(
+        code('renderer/dragphone.js'),
+        "if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye', 'repair'].includes(D.dphOp)) cmd.run = f.runId;"
+      ),
     'a command is about one race and one run (the race window refuses it for another: drag-remote.test.ts)'
   );
   const web = code('renderer/webapi.js');

@@ -47,10 +47,10 @@ const Help = (() => {
           title: 'Kinds of session',
           note: 'Test & Tune, qualifying, ladder, bracket, match race and more',
           body: `<ul><li><b>Test &amp; Tune</b>: pairs run in turn and swap lanes. No winner is kept; every pass is in the logbook.</li>
-            <li><b>Qualifying</b> sets the order for the ladder: the best clean ET of the sessions. <b>Ladder</b> is qualifying (when you want it) and eliminations to one winner.</li>
+            <li><b>Qualifying</b> sets the order for the ladder: the best ET of the sessions, unless the rule profile orders it another way. A red light still counts; a deslot or a disqualification does not. <b>Ladder</b> is qualifying (when you want it) and eliminations to one winner.</li>
             <li><b>Bracket race</b>: every car races its own dial-in. The slower car gets its green first by the difference, so two very different cars can meet.</li>
             <li><b>Match race</b>: two racers, best of so many, lanes swap. <b>King of the Hill</b>: the winner stays, the next one comes up.</li>
-            <li>A class can race on an <b>index</b>: heads-up, but quicker than the index is a breakout.</li></ul>`
+            <li>A class can race on an <b>index</b>: heads-up, but quicker than the index is a breakout. In bracket and index races breakouts count, unless the rule profile you chose has them off.</li></ul>`
         },
         {
           id: 'events',
@@ -66,7 +66,7 @@ const Help = (() => {
           title: 'Ladders, byes and lane choice',
           note: 'Who meets who, and who may choose the lane',
           body: `<ul><li>A ladder pairs the best qualifier with the weakest: 1 against 8, 2 against 7. The two best can only meet in the final.</li>
-            <li>With an odd number the best qualifier has a <b>bye run</b>: alone, but the rule profile says if the car must stage and take the tree.</li>
+            <li>A ladder has room for 4, 8, 16 or 32 racers. With fewer, the best qualifiers have a <b>bye run</b> in the first round: with 7 racers one, with 6 two, with 5 three. A bye car runs alone, and the rule profile says if it must stage and take the tree.</li>
             <li><b>Lane choice</b> goes to the better qualifier in the first round and to the lower ET of the last round after that, unless the rule profile says otherwise.</li>
             <li><b>Race Setup › Ladder templates</b> keeps your own shapes: the size of the field, how the seeds are placed, and best of how many per round.</li></ul>`
         },
@@ -97,7 +97,7 @@ const Help = (() => {
           body: `<ul><li>The first car at the finish wins, so the reaction time counts. <b>Package</b> is reaction time plus ET: the lower package is there first.</li>
             <li>A <b>holeshot win</b>: the slower ET wins on the better light. <b>Margin of victory</b> is the time between the two cars at the finish.</li>
             <li>A <b>red light</b> loses. Both red: the rule profile says who, as a standard the first to leave.</li>
-            <li><b>Breakout</b>: quicker than your own dial-in or index. Both under it: the smaller breakout wins.</li>
+            <li><b>Breakout</b>: quicker than your own dial-in or index loses. Both under it: the smaller breakout wins. Bracket and index races count it as a standard; a rule profile of your own can switch it off.</li>
             <li>A car that leaves its slot before the finish has a <b>deslot</b> and loses the pair; after the finish it does not count. Which foul is worse is in the rule profile.</li></ul>`
         },
         {
@@ -243,7 +243,7 @@ const Help = (() => {
             <li>After the finish you see the time slip. <b>Accept</b> (Enter) keeps the run, <b>Next pair</b> (N) goes on.</li>
             <li><b>Swap lanes</b> (S, next to Next pairs, and on the Race Director page) puts the two racers of the next pair in the other lane. It is for that pair only, also when it runs again, and it works before the pair is called.</li>
             <li>A mistake found after saving: open the event (Race Setup › Events), click the run and choose <b>Correct the result</b>. You can change a foul and the winner, never a time. The order, the points and the records follow. The winner of an earlier round stays as it is once the next round was run.</li>
-            <li>The <b>shot clock</b> says how long a racer has to stage. Each racer can have one repair pause.</li>
+            <li>The <b>shot clock</b> says how long a racer has to stage. Each racer can have one <b>repair pause</b> per pair, before the tree starts: press Repair pause at that racer in the race director's bar. The clock waits. The pause ends by itself after the time in the rule profile, or when you press Continue.</li>
             <li>A crash of the computer does not lose the evening: Home offers to continue the race.</li></ul>`
         },
         {
@@ -261,7 +261,7 @@ const Help = (() => {
           note: 'Fouls, reruns and the last word',
           body: `<ul><li>The race director has the last word. After a run you can change who won, give a foul or take one away, and the slip says it was the director.</li>
             <li><b>Run again</b> keeps the first run in the list, marked not counted. Use it for a wrong start, a beam that failed or a car that was in the way.</li>
-            <li><b>Abort</b> (Esc) stops the run at once and switches the lane power off when a board does that.</li>
+            <li><b>Abort</b> (Esc) stops the run at once and switches the power of both lanes off, when a board switches it. The next call of a pair switches it the way the rule profile says.</li>
             <li><b>App Settings › Race Director</b> sets the page a phone or tablet shows. It asks for the password you set there.</li></ul>`
         },
         {
@@ -426,7 +426,9 @@ const Help = (() => {
           title: 'Audio calls',
           note: 'Choose, preview and tune the commentary',
           body: `<ul><li>Create an <b>audio set</b> in Customization › Audio sets and choose it in the race setup. No audio set keeps the race silent. The sound comes from the computer that runs the race.</li>
-            <li>Every call has its own sentences: the pair that is called, a red light, the winner with ET and speed, a holeshot, a breakout, a record. Switch on what you want to hear.</li>
+            <li>Every call has its own sentences: the pair that is called, a red light, the winner, the figures, a holeshot, a breakout, a record, a rerun, a stopped run. Switch on what you want to hear.</li>
+            <li><b>What goes first</b>: a stopped run and the start of the event end what is being said. A racer who calls, the shot clock and a lost connection cut off the figures and the news. Who won, who comes to the strip and who is next always wait their turn. The figures make way first when it gets busy.</li>
+            <li>Nothing is said from the moment both cars are staged until the tree is over.</li>
             <li><b>Insert a value</b> puts a name or a figure in a sentence. When a figure is missing that sentence is skipped, so keep a simple one beside it.</li>
             <li>A call can also play a recording, or a recording and then speech.</li></ul>`
         },
@@ -435,7 +437,7 @@ const Help = (() => {
           title: 'Audio conditions and playback',
           note: 'Fallbacks, profiles and repeat limits',
           body: `<ul><li><b>Conditions</b> can keep a sentence for one racer. It is then said instead of the sentences for anyone when the call is about that racer. Preview call plays example text; Check conditions checks a labelled example event, not the live race.</li>
-            <li><b>Minimum time between calls</b> applies per racer or to the whole call. Voice &amp; Playback sets the voice, volume, rate and how long commentary may wait. The call before the start interrupts. The winner of a round or the final does not expire behind ordinary commentary. Playback diagnostics explains skipped messages.</li>
+            <li><b>Minimum time between calls</b> applies per racer or to the whole call. Voice &amp; Playback sets the voice, volume, rate and how long commentary may wait. Who won, who comes to the strip and what stops the race never get too old to be said. Playback diagnostics explains skipped messages.</li>
             <li>Racers can be called by name, nickname or callsign. Voice &amp; Playback includes <b>Voice report</b>, which lists voices available to the app. It can be copied for troubleshooting.</li></ul>`
         },
         {

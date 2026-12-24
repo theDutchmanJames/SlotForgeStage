@@ -6,7 +6,8 @@
 //   (never prestaged) is worst — a dq against a no-show has no winner — then noStart (staged but never left the line): a car that does not leave
 //   is beaten by any car that does, fouls and all.
 // - Both the same foul: red light → bothRedLight (first = earliest absolute leave; same moment: the more negative RT; still equal: rerun);
-//   deslot → the first deslot loses (no times or the same moment: rerun, profile.unclear); breakout → closest to the dial-in wins; dq/noShow both →
+//   (a car that was not staged was red when the tree started, whatever it did after that)
+//   deslot → the first deslot loses (no times, the same moment or both only timed out: rerun, profile.unclear); breakout → closest to the dial-in wins; dq/noShow both →
 //   no winner (reason dq / noShow, no rerun).
 // - A bye (one lane in the pair): byeRun 'free' wins without a run; 'mustStage' wins once the lane staged and took the tree, fouls and all
 //   (research.md §4: "single run = win if staged + start signal received"); otherwise no winner (noShow).
@@ -133,7 +134,9 @@ const DragJudgeLib = (function (root: any) {
           notes.push('Both lanes red-lit: the pair runs again.');
           return out(null, 'rerun');
         }
-        const first = firstOf(dL.leave, dR.leave) || firstOf(dL.rt, dR.rt);
+        const redAt = (d: Drag.LaneData) =>
+          d.stagedAtTree || !ok(data.treeStart) ? d.leave : Math.min(d.leave ?? data.treeStart, data.treeStart);
+        const first = firstOf(redAt(dL), redAt(dR)) || (ok(dL.rt) && ok(dR.rt) ? firstOf(dL.rt, dR.rt) : null);
         if (!first) {
           notes.push('Both lanes red-lit at the same moment: the pair runs again.');
           return out(null, 'rerun');
@@ -141,7 +144,9 @@ const DragJudgeLib = (function (root: any) {
         return out(other(first), 'redLight');
       }
       if (f === 'deslot') {
-        const first = firstOf(dL.deslotAt, dR.deslotAt);
+        // (a timeout is the moment the app gave up on the car, not the moment it came off)
+        const timedOut = dL.deslotWhy === 'timeout' && dR.deslotWhy === 'timeout';
+        const first = timedOut ? null : firstOf(dL.deslotAt, dR.deslotAt);
         if (!first) {
           notes.push('Both lanes deslotted and it is unclear who was first: the pair runs again.');
           return out(null, 'rerun');

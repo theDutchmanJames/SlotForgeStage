@@ -8,6 +8,8 @@ declare namespace SF {
     section?: string;
     vars?: string[];
     lines?: string[];
+    /** shorter sentences, said only when none of the ready-made lines can be */
+    spare?: string[];
     defaultOn?: boolean;
     added?: boolean;
   }

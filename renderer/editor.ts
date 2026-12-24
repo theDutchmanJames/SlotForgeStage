@@ -740,6 +740,9 @@ function renderImageSetEditor(box: any) {
       U.hist.markSaved(token);
       ed.dirty = !U.hist.isClean();
       $('is-msg').textContent = 'Saved.'; // (a change made while it was being written is not saved yet)
+    } catch (x: unknown) {
+      const box = $('is-msg'); // (gone when the editor was left meanwhile)
+      if (box) box.textContent = 'Could not save: ' + ((x as Error)?.message || x);
     } finally {
       imgSaving = false;
     }
@@ -1652,13 +1655,11 @@ function edAddAndSave({
     // a saved widget from the Widget Builder: add its kind, then give the copy its text, size and look
     const r = (ed.customWidgets || []).find((x: { id: string }) => x.id === id);
     if (!r) return;
-    const g = addWidget(r.type),
-      H = Hh(),
+    const size = wbToWidget(r, 0),
+      g = addWidget(r.type, size.w, size.h),
       c = wbToWidget(r, g.lane);
     Object.assign(g, {
       opt: c.opt,
-      w: Math.min(c.w, U),
-      h: Math.min(c.h, H),
       textSize: c.textSize,
       valueBold: c.valueBold,
       valueItalic: c.valueItalic,
@@ -1673,13 +1674,13 @@ function edAddAndSave({
     addWidget(type);
     hist.commit();
   };
-  const addWidget = (type: string) => {
+  const addWidget = (type: string, w?: number, h?: number) => {
     const def = Widgets.def(type),
       H = Hh();
     const lane = !def.perLane ? null : Math.min(Widgets.LANES - 1, d.widgets.filter((w: SF.Widget) => w.type === type).length);
     const g = Widgets.newWidget(type, lane, 20, 20);
-    g.w = Math.min(g.w, U);
-    g.h = Math.min(g.h, H);
+    g.w = Math.min(w ?? g.w, U);
+    g.h = Math.min(h ?? g.h, H);
 
     const free = (x: number, y: number) =>
       !d.widgets.some((o: SF.Widget) => x < o.x! + o.w && o.x! < x + g.w && y < o.y! + o.h && o.y! < y + g.h);
@@ -1721,10 +1722,16 @@ function edAddAndSave({
       ...Frame.pickLayout(d),
       ...Backdrop.pick(d)
     });
-    if (ed.id) await api.update('layouts', ed.id, data);
-    else {
-      const row = await api.add('layouts', data);
-      ed.id = row.id;
+    try {
+      if (ed.id) await api.update('layouts', ed.id, { ...clone(Frame.LAYOUT_CLEARED), ...data });
+      else {
+        const row = await api.add('layouts', data);
+        ed.id = row.id;
+      }
+    } catch (x: unknown) {
+      const box = $('e-msg'); // (gone when the editor was left meanwhile)
+      if (box) box.textContent = 'Could not save: ' + ((x as Error)?.message || x);
+      return false;
     }
     hist.markSaved(token);
     ed.dirty = !hist.isClean();
@@ -1880,13 +1887,22 @@ function edCanvasSize({
 
   step
 }: Pick<SF.LayoutEditorParts, '$' | 'Hh' | 'd' | 'drawCanvas' | 'ed' | 'hist' | 'mark' | 'redraw' | 'step'>) {
+  // the widgets the last ratio cut or moved, and where they were: from 4:3 to 16:10 the page is 16:3 for a moment, and what did not fit then
+  // goes back when the page is higher again (unless the widget was changed meanwhile)
+  let cut: { g: SF.Widget; y: number; h: number; toY: number; toH: number }[] = [];
   const setRatio = (w: number | string, h: number | string) => {
     d.ratioW = w as number;
     d.ratioH = h as number;
-    const H = Hh();
+    const H = Hh(),
+      before = cut;
+    cut = [];
     d.widgets.forEach((g: SF.Widget) => {
-      g.y = Math.min(g.y!, Math.max(0, H - g.h));
-      g.h = Math.min(g.h, H);
+      const was = before.find(c => c.g === g && c.toY === g.y && c.toH === g.h),
+        y = was ? was.y : g.y!,
+        h0 = was ? was.h : g.h;
+      g.y = Math.min(y, Math.max(0, H - h0));
+      g.h = Math.min(h0, H);
+      if (g.y !== y || g.h !== h0) cut.push({ g, y, h: h0, toY: g.y, toH: g.h });
     });
     mark();
     drawCanvas();
@@ -1906,11 +1922,14 @@ function edCanvasSize({
   const customRatio = () => {
     const w = Number($('e-rw').value),
       h = Number($('e-rh').value);
-    if (w >= 1 && h >= 1) setRatio(w, h);
+    if (!(w >= 1 && h >= 1)) return;
+    setRatio(w, h);
+    hist.commit();
   };
 
-  $('e-rw').oninput = customRatio;
-  $('e-rh').oninput = customRatio;
+  // (when the number is finished, not at every key: the 1 of 10 would make the page 16:1 and cut every widget to it)
+  $('e-rw').onchange = customRatio;
+  $('e-rh').onchange = customRatio;
 
   $('e-lradius').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
     const v = Frame.cornerPct(e.target.value);

@@ -7,6 +7,8 @@
 // - startBy 'countdown': when every lane is staged the tree starts after a fixed countdownMs (no random delay); used for home racing.
 // - lockoutMs may be one number (every beam) or a number per beam; clean() gives a number per beam.
 // - redToleranceMs (research.md §7 "red-light tolerance", default 0): a reaction time down to minus this is not a red light.
+// - forStep(): the rules of one step of a race. The handicap follows the step; a race setup without a profile of its own (the Standard rules, id
+//   'default') counts breakouts in a bracket and an index step, a profile somebody picked is respected, also with breakout off.
 // - maxRunMs 0 = from the strip (DragStrip.maxRunUs). qualifyBy / qualifyTie are the qualifying rules of the event.
 const DragProfileLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
@@ -190,6 +192,19 @@ const DragProfileLib = (function (root: any) {
   const READY: Drag.Profile[] = READY_RAW.map(p => clean(p));
   const ready = (id: string) => READY.find(p => p.id === id) || null;
 
+  // the rules as they are in a step of a race (null: no step)
+  function forStep(profile: Drag.Profile, step: string | null): Drag.Profile {
+    const p: Drag.Profile = JSON.parse(JSON.stringify(profile));
+    if (step === 'bracket' || step === 'index') {
+      p.handicap = step === 'bracket' ? 'dial' : 'index';
+      if (p.id === DEFAULTS.id) p.breakout = true;
+    } else if (step === 'qualifying' || step === 'proxy' || step === 'testTune') {
+      p.handicap = 'none';
+      p.breakout = false; // (nobody races against a dial-in here: a quick pass is a good pass)
+    }
+    return p;
+  }
+
   // ---- in plain words ----
   const s = (ms: number) => (ms / 1000).toFixed(ms % 100 ? 2 : 1).replace(/\.0$/, '') + ' s';
   function describe(input?: Partial<Drag.Profile> | null): string[] {
@@ -270,7 +285,7 @@ const DragProfileLib = (function (root: any) {
     return out;
   }
 
-  const api = { ROLES, FOULS, DEFAULTS, clean, READY, ready, describe };
+  const api = { ROLES, FOULS, DEFAULTS, clean, READY, ready, forStep, describe };
   root.DragProfile = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -937,7 +937,7 @@ test('abort: a tree abort command, the verdict is a rerun', () => {
   }
   assert.deepEqual(
     c.map((x: Cmd) => x.cmd),
-    ['treeAbort', 'state']
+    ['treeAbort', 'power', 'power', 'state']
   );
   assert.equal(h.run.state, 'aborted');
   const v = h.judge();

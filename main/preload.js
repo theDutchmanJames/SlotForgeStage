@@ -201,7 +201,7 @@ contextBridge.exposeInMainWorld(
     schema: () => call('schema'),
     dbPath: () => call('db:path'),
     voiceReport: () => call('voices:report'), // the voice lists of Windows, as text lines (Audio Settings > Voice report)
-    list: entity => call('db:list', entity),
+    list: (entity, options = undefined) => call('db:list', entity, options),
     getRecord: (entity, id) => call('db:get', entity, id),
     editorRead: (kind, entity, value) => catalogueCall('db:editor-read', kind, entity, value),
     referencePage: (entity, options) => catalogueCall('db:reference-page', entity, options),

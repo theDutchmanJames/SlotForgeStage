@@ -225,6 +225,13 @@ function reader(store: SqliteStoreClass) {
   };
   return {
     findRecord,
+    sessionsOf: (eventId: string) =>
+      store
+        .statement(
+          "SELECT f.id FROM fields f JOIN records r ON r.entity=f.entity AND r.id=f.id WHERE f.entity='sessions' AND f.path='[\"eventId\"]' AND f.json=? ORDER BY r.ordinal"
+        )
+        .all(JSON.stringify(eventId))
+        .map((r: { id: string }) => r.id),
     customFields: store.get('@meta', 'customFields', true)?.value || {},
     *lapsFor(id: string) {
       for (const row of store
@@ -261,10 +268,32 @@ function importItems(store: WorkingStore, { bundle }: any) {
   }
   const lengths = Object.fromEntries(Transfer.ORDER.map((e: string) => [e, data[e].length]));
   const counts = Transfer.apply({ data, saveNow() {} }, bundle);
-  for (const entity of Transfer.ORDER) for (const row of data[entity].slice(lengths[entity])) store.insert(entity, row);
+  const added = (entity: string) => data[entity].slice(lengths[entity]);
+  for (const entity of Transfer.ORDER) for (const row of added(entity)) store.insert(entity, row);
+  linkToMine(store, bundle, added);
   if (Object.keys(bundle.customFields || {}).length) store.replace('@meta', 'customFields', data.customFields);
   store.checkpoint('import-written');
   return counts;
+}
+// What an import changes on the records that were here already (Transfer.apply does this itself in JSON storage): a car counts the passes that came in for
+// it (one that came in with the file, or was replaced by it, brings its own counts), and an event gets the sessions that came in for it.
+function linkToMine(store: WorkingStore, bundle: any, added: (entity: string) => any[]) {
+  // any: as importItems; the rows that were added
+  const newCars = new Set<unknown>(added('slotcars').map(c => c.id)),
+    replaced = new Set<unknown>(Array.isArray(bundle.replaced) ? bundle.replaced : []),
+    laps = added('laps').filter(l => !newCars.has(l.carId) && !replaced.has('slotcars:' + l.carId));
+  if (laps.length) store.counters(laps, new Map<unknown, unknown>(added('sessions').map(s => [s.id, s.date])), 1);
+  const newEvents = new Set<unknown>(added('dragevents').map(e => e.id)),
+    sessions = new Map<string, string[]>();
+  for (const s of added('sessions'))
+    if (typeof s.eventId === 'string' && s.eventId && !newEvents.has(s.eventId))
+      sessions.set(s.eventId, [...(sessions.get(s.eventId) || []), s.id]);
+  for (const [id, ids] of sessions) {
+    const event = store.get('dragevents', id)?.value;
+    if (!event) continue;
+    const had = Array.isArray(event.sessionIds) ? event.sessionIds : [];
+    require('./sqlite-records').setPath(store, 'dragevents', id, ['sessionIds'], [...new Set<unknown>([...had, ...ids])]);
+  }
 }
 function importFile(store: WorkingStore, file: string, commandId: unknown, expectedHash: unknown) {
   const bundle = readJson(file, MAX_TRANSFER),
@@ -324,11 +353,33 @@ function exportLegacy(store: SqliteStoreClass, file: string, info: SF.TransferIn
   // A hard link publishes exclusively; even a concurrent file creation cannot be overwritten.
   try {
     checkpoint('before-publish');
-    fs.linkSync(temp, file);
+    try {
+      fs.linkSync(temp, file);
+    } catch (error) {
+      if (!NO_LINKS.includes((error as NodeJS.ErrnoException).code || '')) throw error;
+      renameNew(temp, file);
+    }
   } finally {
-    fs.unlinkSync(temp);
+    fs.rmSync(temp, { force: true });
   }
   return { file, bytes };
+}
+// What a file system without hard links answers (FAT32 and exFAT, as on most USB sticks). A full disk or a file that exists is not in it.
+const NO_LINKS = ['EISDIR', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL', 'UNKNOWN'];
+// The finished file gets its name without a link. A rename would replace a file that is there, so the name is taken first with an empty file that can
+// only be made when there is none (EEXIST otherwise); only that empty file is ever replaced.
+function renameNew(temp: string, file: string) {
+  fs.closeSync(fs.openSync(file, 'wx'));
+  try {
+    require('./db').renameSyncWithRetry(temp, file);
+  } catch (error) {
+    try {
+      if (fs.statSync(file).size === 0) fs.unlinkSync(file);
+    } catch {
+      /* it is gone */
+    }
+    throw error;
+  }
 }
 function restoreLegacy(file: string, destination: string) {
   const bundle = readJson(file, MAX_LEGACY),

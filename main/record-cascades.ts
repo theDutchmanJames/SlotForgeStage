@@ -6,7 +6,8 @@ function dependencies(entity: string) {
     tracks: ['sessions', 'dragevents'],
     drivers: ['sessions', 'teams', 'dragevents'],
     slotcars: ['sessions'],
-    laps: ['sessions']
+    laps: ['sessions'],
+    raceclasses: ['racesetups']
   };
   return [
     ...new Set<string>([
@@ -25,6 +26,10 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
       d[table].forEach((row: { raceClass?: string }) => {
         if (row.raceClass === id) row.raceClass = '';
       });
+    // (a setup that was only for this class is for every class now: an empty list)
+    d.racesetups.forEach((r: SF.RaceSetup) => {
+      if (Array.isArray(r.classes) && r.classes.includes(id)) r.classes = r.classes.filter((x: string) => x !== id);
+    });
   }
   if (entity === 'tracks') {
     const removedSessions = new Set<string | undefined>(

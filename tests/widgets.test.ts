@@ -269,7 +269,7 @@ ok('the step is what you moved the copy by', step.x === 160 && step.y === 0);
 cp = Wd.duplicateWidgets([{ ...a, x: 160, lane: 0 }], step, W, H);
 ok('the next duplicate repeats that step on the next lane', cp[0].lane === 1 && cp[0].x === 320 && cp[0].y === 100);
 cp = Wd.duplicateWidgets([{ ...a, lane: 1 }], null, W, H);
-ok('the right lane is the last lane', cp[0].lane === 1);
+ok('a copy of the right lane is for the left lane', cp[0].lane === 0);
 cp = Wd.duplicateWidgets([Wd.newWidget('drtree', null, 10, 10)], null, W, H);
 ok('widgets without a lane duplicate without one', cp[0].lane === null);
 cp = Wd.duplicateWidgets([{ ...a, y: 520 }], null, W, H);

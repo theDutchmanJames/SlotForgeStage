@@ -28,6 +28,67 @@ function keys(o: any, allowed: string[], at: string) {
   assert(object(o), 'Invalid ' + at + '.');
   for (const k of Object.keys(o)) assert(allowed.includes(k), 'Unsupported ' + at + ' field: ' + k);
 }
+// Addresses and active markup in a text. A word with a colon after it ("Rule profile: Pro tree", "Race data: ...") is no address: file, data and blob
+// count only with what makes an address of them.
+const ADDRESS = new RegExp(
+  [
+    '(?:javascript|vbscript)\\s*:',
+    '\\b(?:https?|ftp)\\s*:',
+    '(?:https?|ftp)\\s*:\\s*[\\\\/]{2}',
+    '\\bfile\\s*:\\s*[\\\\/]',
+    '\\bfile:(?:[a-z][:|]|[^\\s:]+\\.[a-z]\\w{1,4}\\b)',
+    '\\bdata\\s*:\\s*(?:(?:text|image|audio|video|font|application|model|message|multipart)/|[,;])',
+    '\\bdata:[a-z][a-z0-9.+-]*/',
+    '\\bblob\\s*:\\s*\\S',
+    'url\\s*\\(',
+    'expression\\s*\\(',
+    '@import',
+    '(?:^|\\s)[a-z]:[\\\\/]',
+    '\\\\\\\\'
+  ].join('|'),
+  'i'
+);
+// (a field that names a picture or a recording holds no sentence: there every such word with a colon is refused)
+const MEDIA = ['src', 'url', 'path', 'file', 'image', 'picture', 'audio', 'recording'],
+  SCHEME = /(?:javascript|vbscript|file|https?|ftp|blob|data)\s*:/i;
+const ENTITY: Record<string, string> = {
+  colon: ':',
+  tab: '\t',
+  newline: '\n',
+  sol: '/',
+  bsol: '\\',
+  lpar: '(',
+  commat: '@',
+  comma: ',',
+  semi: ';',
+  period: '.',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  nbsp: ' '
+};
+const character = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');
+// the text as a browser could read it: HTML entities (also written twice) and CSS escapes as the characters they stand for
+function decoded(v: string) {
+  let s = v;
+  for (let i = 0; i < 4; i++) {
+    const next = s
+      .replace(/&#x([0-9a-f]{1,8});?/gi, (_m, h) => character(parseInt(h, 16)))
+      .replace(/&#(\d{1,9});?/g, (_m, d) => character(Number(d)))
+      .replace(/&([a-z]{2,8});?/gi, (m, n) => ENTITY[n.toLowerCase()] ?? m);
+    if (next === s) break;
+    s = next;
+  }
+  return s.replace(/\\([0-9a-f]{1,6})\s?/gi, (_m, h) => character(parseInt(h, 16)));
+}
+const suspect = (s: string) => ADDRESS.test(s) || /<[a-z!/?]/i.test(s);
+function active(v: string) {
+  if (/[<>\u0000]/.test(v) || suspect(v)) return true;
+  const plain = decoded(v),
+    // (a browser skips line breaks, tabs and other invisible characters inside an address: "java\nscript:")
+    joined = plain.replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, '');
+  return suspect(plain) || suspect(joined);
+}
 // Reject active markup, remote/local resource addresses and prototype keys before
 // handing data to the existing renderers. Raster/audio media is embedded only.
 function inspect(value: unknown) {
@@ -36,7 +97,7 @@ function inspect(value: unknown) {
     // any: imported file, checked kind by kind below
     assert(++nodes <= 100000 && depth <= 24, 'Pack is too complex.');
     if (typeof v === 'string') {
-      if (v.startsWith('data:')) {
+      if (v.startsWith('data:') && (MEDIA.includes(key) || active(v))) {
         const m = /^data:(image\/(?:png|jpeg|webp|gif)|audio\/(?:mpeg|mp3|wav|x-wav|ogg|webm|mp4));base64,([A-Za-z0-9+/]*={0,2})$/.exec(v);
         assert(m && m[2].length % 4 === 0, 'Only embedded PNG, JPEG, WebP, GIF and audio media are supported.');
         assert(v.length <= 16 * 1024 * 1024, 'An embedded media file is too large.');
@@ -56,12 +117,10 @@ function inspect(value: unknown) {
       } else {
         assert(v.length <= 12000, 'A text value is too long.');
         assert(
-          !/[<>\u0000]/.test(v) &&
-            !/(?:javascript|vbscript|file|https?|ftp|blob|data)\s*:|url\s*\(|expression\s*\(|@import|(?:^|\s)[a-z]:[\\/]|\\\\/i.test(v),
-          'Active markup, resource paths and URLs are not supported in content packs.'
+          !active(v) && !(MEDIA.includes(key) && SCHEME.test(decoded(v))),
+          'Active markup, resource paths and URLs are not supported in content packs.' + (key ? ` Check the text of "${key}".` : '')
         );
-        if (['src', 'url', 'path', 'file', 'image', 'picture', 'audio', 'recording'].includes(key))
-          assert(!v || !/[\\/]/.test(v), 'External media paths are not supported.');
+        if (MEDIA.includes(key)) assert(!v || !/[\\/]/.test(v), 'External media paths are not supported.');
       }
     } else if (Array.isArray(v)) {
       assert(v.length <= 1000, 'A list is too long.');

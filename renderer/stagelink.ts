@@ -28,7 +28,7 @@
 //   { type: 'ack' }                                        the answer to a keep-alive
 const StageLinkLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.2.0',
+  const VERSION = '1.2.1',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -800,6 +800,9 @@ const StageLinkLib = (function (root: any) {
       statusSubs.add(f);
       return () => statusSubs.delete(f);
     };
+    // the port is open, but nothing came for a while (another device, no power, a board without the sketch). It ticks every 250 ms; the start of a Mega or
+    // an ESP32 after the port opens stays well below this
+    L.silent = () => L.connected && clockNow() - Math.max(openedAt, heardAt) > 3000;
     L.board = () => (L.version ? L.version.board : boardOf(o.board));
     // the board checks and numbers its lines
     L.checked = () => !!L.version && L.version.caps.chk === '1';

@@ -10,6 +10,14 @@ let audVoiceNote = false; // the answer to "How do I get more voices?" is shown 
 let audOpen = new Set<string>(); // the call groups (folders) that are open in the editor; all closed when a set is opened
 let audSecOpen = new Set<string>(); // the sections (folders) of the Ambient Race Sounds that are open in the editor; all closed when a set is opened
 let audCond = new Set<string>(); // the sentences whose "Only if" box is open ("call:number"); closed when a set is opened
+// the list of voices of the editor. The browser may fill it a moment after the start: then only this list is made again, the rest of the editor stays.
+const audVoiceOptions = (voices: SpeechSynthesisVoice[], chosen: string) =>
+  `<option value="">Default voice</option>${voices.map(v => `<option value="${esc(v.name)}"${v.name === chosen ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}`;
+if (typeof speechSynthesis !== 'undefined' && speechSynthesis.addEventListener)
+  speechSynthesis.addEventListener('voiceschanged', () => {
+    const list = audEd && document.getElementById('au-voice');
+    if (list) list.innerHTML = audVoiceOptions(Sound.voices(), audEd.draft.voice);
+  });
 let audDrivers: SF.Driver[] = []; // the drivers of the database, for the "only for driver" condition
 // the text on the "Only if" line of a sentence: what is set
 const condWords = (o: any, drivers: SF.Driver[]) => {
@@ -220,7 +228,7 @@ function drawAudioSetEditor(box: HTMLElement) {
   };
   box.innerHTML = `<div class="ed-bar"><label>Name <input type="text" id="au-name" value="${esc(d.name)}" maxlength="40"></label>
       ${undoButtons('au')}<button class="btn primary" id="au-save">Save audio set</button><button class="btn" id="au-back">Back</button><span id="au-msg" class="muted" role="status"></span></div>
-    <div class="ed-bar"><label title="${esc(VOICE_HELP)}">Voice <select id="au-voice" title="${esc(VOICE_HELP)}"><option value="">Default voice</option>${voices.map((v: SpeechSynthesisVoice) => `<option value="${esc(v.name)}"${v.name === d.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+    <div class="ed-bar"><label title="${esc(VOICE_HELP)}">Voice <select id="au-voice" title="${esc(VOICE_HELP)}">${audVoiceOptions(voices, d.voice)}</select></label>
       <button type="button" class="linkbtn" id="au-voicehelp" aria-expanded="${audVoiceNote}" aria-controls="au-voicenote" title="${esc(VOICE_HELP)}">ⓘ How do I get more voices?</button>
       <button class="btn" type="button" id="au-vreport" title="Show the voices this computer offers to the app, to copy and send when a voice is missing">Voice report</button>
       <label>Speed <input type="number" id="au-rate" min="0.5" max="2" step="0.1" value="${esc(d.rate)}" style="width:5em"></label>

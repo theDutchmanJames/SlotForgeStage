@@ -286,7 +286,7 @@ test('the serial port: a keep-alive before any relay, a line error does not end 
     link.send(g.StageLink.C.power('L', true));
     ctrl.enqueue(enc('HELLO SFSTAGE 1.0.1 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs\nT 250000\n'));
     await wait();
-    assert.deepEqual(out, ['!', '?', 'P L 1']);
+    assert.deepEqual(out, ['!', '?', 'DUMP', 'P L 1']);
     // a framing error: the stream ends, the port gives a new one
     const old = ctrl;
     port.readable = stream();

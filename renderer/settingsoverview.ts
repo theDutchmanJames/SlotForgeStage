@@ -54,7 +54,7 @@ const SettingsOverview = (() => {
     t.display = {
       line: [L.uiScale || '', L.speed || '', L.dist || '', `${Number(S.etDecimals) === 3 ? 3 : 4} decimals`].filter(Boolean).join(' · ')
     };
-    t.theme = { line: cap(String(S.theme || 'dark').replace(/-/g, ' ')) + (S.accent ? ' · own accent' : '') };
+    t.theme = { line: cap(String(S.theme || 'dark').replace(/-/g, ' ')) };
     t.home = {
       line: [S.appName ? 'own name' : 'the standard name', S.homeHeader ? 'header picture' : '', S.clubLogo ? 'club logo' : '']
         .filter(Boolean)
@@ -116,7 +116,7 @@ const SettingsOverview = (() => {
         : 'Extra features'
     };
     t.performance = {
-      line: [S.perfLine ? 'line on the race screen' : 'quiet', S.layers === false ? 'one layer' : ''].filter(Boolean).join(' · ')
+      line: [S.perfLine ? 'line on the race screen' : 'quiet', S.widgetLayers === false ? 'one layer' : ''].filter(Boolean).join(' · ')
     };
     t.updates = { line: x.version ? 'Version ' + x.version : 'New versions and help' };
     return t;

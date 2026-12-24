@@ -1753,9 +1753,6 @@
 .lw-val > .drw.dw-wt-her {
   padding-bottom: 0.6em;
 }
-.lw:has(> .lw-val > .drw) {
-  --w-pad: 0px;
-}
 .drw.dw-dim > * {
   opacity: 0.5;
 }

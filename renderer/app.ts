@@ -25,7 +25,7 @@ const state: SF.AppState = {
   setupSub: 'setups',
   customSub: 'layouts',
   settingsSub: 'overview',
-  hwSub: 'trackmate',
+  hwSub: 'overview',
   editing: null
 };
 
@@ -205,15 +205,26 @@ async function settingsGo(e: SF.SettingsHit) {
   if (e.hw) state.hwSub = e.hw;
   await renderSettings();
   if (e.k === 'page') return;
-  await new Promise(r => setTimeout(r, 300)); // (some pages draw their parts a moment later)
   const box = document.getElementById('settingsbox');
   if (!box) return;
-  const want = SettingsIndex.norm(e.t),
-    els = [...box.querySelectorAll('label,summary,h2,h3,h4,legend,button,b,strong')],
-    hit =
+  if (e.tab) box.querySelector(`[data-t-tab="${e.tab}"]`)?.click(); // (the page of the board has tabs of its own)
+  await new Promise(r => setTimeout(r, 300)); // (some pages draw their parts a moment later)
+  const find = (words: string) => {
+    const want = SettingsIndex.norm(words),
+      els = [...box.querySelectorAll('label,summary,h2,h3,h4,legend,button,b,strong,th,.drp-eye')].filter(x => {
+        if (x.closest('nav')) return false; // (the side lists name the same things)
+        const off = x.closest('[hidden]');
+        return !off || off.matches('.sr-sec,.gs-topic'); // (a section that is not shown is opened below)
+      });
+    return (
       els.find(x => SettingsIndex.norm(x.textContent) === want) ||
       els.find(x => SettingsIndex.norm(x.textContent).startsWith(want)) ||
-      els.find(x => SettingsIndex.norm(x.textContent).includes(want));
+      els.find(x => SettingsIndex.norm(x.textContent).includes(want))
+    );
+  };
+  // (near: a button that is there only now and then, with hardware connected or a backup made: its section then)
+  const seek = () => find(e.t) || (e.near ? find(e.near) : undefined);
+  let hit = seek();
   if (!hit) return;
   for (let d = hit.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   const topic = hit.closest('[data-gtopic]'); // (2.4.0: a setting in another topic of General opens that topic first)
@@ -224,13 +235,20 @@ async function settingsGo(e: SF.SettingsHit) {
   )
     return settingsGo({ ...e, s: (GENERAL_TOPIC_PAGE as Record<string, string>)[topic.dataset.gtopic] }); // (2.4.0, Settings Hub: that topic is a page of its own now)
   if (topic && typeof GeneralPage !== 'undefined') GeneralPage.show(topic.dataset.gtopic);
-  if (typeof SettingsRail !== 'undefined') SettingsRail.reveal(hit); // (and a section of another page that is not shown)
-  const mark = hit.closest('.gs-card,.field,label,summary,.row') || hit;
+  if (typeof SettingsRail !== 'undefined') {
+    SettingsRail.reveal(hit); // (and a section of another page that is not shown)
+    if (!hit.isConnected) hit = seek() || hit; // (its settings became rows only now)
+  }
+  const mark = hit.closest('.gs-card,.field,.ss-row,.drp-row,label,summary,.row') || hit;
   mark.scrollIntoView({ block: 'center' });
   mark.classList.add('search-hit');
   setTimeout(() => mark.classList.remove('search-hit'), 2600);
   const input =
-    (hit.matches('label') && (hit.control || hit.querySelector('input,select,textarea'))) || (hit.matches('button') ? hit : null);
+    (hit.matches('label') && (hit.control || hit.querySelector('input,select,textarea'))) ||
+    (hit.matches('button') ? hit : null) ||
+    [...mark.querySelectorAll('.ss-ctl :is(input,select,textarea,button),.drp-ctl :is(input,select,textarea,button)')].find(
+      x => !x.disabled && x.tabIndex >= 0 && !x.classList.contains('ss-hidden')
+    );
   if (input && typeof input.focus === 'function') input.focus({ preventScroll: true });
 }
 function settingsSearchBind() {
@@ -544,7 +562,7 @@ function startHwDetect() {
   });
 }
 function renderHardwareArea(box: HTMLElement) {
-  TimingDesk.render(box); // (what times the passes, timingdesk.ts)
+  return TimingDesk.render(box); // (what times the passes, timingdesk.ts)
 }
 
 const GENERAL_FOLDERS = ['display', 'names', 'header', 'logo', 'pictures', 'performance', 'updates'];
@@ -1264,6 +1282,7 @@ async function render() {
   if (typeof ptPageDispose === 'function') ptPageDispose();
   view.onclick = null;
   view.onchange = null; // each screen sets up its own handlers
+  if (state.tab !== 'custom' && typeof audSample !== 'undefined' && audSample) audSample.stop(); // (a sample run of an audio set does not talk into another page or a race)
   if (typeof SetupWizard !== 'undefined') SetupWizard.stop(); // (the sensor test of the setup guide stops listening)
   if (typeof SetupWizard !== 'undefined' && SetupWizard.pill) SetupWizard.pill(); // (2.4.0: Back to the guide, on the page the guide sent you to)
   LiveView.unmount();

@@ -12,6 +12,7 @@ const LiveView = (() => {
     ticker: ReturnType<typeof setInterval> | null = null,
     offs: (() => void)[] = [],
     second = false,
+    gone = false, // the race computer left the race this device still holds: its slips and results stay, the pages that follow a race are empty
     followedFrom: string | null = null, // (2.4.0 review: the page the second screen showed before it followed the results)
     homeTimer: ReturnType<typeof setTimeout> | null = null, // (2.5.0: the second screen's Home is drawn again a moment after the race computer's Home changed)
     mountN = 0; // (2.4.0 review: counts mount and unmount, so a mount that waits knows it is still the one)
@@ -58,7 +59,7 @@ const LiveView = (() => {
   }
   // the ON AIR panel of the landing page: off air, or the race with its phase, clock, lap and leader
   // (SlotForge Stage) a drag race: its frame, or null
-  const dragNow = (): SF.DragFrame | null => (live() && V.dyn() && V.dyn().drag) || null;
+  const dragNow = (): SF.DragFrame | null => (live() && !(gone && ['tiles', 'timing'].includes(page)) && V.dyn() && V.dyn().drag) || null;
   // the words of a drag race's phase for the bars of the pages
   const dragWords = (f: SF.DragFrame) => DragPhone.phaseWords(f);
   function air() {
@@ -74,7 +75,7 @@ const LiveView = (() => {
       }
       return;
     }
-    if (!live()) {
+    if (!live() || gone) {
       if (el.dataset.k === 'off') return;
       el.dataset.k = 'off';
       el.className = 'lv-air';
@@ -89,7 +90,7 @@ const LiveView = (() => {
     if (!el) return;
     const df = dragNow();
     if (df) {
-      const words = dragWords(df),
+      const words = gone ? 'Closed on the race computer' : dragWords(df),
         sr = `${V.stat().title} · ${words}`,
         st = $('lv-stline');
       if (el.textContent !== sr) el.textContent = sr;
@@ -423,6 +424,7 @@ const LiveView = (() => {
     const my = mountN; // (2.4.0 review: an unmount or another mount while this one waits ends this one)
     host = el;
     second = !!opts.second;
+    gone = false;
     V = LiveShare.viewer();
     page = 'tiles';
     followedFrom = null;
@@ -456,6 +458,7 @@ const LiveView = (() => {
       api.onLiveStatic((s: any) => {
         // any: wire data
         heard();
+        gone = false;
         V.feedStatic(s);
         LiveCanvas.dispose(nodes);
         nodes = null;
@@ -479,6 +482,7 @@ const LiveView = (() => {
         return;
       }
       const fed = V.feedDynamic(d, performance.now());
+      if (fed) gone = false;
       answered();
       if (fed) {
         if (second && page === 'home' && live()) return go('timing'); // (audit 2026-11: the race was there before its first message: Home leaves now)
@@ -503,6 +507,7 @@ const LiveView = (() => {
             nodes = null;
           }
           if (g.dyn) V.feedDynamic(g.dyn, performance.now());
+          gone = false;
           ok = true;
         }
       } catch {
@@ -527,10 +532,16 @@ const LiveView = (() => {
       }
     };
     offs.push(api.onLive(onDyn));
-    if (second && api.onLiveClosed)
+    if (api.onLiveClosed)
       offs.push(
         api.onLiveClosed(() => {
           // (2.5.0) the race computer left its race: Home again, and the next race starts fresh
+          if (!second) {
+            gone = true;
+            if (page === 'tiles' || page === 'timing') draw(true);
+            status();
+            return;
+          }
           V = LiveShare.viewer();
           go('home');
         })

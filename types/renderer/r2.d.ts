@@ -262,6 +262,8 @@ declare namespace SF {
   interface SoundState {
     queue: SoundQueueItem[];
     busy: boolean;
+    /** the call that is being said (or was said last) */
+    cur?: SoundQueueItem;
     /** counts the times everything was stopped */
     gen: number;
     backend: SoundBackend | null;

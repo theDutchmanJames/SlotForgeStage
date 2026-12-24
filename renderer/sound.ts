@@ -1,18 +1,16 @@
 // Plays the announcements of an audio set: a line with a sound file plays the file, a line with text is spoken by a Windows voice.
-// Calls wait in a queue so they do not talk over each other; the call of the first pair goes first and drops what is waiting.
+// Calls wait in a queue so they do not talk over each other; how soon a call is said is its rank (AudioCalls.rank).
 const SoundLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   const A = typeof module !== 'undefined' ? require!('./announcer.js') : root.Announcer;
   const MAX_FILE = 10000000; // bytes of a sound file (10 MB: about ten minutes of MP3). Sound files are saved inside the database, so there has to be some limit (it was 1.5 MB before 1.1.0)
-  // a call that cuts off what is being said, and the calls that never expire while they wait
-  const URGENT = ['prerace'],
-    IMPORTANT = ['dragroundwinner', 'dragfinal'];
+  const { rank, CLEARS, REPLACES, OLD_LINES, LIKE } = A.catalogue;
   const num = (v: string | number | null | undefined, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
   };
 
-  // a new set starts with every call on and its default sentences
+  // a new set starts with the calls of a club night on, and the ready-made sentences
   function defaultSet(name?: string) {
     const calls: Record<string, SF.AudioCall> = {};
     A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
@@ -30,8 +28,25 @@ const SoundLib = (function (root: any) {
       ambDuckLevel: 35,
       ambMax: 6,
       ...A.catalogue.cleanSettings({}),
+      callsVersion: 2,
       calls
     };
+  }
+  const plain = (l: SF.AudioLine) => !l.file && !hasOnly(l.only) && (!l.mode || l.mode === 'text');
+  // A set saved before the new calls (0.10.1): ready-made sentences become the new ones, a call stays on or off as it was, and a new call is on when
+  // the call it belongs to is. A call with a sentence or recording of the user's own keeps all its sentences.
+  function upgrade(calls: Record<string, SF.AudioCall>, saved: Record<string, SF.AudioCall>) {
+    A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
+      const had = saved[c.id];
+      if (had) {
+        const lines = (had.lines || []).filter(Boolean);
+        if (lines.length && lines.every(l => plain(l) && (OLD_LINES[c.id] || []).includes(l.text)))
+          calls[c.id] = { ...had, lines: (c.lines || []).map((text: string) => ({ text, file: '' })) };
+      } else {
+        const like = saved[LIKE[c.id]];
+        if (like && like.on === false) calls[c.id] = { ...calls[c.id], on: false };
+      }
+    });
   }
   // a saved set with what is missing filled in
   function normalize(saved: any) {
@@ -40,18 +55,37 @@ const SoundLib = (function (root: any) {
       copy = JSON.parse(JSON.stringify(saved || {}));
     Object.assign(d, copy);
     d.calls = { ...defaultSet().calls, ...(copy.calls || {}) };
+    if (copy.calls && !(copy.callsVersion >= 2)) upgrade(d.calls, copy.calls);
+    d.callsVersion = 2;
     delete d.id;
     return d;
   }
-  // the presets: Essential says who won and why, Club everything but the staging, Broadcast everything (and does not repeat itself about one racer)
-  const ESSENTIAL = ['prerace', 'dragredlight', 'dragholeshot', 'dragmov', 'dragfoulwin', 'dragbye', 'dragfinal'],
-    STAGING = ['dragprestaged', 'dragstaged'];
+  // the presets: Essential says who comes, who won and what stops the race; Club is a new set; Broadcast everything (and does not repeat itself
+  // about one racer)
+  const ESSENTIAL = [
+    'dragcall',
+    'dragredlight',
+    'dragholeshot',
+    'dragmov',
+    'dragfoulwin',
+    'dragdirector',
+    'dragout',
+    'dragchanged',
+    'dragundo',
+    'dragbye',
+    'dragnowin',
+    'dragrerun',
+    'dragresume',
+    'dragback',
+    'dragking',
+    'dragfinal'
+  ];
   function profile(set: unknown, name: string) {
     const d = normalize(set);
     A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
       const cc = d.calls[c.id];
-      cc.on = name === 'Essential' ? ESSENTIAL.includes(c.id) : name === 'Broadcast' || !STAGING.includes(c.id);
-      if (!URGENT.includes(c.id) && name === 'Broadcast' && !(cc.cooldown > 0)) {
+      cc.on = rank(c.id) === 1 || (name === 'Essential' ? ESSENTIAL.includes(c.id) : name === 'Broadcast' || c.defaultOn !== false);
+      if (rank(c.id) > 2 && name === 'Broadcast' && !(cc.cooldown > 0)) {
         cc.cooldown = 20;
         cc.coolFor = 'driver';
       }
@@ -106,7 +140,12 @@ const SoundLib = (function (root: any) {
       ),
       special = fit.filter((l: SF.AudioLine) => hasOnly(l.only)),
       pool = special.length ? special : fit;
-    if (!pool.length) return null;
+    if (!pool.length) {
+      // (nothing fits, and the sentences are all ready-made: the shorter ready-made ones, that need less)
+      const stock = def && def.spare && lines.every((l: SF.AudioLine) => plain(l) && def.lines.includes(l.text));
+      const text = stock && def.spare!.find((x: string) => !A.catalogue.inspect(x, def, vars).missing.length);
+      return text ? { text: A.fill(text, vars) } : null;
+    }
     const l = pool[Math.min(pool.length - 1, Math.floor((rnd || Math.random)() * pool.length))];
     return l.file && String(l.file).startsWith('data:') && l.mode !== 'text'
       ? { file: l.file, ...(l.mode === 'both' ? { text: A.fill(l.text, vars) } : {}) }
@@ -222,6 +261,7 @@ const SoundLib = (function (root: any) {
       return next();
     }
     S.busy = true;
+    S.cur = it;
     ambDuck(true);
     let over = false;
     const gen = S.gen; // (while a call is said, the ambient sounds are lowered, when the set says so)
@@ -515,34 +555,51 @@ const SoundLib = (function (root: any) {
       note(callId, 'Minimum repeat interval');
       return null;
     }
-    if (URGENT.includes(callId)) {
-      S.queue = [];
+    const n = rank(callId),
+      important = n <= 2,
+      clears = CLEARS.includes(callId),
+      gone = REPLACES[callId] || [];
+    S.queue = S.queue.filter((x: SF.SoundQueueItem) => {
+      if (!clears && !gone.includes(x.callId)) return true;
+      note(x.callId, 'Replaced by newer commentary');
+      return false;
+    });
+    if (n === 1 && (clears || (S.busy && S.cur && rank(S.cur.callId) > 2))) {
       S.gen++;
       if (be().stop) be().stop!();
       S.busy = false;
-    } else if (S.queue.length > 3) {
-      const old = S.queue.findIndex((x: SF.SoundQueueItem) => !x.important);
+    } else if (n > 1 && S.queue.length > 3) {
+      // busy: the oldest extra makes way, then the oldest news; an extra never pushes out news
+      let old = S.queue.findIndex((x: SF.SoundQueueItem) => rank(x.callId) === 4);
+      if (old < 0 && n < 4) old = S.queue.findIndex((x: SF.SoundQueueItem) => !x.important);
       if (old >= 0) {
         note(S.queue[old].callId, 'Replaced by newer commentary');
         S.queue.splice(old, 1);
+      } else if (n === 4) {
+        note(callId, 'Too busy for an extra call');
+        return null;
       }
     }
-    const age = num(set.queueAge, 12, 0, 120),
-      important = URGENT.includes(callId) || IMPORTANT.includes(callId);
+    const age = num(set.queueAge, 12, 0, 120);
     const item = { set, what, after, callId, important, expiry: age && !important ? S.now() + age * 1000 : 0 };
-    const first = important ? S.queue.findIndex((x: SF.SoundQueueItem) => !x.important) : -1;
+    const first = S.queue.findIndex((x: SF.SoundQueueItem) => rank(x.callId) > n);
     if (first >= 0) S.queue.splice(first, 0, item);
     else S.queue.push(item);
     next();
     return what;
   }
-  function stop() {
+  // what is being said and what waits ends; the ambient sounds go on, at their own volume again (the call that was cut off no longer raises them itself)
+  function stopVoice() {
     S.queue = [];
     S.busy = false;
     S.gen++;
-    ambStopAll();
     if (S.backend && S.backend.stop) S.backend.stop();
     else if (root.speechSynthesis) root.speechSynthesis.cancel();
+    ambDuck(false);
+  }
+  function stop() {
+    ambStopAll();
+    stopVoice();
   }
   const voices = () => {
     try {
@@ -551,6 +608,12 @@ const SoundLib = (function (root: any) {
       return [];
     }
   };
+  // The browser fills its list of voices only after somebody asked for it: asked here, at the start, so the first call has the voice of the set.
+  try {
+    if (root.speechSynthesis) root.speechSynthesis.getVoices();
+  } catch (e) {
+    /* no voices: the default one speaks */
+  }
 
   // The voice report (1.16.1): the voices the app is offered by the browser inside it, and what Windows lists (voicereport.js: host = { windows, os, parts: [{ title, lines }] }), as text
   // that can be copied and sent. o: { ua (the browser's name), voices: [{ name, lang, localService }], host }
@@ -586,6 +649,7 @@ const SoundLib = (function (root: any) {
   }
 
   const api = {
+    rank,
     sink,
     MAX_FILE,
     reportText,
@@ -600,6 +664,7 @@ const SoundLib = (function (root: any) {
     say,
     resetCool,
     stop,
+    stopVoice,
     voices,
     ambientOf: ambOf,
     ambientFor,

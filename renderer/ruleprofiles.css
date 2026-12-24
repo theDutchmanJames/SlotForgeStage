@@ -23,7 +23,8 @@ dialog.rp-dlg:not([open]){display:none}
 .rp-x{flex:none}
 .rp-body{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr);overflow:hidden}
 .rp-rail{padding:14px 12px;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:4px}
-.rp-search{height:30px;width:100%;box-sizing:border-box;margin-bottom:8px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.rp-rlist{display:flex;flex-direction:column;gap:4px}
+.rp-search{flex:none;height:30px;width:100%;box-sizing:border-box;margin-bottom:8px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
 .rp-rlabel{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:10px 4px 4px}
 .rp-ri{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:7px 8px;color:var(--ink);cursor:pointer;font:inherit}
 .rp-ri:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel))}

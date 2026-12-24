@@ -55,6 +55,21 @@ test('without the login nothing runs the race', async () => {
   assert.equal(cmds.length, 0);
 });
 
+test('a repair pause goes through, and a race that was closed takes no command', async () => {
+  cmds.length = 0;
+  const token = ((await post('/api/auth', { password: word })) as { json: { token: string } }).json.token;
+  assert.equal((await post('/api/command', { token, cmd: drag({ op: 'repair', run: '1', lane: 'L' }) })).code, 200);
+  assert.deepEqual([cmds[0].op, cmds[0].lane], ['repair', 'L']);
+  assert.equal(cleanCommand(drag({ op: 'repair', run: '1' })), null);
+  const was = live;
+  live = { stat: null, dyn: null, closed: true } as unknown as typeof live;
+  const r = await post('/api/command', { token, cmd: drag({ op: 'call' }) });
+  live = was;
+  assert.equal(r.code, 409);
+  assert.match((r.json as { error: string }).error, /closed/);
+  assert.equal(cmds.length, 1);
+});
+
 test('with the login the Race Director commands go through, with only their own fields', async () => {
   cmds.length = 0;
   const token = ((await post('/api/auth', { password: word })) as { json: { token: string } }).json.token;

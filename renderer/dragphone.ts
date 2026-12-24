@@ -51,7 +51,8 @@ const DragPhoneLib = (function (root: any) {
     ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
     undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
     x: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
-    bye: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+    bye: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 1-2-2z"/>'
   };
   const ico = (n: string) =>
     `<i class="dph-i dph-i-${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg></i>`;
@@ -75,15 +76,41 @@ const DragPhoneLib = (function (root: any) {
     return p.length > 1 ? p.slice(1).join(' ') : n;
   };
 
+  // ---- the race computer left its race: the pages say so until the next race sends something ----
+  const CLOSED = 'This race was closed on the race computer.';
+  let listening = false,
+    closed = false,
+    closedAt: number | null = null, // (the moment of the last picture of that race; a newer one is a race that is on)
+    box_: HTMLElement | null = null;
+  function listen() {
+    const api: typeof window.api | undefined = root.api;
+    if (listening || !api || !api.onLiveClosed) return;
+    listening = true;
+    api.onLiveClosed(() => {
+      closed = true;
+      closedAt = null;
+      if (cur && box_ && box_.isConnected && box_.querySelector('.dph-page')) again(box_.querySelector('.dph-page') as HTMLElement);
+    });
+  }
+  function isClosed(f: SF.DragFrame) {
+    if (!closed) return false;
+    if (closedAt === null) closedAt = f.at;
+    if (f.at !== closedAt) closed = false;
+    return closed;
+  }
+
   // ---- the tiles ----
   const tile = (t: [string, string, string, string], o: { lock?: boolean; run?: boolean; off?: boolean } = {}) =>
     `<button type="button" class="dph-tile${t[0] === 'director' ? ' dph-special' : ''}" data-go="${t[0]}"${o.off ? ' disabled' : ''}>${ico(t[3])}<strong>${esc(t[1])}</strong><span>${esc(t[2])}</span><em aria-hidden="true"></em>${o.lock ? `<b class="dph-lock" title="Password">${ico('lock')}</b>` : ''}</button>`;
   function tilesHtml(o: { frame: SF.DragFrame | null; locked: boolean }) {
+    listen();
+    if (o.frame && isClosed(o.frame)) o = { ...o, frame: null };
     const open = !!(o.frame && o.frame.dials.open);
     return `<section class="dph-g"><h3 class="lv-gh">Follow the race<small>These pages only show the race</small></h3><div class="dph-tiles">${TILES.map(t => tile(t)).join('')}</div></section><section class="dph-g"><h3 class="lv-gh">Run the race<small>These pages change the race</small></h3><div class="dph-tiles">${tile(RUN[0], { lock: o.locked })}${tile(open || !o.frame ? RUN[1] : ['dial', 'Enter your dial-in', o.frame && o.frame.event.done ? 'The event is over' : 'Not in this event', 'dial'], { off: !open })}</div></section>`;
   }
   // the facts beside ON AIR: the round, the pair, who is on the strip
   function airFacts(f: SF.DragFrame) {
+    if (isClosed(f)) return '';
     const r = f.round,
       fact = (k: string, v: string) => `<span class="lv-airfact"><small>${esc(k)}</small><b class="mono">${v}</b></span>`;
     if (f.state === 'done') return fact('Runs', String(f.event.runs));
@@ -96,7 +123,7 @@ const DragPhoneLib = (function (root: any) {
         : '')
     );
   }
-  const phaseWords = (f: SF.DragFrame) => [f.round.stepName, F.STATE[f.state] || ''].filter(Boolean).join(' · ');
+  const phaseWords = (f: SF.DragFrame) => (isClosed(f) ? 'Closed' : [f.round.stepName, F.STATE[f.state] || ''].filter(Boolean).join(' · '));
 
   // ---- the qualifying order and the ladder ----
   function boardHtml(c: Ctx) {
@@ -115,10 +142,10 @@ const DragPhoneLib = (function (root: any) {
     }
     const q = f.qual;
     if (q && q.rows.length)
-      out += `<section class="dph-card"><h3>Qualifying<small>${q.sessions > 1 ? `Session ${Math.min(q.session, q.sessions)} of ${q.sessions}` : ''}</small></h3><table class="dph-q"><thead><tr><th>No.</th><th>Racer</th><th>ET</th><th>MPH</th><th class="dph-wide">R/T</th></tr></thead><tbody>${q.rows
+      out += `<section class="dph-card"><h3>Qualifying<small>${q.sessions > 1 ? `Session ${Math.min(q.session, q.sessions)} of ${q.sessions}` : ''}</small></h3><table class="dph-q"><thead><tr><th>No.</th><th>Racer</th><th>ET</th><th>${SL.unitHead(b)}</th><th class="dph-wide">R/T</th></tr></thead><tbody>${q.rows
         .map(
           r =>
-            `<tr class="${r.inField ? '' : 'dph-dim'}"><td>${ok(r.et) ? r.pos : '–'}</td><td><b>${esc(r.name)}</b><small>${esc(r.car)}</small></td><td>${fmt(b, r.et)}</td><td>${SL.mph(b, r.mmps)}</td><td class="dph-wide">${fmtRt(b, r.rt)}</td></tr>${r.bump && q.showBump ? `<tr class="dph-bump"><td colspan="5">Bump · ${fmt(b, r.et)}</td></tr>` : ''}`
+            `<tr class="${r.inField ? '' : 'dph-dim'}"><td>${ok(r.et) ? r.pos : '–'}</td><td><b>${esc(r.name)}</b><small>${esc(r.car)}</small></td><td>${fmt(b, r.et)}</td><td>${SL.speed(b, r.mmps)}</td><td class="dph-wide">${fmtRt(b, r.rt)}</td></tr>${r.bump && q.showBump ? `<tr class="dph-bump"><td colspan="5">Bump · ${fmt(b, r.et)}</td></tr>` : ''}`
         )
         .join('')}</tbody></table></section>`;
     if (!out) {
@@ -235,7 +262,7 @@ const DragPhoneLib = (function (root: any) {
       .map(r => row(r.label, x => td(fmt(b, x.splits[r.role]))))
       .join(
         ''
-      )}${row('ET', x => td(fmt(b, x.et), x.low || x.record ? 'dph-lo' : ''), 'dph-etr')}${row('MPH', x => td(SL.mph(b, x.mmps)))}${row('Package', x => td(fmt(b, x.package)))}${xs.some(x => x.fouls.length) ? row('Foul', x => td(esc(x.fouls.map(q => SL.WHY[q] || q).join(', ')), 'dph-neg dph-txt')) : ''}</tbody></table><footer><b>${esc(st.big)}${st.unit ? `<small> ${esc(st.unit)}</small>` : ''}</b><span>${s.reason === 'holeshot' ? '<u>HOLESHOT</u> ' : ''}${esc(st.plain || st.note)}</span></footer></article>${cond.length ? `<p class="dph-cond">${esc(cond.join(' · '))}</p>` : ''}${canSave ? `<button type="button" class="btn primary dph-wideb" data-dph="save">${SL.icon('image')}Save picture, print or PDF</button>` : ''}`;
+      )}${row('ET', x => td(fmt(b, x.et), x.low || x.record ? 'dph-lo' : ''), 'dph-etr')}${row(SL.unitHead(b), x => td(SL.speed(b, x.mmps)))}${row('Package', x => td(fmt(b, x.package)))}${xs.some(x => x.fouls.length) ? row('Foul', x => td(esc(x.fouls.map(q => SL.WHY[q] || q).join(', ')), 'dph-neg dph-txt')) : ''}</tbody></table><footer><b>${esc(st.big)}${st.unit ? `<small> ${esc(st.unit)}</small>` : ''}</b><span>${s.reason === 'holeshot' ? '<u>HOLESHOT</u> ' : ''}${esc(st.plain || st.note)}</span></footer></article>${cond.length ? `<p class="dph-cond">${esc(cond.join(' · '))}</p>` : ''}${canSave ? `<button type="button" class="btn primary dph-wideb" data-dph="save">${SL.icon('image')}Save picture, print or PDF</button>` : ''}`;
   }
   function slipsList(c: Ctx) {
     const b = bookOf(c);
@@ -361,7 +388,7 @@ const DragPhoneLib = (function (root: any) {
     review: '#6b9bd8'
   };
   function saying(f: SF.DragFrame): { title: string; what: string } {
-    if (f.call && ['stop', 'lanecall'].includes(f.call.kind)) return { title: f.call.title, what: f.call.text };
+    if (f.call && ['stop', 'lanecall', 'repair'].includes(f.call.kind)) return { title: f.call.title, what: f.call.text };
     const on = LANES.filter(l => f.lane[l] && f.lane[l]!.name),
       first = (l: Drag.Lane) => f.lane[l]!.name.split(' ')[0];
     switch (f.state) {
@@ -384,6 +411,8 @@ const DragPhoneLib = (function (root: any) {
       case 'review':
       case 'red': {
         const v = f.verdict;
+        if (!v && f.state === 'review')
+          return { title: 'Check this run', what: 'A beam missed a car, or a time looks wrong. Accept the run as it is, or run it again.' };
         if (!v) return { title: f.state === 'red' ? 'Red light' : 'Result', what: '' };
         return {
           title: v.rerun ? 'No winner: run again' : v.winner && f.lane[v.winner] ? f.lane[v.winner]!.name + ' wins' : 'Run complete',
@@ -414,12 +443,14 @@ const DragPhoneLib = (function (root: any) {
       s = saying(f),
       idle = ['idle', 'between', 'aborted'].includes(f.state),
       judged = !!f.verdict,
+      held = f.state === 'review' && !judged, // (kept for a look: it can be accepted, run again or stopped)
+      ended = judged || held,
       done = f.state === 'done',
       going = !idle && !done;
     const btn = (op: string, label: string, ic: string, on: boolean, cls = '') =>
       `<button type="button" class="btn ${cls}" data-dph-op="${op}"${on ? '' : ' disabled'}>${ico(ic)}${label}</button>`;
-    const hold = !!f.call && ['stop', 'lanecall'].includes(f.call.kind);
-    const main = idle ? 'call' : judged ? 'accept' : 'arm';
+    const hold = !!f.call && ['stop', 'lanecall', 'repair'].includes(f.call.kind);
+    const main = idle ? 'call' : ended ? 'accept' : 'arm';
     const lane = (l: Drag.Lane) => {
       const x = f.lane[l];
       if (!x || !x.name)
@@ -436,19 +467,23 @@ const DragPhoneLib = (function (root: any) {
         mem.edit === x.entryId && idle
           ? `<span class="dph-v"><input type="text" inputmode="decimal" data-dph-dialin="${esc(x.entryId)}" value="${ok(x.dialUs) ? (x.dialUs / 1e6).toFixed(3) : ''}" aria-label="Dial-in of ${esc(x.name)}"></span><button type="button" class="btn" data-dph="setdial">Set</button>`
           : `<span class="dph-v">${ok(x.dialUs) ? fmt(b, x.dialUs) : '—'}<s>${canDial ? '' : 'heads-up'}</s></span>${canDial ? `<button type="button" class="btn" data-dph-edit="${esc(x.entryId)}" aria-label="Edit dial-in" title="${idle ? 'Edit dial-in' : 'Locked: the pair is called'}"${idle ? '' : ' disabled'}>${ico('pencil')}</button>` : '<span></span>'}`
-      }</div><div class="dph-fr"><small>Last pass</small><span class="dph-v dph-sm">${ok(lastEt) ? fmt(b, lastEt) + (h ? `<s>${esc(h.label)}</s>` : '') : '—'}</span><span></span></div><div class="dph-fouls"><span>Override the result</span>${fouls}<button type="button" class="btn" data-dph-op="bye" data-lane="${l}"${going && f.state !== 'tree' && f.state !== 'running' && !judged ? '' : ' disabled'}>${ico('bye')}Give a bye</button></div></article>`;
+      }</div><div class="dph-fr"><small>Last pass</small><span class="dph-v dph-sm">${ok(lastEt) ? fmt(b, lastEt) + (h ? `<s>${esc(h.label)}</s>` : '') : '—'}</span><span></span></div><div class="dph-fouls"><span>Override the result</span>${fouls}<button type="button" class="btn" data-dph-op="bye" data-lane="${l}"${going && f.state !== 'tree' && f.state !== 'running' && !judged ? '' : ' disabled'}>${ico('bye')}Give a bye</button>${f.repair ? `<button type="button" class="btn" data-dph-op="repair" data-lane="${l}"${f.repair.includes(l) ? '' : ' disabled'}>${ico('wrench')}Repair pause</button>` : ''}</div></article>`;
     };
     const wall = (at: number) => {
       const d = new Date(Date.now() - Math.max(0, c.now * 1000 - at) / 1000);
       return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
     };
     const log = f.log.slice(0, 6); // (newest first)
-    return `<div class="dph-dir"><section class="dph-bar" style="--rc:${RC[f.state] || '#8a93a0'}"><div class="dph-in"><div><div class="dph-race">${esc([f.round.title.startsWith(f.round.stepName) ? '' : f.round.stepName, f.round.title, f.rules.tree === 'pro' ? 'Pro tree' : 'Full tree'].filter((x, i, a) => x && a.indexOf(x) === i).join(' · '))}</div><div class="dph-stk" role="status">${esc([F.STATE[f.state], f.round.pairs && !done ? 'Pair ' + f.round.pair : ''].filter(Boolean).join(' · '))}</div><h3>${esc(s.title)}</h3><div class="dph-what">${esc(s.what)}</div></div><div class="dph-clock"><b data-dph-clock></b><small>${f.round.pairs && !done ? `pair ${f.round.pair} of ${f.round.pairs}` : ''}</small></div><div class="dph-ctl">${done ? '' : hold ? btn('resume', 'Continue', 'call', true, 'primary') : f.call && f.call.kind === 'rain' ? btn('rainskip', 'Go on anyway', 'call', idle) : btn('call', 'Call pair', 'call', idle, main === 'call' ? 'primary' : '')}${done ? '' : judged ? btn('accept', 'Accept', 'check', true, hold ? '' : 'primary') : hold ? '' : btn('arm', 'Arm tree', 'arm', f.state === 'staged', main === 'arm' ? 'primary' : '')}${done ? '' : btn('abort', 'Abort', 'abort', going && !judged, 'dph-abort') + btn('rerun', 'Rerun', 'rerun', judged) + btn('next', 'Next pair', 'next', idle && !hold) + (f.laneIds.length === 2 ? btn('swap', 'Swap lanes', 'swap', idle && !hold) : '')}</div></div></section><div class="dph-grid">${done ? '' : lane('L') + lane('R')}<div class="dph-col"><section class="dph-card"><h3>Last action</h3><div class="dph-last"><div>${log.length ? `${esc(log[0].text)}<small>${wall(log[0].at)}</small>` : 'Nothing yet'}</div><button type="button" class="btn" data-dph-op="undo"${(idle || done) && c.dyn.canUndo ? '' : ' disabled'}>${ico('undo')}Undo</button></div></section>${done ? '' : `<section class="dph-card"><h3>Up next</h3>${f.next.map(p => `<div class="dph-qrow"><span class="dph-p">${esc(p.label)}</span><span class="dph-qn">${seatOf(f, 'L', p.L)}${seatOf(f, 'R', p.R)}${p.bye ? '<s>bye run</s>' : ''}</span></div>`).join('') || '<p class="dph-none">No more pairs in this step.</p>'}</section>`}<section class="dph-card"><h3>Log</h3><ul class="dph-log">${log.map(x => `<li><span>${wall(x.at)}</span><span>${esc(x.text)}</span></li>`).join('')}</ul></section></div></div></div>`;
+    return `<div class="dph-dir"><section class="dph-bar" style="--rc:${RC[f.state] || '#8a93a0'}"><div class="dph-in"><div><div class="dph-race">${esc([f.round.title.startsWith(f.round.stepName) ? '' : f.round.stepName, f.round.title, f.rules.tree === 'pro' ? 'Pro tree' : 'Full tree'].filter((x, i, a) => x && a.indexOf(x) === i).join(' · '))}</div><div class="dph-stk" role="status">${esc([F.STATE[f.state], f.round.pairs && !done ? 'Pair ' + f.round.pair : ''].filter(Boolean).join(' · '))}</div><h3>${esc(s.title)}</h3><div class="dph-what">${esc(s.what)}</div></div><div class="dph-clock"><b data-dph-clock></b><small>${f.round.pairs && !done ? `pair ${f.round.pair} of ${f.round.pairs}` : ''}</small></div><div class="dph-ctl">${done ? '' : hold ? btn('resume', 'Continue', 'call', true, 'primary') : f.call && f.call.kind === 'rain' ? btn('rainskip', 'Go on anyway', 'call', idle) : btn('call', 'Call pair', 'call', idle, main === 'call' ? 'primary' : '')}${done ? '' : ended ? btn('accept', 'Accept', 'check', true, hold ? '' : 'primary') : hold ? '' : btn('arm', 'Arm tree', 'arm', f.state === 'staged', main === 'arm' ? 'primary' : '')}${done ? '' : btn('abort', 'Abort', 'abort', going && !judged, 'dph-abort') + btn('rerun', 'Rerun', 'rerun', ended) + btn('next', 'Next pair', 'next', idle && !hold) + (f.laneIds.length === 2 ? btn('swap', 'Swap lanes', 'swap', idle && !hold) : '')}</div></div></section><div class="dph-grid">${done ? '' : lane('L') + lane('R')}<div class="dph-col"><section class="dph-card"><h3>Last action</h3><div class="dph-last"><div>${log.length ? `${esc(log[0].text)}<small>${wall(log[0].at)}</small>` : 'Nothing yet'}</div><button type="button" class="btn" data-dph-op="undo"${(idle || done) && c.dyn.canUndo ? '' : ' disabled'}>${ico('undo')}Undo</button></div></section>${done ? '' : `<section class="dph-card"><h3>Up next</h3>${f.next.map(p => `<div class="dph-qrow"><span class="dph-p">${esc(p.label)}</span><span class="dph-qn">${seatOf(f, 'L', p.L)}${seatOf(f, 'R', p.R)}${p.bye ? '<s>bye run</s>' : ''}</span></div>`).join('') || '<p class="dph-none">No more pairs in this step.</p>'}</section>`}<section class="dph-card"><h3>Log</h3><ul class="dph-log">${log.map(x => `<li><span>${wall(x.at)}</span><span>${esc(x.text)}</span></li>`).join('')}</ul></section></div></div></div>`;
   }
 
   // ---- a page in its box: built once, then only what changed (a box that is typed in stays as it is) ----
   let cur: Ctx | null = null;
   function html(page: string, c: Ctx) {
+    if (isClosed(frameOf(c))) {
+      const note = `<p class="dph-none" role="status">${CLOSED} ${['board', 'slips'].includes(page) ? 'These are its last results.' : 'This page fills in again when a race starts.'}</p>`;
+      return note + (page === 'board' ? boardHtml(c) : page === 'slips' ? slipsList(c) : '');
+    }
     return page === 'board'
       ? boardHtml(c)
       : page === 'slips'
@@ -463,6 +498,8 @@ const DragPhoneLib = (function (root: any) {
   }
   function draw(page: string, box: HTMLElement, c: Ctx, fresh: boolean) {
     cur = c;
+    box_ = box;
+    listen();
     const el = box as HTMLElement & { _dph?: string; _dphH?: string };
     if (fresh || el._dph !== page || !box.querySelector('.dph-page')) {
       el._dph = page;
@@ -480,7 +517,7 @@ const DragPhoneLib = (function (root: any) {
         if (ev.key === 'Enter' && (ev.target as HTMLElement).dataset.dphDialin !== undefined) setDial(root_);
       });
     }
-    buzz(c);
+    if (!isClosed(frameOf(c))) buzz(c);
     const inner = box.querySelector('[data-dph-in]') as HTMLElement;
     const busy =
       document.activeElement && inner.contains(document.activeElement) && ['SELECT', 'INPUT'].includes(document.activeElement.tagName);
@@ -562,7 +599,7 @@ const DragPhoneLib = (function (root: any) {
     if (D.dphOp) {
       const f = frameOf(cur),
         cmd: SF.LiveCommand = { type: 'drag', op: D.dphOp };
-      if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye'].includes(D.dphOp)) cmd.run = f.runId;
+      if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye', 'repair'].includes(D.dphOp)) cmd.run = f.runId;
       if (D.lane) cmd.lane = D.lane;
       if (D.foul !== undefined) cmd.foul = D.foul;
       cur.send(cmd, t);

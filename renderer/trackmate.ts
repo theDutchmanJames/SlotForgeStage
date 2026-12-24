@@ -13,7 +13,7 @@ const TrackmateLib = (function (root: any) {
 
   function createLink(o: { now?: () => number } = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
-    const L: any = { connected: false, power: null, ticks: 0, lastTick: 0, hits: 0, holdMs: 2000 }, // any: the link: its state and its methods, added below
+    const L: any = { connected: false, power: null, ticks: 0, lastTick: 0, hits: 0, holdMs: 2000, openedAt: 0 }, // any: the link: its state and its methods, added below
       subs = new Set<(e: Record<string, unknown>) => void>(),
       statusSubs = new Set<(on: boolean) => void>();
     let parser = H.trackmateParser(),
@@ -60,6 +60,7 @@ const TrackmateLib = (function (root: any) {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
+      L.openedAt = clock();
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
@@ -67,6 +68,8 @@ const TrackmateLib = (function (root: any) {
       L.power = on;
       statusSubs.forEach(f => f(L.connected));
     }; // the track power as last switched (unknown = null)
+    // the port is open, but nothing came for a while (another device, no power): it sends its clock every 200 ms
+    L.silent = () => L.connected && clock() - Math.max(L.openedAt, L.lastDataAt || 0) > 3000;
     L.reset = () => {
       L.power = null;
       parser = H.trackmateParser();
@@ -89,7 +92,7 @@ const TrackmateLib = (function (root: any) {
     };
     // bytes from the port; returns the whole messages (for the monitor screen)
     L.feed = (bytes: unknown) => {
-      L.lastDataAt = typeof performance !== 'undefined' ? performance.now() : Date.now(); // (audit 2026-11: when the interface last sent anything; a race notices silence)
+      L.lastDataAt = clock(); // (audit 2026-11: when the interface last sent anything; a race notices silence)
       const arrival = clock(),
         msgs = parser.feed(bytes);
       msgs.forEach((m: SF.TrackmateMessage) => {

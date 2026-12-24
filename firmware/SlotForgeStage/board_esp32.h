@@ -90,7 +90,10 @@ static void halSrSetup(uint8_t n) {
     pinMode(sfs::SR_DATA, INPUT);
     return;
   }
-  digitalWrite(sfs::SR_OE, HIGH);  // (disabled until the first image is latched)
+  // disabled until the first image is latched. An input first: a pin that was never set up ignores digitalWrite (Arduino core 3.x and later), and
+  // would come up LOW, which enables the chain with whatever is in it
+  pinMode(sfs::SR_OE, INPUT);
+  digitalWrite(sfs::SR_OE, HIGH);
   pinMode(sfs::SR_OE, OUTPUT);
   digitalWrite(sfs::SR_LATCH, LOW);
   pinMode(sfs::SR_LATCH, OUTPUT);

@@ -688,6 +688,9 @@ const DragSystemsLib = (function (root: any) {
     return w;
   }
 
+  // the race setups that are for this class and no other
+  const onlyClass = (d: Data, id: string) =>
+    (d.setups as Rec[]).filter(s => Array.isArray(s.classes) && s.classes.length === 1 && s.classes[0] === id).map(s => String(s.name || 'Race setup'));
   const usedBy = (k: Kind, d: Data, id: string) =>
     (d.setups as Rec[])
       .filter(s => (Array.isArray(s[k.field]) ? s[k.field].includes(id) : s[k.field] === id))
@@ -747,10 +750,12 @@ const DragSystemsLib = (function (root: any) {
         again();
       } else if (q.sysPrint !== undefined && open) G.printSlip(box.querySelector('.drp-standings')!.outerHTML, String(open.name));
       else if (q.sysDel && rec) {
-        const used = usedBy(k, d, rec.id);
+        const used = usedBy(k, d, rec.id),
+          // (a setup that was only for this class has none left, and that means every class)
+          open = k.entity === 'raceclasses' ? onlyClass(d, rec.id) : [];
         if (
           !(await Dialog.confirm(
-            `Delete ${rec.name}?${used.length ? `\n\n${G.many(used.length, 'race setup')} (${used.slice(0, 3).join(', ')}) will go on without it.` : ''}`,
+            `Delete ${rec.name}?${used.length ? `\n\n${G.many(used.length, 'race setup')} (${used.slice(0, 3).join(', ')}) will go on without it.` : ''}${open.length ? ` ${open.slice(0, 3).join(', ')}${open.length > 3 ? ` and ${open.length - 3} more` : ''} ${open.length === 1 ? 'was' : 'were'} only for this class: every class can race there after this.` : ''}`,
             { ok: 'Delete', cancel: 'Keep it', danger: true }
           ))
         )
@@ -767,7 +772,7 @@ const DragSystemsLib = (function (root: any) {
     opened = id;
   };
 
-  const lib = { KINDS, render, edit, reset, openSeries, seriesOf, roundsOf, afterEvent, summary, table, teamTable, tempAt, gripAt, usedBy };
+  const lib = { KINDS, onlyClass, render, edit, reset, openSeries, seriesOf, roundsOf, afterEvent, summary, table, teamTable, tempAt, gripAt, usedBy };
   root.DragSystems = lib;
   if (typeof module !== 'undefined') module.exports = lib;
   return lib;

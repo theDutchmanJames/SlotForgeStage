@@ -19,7 +19,7 @@ const TimingLib = (function (root: any) {
     )[w.type];
     return JSON.stringify([w.type, w.lane, !!c, c?.[field], c?.driverName]);
   }
-  // the drag frame of the race (dragframe.ts): the {variables} of the custom text widgets. Values are already safe to put in HTML.
+  // the drag frame of the race (dragframe.ts): the {variables} of the custom text widgets. Plain text: fillText makes it safe for the page.
   const DrgW: typeof DragWidgetsLib = typeof module !== 'undefined' ? require!('./dragwidgets.js') : root.DragWidgets;
   const DrgF: typeof DragFrameLib = typeof module !== 'undefined' ? require!('./dragframe.js') : root.DragFrame;
   const frameOf = (S: SF.TimingFrame): SF.DragFrame | null => S.drag || null;

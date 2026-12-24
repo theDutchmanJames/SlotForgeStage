@@ -91,12 +91,19 @@ const ipcTrace = process.env.SF_IPC_TRACE
         () => {}
       )
   : null;
+// (the network server keeps the lists it sends for a moment: it makes them anew after any request that can change the records)
+const CHANGES =
+  /^(?:db:(?:add|update|remove|editor-save|merge-drivers)|session:\w+|custom:(?:add|remove|group)|transfer:apply|backup:restore|packs:\w+)$/;
 ipcMain.handle = (channel: string, handler: (...args: unknown[]) => unknown) =>
   registerIpc(channel, (...args: unknown[]) => {
     if (appWork.closing) return { __sfAppClosing: true };
-    if (!ipcTrace) return appWork.run(() => handler(...args));
+    const run = () => {
+      const job = appWork.run(() => handler(...args));
+      return CHANGES.test(channel) ? job.finally(() => net.server?.changed()) : job;
+    };
+    if (!ipcTrace) return run();
     const t = performance.now();
-    return Promise.resolve(appWork.run(() => handler(...args))).finally(() => ipcTrace(channel, performance.now() - t));
+    return Promise.resolve(run()).finally(() => ipcTrace(channel, performance.now() - t));
   });
 let pendingRestore: any = null; // any: parsed JSON, checked by backup.check; a backup file chosen for restoring, waiting for the user to confirm
 let pendingRestoreSource: { file: string; sha256: string } | null = null;
@@ -141,7 +148,7 @@ function pdfAssets(html: string) {
         face('SF Barlow', ['barlowcondensed', 'BarlowCondensed-BoldItalic.ttf'], 700, 'italic') +
         face('SF Barlow', ['barlowcondensed', 'BarlowCondensed-Bold.ttf'], 700, 'normal') +
         face('SF Mono', ['robotomono', 'RobotoMono[wght].ttf'], '100 700', 'normal'),
-      mark: mark ? mark.toString('utf8').replace(/<?xml[^>]*>/, '') : 'SlotForge'
+      mark: mark ? mark.toString('utf8').replace(/<\?xml[^>]*\?>/, '') : 'SlotForge'
     };
   }
   return html.split('/*SF-PDF-FONTS*/').join(pdfAssetCache.fonts).split('<!--SF-PDF-WORDMARK-->').join(pdfAssetCache.mark);
@@ -156,6 +163,15 @@ function pdfRequest(d: Electron.OnBeforeRequestListenerDetails, done: (response:
     }
   }
   done({ cancel: !ok });
+}
+// What a page may use: COM ports and HID devices, the clipboard and full screen. Only the main window may also use the microphone (recording a racer's
+// name) and choose a speaker (Plays on); never a camera, location or notifications. media: the kinds of media asked for.
+const ALLOWED = new Set<string>(['serial', 'hid', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
+function mayUse(isMain: boolean, permission: string, media: unknown[]) {
+  if (ALLOWED.has(permission)) return true;
+  if (!isMain) return false;
+  if (permission === 'media') return media.length > 0 && media.every(m => m === 'audio');
+  return permission === 'speaker-selection';
 }
 // Before the main window closes: the page says which editors hold changes that are not saved. A page that does not answer within 2 s (hung, still loading) does not keep the app open.
 let unsavedSeq = 0;
@@ -181,44 +197,50 @@ function unsavedDrafts(win: Electron.BrowserWindow) {
     }
   });
 }
+let quitAsking = false,
+  quitConfirmed = false;
+// a quit the user already said yes to (a restore, a conversion, a restart): it is not asked about again
+function quitNow() {
+  quitConfirmed = true;
+  app.quit();
+}
+// Closing the window and quitting from the menu or the keyboard (Cmd+Q) ask the same question, once
+function askQuit(win: Electron.BrowserWindow, show = () => {}) {
+  if (quitAsking) return;
+  quitAsking = true;
+  unsavedDrafts(win)
+    .then(async (list: string[]) => {
+      if (list.length && !win.isDestroyed()) {
+        show();
+        const r = await dialog.showMessageBox(win, {
+          type: 'warning',
+          buttons: ['Quit without saving', 'Cancel'],
+          defaultId: 1,
+          cancelId: 1,
+          noLink: true,
+          title: 'Unsaved changes',
+          message: 'Some changes are not saved.',
+          detail: 'Not saved: ' + list.join(', ') + '.\nQuit anyway and lose these changes?'
+        });
+        if (r.response !== 0) return;
+      }
+      quitNow();
+    })
+    .catch(() => quitNow())
+    .finally(() => {
+      quitAsking = false;
+    });
+}
 function closeGuard(win: Electron.BrowserWindow) {
-  let asking = false,
-    confirmed = false;
   win.on('close', (event: Electron.Event) => {
     if (shutdown.ready) return;
     event.preventDefault();
     // (a quit that is already on its way, from a relaunch, a restore or a second close, is not asked about again)
-    if (confirmed || quitWaiting || startupClosing) {
+    if (quitConfirmed || quitWaiting || startupClosing) {
       app.quit();
       return;
     }
-    if (asking) return;
-    asking = true;
-    unsavedDrafts(win)
-      .then(async (list: string[]) => {
-        if (list.length && !win.isDestroyed()) {
-          const r = await dialog.showMessageBox(win, {
-            type: 'warning',
-            buttons: ['Quit without saving', 'Cancel'],
-            defaultId: 1,
-            cancelId: 1,
-            noLink: true,
-            title: 'Unsaved changes',
-            message: 'Some changes are not saved.',
-            detail: 'Not saved: ' + list.join(', ') + '.\nQuit anyway and lose these changes?'
-          });
-          if (r.response !== 0) return;
-        }
-        confirmed = true;
-        app.quit();
-      })
-      .catch(() => {
-        confirmed = true;
-        app.quit();
-      })
-      .finally(() => {
-        asking = false;
-      });
+    askQuit(win);
   });
 }
 async function createWindow() {
@@ -278,11 +300,19 @@ async function createWindow() {
     pick = callback;
     win.webContents.send('hw:choose', kind, list);
   };
-  // (2.4.0) only what the app uses: COM ports and HID devices, the clipboard and full screen; no camera, microphone, location or notifications
-  const ALLOWED = new Set<string>(['serial', 'hid', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
-  win.webContents.session.setPermissionCheckHandler((_wc: Electron.WebContents | null, permission: string) => ALLOWED.has(permission));
+  // (2.4.0) only what the app uses (mayUse); the other windows share this session, so it is told which one asks
+  const isMain = (wc: Electron.WebContents | null) => !win.isDestroyed() && wc === win.webContents;
+  win.webContents.session.setPermissionCheckHandler(
+    (wc: Electron.WebContents | null, permission: string, _origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) =>
+      mayUse(isMain(wc), permission, [details?.mediaType])
+  );
   win.webContents.session.setPermissionRequestHandler(
-    (_wc: Electron.WebContents, permission: string, callback: (granted: boolean) => void) => callback(ALLOWED.has(permission))
+    (
+      wc: Electron.WebContents,
+      permission: string,
+      callback: (granted: boolean) => void,
+      details: Electron.PermissionRequest | Electron.MediaAccessPermissionRequest
+    ) => callback(mayUse(isMain(wc), permission, (details as Electron.MediaAccessPermissionRequest)?.mediaTypes || []))
   );
   win.webContents.session.setDevicePermissionHandler(
     (d: Electron.DevicePermissionHandlerHandlerDetails) => d.deviceType === 'serial' || d.deviceType === 'hid'
@@ -406,9 +436,16 @@ async function applyNetNow() {
     appRoot: path.join(__dirname, '..'),
     schema,
     getSettings: () => lifecycle.settings(),
-    list: (e: string) => records.list(e),
+    list: async (e: string) => {
+      try {
+        return await records.list(e);
+      } catch (err) {
+        if (!/too large/.test((err as Error).message)) throw err;
+        return records.list(e, { light: true }); // (too many pictures for one list: the phones get it without them)
+      }
+    },
     customFields: (e: string) => records.customFields(e),
-    getLive: () => ({ stat: live.stat, dyn: live.dyn }),
+    getLive: () => (live.closed ? { stat: null, dyn: null, closed: true } : { stat: live.stat, dyn: live.dyn }), // (a race that was left is not on any more)
     onCommand: (c: unknown) => relay('live:command', c, null),
     tokens: netTokens
   });
@@ -565,6 +602,7 @@ function registerPluginHandlers() {
     app,
     utilityProcess: require('electron').utilityProcess,
     getMain: () => mainWin,
+    quit: quitNow,
     isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
     appVersion: require('../package.json').version,
     root: path.join(app.getPath('userData'), 'plugins'),
@@ -614,11 +652,11 @@ function registerDatabaseHandlers() {
     idle();
     require('./storage-activation').request(app.getPath('userData'));
     app.relaunch();
-    app.quit();
+    quitNow();
     return { restarting: true };
   });
-  ipcMain.handle('db:list', async (_e: Electron.IpcMainInvokeEvent, entity: string) => {
-    const rows = await records.list(entity);
+  ipcMain.handle('db:list', async (_e: Electron.IpcMainInvokeEvent, entity: string, options?: SF.ListOptions | null) => {
+    const rows = await records.list(entity, options);
     watch.sent(entity, rows);
     return rows;
   });
@@ -857,7 +895,7 @@ function registerBackupHandlers() {
       return {
         ...c,
         file: path.basename(filePaths[0]),
-        made: bundle.date || '',
+        made: typeof bundle.exported === 'string' && Number.isFinite(Date.parse(bundle.exported)) ? bundle.exported : '',
         appVersion: bundle.appVersion || '',
         items: pendingImportList
       };
@@ -865,6 +903,20 @@ function registerBackupHandlers() {
       return { ok: false, error: 'The file could not be read: it is not an export file from this app.' };
     }
   });
+  // A race rescued to a file is still offered on Home. Once the file is imported the kept race goes, so it is not saved a second time; it stays when it
+  // holds anything the file does not (a pass run or a decision changed after the file was made).
+  const clearImportedRace = async (bundle: any) => {
+    // any: the imported file, checked by transfer.check
+    const kept: any = await lifecycle.resume(), // any: the race save point, as stored
+      key = kept?.race?.storageRunId,
+      passes = kept?.race?.drag?.state?.passes;
+    const race = key && (bundle.items.sessions || []).find((x: { rescueKey?: string }) => x.rescueKey === key);
+    if (!race || !Array.isArray(passes)) return;
+    // (the raw beam events may be cut short in one of the two: they do not count here)
+    const same = (p: Record<string, unknown>) => JSON.stringify({ ...p, id: undefined, sessionId: undefined, beams: undefined });
+    const inFile = new Set<string>((bundle.items.laps || []).filter((l: SF.Lap) => l.sessionId === race.id).map(same));
+    if (passes.every(p => inFile.has(same(p)))) await lifecycle.clearResume();
+  };
   bulkAccess.handle('transfer:apply', async (_e: Electron.IpcMainInvokeEvent, choices: Record<string, string> | null) => {
     // (an untrusted IPC payload: the page's choice for each item, which plan() only reads by its key and compares)
     if (!pendingImport) throw new Error('No file chosen.');
@@ -891,6 +943,7 @@ function registerBackupHandlers() {
     // (2.4.0 review) once the copies are in, the file is applied: Import again would add them a second time
     pendingImport = null;
     pendingImportList = null;
+    if ((counts as Record<string, number>).sessions) await clearImportedRace(p.bundle).catch(() => {}); // (the import itself stands)
     return { ...counts, ...(p.replace.length ? { _replaced: p.replace.length } : {}), ...(p.skipped ? { _skipped: p.skipped } : {}) };
   }); // (1.61.2: nothing is being written to the database file while the import is saved)
   bulkAccess.handle('transfer:cancel', () => {
@@ -969,7 +1022,7 @@ function registerBackupHandlers() {
         }
       });
       app.relaunch();
-      app.quit();
+      quitNow();
       return { restarting: true };
     }
     await lifecycle.idle(); // (1.61.2: a change that is still on its way to the file is in the safety copy too)
@@ -1172,7 +1225,7 @@ function registerBackupHandlers() {
       }
     });
     app.relaunch();
-    app.quit();
+    quitNow();
     return { restarting: true };
   });
 }
@@ -1271,8 +1324,11 @@ function registerResumeAndLiveHandlers() {
     let bundle = null;
     const picks: Record<string, Set<string>> = {};
     try {
-      for (const row of [s, ...list.slice(0, 5000)])
-        transfer.refsOf(row === s ? 'sessions' : 'laps', row).forEach((r: { entity: string; get: () => unknown }) => {
+      // (the event too: its race setup, and through that its series, are named there only)
+      const rows: [string, unknown][] = [['sessions', s], ...list.slice(0, 5000).map((l: unknown): [string, unknown] => ['laps', l])];
+      if (s.event && typeof s.event === 'object') rows.push(['dragevents', s.event]);
+      for (const [entity, row] of rows)
+        transfer.refsOf(entity, row).forEach((r: { entity: string; get: () => unknown }) => {
           const id = r.get();
           if (typeof id === 'string' && id) (picks[r.entity] = picks[r.entity] || new Set<string>()).add(id);
         });
@@ -1364,6 +1420,7 @@ function registerResumeAndLiveHandlers() {
       if (!mainWin || e.sender !== mainWin.webContents) return;
       live.closed = true;
       relay('live:closed', null, e.sender);
+      if (net.server) net.server.broadcast('closed', null);
     })
   );
   // (2.5.0) Home was drawn again on the race computer (another setup, a driver or car picked, a race saved): the second screen draws its Home again
@@ -1675,6 +1732,15 @@ let backupRunner: { stop(): void; idle(): Promise<unknown> } | null = null; // (
 app.on('before-quit', (e: Electron.Event) => {
   if (shutdown.ready || !gotLock) return;
   e.preventDefault();
+  // (Cmd+Q, or Exit in the menu: nothing closed the window yet, so nothing asked about unsaved changes yet)
+  const win = mainWin;
+  if (win && !win.isDestroyed() && !quitConfirmed && !quitWaiting && !startupClosing && !startupFeedback) {
+    askQuit(win, () => {
+      if (win.isMinimized()) win.restore();
+      win.show();
+    });
+    return;
+  }
   startupClosing = true;
   if (updateTimer) clearTimeout(updateTimer);
   updateCheck?.stop(); // (a check or a download in progress is abandoned)

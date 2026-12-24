@@ -29,7 +29,7 @@ const RecordPageLib = (function (root: any) {
     return [...by.values()].flatMap(list => {
       const newest = list.reduce((m, p) => (String(p.date || '') > String(m.date || '') ? p : m)),
         ev = d.events.find(e => e.id === newest.eventId),
-        rec = ev && G.byId(d.profiles, ev.profileId),
+        rec = ev && (ev.profile || G.byId(d.profiles, ev.profileId)), // (the rules of that day, also when the profile was changed or deleted since)
         pct = D.profileOf(rec as unknown as Record<string, unknown> | null).backupPct;
       return F.recordBook(list, pct).map(b => ({ ...b, pct }));
     });

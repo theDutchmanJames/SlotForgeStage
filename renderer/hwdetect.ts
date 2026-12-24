@@ -40,9 +40,8 @@ const HwDetectLib = (function (root: any) {
     const known = rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
     const auto = known !== 'trackmate' || settings.tmAuto !== false;
-    // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
-    if (known && known === ctx.chosen)
-      return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };
+    // (in a race too: "Connect it later" is what the start offers when it is not there yet)
+    if (known && known === ctx.chosen) return ctx.open || !auto ? { action: 'none' } : { action: 'connect', hw: known };
     if (known) return ctx.open || ctx.racing ? { action: 'none' } : { action: 'switch', hw: known }; // (the hardware in use works: two devices plugged in is no question)
     if ((settings.hwIgnored || []).includes(idOf(info))) return { action: 'none' };
     return { action: 'ask', hw: describe(info).likely };
@@ -60,6 +59,12 @@ const HwDetectLib = (function (root: any) {
       /* the page is redrawn later */
     }
   };
+  // is it the only device of its kind? Two with the same USB numbers (two CH340 boards) cannot be told apart, so none of them connects by itself
+  async function onlyOne(port: SF.SerialPortLike, key: string) {
+    const serial = typeof navigator !== 'undefined' && navigator.serial;
+    const ports: SF.SerialPortLike[] = serial ? await serial.getPorts().catch(() => []) : [];
+    return !ports.some(p => p !== port && idOf(p.getInfo ? p.getInfo() : {}) === key);
+  }
   async function consider(port: SF.SerialPortLike | null | undefined) {
     const info = port && port.getInfo ? port.getInfo() : {},
       c: SF.HwDetectContext = ctxOf(),
@@ -67,6 +72,8 @@ const HwDetectLib = (function (root: any) {
     const key = idOf(info);
     if (d.action === 'none' || !key) return d;
     if (d.action === 'connect') {
+      // (ctx.faulted: the race lost exactly this device, and it is plugged in again)
+      if (!c.faulted && !(await onlyOne(port!, key))) return { action: 'none' };
       await connect(d.hw as string, port, info);
       return d;
     }

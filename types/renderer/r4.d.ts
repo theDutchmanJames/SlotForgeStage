@@ -6,6 +6,10 @@ declare namespace SF {
     /** the page of App Settings, and where on it: the page of Timing Hardware */
     s: string;
     hw?: string;
+    /** the tab of that page */
+    tab?: string;
+    /** the section to show while the button itself is not there */
+    near?: string;
     /** 'page': the page itself, no setting on it */
     k?: string;
     /** the words of the setting, and where it is (shown in the list) */

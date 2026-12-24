@@ -25,6 +25,25 @@ const DragSourcesLib = (function (root: any) {
   const St = () => root.DragStrip as typeof DragStripLib;
   const STAGING = ['prestage', 'stage', 'start', 'guard'];
 
+  // a port that is open while nothing comes in (another device, no power): said once when it begins and when it ends
+  function watchSilence(link: any, ctx: SF.DragBindContext, name: string) {
+    // any: a StageLink or Trackmate link
+    let was = false;
+    const t = setInterval(() => {
+      const now = !!link.silent();
+      if (now === was) return;
+      was = now;
+      ctx.emit({
+        type: 'fault',
+        text: now
+          ? `The ${name} does not answer, so nothing is timed. Is its power on, and is this the right port?`
+          : `The ${name} answers again.`
+      });
+    }, 500);
+    if (typeof (t as any).unref === 'function') (t as any).unref(); // any: Node's timer has unref(), the page's is a number
+    return () => clearInterval(t);
+  }
+
   // ---- the board link (stage and virtual) ----
   function boardBinding(
     link: any,
@@ -112,12 +131,13 @@ const DragSourcesLib = (function (root: any) {
         ctx.emit({ type: 'stopped', on: e.on });
       } else if (e.type === 'message') {
         if (/^refused: stop button still/.test(e.text)) fault('The stop button is still pressed. Let it go first, then press Continue.');
+        const lines = /(edges|lines) lost/.test(e.text);
         if (tree && /^(refused|damaged)/.test(e.text)) {
           drop();
           fault('The board did not start the tree (' + e.text + '). Abort the run and call the pair again.');
-        } else if (treeOn && /edges lost/.test(e.text))
+        } else if ((tree || treeOn) && lines)
           fault(
-            'The board had more beam changes than it could keep, so a time of this run may be missing. Look at the run before you accept it.'
+            'The board had more beam changes than it could keep or send, so a time of this run may be missing. Look at the run before you accept it.'
           );
       } else if (e.type === 'lost') {
         // (a few lines: the board sends its last events again and nothing is missing. More: a beam may be gone for good)
@@ -130,12 +150,21 @@ const DragSourcesLib = (function (root: any) {
           fault(
             `The ${K().IN_ROLES.find((r: { key: string }) => r.key === e.role).label} of the ${e.lane === 'L' ? 'left' : 'right'} lane keeps switching. Check its sensor and its wire: this lane's times cannot be trusted until it stops.`
           );
-      } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state') ctx.emit({ type: 'status' });
+      } else if (e.type === 'hello' || e.type === 'safe' || e.type === 'state' || e.type === 'layout') ctx.emit({ type: 'status' });
     });
     const unstat = link.onStatus((on: boolean) => {
       if (!on) drop();
       ctx.emit({ type: 'status' });
     });
+    // (the wire finder of the Timing Hardware page is never on in a race: it pulls up the free pins)
+    if (link.connected) link.send(K().C.finder(false));
+    const unsilent = o.sim ? () => {} : watchSilence(link, ctx, 'board');
+    // no lane has a power relay: a car that went on red then drives on to the finish. The pins of the board, or those kept in the app until they are read
+    const noPower = () => {
+      const kept = settingsNow().stageBoard,
+        lay = link.layoutRead ? link.layout : !o.sim && kept && kept.layout && K().boardOf(kept.type) === link.board() ? kept.layout : null;
+      return !!lay && LANES.every(l => !(lay.outputs && lay.outputs[l] && lay.outputs[l].power));
+    };
     const prof = () => ctx.profile();
     function send(cmd: Drag.Command) {
       const C = K().C;
@@ -189,25 +218,33 @@ const DragSourcesLib = (function (root: any) {
         link.send(C.treeAbort());
       } else if (cmd.cmd === 'power') {
         if (!cmd.on || !lost) link.send(C.power([cmd.lane], cmd.on));
-      } else if (cmd.cmd === 'win') link.send(C.win([cmd.lane]));
+      } else if (cmd.cmd === 'win') link.send(C.win(cmd.lane ? [cmd.lane] : []));
     }
     return {
       send,
       off() {
         unsub();
         unstat();
+        unsilent();
         timers.forEach(clearTimeout);
       },
       status: () =>
         link.connected
           ? link.safe
             ? { text: o.name + ' · safe state', tone: 'warn' }
-            : { text: o.name + (link.version ? ' · v' + link.version.version : ''), tone: 'on' }
+            : !o.sim && link.silent()
+              ? { text: o.name + ' · no answer', tone: 'warn' }
+              : { text: o.name + (link.version ? ' · v' + link.version.version : ''), tone: 'on' }
           : { text: o.name + ' · not connected', tone: 'warn' },
       force(f) {
         forced[f.lane] = { rtMs: f.rtMs, etMs: f.etMs, noShow: f.noShow };
       },
-      info: () => ({ id: o.sim ? 'virtual' : 'stage', fw: link.version ? link.version.version : null, board: link.board() }),
+      info: () => ({
+        id: o.sim ? 'virtual' : 'stage',
+        fw: link.version ? link.version.version : null,
+        board: link.board(),
+        ...(noPower() ? { power: false } : {})
+      }),
       stopped: () => link.stopped,
       resume() {
         if (link.pressed.stop) return false;
@@ -267,6 +304,7 @@ const DragSourcesLib = (function (root: any) {
     // relay is ever switched on without that watch. '?' for a board that does not reset when its port opens (an ESP32): it says no HELLO by itself
     link.send(K().C.keepalive());
     link.send(K().C.hello());
+    link.send(K().C.dump()); // (its pins: a race wants to know whether the lanes have a power relay)
     board.ka = setInterval(() => link.connected && link.send(K().C.keepalive()), K().KEEPALIVE_MS);
     (async () => {
       // a break, a framing error or a full buffer ends the stream but not the port: port.readable is then a new stream; it is null when the port is gone
@@ -351,6 +389,7 @@ const DragSourcesLib = (function (root: any) {
       manual?: boolean;
       finishFrom?: (cb: (lane: Drag.Lane, us: number) => void) => () => void;
       connected?: () => boolean;
+      silent?: () => boolean;
     }
   ): SF.DragBinding {
     let greens: Partial<Record<Drag.Lane, number>> = {};
@@ -358,12 +397,13 @@ const DragSourcesLib = (function (root: any) {
     const strip = () => ctx.strip();
     // (an event may say what was not measured: run.ts Extra)
     const emit = (ev: DragRunEvent) => ctx.emit({ type: 'sensor', ev });
+    // the leave at one moment: whichever beam the rules start the ET from, there is only one time for it
     const leaveEdges = (l: Drag.Lane, us: number, noRt = false) => {
       const s = strip(),
         S = St();
       const out: DragRunEvent[] = [];
-      if (S.has(s, l, 'prestage') && S.prestageRole(s, l)) out.push({ lane: l, role: 'prestage', edge: 'clear', us: us - 2000 });
-      if (S.has(s, l, 'start') && S.stageRole(s, l) !== 'start') out.push({ lane: l, role: 'start', edge: 'block', us: us - 1000 });
+      if (S.has(s, l, 'prestage') && S.prestageRole(s, l)) out.push({ lane: l, role: 'prestage', edge: 'clear', us });
+      if (S.has(s, l, 'start') && S.stageRole(s, l) !== 'start') out.push({ lane: l, role: 'start', edge: 'block', us });
       const st = S.stageRole(s, l);
       if (st) out.push({ lane: l, role: st, edge: 'clear', us });
       return noRt ? out.map(e => ({ ...e, noRt })) : out;
@@ -421,7 +461,12 @@ const DragSourcesLib = (function (root: any) {
         unfinish();
         timers.forEach(clearTimeout);
       },
-      status: () => (o.connected && !o.connected() ? { text: o.name + ' · not connected', tone: 'warn' } : { text: o.name, tone: 'on' }),
+      status: () =>
+        o.connected && !o.connected()
+          ? { text: o.name + ' · not connected', tone: 'warn' }
+          : o.silent && o.silent()
+            ? { text: o.name + ' · no answer', tone: 'warn' }
+            : { text: o.name, tone: 'on' },
       press(lane, t) {
         if (!ok(greens[lane])) return false;
         if (o.launchKeys) {
@@ -526,12 +571,15 @@ const DragSourcesLib = (function (root: any) {
           name: 'TrackMate',
           leaveAtGreen: true,
           finishFrom: sensorFinish(root.Trackmate && root.Trackmate.link, n => root.Trackmate.laneMap(settingsNow().tmLaneMap)[n]),
-          connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected)
+          connected: () => !!(root.Trackmate && root.Trackmate.link && root.Trackmate.link.connected),
+          silent: () => !!(link && link.silent && link.silent())
         });
+        const unsilent = link && link.silent ? watchSilence(link, ctx, 'TrackMate') : () => {};
         return {
           ...b,
           off() {
             if (typeof quiet === 'function') quiet();
+            unsilent();
             b.off();
           }
         };

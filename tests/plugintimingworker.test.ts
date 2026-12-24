@@ -27,7 +27,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
   racing=true;await h.simulate({kind:'disconnect'});await h.tail;assert(!h.connected&&h.reservation);await h.connect(c);assert(Object.values(h.values).every(v=>!v));await h.race(true,2,lease);
   const old=h.reservation.lease;host.workers.get(c.id).child.kill();await wait(160);assert(!h.connected&&h.reservation);assert.equal(host.state(c.id).state,'failed');
   await h.connect(c);assert(h.connected,'explicit reconnect restarts same trusted driver during held race');await h.race(true,2,old);
-  clearInterval(heartbeat);await wait(1900);assert(!h.connected,'lost renderer heartbeat stops the connection');assert(h.reservation);await h.reset();assert(!h.reservation);
+  clearInterval(heartbeat);await wait(2500);assert(h.connected,'a stall of 2.5 s is survived');await wait(2600);assert(!h.connected,'lost renderer heartbeat stops the connection');assert(h.reservation);await h.reset();assert(!h.reservation);
   console.log('PLUGIN TIMING WORKER PASSED: real processes, sensor levels, lease renewal, device loss, crash recovery, no automatic output restoration and renderer watchdog.');
  }finally{clearInterval(heartbeat);await host.shutdown();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -4,6 +4,15 @@ import type { SqliteClient } from './sqlite-client.ts';
 // This matches the old renderer-facing read shapes, including embedded media.
 const MAX_ROWS = 100000,
   MAX_BYTES = 256 * 1024 * 1024;
+// The same record without its pictures and other embedded files (they become null, as a file that was never set reads as nothing): a list of every car
+// must not need every photo. A copy: the record itself is never changed.
+function withoutMedia(value: unknown): unknown {
+  if (typeof value === 'string') return /^data:[^;,]+;base64,/.test(value) ? null : value;
+  if (Array.isArray(value)) return value.map(withoutMedia);
+  if (value !== null && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, v]): [string, unknown] => [key, withoutMedia(v)]));
+  return value;
+}
 class SqliteCompatibilityReads {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare client: SqliteClient;
@@ -37,8 +46,9 @@ class SqliteCompatibilityReads {
     } while (cursor);
     return items;
   }
-  list(entity: string) {
-    return this.collect(entity, 'full');
+  // { light: true }: every record without its pictures, so the size of the photos never makes the list fail
+  list(entity: string, options?: SF.ListOptions | null) {
+    return this.collect(entity, options?.light === true ? 'light' : 'full');
   }
   choices(entity: string) {
     return this.collect(entity, 'choices');
@@ -56,5 +66,5 @@ class SqliteCompatibilityReads {
     return this.client.compatibilityRead('linked', entity, id);
   }
 }
-module.exports = { SqliteCompatibilityReads, MAX_ROWS, MAX_BYTES };
+module.exports = { SqliteCompatibilityReads, withoutMedia, MAX_ROWS, MAX_BYTES };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

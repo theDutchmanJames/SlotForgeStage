@@ -373,6 +373,7 @@ const TrackmateDragLib = (function (root: any) {
       onTree = false;
       link.mode = 'beams';
     }
+    let sent = '';
     const unsub = link.on(e => {
       if (e.type === 'beams') {
         if (staging) staged();
@@ -385,13 +386,17 @@ const TrackmateDragLib = (function (root: any) {
             'A message of the TrackMate unit came in damaged, so a time of this run may be missing. Look at the run before you accept it.'
           );
       } else if (e.type === 'status') {
-        if (!link.connected && (onTree || staging))
-          fault('The connection to the TrackMate unit was lost. Abort the run and call the pair again.');
-        if (!link.connected) onTree = staging = false;
+        // (a drop while the cars stage costs nothing: the next beams message goes on where it was. The times of a run are lost)
+        if (!link.connected && onTree) fault('The connection to the TrackMate unit was lost. Abort the run and call the pair again.');
+        if (link.connected) setup();
+        else {
+          onTree = false;
+          sent = '';
+        }
         ctx.emit({ type: 'status' });
       }
     });
-    let sent = '';
+    // the settings of this race, once per connection and again when they changed
     function setup() {
       const p = ctx.profile(),
         run = p.maxRunMs > 0 ? p.maxRunMs : St().maxRunUs(ctx.strip()) / 1000;
@@ -434,6 +439,7 @@ const TrackmateDragLib = (function (root: any) {
         onTree = true;
         link.mode = link.model === '500' ? 'times' : 'quiet';
         const lanes = LANES.filter(l => ok(cmd.greens[l]));
+        setup();
         link.send(
           [
             ...C.treeOff(),
@@ -455,9 +461,10 @@ const TrackmateDragLib = (function (root: any) {
         greens = {};
         done();
       } else if (cmd.cmd === 'win') {
-        link.send(C.win(cmd.lane));
         if (lamps) lamps();
-        lamps = later(() => link.send(C.treeOff()), 10000);
+        lamps = null;
+        link.send(cmd.lane ? C.win(cmd.lane) : C.treeOff());
+        if (cmd.lane) lamps = later(() => link.send(C.treeOff()), 10000);
       }
     }
     return {

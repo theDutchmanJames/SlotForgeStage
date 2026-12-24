@@ -166,7 +166,7 @@ const StatsPageLib = (function (root: any) {
     return `<div class="drp-cols wide"><div class="drp-tablebox"><table><thead><tr><th>Day</th><th>Run</th><th>${v.kind === 'racers' ? 'Car' : 'Racer'}</th><th class="n">R/T</th><th class="n">60 ft</th><th class="n">ET</th><th class="n">${G.speedUnit()}</th><th>Result</th></tr></thead><tbody>${rows
       .map(
         ({ r, p }) =>
-          `<tr class="click${r === open ? ' on' : ''}${r.rerun ? ' out' : ''}" data-run="${esc(r.sessionId + r.runId)}"><td>${esc(G.day(p.date, { day: 'numeric', month: 'short' }))}</td><td>${tile(F.laneOf(p))}${esc(G.whereOf(r))}</td><td>${esc(v.kind === 'racers' ? G.carNameOf(d, p.carId) : G.racerName(d, p.driverId))}</td><td class="n${ok(p.rtUs) && p.rtUs < 0 ? ' red' : ''}">${red(p.rtUs)}</td><td class="n">${et(p.splits && p.splits.s60)}</td><td class="n"><b>${et(p.etUs)}</b></td><td class="n">${G.speed(p.speedMmps)}</td><td>${r.rerun ? '<span class="amber">Rerun, not counted</span>' : F.won(p) ? '<i class="drp-win"></i> Win' : F.lost(p) ? 'Lost' : (p.fouls || [])[0] ? G.reasonBadge(p.fouls![0]) : 'Single'}</td></tr>`
+          `<tr class="click${r === open ? ' on' : ''}${r.rerun ? ' out' : ''}" data-run="${esc(r.sessionId + r.runId)}"><td>${esc(G.day(p.date, { day: 'numeric', month: 'short' }))}</td><td>${tile(F.laneOf(p))}${esc(G.whereOf(r))}</td><td>${esc(v.kind === 'racers' ? G.carNameOf(d, p.carId) : G.racerName(d, p.driverId))}</td><td class="n${G.isRed(p) ? ' red' : ''}">${red(p.rtUs)}</td><td class="n">${et(p.splits && p.splits.s60)}</td><td class="n"><b>${et(p.etUs)}</b></td><td class="n">${G.speed(p.speedMmps)}</td><td>${r.rerun ? '<span class="amber">Rerun, not counted</span>' : F.won(p) ? '<i class="drp-win"></i> Win' : F.lost(p) ? 'Lost' : (p.fouls || [])[0] ? G.reasonBadge(p.fouls![0]) : 'Single'}</td></tr>`
       )
       .join('')}</tbody></table></div>${open ? G.slip(open, d) : ''}</div>`;
   }
@@ -188,9 +188,13 @@ const StatsPageLib = (function (root: any) {
     const count = (id: string) => d.passes.filter(p => p.trackId === id).length;
     const strips = d.strips.filter(s => count(s.id)).sort((a, b) => count(b.id) - count(a.id));
     if (v.kind === 'strips' && v.id) v.strip = v.id;
-    if (!strips.some(s => s.id === v.strip)) v.strip = strips.length ? strips[0].id : '';
+    const key = keyOf(v.kind);
+    if (!strips.some(s => s.id === v.strip)) {
+      // (no strip chosen: the busiest one, or the one this racer or car ran most on)
+      const own = (id: string) => (v.id ? d.passes.filter(p => p.trackId === id && p[key] === v.id).length : 0);
+      v.strip = strips.length ? strips.reduce((m, s) => (own(s.id) > own(m.id) ? s : m)).id : '';
+    }
     const all = within(d),
-      key = keyOf(v.kind),
       list = v.id ? all.filter(p => p[key] === v.id) : all,
       f = F.figures(list),
       strip = D.stripOf(G.byId(d.strips, v.strip) as unknown as Record<string, unknown> | null);
@@ -199,7 +203,7 @@ const StatsPageLib = (function (root: any) {
     const pick: [string, string][] =
       v.kind === 'strips'
         ? []
-        : [...new Set(all.map(p => p[key]).filter((x): x is string => !!x))]
+        : [...new Set([v.id, ...all.map(p => p[key])].filter((x): x is string => !!x))]
             .map((id): [string, string] => [id, nameOf(v.kind, id)])
             .sort((a, b) => a[1].localeCompare(b[1]));
     const holder = f.best ? (v.kind === 'racers' && v.id ? G.carNameOf(d, f.best.carId) : G.racerName(d, f.best.driverId)) : '';

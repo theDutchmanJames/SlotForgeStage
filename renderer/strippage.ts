@@ -503,7 +503,11 @@ const StripPageLib = (function (root: any) {
         box.innerHTML = `<div class="drp">${head(s)}${G.none('This timing has no beams along the strip', `${s.dev.note} Beam Check needs a SlotForge Stage board or the virtual strip.`, '<button type="button" class="btn" data-bc-hw>Open Timing Hardware</button>')}</div>`;
         return;
       }
-      if (s.link && !s.link.connected) {
+      if (!s.link) {
+        box.innerHTML = `<div class="drp">${head(s)}${G.none('Beam Check cannot listen to this timing', `Beam Check needs a SlotForge Stage board or the virtual strip. The beams of the ${esc(s.dev.name)} are on its own page under Timing Hardware: roll a car through and watch them there.`, '<button type="button" class="btn" data-bc-hw>Open Timing Hardware</button>')}</div>`;
+        return;
+      }
+      if (!s.link.connected) {
         box.innerHTML = `<div class="drp">${head(s)}${G.none('Connect the SlotForge Stage board first', msg || 'Beam Check listens to the board. Plug it in by USB, or choose another timing device.', '<div class="row"><button type="button" class="btn primary" data-bc-connect>Connect</button><button type="button" class="btn" data-bc-hw>Open Timing Hardware</button></div>')}</div>`;
         return;
       }
@@ -610,6 +614,11 @@ const StripPageLib = (function (root: any) {
         StageLink.layoutCommands(lay, s.link.board(), s.link.version ? s.link.version.version : undefined).forEach(x => s.link.send(x));
         s.link.send(StageLink.C.save());
         s.link.send(StageLink.C.dump());
+        // (the pins kept in the app follow, or its page would offer to put the old ones back)
+        const type = s.link.board();
+        state.settings = await api.setSettings({
+          stageBoard: { type, layout: StageLink.cleanLayout(lay, type) }
+        } as Partial<SF.Settings>);
         rolls.L = createRoll(strip, 'L', fitted('L'));
         rolls.R = createRoll(strip, 'R', fitted('R'));
         seenOk.clear();

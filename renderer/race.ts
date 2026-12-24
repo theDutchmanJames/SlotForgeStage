@@ -50,10 +50,22 @@ async function renderRace() {
   } // the same race, still there: show it again
   const draw = ++raceDraw,
     current = () => draw === raceDraw && state.race === r && state.tab === 'race';
+  // (without the racers, the cars or the rules the race would be another race: that is said, and nothing starts; the rest it can do without)
+  const NEEDED: Record<string, string> = {
+      drivers: 'racers',
+      slotcars: 'cars',
+      raceclasses: 'classes',
+      dragprofiles: 'rule profiles',
+      laddertemplates: 'ladder templates'
+    },
+    LIGHT = ['drivers', 'slotcars', 'teams']; // (lists without their pictures: those of the entered ones are read one by one, further on)
+  let unread = '';
   const list = async (e: string) => {
     try {
-      return ((await api.list(e as SF.Entity)) || []) as SF.RecordBase[];
-    } catch {
+      return ((await (LIGHT.includes(e) ? api.list(e as SF.Entity, { light: true }) : api.list(e as SF.Entity))) || []) as SF.RecordBase[];
+    } catch (x) {
+      console.error(x);
+      if (NEEDED[e] && !unread) unread = `The ${NEEDED[e]} could not be read: ${(x as Error).message}`;
       return [] as SF.RecordBase[];
     }
   };
@@ -73,6 +85,13 @@ async function renderRace() {
   );
   await CarMakers.load(); // (the logos of the car makes: dragscreen.ts gives them to the Car Make Logo widget)
   if (!current()) return;
+  if (unread) {
+    await Dialog.alert(unread + ' The race is not opened, and nothing is lost. Try it again from Home.');
+    if (!current()) return;
+    state.race = null;
+    state.tab = 'home';
+    return render();
+  }
   const setup: any = r.setup || {}; // any: the race setup record (schema.ts racesetups)
   const template = ladders.find(t => t.id === setup.ladderTemplate) as unknown as Record<string, unknown> | undefined;
   const opts = { ...DragData.setupOpts(setup), ladder: DragData.ladderOf(template) };
@@ -80,7 +99,9 @@ async function renderRace() {
   const profile = DragData.profileOf(profileRec as Record<string, unknown> | null);
   const strip = DragData.stripOf(r.track as Record<string, unknown>);
   const laneIds = DragData.laneIds(r.track as Record<string, unknown>);
-  const audioSet = audioSets.find(a => a.id === setup.audioSet) || null;
+  const audioRow = audioSets.find(a => a.id === setup.audioSet) || null;
+  // (a set saved by an older version: with the sentences and calls of now)
+  const audioSet = audioRow && typeof Sound !== 'undefined' ? { ...audioRow, ...Sound.normalize(audioRow), id: audioRow.id } : audioRow;
   let resumed = r.resume && r.resume.race && r.resume.race.drag ? r.resume.race.drag : null;
   const entrants = dragEntrants((r.rows || []) as unknown as Record<string, unknown>[], { drivers, cars, classes });
   if (!resumed && !entrants.length) {
@@ -88,6 +109,36 @@ async function renderRace() {
     state.race = null;
     state.tab = 'home';
     return render();
+  }
+  // the whole records, with their pictures, of who and what is entered
+  const inRace: Record<string, unknown>[] = resumed ? (resumed.state && resumed.state.entrants) || [] : entrants;
+  const whole = (e: SF.Entity, from: SF.RecordBase[], ids: unknown[]) =>
+    [...new Set(ids)].filter(Boolean).map(async id => {
+      const i = from.findIndex(x => x.id === id);
+      if (i < 0 || !api.getRecord) return;
+      try {
+        const rec = await api.getRecord(e, String(id));
+        if (rec) from[i] = rec;
+      } catch (x) {
+        console.error(x); // (then without its picture)
+      }
+    });
+  if (Array.isArray(inRace)) {
+    await Promise.all([
+      ...whole(
+        'drivers',
+        drivers,
+        inRace.flatMap(e => [e.driverId, e.ownerId])
+      ),
+      ...whole(
+        'slotcars',
+        cars,
+        inRace.map(e => e.carId)
+      )
+    ]);
+    const teamOf = (e: Record<string, unknown>) => (drivers.find(d => d.id === e.driverId) as { team?: unknown } | undefined)?.team;
+    await Promise.all(whole('teams', teams, inRace.map(teamOf)));
+    if (!current()) return;
   }
   const sessionOf = (state: any /* any: the saved state (checkpoint JSON) */) =>
     DragSession.create({
@@ -110,6 +161,11 @@ async function renderRace() {
     resumed = null;
     ses = sessionOf(null);
   }
+  // (the log and the runs are timed on the clock of the page they were made in: put on the clock of this one)
+  if (resumed && !resumed.fresh && Number.isFinite(resumed.timeOrigin)) {
+    const by = Math.round((resumed.timeOrigin - performance.timeOrigin) * 1000);
+    for (const x of [...ses.state.log, ...ses.state.runs]) x.at += by;
+  }
   const lost = !!r.resume && !resumed;
   const storageRunId: string = (resumed && resumed.storageRunId) || globalThis.crypto?.randomUUID?.() || 'race-' + Date.now().toString(36);
   if (!resumed && r.conditions) ses.setConditions(r.conditions); // (typed in on Home)
@@ -118,6 +174,9 @@ async function renderRace() {
     RD = profile.rtDecimals;
   const labels: Record<Drag.Lane, string> = state.settings && state.settings.laneLabels === '12' ? { L: '1', R: '2' } : { L: 'L', R: 'R' };
   const nowUs = () => Math.round(performance.now() * 1000);
+  // the speed unit of App Settings, looked up each time: it can be changed while the race waits behind another tab
+  const unit = () => DragFrame.unitOf();
+  const speed = (mmps: number | null | undefined) => DragFrame.speedText(mmps, unit());
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   const host = raceHost();
   if (live && live.leave) live.leave();
@@ -126,6 +185,10 @@ async function renderRace() {
     raceRef: r,
     phase: 'ready',
     greeted: !!resumed && !resumed.fresh, // ('Before the start' is said once)
+    greetedNow: false, // (it was said for the pair that is being called)
+    phase0: '', // (the session or round the last called pair was in: what is new is said)
+    saidWin: null as Drag.Lane | null, // (who won, as it was said: a change of the director is said too)
+    clockSaid: false, // (ten seconds to stage: once per pair)
     started: !!resumed && !resumed.fresh, // (a pair was called, or something was typed in: from then on the race is kept, and Home offers it after a crash)
     ses,
     binding: null,
@@ -133,6 +196,9 @@ async function renderRace() {
     aborted: false,
     review: false,
     pending: {} as Partial<Record<Drag.Lane, Drag.LaneFoul>>,
+    cuts: [] as ReturnType<typeof setTimeout>[], // (the power cuts after the finish of a run that is accepted already)
+    repair: null as null | { lane: Drag.Lane; until: number }, // (a repair pause is on: whose, and until when at the latest, µs)
+    repairs: { pair: '', used: [] as string[] }, // (who had the repair pause of this pair)
     prevRun: null,
     man: {} as Record<string, string>,
     tab: 'runs',
@@ -143,6 +209,7 @@ async function renderRace() {
     dKey: 0,
     editCond: false,
     lastJudged: null,
+    lamp: null as Drag.Lane | null, // the lane the win light was switched on for
     cpFail: false,
     awake: false,
     linkFault: '',
@@ -160,8 +227,18 @@ async function renderRace() {
     if (a && el.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return; // (typing there: wait)
     if ((el as any)._h === html) return; // any: the last HTML drawn, kept on the element
     (el as any)._h = html; // any: as above
+    // (somebody who works with the keyboard stays on the button, also when it is drawn again)
+    const d = byKeys && a && el.contains(a) ? (a as HTMLElement).dataset : null,
+      same = d
+        ? (['dr', 'drTab', 'drWin', 'lane', 'foul'] as const)
+            .filter(k => d[k] !== undefined)
+            .map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${d[k]}"]`)
+            .join('')
+        : '';
     el.innerHTML = html;
+    if (same) (el.querySelector(same) as HTMLElement | null)?.focus({ preventScroll: true });
   };
+  let byKeys = false; // (the focus was moved with the Tab key, not with the mouse)
 
   // ---- the timing source ----
   const carFor = (lane: Drag.Lane): SF.DragSimFigures | null => {
@@ -185,25 +262,33 @@ async function renderRace() {
     L.binding = null;
   }
   // a device that drops out in the middle of a race is said at once; app.ts connects it again when it is plugged back in (linkFault, hwdetect.ts)
-  let linked = false;
+  let linked = false,
+    said: { run: typeof ses.run; text: string } | null = null; // what the source itself said about a fault, and in which run: it knows better what is lost
   function watchSource() {
     const src = L.source;
     if (!src) return;
     const on = src.connected();
     if (on === linked) return;
     linked = on;
+    const busy = !!ses.run && ['tree', 'running'].includes(ses.run.state),
+      own = busy && said && said.run === ses.run ? said.text : '';
     if (!on) {
+      if (L.started && !over()) say('draglost', {});
       L.linkFault = src.id;
-      L.msg = `${src.name} lost its connection. Nothing is lost: plug it in again, or pick another timing source under Tools.`;
+      L.msg = !busy
+        ? `${src.name} lost its connection. Nothing is lost: plug it in again, or pick another timing source under Tools.`
+        : own || `${src.name} lost its connection during the run, so a time may be missing. Plug it in again and check the result.`;
     } else if (L.linkFault) {
+      if (L.started && !over()) say('dragback', {});
       L.linkFault = '';
-      L.msg = `${src.name} is connected again.`;
+      if (!own) L.msg = `${src.name} is connected again.`;
     }
     paint();
   }
   function bindSource() {
     unbindSource();
     linked = false;
+    said = null;
     L.linkFault = '';
     const id = Devices.chosen(state.settings);
     const src = Devices.get(id);
@@ -221,7 +306,11 @@ async function renderRace() {
         if (!L.alive) return;
         if (e.type === 'sensor') dispatch(ses.sensor(e.ev));
         else if (e.type === 'green') dispatch(ses.treeGreen(e.lane, e.us));
-        else if (e.type === 'fault') L.msg = e.text;
+        else if (e.type === 'fault') {
+          L.msg = e.text;
+          said = { run: ses.run, text: e.text };
+        } else if (e.type === 'status')
+          tellSource(); // (a board says what it can do once its pins are read)
         else if (e.type === 'button') onButton(e.button);
         else if (e.type === 'stopped') {
           if (e.on) onStop();
@@ -234,7 +323,12 @@ async function renderRace() {
       profile: () => (ses.plan ? ses.profileFor(ses.plan.step) : ses.profile)
     });
     if (L.binding.stopped && L.binding.stopped()) L.stopped = true;
-    ses.setSource({ id: src.id, name: src.name, rt: src.caps.rt, et: src.caps.et, ...((L.binding.info && L.binding.info()) || {}) });
+    tellSource();
+  }
+  function tellSource() {
+    const src = L.source,
+      b = L.binding;
+    if (src && b) ses.setSource({ id: src.id, name: src.name, rt: src.caps.rt, et: src.caps.et, ...((b.info && b.info()) || {}) });
   }
   // ---- the buttons at the strip ----
   const BEFORE = ['called', 'prestage', 'staged', 'armed'];
@@ -246,8 +340,10 @@ async function renderRace() {
     const at = nowUs(),
       run = ses.run;
     ses.log(at, 'The stop button was pressed.');
+    if (!run || ![...BEFORE, 'tree', 'running'].includes(run.state)) say('dragstop', {});
     if (run && [...BEFORE, 'tree', 'running'].includes(run.state)) {
       dispatch(ses.abort(at, 'stop button'));
+      L.pending = {};
       L.aborted = true;
       L.review = false;
       checkpoint();
@@ -269,6 +365,8 @@ async function renderRace() {
         return;
       }
       L.calls[lane] = true;
+      const cp = ses.plan || ses.state.current || ses.upcoming(1)[0];
+      say('draglanecall', { driver: cp && cp.lanes[lane] ? ses.nameOf(cp.lanes[lane]) : '', lane: lane === 'L' ? 'left' : 'right' });
       if (BEFORE.includes(st)) dispatch(ses.pause(nowUs(), true));
       return;
     }
@@ -292,7 +390,22 @@ async function renderRace() {
         sub: 'Is the strip clear? Let the stop button go, then press Continue.'
       };
     const l = laneIds.filter(x => L.calls[x]);
-    return l.length ? { kind: 'lanecall', title: callers(l), sub: 'The start waits. Press Continue when it is solved.' } : null;
+    if (l.length) return { kind: 'lanecall', title: callers(l), sub: 'The start waits. Press Continue when it is solved.' };
+    return L.repair
+      ? {
+          kind: 'repair',
+          title: `Repair pause · ${ses.nameOf(ses.plan && ses.plan.lanes[L.repair.lane as Drag.Lane])}`,
+          sub: 'The shot clock waits. Press Continue when the car is ready.'
+        }
+      : null;
+  }
+  // may the racer in this lane still have the repair pause of this pair: before the tree, once, when the rules have one
+  function canRepair(lane: Drag.Lane) {
+    const p = ses.plan,
+      id = p && p.lanes[lane];
+    if (!p || !id || !ses.run || !BEFORE.includes(ses.run.state) || holdNow() || !(ses.profile.repairPauseMs > 0)) return false;
+    const s = ses.run.snapshot(nowUs()).lanes[lane];
+    return !!s && !s.dq && !s.noShow && !(L.repairs.pair === p.step + ':' + p.id && L.repairs.used.includes(id));
   }
   function holdCall(): SF.DragCallVm | null {
     const h = holdNow();
@@ -300,7 +413,8 @@ async function renderRace() {
       h && {
         kind: h.kind,
         title: h.kind === 'stop' ? 'Stop button' : h.title,
-        text: h.kind === 'stop' ? h.title + ' · wait for the race director' : 'The start waits',
+        text:
+          h.kind === 'stop' ? h.title + ' · wait for the race director' : h.kind === 'repair' ? 'The shot clock waits' : 'The start waits',
         color: h.kind === 'stop' ? '#e5484d' : '#f2b705'
       }
     );
@@ -308,12 +422,24 @@ async function renderRace() {
   // the commands of the run go to the source; the tree and the win light are on screen through the snapshot
   function dispatch(cmds: Drag.Command[]) {
     for (const c of cmds || []) {
-      try {
-        if (L.binding) L.binding.send(c);
-      } catch (x) {
-        console.error(x);
-      }
+      if (c.cmd === 'win') continue; // (judgedNow sends it, once the fouls the director called are in the result)
+      send(c);
     }
+  }
+  function send(c: Drag.Command) {
+    try {
+      if (L.binding) L.binding.send(c);
+    } catch (x) {
+      console.error(x);
+    }
+  }
+  // "cut the power after the finish" of a run that is let go before that moment: still done then, unless a new pair is called first
+  function keepCuts(cuts: Drag.Command[]) {
+    for (const c of cuts) if (c.cmd === 'power') L.cuts.push(setTimeout(() => L.alive && send(c), Math.max(0, (c.at - nowUs()) / 1000)));
+  }
+  function dropCuts() {
+    L.cuts.forEach((x: ReturnType<typeof setTimeout>) => clearTimeout(x));
+    L.cuts = [];
   }
   function schedule() {
     clearTimeout(L.timer);
@@ -379,27 +505,69 @@ async function renderRace() {
       /* nothing was playing */
     }
   }
+  // (only the voice: the paddock and the crowd play on until the tree goes green)
+  function stopVoice() {
+    try {
+      if (typeof Sound !== 'undefined') Sound.stopVoice();
+    } catch {
+      /* nothing was said */
+    }
+  }
+  // a run that was just judged: the fouls that were called before that go into the result, then the win light and the commentary. Says whether
+  // there were such fouls: the director sees the changed result before it is accepted. (A run that was stopped has no result to change.)
+  function judgedNow(): boolean {
+    const run = ses.run;
+    if (!run || !ses.judge() || L.lastJudged === run) return false;
+    L.lastJudged = run;
+    const pend = run.state === 'aborted' ? {} : { ...L.pending },
+      called = Object.keys(pend).length > 0;
+    if (called) ses.setChange({ fouls: pend });
+    L.pending = {};
+    if (called) L.review = true;
+    const v = ses.judge();
+    L.saidWin = (v && v.winner) || null;
+    L.lamp = null;
+    winLight();
+    ambient(DragCalls.verdictAmbients(v));
+    // (the best runs of before this one: the strip record, and of every racer in this event)
+    const clean = ses.state.passes.filter(p => !p.invalid && !p.rerun && ok(p.etUs)),
+      low = (list: typeof clean) => (list.length ? Math.min(...list.map(p => p.etUs!)) : null),
+      rec = L.screen ? L.screen.record().us : null,
+      best: Partial<Record<Drag.Lane, number | null>> = {};
+    for (const l of laneIds) if (ses.plan && ses.plan.lanes[l]) best[l] = low(clean.filter(p => p.entryId === ses.plan!.lanes[l]));
+    const recordUs = ok(rec) ? Math.min(rec, low(clean) ?? rec) : null;
+    DragCalls.verdictCalls(v, namesOf(ses.plan), unit(), { recordUs, best }).forEach(c => say(c.call, c.vars));
+    return called;
+  }
+  // the win light at the strip: on for the winner, and along with every change the director makes to the result (no winner any more: off)
+  function winLight() {
+    const run = ses.run,
+      v = ses.judge();
+    if (!run || !v || L.lastJudged !== run || run.state === 'aborted') return;
+    const lane = v.winner || null;
+    if (lane === L.lamp) return;
+    L.lamp = lane;
+    send({ cmd: 'win', lane, at: nowUs() });
+  }
   // after anything changed: the pending fouls once the run is judged, the commentary, the timers, the phase, the screen
   function afterChange() {
     const run = ses.run;
-    if (run && ses.judge() && L.lastJudged !== run) {
-      L.lastJudged = run;
-      const pend = L.pending;
-      if (Object.keys(pend).length) ses.setChange({ fouls: { ...pend } });
-      L.pending = {};
-      if (run.state === 'review' || Object.keys(pend).length) L.review = true;
-      ambient(DragCalls.verdictAmbients(ses.judge()));
-      DragCalls.verdictCalls(ses.judge(), namesOf(ses.plan)).forEach(c => say(c.call, c.vars));
+    judgedNow();
+    winLight();
+    const now = run && L.lastJudged === run ? ses.judge() : null;
+    if (now && !now.rerun && now.reason !== 'rerun' && (now.winner || null) !== L.saidWin) {
+      L.saidWin = now.winner || null;
+      say('dragchanged', { driver: now.winner ? namesOf(ses.plan)[now.winner] || '' : '' });
     }
     if (run && run.state === 'review') L.review = true;
     const snap = run ? run.snapshot(nowUs()) : null;
+    if (L.repair && !(snap && snap.paused && BEFORE.includes(snap.state))) L.repair = null; // (over by itself, or the run went on)
     if (snap) {
-      if (DragCalls.quiet(snap) && !DragCalls.quiet(L.prevRun)) stopTalk();
+      if (DragCalls.quiet(snap) && !DragCalls.quiet(L.prevRun)) stopVoice();
       const amb = DragCalls.ambients(L.prevRun, snap);
-      // (before the first pair: the call of the audio set, with its own ambient sounds)
-      if (amb.includes('prerace') && !L.greeted) {
-        L.greeted = true;
-        say('prerace', { track: strip.name || '' });
+      // (before the first pair: act 'call' said the call of the audio set, which plays its own ambient sounds)
+      if (amb.includes('prerace') && L.greetedNow) {
+        L.greetedNow = false;
         ambient(amb.filter(e => e !== 'prerace'));
       } else ambient(amb);
       DragCalls.observe(L.prevRun, snap).forEach(c => say(c.call, c.vars));
@@ -459,7 +627,7 @@ async function renderRace() {
           setup: r.setup,
           track: r.track,
           rows: r.rows,
-          drag: { storageRunId, state: ses.state }
+          drag: { storageRunId, state: ses.state, timeOrigin: performance.timeOrigin }
         }
       });
       if (kept === false) throw Error('The recovery of this race was refused by the storage.');
@@ -490,15 +658,26 @@ async function renderRace() {
     if (until === L.rain) return;
     const was = L.rain;
     L.rain = until;
-    if (until) ses.log(nowUs(), `Rain delay until ${hhmm(until)}.`);
-    else if (was) ses.log(nowUs(), 'The rain delay is over.');
+    if (until) {
+      ses.log(nowUs(), `Rain delay until ${hhmm(until)}.`);
+      say('dragrain', { until: hhmm(until) });
+    } else if (was) {
+      ses.log(nowUs(), 'The rain delay is over.');
+      say('dragresume', {});
+    }
     if (L.msg && was) L.msg = '';
     paint();
   }
   L.checkRain = checkRain;
   const over = () => L.saved || ses.state.done; // nothing left to run (also after Finish and save results halfway)
+  const SAVING = 'The results are being saved. One moment…';
   function act(a: string, lane?: Drag.Lane, extra?: string) {
     const run = ses.run;
+    // (what is being saved is what was run: nothing changes until the answer is there)
+    if (L.saving && !['resume', 'abort'].includes(a)) {
+      L.msg = SAVING;
+      return afterChange();
+    }
     if (over() && !run) {
       // nothing left to run: the keys go to the ways on
       if (a === 'accept') a = L.saved ? (L.savedId ? 'results' : 'newsession') : 'save';
@@ -523,15 +702,25 @@ async function renderRace() {
           }
         } else L.stopped = false;
         ses.log(t(), 'Continue was pressed.');
+        say('dragresume', {});
       } else if (Object.keys(L.calls).length) {
         L.calls = {};
         ses.log(t(), 'The race goes on.');
+        say('dragresume', {});
         if (run && BEFORE.includes(run.state)) dispatch(ses.resume(t()));
+      } else if (L.repair) {
+        ses.log(t(), 'The repair pause is over.');
+        say('dragresume', {});
+        dispatch(ses.resume(t()));
       }
       return afterChange();
     }
     if (holdNow() && ['call', 'arm', 'next', 'swap', 'rainskip', 'press'].includes(a)) {
-      L.msg = L.stopped ? 'The stop button was pressed. Press Continue first.' : 'A lane calls. Press Continue first.';
+      L.msg = L.stopped
+        ? 'The stop button was pressed. Press Continue first.'
+        : L.repair && !Object.keys(L.calls).length
+          ? 'A repair pause is on. Press Continue first.'
+          : 'A lane calls. Press Continue first.';
       return afterChange();
     }
     if (waiting() && ['call', 'next', 'swap', 'endstep', 'save', 'home'].includes(a)) {
@@ -543,9 +732,12 @@ async function renderRace() {
       L.rainSkip = L.rain;
       L.rain = 0;
       ses.log(nowUs(), 'The rain delay was skipped.');
+      say('dragresume', {});
     } else if (a === 'swap') {
       if (ses.busy()) L.msg = 'The pair is called: abort first, then swap the lanes.';
       else if (ses.swapLanes(t())) {
+        const n = namesOf(ses.state.current || ses.upcoming(1)[0] || null);
+        say('dragswap', { driver: n.L || '', other: n.R || '' });
         L.aborted = false;
         checkpoint();
       }
@@ -566,13 +758,20 @@ async function renderRace() {
         L.msg = ses.state.done ? 'The event is over.' : 'There is no pair to call.';
         return afterChange();
       }
+      if (!L.greeted) {
+        L.greeted = L.greetedNow = true;
+        say('prerace', { track: strip.name || '' });
+      }
+      L.clockSaid = false;
+      L.man = {}; // (times typed for a run that was stopped are not those of this one)
+      dropCuts();
       dispatch(cmds);
       if (ses.run.state === 'called') dispatch(ses.startStaging(t()));
       const p = ses.plan;
       const nx = ses.upcoming(2).filter(x => !p || x.id !== p.id)[0];
-      if (nx) {
-        const n = namesOf(nx);
-        say('dragondeck', { driver: n.L || n.R || '', other: n.L && n.R ? n.R : '' });
+      if (p) {
+        DragCalls.pairCalls(p, nx || null, L.phase0, (id: string) => ses.nameOf(id)).forEach(c => say(c.call, c.vars));
+        L.phase0 = DragCalls.phaseOf(p).key;
       }
       checkpoint();
     } else if (a === 'arm') {
@@ -585,11 +784,16 @@ async function renderRace() {
             v = Number(s.replace(',', '.'));
           return s !== '' && Number.isFinite(v) ? v : null;
         };
+        // (the field is named after its unit, so a speed typed in one unit is never read as the other; the timing source takes mph)
+        const mphOf = (l: Drag.Lane) => {
+          const v = sec(`${l}:${unit()}`);
+          return v !== null && unit() === 'kmh' ? U.realMph(v / U.realKmh(1)) : v;
+        };
         for (const l of laneIds) {
           if (!ses.plan || !ses.plan.lanes[l]) continue;
           const rt = sec(l + ':rt'),
             et = sec(l + ':et');
-          vals[l] = { rt: rt === null ? null : Math.round(rt * 1e6), et: et === null ? null : Math.round(et * 1e6), mph: sec(l + ':mph') };
+          vals[l] = { rt: rt === null ? null : Math.round(rt * 1e6), et: et === null ? null : Math.round(et * 1e6), mph: mphOf(l) };
         }
         if (!Object.values(vals).some(v => v && v.et !== null)) {
           L.msg = 'Type the ET of at least one lane, then Enter slip.';
@@ -604,19 +808,35 @@ async function renderRace() {
       if (!run || ['judged', 'aborted'].includes(run.state)) return;
       dispatch(ses.abort(t(), 'race director'));
       L.calls = {};
+      L.pending = {}; // (a foul in a run that was stopped counts for nothing)
       L.aborted = true;
       L.review = false;
       checkpoint();
     } else if (a === 'accept') {
       if (!run || (!ses.done() && run.state !== 'review')) return;
-      const runId = run.result().id;
+      if (run.state === 'review') {
+        dispatch(ses.resolve(t()));
+        if (judgedNow()) {
+          L.msg = 'The foul you called is in the result now. Check it, then accept it.';
+          return afterChange();
+        }
+      }
+      const runId = run.result().id,
+        cuts = ses.openCuts();
+      const on = ses.plan;
       const res = ses.accept(t());
       if (res.ok) {
+        keepCuts(cuts);
         L.rescue = null; // (what was written to a file is no longer all there is)
         if (L.screen && res.passes.some(p => !p.rerun)) L.screen.accepted(runId);
         ambient(DragCalls.noteAmbients(res.notes));
         if (ses.state.done) ambient(['finalwinner']);
-        DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id)).forEach(c => say(c.call, c.vars));
+        // (the last run of the qualifying: who ends up first)
+        const q1 = on && on.step === 'qualifying' && res.notes.some(n => n.kind === 'step') ? ses.qualifying().rows[0] : null,
+          pole = q1 && q1.best && ok(q1.best.et) ? { entryId: q1.entryId, et: q1.best.et } : null;
+        DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id), { match: ses.state.match, pair: on, pole }).forEach(c =>
+          say(c.call, c.vars)
+        );
         L.review = false;
         L.lastJudged = null;
         checkpoint();
@@ -624,8 +844,17 @@ async function renderRace() {
       }
     } else if (a === 'rerun') {
       if (!run) return;
+      const on = [...BEFORE, 'tree', 'running'].includes(run.state),
+        cuts = ses.openCuts();
+      const pair = ses.plan;
       const res = ses.rerun(t());
       if (res.ok) {
+        DragCalls.noteCalls(res.notes, (id: string) => ses.nameOf(id), { pair }).forEach(c => say(c.call, c.vars));
+        L.pending = {};
+        L.calls = {};
+        // (the pair was still on: the session stopped the run, the power goes off here)
+        if (on) dispatch(laneIds.map((l): Drag.Command => ({ cmd: 'power', lane: l, on: false, at: t() })));
+        else keepCuts(cuts);
         L.rescue = null;
         L.review = false;
         L.aborted = false;
@@ -640,8 +869,23 @@ async function renderRace() {
       const i = cur ? ups.findIndex(p => p.id === cur.id) : 0;
       ses.choose(ups.length > 1 ? ups[(Math.max(0, i) + 1) % ups.length] : ups[0] || null);
       L.aborted = false;
+    } else if (a === 'repair' && lane) {
+      if (!canRepair(lane)) return;
+      const p = ses.plan!,
+        pair = p.step + ':' + p.id;
+      if (L.repairs.pair !== pair) L.repairs = { pair, used: [] };
+      L.repairs.used.push(p.lanes[lane]!);
+      L.repair = { lane, until: t() + ses.profile.repairPauseMs * 1000 };
+      dispatch(ses.pause(t()));
+      ses.log(t(), `${ses.nameOf(p.lanes[lane])}: repair pause.`);
+      say('dragrepair', { driver: ses.nameOf(p.lanes[lane]) });
     } else if (a === 'foul') {
-      if (ses.judge()) L.review = !L.review;
+      // (a run that is held for review: the director looks at it, so it is judged now, with the fouls called so far)
+      if (run && run.state === 'review') {
+        dispatch(ses.resolve(t()));
+        judgedNow();
+        L.review = true;
+      } else if (ses.judge()) L.review = !L.review;
       else if (run) L.msg = 'Call a foul with the lane buttons: Shift+1/2 red light, Ctrl+1/2 breakout, D 1/2 deslot.';
     } else if (a === 'lanefoul' && lane) {
       const f = extra as Drag.LaneFoul;
@@ -667,7 +911,10 @@ async function renderRace() {
     } else if (a === 'press' && lane) {
       if (L.binding && L.binding.press) L.binding.press(lane, t());
     } else if (a === 'undo') {
+      const cuts = run ? ses.openCuts() : [];
       if (ses.undo(t())) {
+        say('dragundo', {});
+        keepCuts(cuts);
         L.rescue = null;
         L.review = false;
         L.aborted = false;
@@ -707,8 +954,9 @@ async function renderRace() {
     const pl = v && v.perLane[l];
     const st = ses.state;
     const mine = e ? st.passes.filter(p => p.entryId === e.id) : [];
-    const best = mine.filter(p => !p.invalid && ok(p.etUs)).sort((a, b) => a.etUs! - b.etUs!)[0];
-    const rts = mine.map(p => p.rtUs).filter((x): x is number => ok(x) && x >= 0);
+    const counts = mine.filter(p => !p.rerun); // (a pass that was run again only wears the tyres)
+    const best = counts.filter(p => !p.invalid && ok(p.etUs)).sort((a, b) => a.etUs! - b.etUs!)[0];
+    const rts = counts.map(p => p.rtUs).filter((x): x is number => ok(x) && x >= 0);
     const q = st.steps.includes('qualifying') && e ? ses.qualifying().rows.find(x => x.entryId === e.id) : null;
     const badges: { text: string; cls: string }[] = [];
     if (v && e && ses.plan && ses.plan.lanes[l]) {
@@ -730,7 +978,8 @@ async function renderRace() {
       s60: pl ? fmt(pl.splits.s60) : '–',
       s330: pl ? fmt(pl.splits.s330) : '–',
       et: pl ? fmt(pl.et) : rs && rs.elapsed ? fmt(rs.elapsed) : '–',
-      mph: pl && pl.speed ? U.fmtSpeed(pl.speed.realMph) : '–'
+      mph: pl && pl.speed ? speed(pl.speed.mmps) : '–',
+      unit: unit()
     };
     if (v && pl && ok(pl.et)) {
       const o = v.perLane[l === 'L' ? 'R' : 'L'];
@@ -785,7 +1034,8 @@ async function renderRace() {
         press: running && keys !== 'none',
         deslot: running,
         foul: !!snap.run && !!e,
-        bye: !!snap.run && !!e && !!plan && !!plan.lanes.L && !!plan.lanes.R
+        bye: !!snap.run && !!e && !!plan && !!plan.lanes.L && !!plan.lanes.R,
+        repair: ses.profile.repairPauseMs > 0 ? canRepair(l) : undefined
       }
     };
   }
@@ -793,6 +1043,10 @@ async function renderRace() {
     const rs = snap.run,
       v = snap.verdict;
     const n = nowUs();
+    if (L.repair && holdNow()?.kind === 'repair') {
+      const s = Math.max(0, Math.ceil((L.repair.until - n) / 1e6));
+      return [Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 'repair pause'];
+    }
     if (key === 'called' || key === 'prestage') {
       const left = rs && rs.shotClockLeftUs;
       if (!ok(left)) return ['—', 'to stage'];
@@ -827,11 +1081,12 @@ async function renderRace() {
         : '';
     let title = '',
       sub = '';
-    if (v && plan) {
+    // (a stopped run has nothing to accept, unless the director gave it a winner)
+    if (v && plan && !(rs && rs.state === 'aborted' && v.reason === 'rerun')) {
       const w = v.winner ? names[v.winner] : '';
       const line = laneIds
         .filter(l => v.perLane[l])
-        .map(l => `${fmt(v.perLane[l]!.et)}${v.perLane[l]!.speed ? ' @ ' + U.fmtSpeed(v.perLane[l]!.speed!.realMph) : ''}`)
+        .map(l => `${fmt(v.perLane[l]!.et)}${v.perLane[l]!.speed ? ' @ ' + speed(v.perLane[l]!.speed!.mmps) : ''}`)
         .join(' vs ');
       title = w ? `${w} wins` : v.reason === 'rerun' ? 'No winner · rerun' : 'No winner';
       sub = (v.mov && w ? 'By ' + fmt(v.mov.us) + ' s · ' : '') + line + (L.review ? '' : ' · Enter saves it');
@@ -949,12 +1204,12 @@ async function renderRace() {
       return {
         tab,
         tabs,
-        head: ['Pos', 'Racer', 'Best ET', 'MPH', 'RT', 'Passes', ''],
+        head: ['Pos', 'Racer', 'Best ET', DragFrame.unitHead(unit()), 'RT', 'Passes', ''],
         rows: q.rows.map(x => [
           { text: String(x.pos) },
           { text: nm(x.entryId), cls: 'nm' },
           { text: x.best ? fmt(x.best.et) : '–' },
-          { text: x.best && x.best.speedMmps ? U.fmtSpeed(U.speeds(x.best.speedMmps, strip.scale)!.realMph) : '–' },
+          { text: x.best ? speed(x.best.speedMmps) : '–' },
           { text: x.best ? fmtRt(x.best.rt) : '–' },
           { text: String(x.passes) },
           { text: x.bump ? 'bump spot' : x.inField ? '' : 'out', cls: x.bump ? 'rl' : '' }
@@ -982,14 +1237,14 @@ async function renderRace() {
       return {
         tab,
         tabs,
-        head: ['Pos', 'Racer', 'Car', 'Best ET', 'MPH', 'Passes', 'Wins'],
+        head: ['Pos', 'Racer', 'Car', 'Best ET', DragFrame.unitHead(unit()), 'Passes', 'Wins'],
         rows: ses.standings().map((x: any) => [
           // any: a standings row
           { text: String(x.pos) },
           { text: x.driverName, cls: 'nm' },
           { text: x.carName },
           { text: fmt(x.bestEtUs) },
-          { text: x.bestSpeedMmps ? U.fmtSpeed(U.speeds(x.bestSpeedMmps, strip.scale)!.realMph) : '–' },
+          { text: speed(x.bestSpeedMmps) },
           { text: String(x.passes) },
           { text: String(x.wins) }
         ])
@@ -997,7 +1252,7 @@ async function renderRace() {
     return {
       tab,
       tabs,
-      head: ['Pair', 'Left', 'RT', 'ET', 'MPH', 'Right', 'RT', 'ET', 'MPH', 'Result'],
+      head: ['Pair', 'Left', 'RT', 'ET', DragFrame.unitHead(unit()), 'Right', 'RT', 'ET', DragFrame.unitHead(unit()), 'Result'],
       rows: st.runs.slice(0, 40).map(x => {
         const c = (l: Drag.Lane) => {
           const p = x.per[l];
@@ -1005,7 +1260,7 @@ async function renderRace() {
             { text: nm(x.lanes[l]), cls: 'nm', lane: l },
             { text: p ? fmtRt(p.rt) : '', cls: p && p.fouls.includes('redLight') ? 'rl' : '' },
             { text: p ? fmt(p.et) : '' },
-            { text: p && ok(p.mph) ? U.fmtSpeed(p.mph) : '' }
+            { text: p && ok(p.mph) ? speed(U.mphToMmps(p.mph)) : '' }
           ];
         };
         const w = x.winner ? (x.lanes.L === x.winner ? 'Left' : 'Right') : '';
@@ -1041,8 +1296,7 @@ async function renderRace() {
     const facts: SF.DragOverVm['facts'] = [];
     if (champ && rows[1]) facts.push({ k: 'Runner-up', v: rows[1].driverName, note: rows[1].carName });
     if (low) facts.push({ k: 'Low ET', v: fmt(low.etUs), note: ses.nameOf(low.entryId) });
-    if (top)
-      facts.push({ k: 'Top speed', v: U.fmtSpeed(U.speeds(top.speedMmps!, strip.scale)!.realMph) + ' mph', note: ses.nameOf(top.entryId) });
+    if (top) facts.push({ k: 'Top speed', v: `${speed(top.speedMmps)} ${DragFrame.unitName(unit())}`, note: ses.nameOf(top.entryId) });
     facts.push({
       k: 'Passes',
       v: String(st.passes.length),
@@ -1093,7 +1347,8 @@ async function renderRace() {
             s60: fmt(p.splits.s60),
             s330: fmt(p.splits.s330),
             et: fmt(p.et),
-            mph: p.speed ? U.fmtSpeed(p.speed.realMph) : '–'
+            mph: p.speed ? speed(p.speed.mmps) : '–',
+            unit: unit()
           },
           foul: f === 'noStart' ? 'noShow' : f || '',
           changed: !!(j && j.perLane[l] && (j.perLane[l]!.fouls[0] || '') !== (f || '')),
@@ -1122,9 +1377,10 @@ async function renderRace() {
   const club = String((state.settings && state.settings.appName) || '');
   const frame = () => {
     const rec = L.screen ? L.screen.record() : { us: null, name: '' };
-    return DragFrame.make(ses, {
+    const f = DragFrame.make(ses, {
       labels,
       now: nowUs(),
+      speedUnit: unit(),
       source: L.source ? L.source.name : '',
       review: L.review && !!ses.judge(),
       aborted: L.aborted,
@@ -1139,6 +1395,8 @@ async function renderRace() {
       teams: teams as unknown as Record<string, unknown>[],
       club
     });
+    if (ses.profile.repairPauseMs > 0) f.repair = laneIds.filter(canRepair);
+    return f;
   };
   L.frame = frame;
   function paint() {
@@ -1240,11 +1498,14 @@ async function renderRace() {
   // ---- saving ----
   async function finishAll() {
     if (L.saved || L.saving) return;
+    // (a stopped run is not waited for any more: the bar goes on to the results)
+    if (ses.run && ses.run.state === 'aborted') ses.clearRun();
+    L.aborted = false;
     const passes = ses.state.passes;
     if (!passes.length) {
       L.msg = 'No passes were run, so nothing was saved.';
       L.saved = true;
-      if (api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
+      if (L.started && api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
       return afterChange();
     }
     const date = new Date().toISOString();
@@ -1332,7 +1593,9 @@ async function renderRace() {
       if (!(await Dialog.confirm('Stop the run and leave the race? The run that is on is not saved.', { ok: 'Leave', danger: true })))
         return;
       if (api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {}); // (left on purpose: Home does not offer it again)
-    } else if (!L.saved && api.clearResume) await Promise.resolve(api.clearResume()).catch(() => {});
+    } else if (!L.saved && L.started && api.clearResume)
+      // (only its own recovery: a race that never started may have found the one of an interrupted race, which Home still offers)
+      await Promise.resolve(api.clearResume()).catch(() => {});
     L.leave();
     L.alive = false;
     if (api.liveClosed) api.liveClosed(); // (the second screen goes back to Home)
@@ -1378,6 +1641,10 @@ async function renderRace() {
       host
         .querySelectorAll('[data-dr-cond]')
         .forEach((i: Element) => (c[(i as HTMLInputElement).dataset.drCond!] = (i as HTMLInputElement).value));
+      if (L.saving) {
+        L.msg = SAVING;
+        return afterChange();
+      }
       if (!ses.setConditions(c)) {
         L.msg = 'A temperature or the humidity is not a number, so it was not changed.';
         return afterChange();
@@ -1388,6 +1655,8 @@ async function renderRace() {
     }
     act(a, (b.dataset.lane as Drag.Lane) || undefined, b.dataset.foul);
   };
+  const pointer = () => (byKeys = false);
+  document.addEventListener('pointerdown', pointer, true);
   host.oninput = (ev: Event) => {
     const i = ev.target as HTMLInputElement;
     if (i.dataset && i.dataset.drMan) L.man[i.dataset.drMan] = i.value;
@@ -1417,6 +1686,7 @@ async function renderRace() {
     }
   };
   const key = (ev: KeyboardEvent) => {
+    if (ev.key === 'Tab') byKeys = true;
     if (!L.alive || state.tab !== 'race' || ev.defaultPrevented) return;
     const tgt = ev.target as HTMLElement;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
@@ -1424,6 +1694,13 @@ async function renderRace() {
     const k = ev.key;
     const lane: Drag.Lane | null =
       ev.code === 'Digit1' || ev.code === 'Numpad1' ? 'L' : ev.code === 'Digit2' || ev.code === 'Numpad2' ? 'R' : null;
+    // (a key that is held down does its work once, and does not scroll the page or press a button again)
+    if (ev.repeat) {
+      if (lane || (!ev.ctrlKey && !ev.metaKey && !ev.altKey && /^([crgnfusd ]|Enter|Escape)$/i.test(k))) ev.preventDefault();
+      return;
+    }
+    // (a button that was reached with the Tab key is pressed; after a click with the mouse these two keys stay the shortcuts of the race)
+    if ((k === 'Enter' || k === ' ') && byKeys && tgt && tgt.closest && tgt.closest('button,summary,a,[role="button"]')) return;
     let done = true;
     if (lane) {
       if (!laneIds.includes(lane)) return;
@@ -1457,7 +1734,17 @@ async function renderRace() {
       rainLook = performance.now();
       checkRain();
     }
-    if (ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) paint();
+    if (ses.run && ['called', 'prestage', 'staged', 'armed', 'tree', 'running'].includes(ses.run.state)) {
+      // (ten seconds left on the shot clock, when it is long enough to be a warning)
+      if (!L.clockSaid && ses.profile.shotClockMs >= 20000 && BEFORE.includes(ses.run.state)) {
+        const snap = ses.run.snapshot(nowUs());
+        if (snap.shotClockLeftUs !== null && snap.shotClockLeftUs <= 10e6 && !DragCalls.quiet(snap)) {
+          L.clockSaid = true;
+          say('dragclock', { driver: '' });
+        }
+      }
+      paint();
+    }
     if (L.screen) L.screen.publish(); // (it only sends what changed, and a sign of life once a second)
   }, 50);
   L.leave = () => {
@@ -1467,6 +1754,8 @@ async function renderRace() {
     clearInterval(ticker);
     clearTimeout(L.timer);
     document.removeEventListener('keydown', key);
+    document.removeEventListener('pointerdown', pointer, true);
+    dropCuts();
     stayAwake(false);
     stopTalk();
     if (ses.busy())
@@ -1480,6 +1769,10 @@ async function renderRace() {
   };
   // a dial-in from the lane card, the Race Director page or a racer's phone
   function setDial(id: string, us: number | null, from = '') {
+    if (L.saving) {
+      L.msg = SAVING;
+      return afterChange();
+    }
     ses.setDial(id, us);
     if (from) ses.log(nowUs(), `Dial-in of ${ses.nameOf(id)}: ${us === null ? 'none' : fmt(us)} (${from}).`);
     checkpoint();

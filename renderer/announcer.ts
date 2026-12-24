@@ -10,7 +10,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       group: 'Before the run',
       label: 'The first pair is called to the strip',
       vars: ['track'],
-      lines: ['Racers, get ready. The race is about to start!']
+      lines: ['Racers, get ready. Here we go!', 'Welcome to {track}. Racers, get ready!']
     }
   ];
   // Ambient Race Sounds (1.48.0): sounds the user brings, played on a channel of their own at the same time as the spoken calls (sound.ts). They are not calls: they say nothing, have no sentences,

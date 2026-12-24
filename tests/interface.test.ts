@@ -74,7 +74,7 @@ test('the settings search finds a setting by a few words in any order, with its 
   assert(SI.search('pair').some((e: SF.SettingsIndexEntry) => e.t === 'Pair a phone'));
   assert(SI.search('e', 99).length <= 99);
 });
-test('every word of the settings search is still on its page (a renamed setting is noticed: refresh the index with tools/settings-index)', () => {
+test('every word of the settings search is still in the source (tests/review-audio.test.ts opens each one on its page)', () => {
   const read = (d: string) =>
     fs
       .readdirSync(d)
@@ -82,16 +82,9 @@ test('every word of the settings search is still on its page (a renamed setting 
       .map((n: string) => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
-  const composed = new Set([
-    'Save Push & Save calculation',
-    'Edit all push and save system rules',
-    'Create push and save system',
-    'Edit all tyre wear system rules',
-    'Create tyre wear system'
-  ]); // (put together from the name of the system while the page runs)
-  const missing = SI.ENTRIES.filter(
-    (e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))
-  ).map((e: SF.SettingsIndexEntry) => e.t);
+  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+    (e: SF.SettingsIndexEntry) => e.t
+  );
   assert.deepEqual(missing, []);
 });
 

@@ -436,7 +436,7 @@ const GarageLib = (function (root: any) {
     if (o.searching)
       return `<div class="gx-empty small"><div><h3>Nothing found</h3><p>No ${esc(o.plural || 'items')} match “${esc(o.searching)}”.</p><div class="row"><button class="btn" type="button" data-clear-search>Clear the search</button></div></div></div>`;
     if (o.filtered)
-      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} on this page are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
+      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
     const [icon, title, text, add] = (EMPTY as Record<string, string[]>)[e] || EMPTY.teams;
     return `<div class="gx-empty"><span class="t">${(ICON as Record<string, string>)[icon]}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn primary" type="button" id="add">${esc(add)}</button>${e === 'drivers' ? '<button class="btn" type="button" data-gx-import>Import a club list</button>' : ''}</div></div></div>`;
   }

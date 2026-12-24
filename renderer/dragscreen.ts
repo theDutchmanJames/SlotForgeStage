@@ -22,6 +22,7 @@ const DragScreenLib = (function (root: any) {
       labels: Record<Drag.Lane, string>;
       club: string;
       recordUs: number | null;
+      speedUnit?: SF.DragSpeedUnit;
     }
   ): SF.DragBook {
     const st = ses.state;
@@ -41,6 +42,7 @@ const DragScreenLib = (function (root: any) {
       rounds: st.ladder ? st.ladder.rounds : 0,
       bestOf: Number(st.opts.bestOf) || 0,
       recordUs: ctx.recordUs,
+      speedUnit: ctx.speedUnit,
       handicapOf: (step: string) => ses.profileFor(step).handicap,
       entry: (id: string) => {
         const e = ses.entry(id);
@@ -90,7 +92,7 @@ const DragScreenLib = (function (root: any) {
         '',
         x => x.low || x.record
       ),
-      row('Speed', x => (ok(x.mmps) ? `${SL.mph(b, x.mmps)} <small>mph</small>` : '–')),
+      row('Speed', x => (ok(x.mmps) ? `${SL.speed(b, x.mmps)} <small>${SL.unit(b)}</small>` : '–')),
       row('Package', x => fmt(b, x.package)),
       `<tr class="drs-tot"><td>Result</td>${LANES.map((l, i) => {
         const x = xs[i];
@@ -120,6 +122,7 @@ const DragScreenLib = (function (root: any) {
 
   // ---- what a phone may ask ----
   const FOULS = ['redLight', 'breakout', 'deslot', 'noShow', 'dq'];
+  const SAVING = 'The results are being saved. Try again in a moment.';
   // the answer to a command of the Race Director page: '' = it can be done now, else why not
   function refuse(
     c: any, // any: a command from another device; the server checked its shape, this checks that it still fits the race
@@ -127,6 +130,8 @@ const DragScreenLib = (function (root: any) {
       raceId: string;
       frame: SF.DragFrame;
       judged: boolean;
+      /** the results are being saved: nothing changes now */
+      saving?: boolean;
       manual: boolean;
       canUndo: boolean;
       canSwap?: boolean;
@@ -135,18 +140,22 @@ const DragScreenLib = (function (root: any) {
   ): string {
     if (!c || typeof c !== 'object') return 'Not a command.';
     if (c.raceId && c.raceId !== s.raceId) return 'That was for another race.';
+    if (s.saving && !['resume', 'abort'].includes(c.op)) return SAVING;
     const f = s.frame,
       st = f.state,
+      // (a run that is held for review has no result yet, but it can be accepted, run again or stopped)
+      held = st === 'review' && !s.judged,
       idle = ['idle', 'between', 'aborted'].includes(st);
     // (what the phone saw: a tap that was meant for the run before does nothing to this one)
-    if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye'].includes(c.op) && (c.run || '') !== f.runId)
+    if (['arm', 'abort', 'accept', 'rerun', 'foul', 'bye', 'repair'].includes(c.op) && (c.run || '') !== f.runId)
       return 'The race has moved on since that button was pressed.';
     const lane = c.lane as Drag.Lane | undefined;
-    // (the stop button, or a lane that calls: first Continue)
-    const hold = f.call && ['stop', 'lanecall'].includes(f.call.kind) ? f.call : null;
+    // (the stop button, a lane that calls or a repair pause: first Continue)
+    const hold = f.call && ['stop', 'lanecall', 'repair'].includes(f.call.kind) ? f.call : null;
     if (c.op === 'resume') return hold ? '' : 'Nothing is on hold.';
     if (hold && ['call', 'arm', 'next', 'swap', 'rainskip'].includes(c.op)) return `${hold.title}. Press Continue first.`;
-    if ((c.op === 'foul' || c.op === 'bye') && (!lane || !f.lane[lane] || !f.lane[lane]!.entryId)) return 'There is no racer in that lane.';
+    if (['foul', 'bye', 'repair'].includes(c.op) && (!lane || !f.lane[lane] || !f.lane[lane]!.entryId))
+      return 'There is no racer in that lane.';
     switch (c.op) {
       case 'call':
         if (idle && f.call && f.call.kind === 'rain') return `Rain delay. ${f.call.text}.`;
@@ -158,10 +167,10 @@ const DragScreenLib = (function (root: any) {
       case 'arm':
         return s.manual ? 'The slip is typed in on the race computer.' : st === 'staged' ? '' : 'The cars are not staged.';
       case 'abort':
-        return ['called', 'prestage', 'staged', 'tree', 'running', 'red'].includes(st) && !s.judged ? '' : 'Nothing is running.';
+        return ['called', 'prestage', 'staged', 'tree', 'running', 'red', 'review'].includes(st) && !s.judged ? '' : 'Nothing is running.';
       case 'accept':
       case 'rerun':
-        return s.judged ? '' : 'There is no result yet.';
+        return s.judged || held ? '' : 'There is no result yet.';
       case 'next':
         return idle ? '' : 'A pair is on the strip.';
       case 'foul':
@@ -169,6 +178,8 @@ const DragScreenLib = (function (root: any) {
         return FOULS.includes(c.foul) || (c.foul === '' && s.judged) ? '' : 'That foul is not known.';
       case 'bye':
         return idle ? 'Call the pair first.' : s.judged || ['tree', 'running'].includes(st) ? 'A bye is given before the run.' : '';
+      case 'repair':
+        return f.repair && f.repair.includes(lane!) ? '' : 'There is no repair pause for that racer now.';
       case 'undo':
         return !idle ? 'Finish the run first.' : s.canUndo ? '' : 'There is nothing to undo.';
       case 'dial':
@@ -179,9 +190,10 @@ const DragScreenLib = (function (root: any) {
     return 'Not a command.';
   }
   // a racer's own dial-in: only while the event takes them and the pair is not called
-  function refuseDial(c: any, s: { raceId: string; frame: SF.DragFrame }): string {
+  function refuseDial(c: any, s: { raceId: string; frame: SF.DragFrame; saving?: boolean }): string {
     // any: a dial-in from a phone without a login; everything in it is checked here again
     if (!c || c.raceId !== s.raceId) return 'That was for another race.';
+    if (s.saving) return SAVING;
     if (!s.frame.dials.open) return 'This event does not take dial-ins from phones.';
     const r = s.frame.dials.rows.find(x => x.id === c.entryId);
     if (!r) return 'That racer is not in this event.';
@@ -261,18 +273,21 @@ const DragScreenLib = (function (root: any) {
 
     function makeBook(frame: SF.DragFrame): SF.DragBook {
       const st = ses.state;
-      const cur = frame.verdict ? SL.fromFrame(frame) : null;
+      // (a stopped run is no slip: nothing of it waits for Accept, unless the director gave it a winner)
+      const stopped = frame.state === 'aborted' && !!frame.verdict && frame.verdict.reason === 'rerun';
+      const cur = frame.verdict && !stopped ? SL.fromFrame(frame) : null;
       const key = JSON.stringify([
         st.passes.length,
         st.passes.length ? st.passes[st.passes.length - 1].runId : '',
         recordUs,
+        frame.speedUnit || '',
         st.name,
         cur ? [cur.runId, cur.lanes, cur.winner, cur.reason] : 0
       ]);
       if (book && key === bookKey) return book;
       bookKey = key;
       bookVer++;
-      const b = bookOf(ses, { cars: o.cars, classes: o.classes, labels: o.labels, club, recordUs });
+      const b = bookOf(ses, { cars: o.cars, classes: o.classes, labels: o.labels, club, recordUs, speedUnit: frame.speedUnit });
       if (cur && !b.slips.some(s => s.runId === cur.runId)) {
         cur.pending = true;
         for (const l of LANES) {
@@ -324,7 +339,16 @@ const DragScreenLib = (function (root: any) {
       try {
         const laps = ((await api.list('laps' as SF.Entity)) || []) as unknown as Record<string, any>[]; // any: the passes as saved
         const mine = laps.filter(
-          p => p && p.kind === 'pass' && p.trackId === ses.strip.id && p.eventId !== ses.state.eventId && !p.noTrackRecord
+          p =>
+            p &&
+            p.kind === 'pass' &&
+            p.trackId === ses.strip.id &&
+            p.eventId !== ses.state.eventId &&
+            !p.noTrackRecord &&
+            // (a pass that was run again or has a foul is no record: as in the Record Book)
+            !p.rerun &&
+            p.result !== 'rerun' &&
+            !p.invalid
         );
         const recs = DragRecords.records(
           mine.map(p => ({
@@ -374,6 +398,11 @@ const DragScreenLib = (function (root: any) {
       drawn = '';
     }
     let full: HTMLElement | null = null;
+    function closeFull() {
+      if (full) full.remove();
+      full = null;
+      if (page) document.body.classList?.remove('drs-full');
+    }
     function setFull(on: boolean) {
       if (on === !!full) return;
       dropCanvas();
@@ -383,21 +412,23 @@ const DragScreenLib = (function (root: any) {
         full.innerHTML = `<button type="button" class="btn drs-close" data-drs-full>Close <kbd>Esc</kbd></button><div class="drs-b" data-drs="body"></div>`;
         full.addEventListener('click', click);
         document.body.appendChild(full);
-      } else if (full) {
-        full.remove();
-        full = null;
-      }
+        document.body.classList?.add('drs-full');
+      } else closeFull();
       paint();
+    }
+    // which screen is up goes with the race, also when nothing is drawn here (the race window behind another tab still feeds the second screen)
+    function follow(f: SF.DragFrame) {
+      // (a pair on the strip: the race screen again, and the result screens start over)
+      if (!['idle', 'between', 'done', 'result', 'review', 'red', 'aborted'].includes(f.state) && show.view) set('', '', true);
+      if (over() && f.state === 'done' && !show.view) set('over', '', true);
+      if (!over() && ['over', 'wall'].includes(show.view)) set('', '', true);
     }
     // the race screen or the result screen, in the monitor or over the whole window
     function paint() {
       if (!page) return;
       const f = o.frame();
-      // (a pair on the strip: the race screen again, and the result screens start over)
-      if (!['idle', 'between', 'done', 'result', 'review', 'red', 'aborted'].includes(f.state) && show.view) set('', '', true);
+      follow(f);
       const isOver = over() && f.state === 'done';
-      if (isOver && !show.view) set('over', '', true);
-      if (!over() && ['over', 'wall'].includes(show.view)) set('', '', true);
       const lay = layoutMain();
       o.el.hidden = isOver;
       o.big.hidden = !isOver;
@@ -456,6 +487,7 @@ const DragScreenLib = (function (root: any) {
       const f = o.frame(),
         main = layoutMain(),
         lay = layoutSecond();
+      follow(f);
       const k = JSON.stringify([lay.id, lay.name, JSON.stringify(lay).length, over()]);
       if (force || k !== statKey) {
         statKey = k;
@@ -517,11 +549,12 @@ const DragScreenLib = (function (root: any) {
       const frame = o.frame();
       const why =
         c.type === 'dial'
-          ? refuseDial(c, { raceId: o.raceId, frame })
+          ? refuseDial(c, { raceId: o.raceId, frame, saving: !!L.saving })
           : refuse(c, {
               raceId: o.raceId,
               frame,
               judged: !!ses.judge(),
+              saving: !!L.saving,
               manual: !!(L.source && L.source.caps.manual),
               canUndo: !L.saved && ses.canUndo(),
               canSwap: !L.saved && ses.state.lanes.length === 2 && !!(frame.lane.L?.entryId || frame.lane.R?.entryId),
@@ -630,8 +663,7 @@ const DragScreenLib = (function (root: any) {
       full: setFull,
       leave() {
         dropCanvas();
-        if (full) full.remove();
-        full = null;
+        closeFull();
         if (page) {
           document.removeEventListener('keydown', esc_, true);
           o.el.removeEventListener('click', click);

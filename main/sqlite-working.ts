@@ -127,6 +127,28 @@ function canonical(value: any, depth = 0): string {
   throw Error('Commands must contain only finite JSON values.');
 }
 
+// The whole command becomes one text (for its fingerprint). An import file may hold many pictures: it may be as large as the app opens (500 MB), which stays
+// below the longest text there can be (about 512 MB).
+const MAX_COMMAND = 64 * 1024 * 1024,
+  MAX_IMPORT = 510 * 1024 * 1024;
+function encodeCommand(input: { type?: unknown }) {
+  const big = input.type === 'importItems',
+    tooBig = () =>
+      Error(
+        big
+          ? 'This file is too large to import in one go. Export the items in smaller parts and import those one by one.'
+          : 'Storage command exceeds the experimental 64 MiB bound.'
+      );
+  let text;
+  try {
+    text = canonical(input);
+  } catch (error) {
+    throw error instanceof RangeError ? tooBig() : error; // (longer than a text can be)
+  }
+  if (Buffer.byteLength(text) > (big ? MAX_IMPORT : MAX_COMMAND)) throw tooBig();
+  return text;
+}
+
 // (SlotForge Stage) working format 2 of SlotForge Timing added the delivery outbox of Paddock. Stage sends nothing anywhere: a copy of format 1 only
 // moves on to format 2 (a copy that already has the outbox table keeps it, unused)
 function upgradeFormat1(s: WorkingStore) {
@@ -355,8 +377,7 @@ class WorkingStore extends SqliteStore {
     // any: untrusted command, checked below and by the handler of its type
     if (!object(input)) throw Error('Invalid storage command.');
     identity(input.id);
-    const encoded = canonical(input);
-    if (Buffer.byteLength(encoded) > 64 * 1024 * 1024) throw Error('Storage command exceeds the experimental 64 MiB bound.');
+    const encoded = encodeCommand(input);
     const fingerprint = hash(encoded);
     return this.transaction(() => {
       // Validate before receipt lookup too: a restored receipt is not authority
@@ -486,11 +507,14 @@ class WorkingStore extends SqliteStore {
         if (!this.get('sessions', prior.sessionId)) throw Error('This race was already finalized and its result deleted.');
         return { sessionId: prior.sessionId };
       }
+      const again = DragPasses.imported(require('./sqlite-finalization').rescued(this, session.saveKey), laps);
+      if (again) return { sessionId: again };
     }
+    laps = laps.map(DragPasses.trimmed);
     DragPasses.check(session, laps); // (SlotForge Stage: a drag session and its passes are checked before anything is written)
     // Caller objects are never mutated. IDs are generated once and preserved by the receipt.
     const s = { ...DragPasses.stored(JSON.parse(JSON.stringify(session)), laps), id: crypto.randomUUID() };
-    const rows = laps.map(l => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
+    const rows = laps.map((l: SF.NewLap) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
     this.insert('sessions', s);
     // (SlotForge Stage) the event of a drag session is a record of its own
     const event = DragPasses.eventRecord(session, s.id, session.eventId ? this.get('dragevents', session.eventId, true)?.value : null);

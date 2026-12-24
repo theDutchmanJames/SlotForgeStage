@@ -270,6 +270,11 @@ const TimingDeskLib = (function (root: any) {
   const chosen = () => Devices.chosen(state.settings);
   const linkOf = (id: string) => (id === 'virtual' ? DragSources.virtualStart().link : id === 'stage' ? DragSources.boardLink() : null);
   const deskOf = (id: string) => (NOHW.includes(id) ? 'nohw' : id);
+  // its port is open, but nothing comes in: another device, or no power
+  const silent = (id: string): boolean => {
+    const l = id === 'stage' ? DragSources.boardLink() : id === 'trackmate' ? Trackmate.link : id === 'dragpro' ? TrackmateDrag.link : null;
+    return !!(l && l.connected && l.silent && l.silent());
+  };
   const standing = (id: string): [string, string] => {
     const now = chosen(),
       use = deskOf(now) === id;
@@ -277,6 +282,7 @@ const TimingDeskLib = (function (root: any) {
     if (id === 'nohw')
       return use ? ['on', `In use · ${Devices.get(now)!.name.replace(' (keys)', '')}`] : ['off', 'Tree only · typed · judge'];
     const on = Devices.ready(id);
+    if (use && on && silent(id)) return ['warn', 'In use · no answer'];
     if (use) return on ? ['on', id === 'virtual' ? 'In use' : 'In use · connected'] : ['warn', 'In use · not connected'];
     if (id === 'virtual') return ['ready', 'Ready · 2 simulated cars'];
     return on
@@ -319,7 +325,28 @@ const TimingDeskLib = (function (root: any) {
     const rec = strips.find(t => set && t.id === set.track) || strips[0] || null;
     return { rec, strip: D.stripOf(rec) };
   }
+  // the wire finder off, at the board too: it pulls up the free pins, so it never stays on behind a page that is gone
+  const finderOff = () => {
+    const l = DragSources.boardLink();
+    if (wireOn && l.connected) l.send(K.C.finder(false));
+    wireOn = false;
+    wire = null;
+  };
+  // the bulbs of the tree preview on the real tree, for two seconds. With B: the board runs four TESTs at once, and the ambers of both lanes are ten bulbs
+  let lampsOff: (() => void) | null = null;
+  function lamps(on: [Lane[], string][]) {
+    const l = DragSources.boardLink();
+    if (lampsOff) lampsOff();
+    for (const [who, bulb] of on) l.send(K.C.bulb(who, bulb, true));
+    const t = setTimeout(() => lampsOff && lampsOff(), 2000);
+    lampsOff = () => {
+      clearTimeout(t);
+      lampsOff = null;
+      if (l.connected) for (const [who, bulb] of on) l.send(K.C.bulb(who, bulb, false));
+    };
+  }
   const stop = () => {
+    if (lampsOff) lampsOff();
     offs.forEach(f => f());
     offs = [];
     if (timer) clearInterval(timer);
@@ -351,7 +378,9 @@ const TimingDeskLib = (function (root: any) {
       use = chosen() === dev.id,
       on = Devices.ready(dev.id),
       link = linkOf(dev.id),
-      hw = !!dev.connect && dev.id !== 'virtual';
+      hw = !!dev.connect && dev.id !== 'virtual',
+      mute = on && silent(dev.id),
+      says = note || (mute ? 'The port is open, but nothing comes in. Is its power on, and is this the right port?' : dev.note);
     const act = (a: string, t: string, main = false, ic = '') =>
       `<button type="button" class="btn${main ? ' primary' : ''}" data-t-act="${a}|${dev.id}">${ic ? icon(ic, 15) + ' ' : ''}${t}</button>`;
     const acts = [
@@ -361,7 +390,7 @@ const TimingDeskLib = (function (root: any) {
       on && dev.id === 'stage' ? act('find', 'Find the beams', false, 'search') : '',
       on && hw ? act('disconnect', 'Disconnect') : ''
     ].join('');
-    return `<section class="drt-hero ${use ? (on ? 'on' : 'warn') : ''}"><span class="drt-dev">${icon((RAIL.find(r => r[0] === deskOf(dev.id)) || RAIL[0])[2], 40)}</span><div><div class="drp-eye">${use ? 'Times the passes' : 'Not in use'}</div><h2>${esc(dev.name)}</h2><p class="drt-state">${G.badge(on ? (hw ? 'Connected' : 'Ready') + (use ? ' · timing' : '') : 'Not connected', on ? 'green' : 'amber')} <span class="drt-facts">${dev.caps.beams ? facts(strip, rec, link) : esc(dev.sub)}</span></p><p class="drp-line">${esc(note || dev.note)}</p></div><div class="drt-acts">${acts}</div></section>`;
+    return `<section class="drt-hero ${use ? (on && !mute ? 'on' : 'warn') : ''}"><span class="drt-dev">${icon((RAIL.find(r => r[0] === deskOf(dev.id)) || RAIL[0])[2], 40)}</span><div><div class="drp-eye">${use ? 'Times the passes' : 'Not in use'}</div><h2>${esc(dev.name)}</h2><p class="drt-state">${G.badge(mute ? 'Connected · no answer' : on ? (hw ? 'Connected' : 'Ready') + (use ? ' · timing' : '') : 'Not connected', on && !mute ? 'green' : 'amber')} <span class="drt-facts">${dev.caps.beams ? facts(strip, rec, link) : esc(dev.sub)}</span></p><p class="drp-line">${esc(says)}</p></div><div class="drt-acts">${acts}</div></section>`;
   }
   // the beams of a lane in their place on the strip, close ones pushed apart far enough to read
   function spots(beams: { posMm: number }[]) {
@@ -479,6 +508,8 @@ const TimingDeskLib = (function (root: any) {
     if (btn) return btn.label;
     return 'not in use yet: type it in the table';
   };
+  // what a sensor signal is pulled up to: a pin of an ESP32 takes 3.3 V at most
+  const volts = (b: Board) => (b === 'esp32' ? '3.3 V' : '5 V');
   // one lane's power through its relay module, drawn: the track's own circuit above, the three wires to the board below
   function powerSvg(pin: string) {
     const box = (x: number, y: number, w: number, a: string, b = '') =>
@@ -530,7 +561,7 @@ const TimingDeskLib = (function (root: any) {
       'High is the safe choice. Many relay modules have a jumper for it: set it to H. A module that only knows Low works too, but can click on for a moment while the board starts.',
       lowHigh('relay', invOf(lay, 'outputs', 'power'), 'A relay switches on at', '1')
     )}${row('A lamp switches on at', 'High with a ULN2803A driver chip, or with the shift registers and that chip behind them.', lowHigh('lamp', invOf(lay, 'outputs', 'green'), 'A lamp switches on at', '1'))}<footer>Take the cars off the strip before you change these, then try every relay and lamp in Beam Check. Lane power on before you asked for it? Then the relay is set the wrong way round here.</footer></section>
-    <section class="drp-card"><header><h3>How a lane gets its power</h3></header><p class="drp-line">The board never carries the track voltage. It gives a small signal to a relay module, and the contact of that relay opens and closes the plus wire of one lane. One relay per lane.</p>${powerSvg(powerPin(lay))}<ul class="drp-line"><li>Use a relay <b style="font-family:inherit">module</b>, not a bare relay: a coil needs more than a pin can give.</li><li>Take the <b style="font-family:inherit">NO</b> contact, so the lane is dead when the board is off.</li><li>The contact must be rated for the current of your motors, at direct current.</li><li>Lane power is optional. Without it everything is timed as usual; only power at the green and power off after a foul do nothing.</li></ul></section>`;
+    <section class="drp-card"><header><h3>How a lane gets its power</h3></header><p class="drp-line">The board never carries the track voltage. It gives a small signal to a relay module, and the contact of that relay opens and closes the plus wire of one lane. One relay per lane.</p>${powerSvg(powerPin(lay))}<ul class="drp-line"><li>Use a relay <b style="font-family:inherit">module</b>, not a bare relay: a coil needs more than a pin can give.</li>${boardNow() === 'esp32' ? '<li>With an ESP32 the module must switch on at <b style="font-family:inherit">3.3 V</b>.</li>' : ''}<li>Take the <b style="font-family:inherit">NO</b> contact, so the lane is dead when the board is off.</li><li>The contact must be rated for the current of your motors, at direct current.</li><li>Lane power is optional. Without it everything is timed as usual; only power at the green and power off after a foul do nothing.</li></ul></section>`;
   }
   // the buttons at the strip: their pins, their contacts, what a lane call does
   const BTN_SAYS: Record<string, string> = {
@@ -620,7 +651,7 @@ const TimingDeskLib = (function (root: any) {
           )
           .join('')
       : '';
-    return `<section class="drp-card"><header><h3>Sensor test</h3><span class="drp-right"><button type="button" class="btn small" data-t-act="zero|x">Start at 0</button></span></header>${lost}${rows ? `<div class="drp-tablebox drt-pins"><table><thead><tr><th>Beam</th><th>${tile('L')} Breaks</th><th>Last break</th><th>${tile('R')} Breaks</th><th>Last break</th></tr></thead><tbody>${rows}</tbody></table></div><footer>Roll a car through: every beam must count one break. More than one? Raise "Ignore a beam again for". A beam that counts by itself has a loose wire, too much light on it, or no resistor to 5 V.</footer>` : `<p class="drp-line">${on ? 'No beams on the board yet: see Board & pins.' : 'The beams show here when the board is connected.'}</p>`}</section><section class="drp-card"><header><h3>What the board sends</h3><span class="drp-right drp-sub">${on ? `${l.edges} beam changes · ${l.ticks} clock ticks` : 'Not connected'}</span></header><p class="drp-line">X is a beam (lane, beam, b blocked or c clear, µs), G a green, RL a red light, N a beam that keeps switching, T the clock.</p><pre class="drt-log" data-t-log>${esc((l ? l.lastLines : []).slice(-40).join('\n')) || 'Nothing received yet.'}</pre></section>`;
+    return `<section class="drp-card"><header><h3>Sensor test</h3><span class="drp-right"><button type="button" class="btn small" data-t-act="zero|x">Start at 0</button></span></header>${lost}${rows ? `<div class="drp-tablebox drt-pins"><table><thead><tr><th>Beam</th><th>${tile('L')} Breaks</th><th>Last break</th><th>${tile('R')} Breaks</th><th>Last break</th></tr></thead><tbody>${rows}</tbody></table></div><footer>Roll a car through: every beam must count one break. More than one? Raise "Ignore a beam again for". A beam that counts by itself has a loose wire, too much light on it, or no resistor to ${volts(boardNow())}.</footer>` : `<p class="drp-line">${on ? 'No beams on the board yet: see Board & pins.' : 'The beams show here when the board is connected.'}</p>`}</section><section class="drp-card"><header><h3>What the board sends</h3><span class="drp-right drp-sub">${on ? `${l.edges} beam changes · ${l.ticks} clock ticks` : 'Not connected'}</span></header><p class="drp-line">X is a beam (lane, beam, b blocked or c clear, µs), G a green, RL a red light, N a beam that keeps switching, T the clock.</p><pre class="drt-log" data-t-log>${esc((l ? l.lastLines : []).slice(-40).join('\n')) || 'Nothing received yet.'}</pre></section>`;
   };
   function stageHtml(strip: Drag.Strip) {
     const TABS: [string, string][] = [
@@ -660,10 +691,14 @@ const TimingDeskLib = (function (root: any) {
         v ? '1' : '0',
         name
       );
+    // (the port is remembered as soon as it opens, also a wrong one)
+    const other = (state.settings as Rec).tmDragDevice
+      ? '<button type="button" class="btn" data-t-act="choose|dragpro">Choose another port…</button>'
+      : '';
     const said = !link.connected
       ? ''
       : link.silent()
-        ? `<div class="drp-note warn"><span><b>The port is open, but the unit does not answer.</b> Is its power on, is the right unit chosen above, and is this the right port? Is DragPro still open? Close it first.</span></div>`
+        ? `<div class="drp-note warn"><span><b>The port is open, but the unit does not answer.</b> Is its power on, is the right unit chosen above, and is this the right port? Is DragPro still open? Close it first.</span>${other}</div>`
         : link.version
           ? `<p class="drp-line">The unit says: <b style="font-family:inherit">${esc(link.version)}</b></p>`
           : '';
@@ -676,7 +711,7 @@ const TimingDeskLib = (function (root: any) {
             }).join('')}</tr>`
         ).join('')}</tbody></table></div>`
       : '<p class="drp-line">Connect the unit to see its beams here.</p>';
-    return `<section class="drp-card"><header><h3>Your unit</h3></header>${said}${row(
+    return `<section class="drp-card"><header><h3>Your unit</h3>${other && !(link.connected && link.silent()) ? `<span class="drp-right">${other}</span>` : ''}</header>${said}${row(
       'Which one is it?',
       'The name is on the box. The DragPro 900 (wireless) is not supported.',
       G.seg(
@@ -790,7 +825,12 @@ const TimingDeskLib = (function (root: any) {
             dirty = true;
           }
         }),
-        link.onStatus(() => (box.isConnected === false ? stop() : again()))
+        link.onStatus((on: boolean) => {
+          if (!on) wireOn = false; // (a board that comes back does not listen any more)
+          if (box.isConnected !== false) return again();
+          finderOff();
+          stop();
+        })
       );
       if (link.connected && !link.layoutRead) link.send(K.C.dump());
     }
@@ -815,10 +855,14 @@ const TimingDeskLib = (function (root: any) {
         }
       );
     }
-    const sig = () => `${chosen()}|${Devices.ready(chosen())}|${TrackmateDrag.link.connected}`;
+    // (the page of the DragPro looks at its own silence: above)
+    const sig = () => `${chosen()}|${Devices.ready(chosen())}|${TrackmateDrag.link.connected}|${silent('stage')}|${silent('trackmate')}`;
     const was = sig();
     timer = setInterval(() => {
-      if (box.isConnected === false || !box.querySelector('.drt')) return stop();
+      if (box.isConnected === false || !box.querySelector('.drt')) {
+        finderOff();
+        return stop();
+      }
       if (sig() !== was) return again();
       if (!dirty) return;
       dirty = false;
@@ -908,8 +952,9 @@ const TimingDeskLib = (function (root: any) {
         busy = raceKept();
       note = '';
       if (
-        ['use', 'connect', 'choose', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put'].concat(DP_ACTS).includes(a) &&
-        busy
+        ['use', 'connect', 'choose', 'disconnect', 'find', 'runtree', 'bulbs', 'wire', 'send', 'put', 'rec'].concat(DP_ACTS).includes(a) &&
+        busy &&
+        !(a === 'connect' && dev === chosen()) // (the source of the race may still be connected, as under Tools in the race window)
       ) {
         note = 'Finish or leave the race first: it uses the timing hardware.';
         return draw();
@@ -928,7 +973,11 @@ const TimingDeskLib = (function (root: any) {
             } catch (x) {
               note = 'It did not connect: ' + ((x as Error).message || x);
             }
-          else if (dev === 'trackmate' || dev === 'plugin') state.hwSub = dev; // (these connect on their own page)
+          else if (dev === 'trackmate' || dev === 'plugin') {
+            // (these connect on their own page)
+            if (state.hwSub === dev) note = 'Connect it under Connection, below.';
+            state.hwSub = dev;
+          }
         }
         return again();
       }
@@ -1010,7 +1059,8 @@ const TimingDeskLib = (function (root: any) {
           !(await Dialog.confirm(
             `Put back the recommended wiring of the ${K.BOARD_NAMES[b]} for this strip? Pins you changed are replaced.`,
             { title: 'Recommended wiring', ok: 'Use it' }
-          ))
+          )) ||
+          (await inRace())
         )
           return;
         note = await saveLayout(
@@ -1036,8 +1086,7 @@ const TimingDeskLib = (function (root: any) {
       const k = b.dataset;
       if (k.tSub) {
         note = '';
-        if (wireOn) DragSources.boardLink().send(K.C.finder(false));
-        wireOn = false;
+        finderOff();
         state.hwSub = k.tSub;
         return again();
       }
@@ -1058,8 +1107,14 @@ const TimingDeskLib = (function (root: any) {
           const lit = TREE.find(x => x[0] === treeAt)![3].concat(
             treeAt === 'ambers' ? (treeKind === 'pro' ? ['a1', 'a2', 'a3'] : ['a1']) : []
           );
-          for (const x of LANES)
-            for (const id2 of treeAt === 'red' ? [x === 'L' ? 'red' : 'green'] : lit) l.send(K.C.testOutput(x, role[id2] || id2, 2000));
+          lamps(
+            treeAt === 'red'
+              ? [
+                  [['L'], 'red'],
+                  [['R'], 'green']
+                ]
+              : lit.map((x): [Lane[], string] => [LANES, role[x] || x])
+          );
         }
         return draw();
       }
@@ -1105,6 +1160,8 @@ const TimingDeskLib = (function (root: any) {
         await T.close();
         await T.connect(false).catch(() => false);
       }
+      // (the unit hears it now, so its sensors below show it at once)
+      if (T.link.connected) T.link.send(T.C.setup(c, { amberMs: profile.amberMs, proDelayMs: profile.proDelayMs, limitMs: 10000 }));
       again();
     }
     box.onchange = async (e: Event) => {
@@ -1167,8 +1224,21 @@ const TimingDeskLib = (function (root: any) {
         lay.stageUs = Math.round(Math.max(0, Math.min(20, f(lay.stageUs / 1000))) * 1000);
       });
     async function board(b: Board) {
+      const old = saved(),
+        type = K.boardOf(old.type),
+        plain = (x: Board) => K.layout(x, { beams: S.beamsOf(strip, 'L').map(y => y.role) });
+      if (b === boardNow() && (DragSources.boardLink().connected || (old.layout && type === b))) return;
+      if (
+        old.layout &&
+        JSON.stringify(K.cleanLayout(old.layout, type)) !== JSON.stringify(K.cleanLayout(plain(type), type)) &&
+        !(await Dialog.confirm(
+          `Change to the ${K.BOARD_NAMES[b]}? The pins you set for the ${K.BOARD_NAMES[type]} are replaced by the recommended wiring.`,
+          { title: 'Another board', ok: 'Change it' }
+        ))
+      )
+        return;
       state.settings = await api.setSettings({
-        stageBoard: { type: b, layout: K.layout(b, { beams: S.beamsOf(strip, 'L').map(x => x.role) }) }
+        stageBoard: { type: b, layout: plain(b) }
       } as Partial<SF.Settings>);
       again();
     }
@@ -1205,7 +1275,7 @@ const TimingDeskLib = (function (root: any) {
       )
       .join(
         ''
-      )}</tbody></table>${lay.sr ? `<p>Shift registers (74HC595) × ${lay.sr}: data ${K.pinLabel(sr.data)}, clock ${K.pinLabel(sr.clock)}, latch ${K.pinLabel(sr.latch)}, OE ${K.pinLabel(sr.oe)} with a 10 k pull-up.</p>` : ''}${LANES.some(l => lay.outputs[l].power) ? `<h2>Lane power, per lane</h2>${powerSvg(powerPin(lay))}` : ''}<p>A pin gives a signal, not power: a relay module for lane power, a driver chip (ULN2803A) for the lamps. One 4.7 k resistor from each sensor signal to 5 V keeps motor noise out. Do not feed more than about 500 mA from USB: with many beams give the sensors a 5 V supply of their own, its minus to the board's GND.</p>`;
+      )}</tbody></table>${lay.sr ? `<p>Shift registers (74HC595) × ${lay.sr}: data ${K.pinLabel(sr.data)}, clock ${K.pinLabel(sr.clock)}, latch ${K.pinLabel(sr.latch)}, OE ${K.pinLabel(sr.oe)} with a 10 k resistor to ${volts(b)}.${b === 'esp32' ? ' Feed the 74HC595s from 3.3 V, not 5 V (only a 74HCT595 may have 5 V).' : ''}</p>` : ''}${LANES.some(l => lay.outputs[l].power) ? `<h2>Lane power, per lane</h2>${powerSvg(powerPin(lay))}${b === 'esp32' ? '<p>The relay module must switch on at 3.3 V: a pin of an ESP32 gives no more.</p>' : ''}` : ''}<p>A pin gives a signal, not power: a relay module for lane power, a driver chip (ULN2803A) for the lamps. One 4.7 k resistor from each sensor signal to ${volts(b)}${b === 'esp32' ? ', never to 5 V,' : ''} keeps motor noise out.${b === 'esp32' ? ' <b>A pin of an ESP32 takes 3.3 V at most.</b> A sensor may be fed from 5 V only when its signal stays at 3.3 V.' : ''} Do not feed more than about 500 mA from USB: with many beams give the sensors a 5 V supply of their own, its minus to the board's GND.</p>`;
   }
   const printPins = (strip: Drag.Strip, rec: Rec | null, lay: Layout, b: Board) =>
     G.printSlip(`<div class="full">${pinMapHtml(strip, rec, lay, b)}</div>`, 'Pin map');

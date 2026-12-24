@@ -369,7 +369,12 @@ const RuleProfilesLib = (function (root: any) {
             ['closestToDial', 'Closest to the dial-in']
           ]
         },
-        { key: 'breakout', label: 'Breakout rule', hint: 'Quicker than the dial-in loses (bracket and index).', type: 'switch' },
+        {
+          key: 'breakout',
+          label: 'Breakout rule',
+          hint: 'Quicker than the dial-in or the index loses. With the standard rules it always counts in a bracket and an index race.',
+          type: 'switch'
+        },
         {
           key: 'tie',
           label: 'A dead heat goes to',
@@ -750,6 +755,31 @@ const RuleProfilesLib = (function (root: any) {
       ctl = `<input type="text" class="rp-list" data-rp-list="${esc(row.key)}" value="${esc(Array.isArray(v) ? v.join(', ') : v)}" aria-label="${esc(row.label)}"${dis}>`;
     return `<div class="rp-row${row.more ? ' rp-more' : ''}${off ? ' rp-off' : ''}${row.when ? ' rp-dep' : ''}" data-rp-row="${esc(row.key)}"><div class="rp-words"><b>${esc(row.label)}</b>${row.hint ? `<small>${esc(row.hint)}</small>` : ''}</div><div class="rp-ctl">${ctl}</div></div>`;
   }
+  // the control of a row shows what the profile holds now; its elements stay the same ones
+  function syncRow(root: ParentNode, row: Row, p: Drag.Profile) {
+    const el = root.querySelector<HTMLElement>(`[data-rp-row="${row.key}"]`);
+    if (!el) return;
+    const v = valueOf(p, row.key),
+      off = row.when ? !row.when(p) : false,
+      text = (i: HTMLInputElement, t: unknown) => {
+        if (i.value !== String(t)) i.value = String(t);
+      };
+    el.classList.toggle('rp-off', off);
+    el.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button,input').forEach(x => {
+      x.disabled = off;
+      const k = x.dataset;
+      if (k.rpSet && row.type === 'switch') {
+        x.classList.toggle('on', !!v);
+        x.setAttribute('aria-checked', String(!!v));
+        k.val = v ? '' : '1';
+      } else if (k.rpSet) {
+        x.classList.toggle('on', String(v) === k.val);
+        x.setAttribute('aria-pressed', String(String(v) === k.val));
+      } else if (k.rpNum) text(x as HTMLInputElement, shown(row, v));
+      else if (k.rpRange) text(x as HTMLInputElement, shown(row, (Array.isArray(v) ? v : [0, 0])[Number(k.i)]));
+      else if (k.rpList) text(x as HTMLInputElement, Array.isArray(v) ? v.join(', ') : v);
+    });
+  }
   function groupHtml(g: Group, p: Drag.Profile, readOnly: boolean) {
     const main = g.rows.filter(r => !r.more),
       more = g.rows.filter(r => r.more);
@@ -759,9 +789,7 @@ const RuleProfilesLib = (function (root: any) {
     const ch = new Set(changed(p));
     const item = (g: Group) =>
       `<button type="button" class="rp-ri" data-rp-go="${g.id}"><span class="rp-riic">${icon(g.icon, 16)}</span><span class="rp-rit"><b>${esc(g.title)}</b></span>${ch.has(g.id) ? '<span class="rp-changed">Changed</span>' : ''}</button>`;
-    return `<input type="search" class="rp-search" data-rp-search placeholder="Search settings" aria-label="Search settings"><div class="rp-rlabel">Simple settings first</div>${GROUPS.filter(
-      g => g.simple
-    )
+    return `<div class="rp-rlabel">Simple settings first</div>${GROUPS.filter(g => g.simple)
       .map(item)
       .join('')}<div class="rp-rlabel">Only if you need it</div>${GROUPS.filter(g => !g.simple)
       .map(item)
@@ -780,23 +808,39 @@ const RuleProfilesLib = (function (root: any) {
     d.className = 'appdlg rp-dlg';
     d.setAttribute('aria-label', 'Rule profile');
     d.innerHTML = `<header class="rp-head"><span class="rp-headic">${icon('shield', 24)}</span><div class="rp-headw"><div class="rp-eye">Rule profile${used.length ? ` · used by ${used.length} race setup${used.length === 1 ? '' : 's'}` : ''}</div>${readOnly ? `<h3 class="rp-name">Standard rules</h3>` : `<input class="rp-name" data-rp-name value="${esc(p.name)}" maxlength="60" aria-label="Name of the profile">`}<div class="rp-chips" data-rp-chips></div></div><button type="button" class="btn rp-x" data-rp-close aria-label="Close">✕</button></header>
-      <div class="rp-body"><nav class="rp-rail" data-rp-rail></nav><div class="rp-main"><div class="rp-plain" data-rp-plain></div><div data-rp-secs></div></div></div>
+      <div class="rp-body"><nav class="rp-rail"><input type="search" class="rp-search" data-rp-search placeholder="Search settings" aria-label="Search settings"><div class="rp-rlist" data-rp-rail></div></nav><div class="rp-main"><div class="rp-plain" data-rp-plain></div><div data-rp-secs></div></div></div>
       <footer class="rp-foot"><p class="error" data-rp-err role="alert"></p>${readOnly ? '<span class="muted">The standard rules cannot be changed: Copy them on the page to make your own profile.</span><button type="button" class="btn" data-rp-close>Close</button>' : '<button type="button" class="btn" data-rp-close>Cancel</button><button type="button" class="btn primary" data-rp-save>Save profile</button>'}</footer>`;
     document.body.appendChild(d);
     const $ = (sel: string) => d.querySelector(sel) as HTMLElement | null;
-    const draw = (sections = true) => {
+    const words = () => {
       $('[data-rp-chips]')!.innerHTML = chips(p)
         .map(c => `<span class="rp-chip">${esc(c)}</span>`)
         .join('');
       $('[data-rp-plain]')!.innerHTML = plainHtml(p);
       $('[data-rp-rail]')!.innerHTML = railHtml(p, used);
-      if (sections) $('[data-rp-secs]')!.innerHTML = GROUPS.map(g => groupHtml(g, p, readOnly)).join('');
     };
-    draw();
-    const set = (key: string, raw: unknown, redraw = true) => {
+    words();
+    $('[data-rp-secs]')!.innerHTML = GROUPS.map(g => groupHtml(g, p, readOnly)).join('');
+    // A number that was typed is taken when the mouse goes down on something else. What is under the mouse stays where it is until the button is up, or
+    // that click is lost: the rows change in place (which also keeps the focus and the search), the words and the rail follow after the click.
+    let down = false,
+      later = false;
+    const caughtUp = () => {
+      down = false;
+      if (!later) return;
+      later = false;
+      words();
+    };
+    d.addEventListener('pointerdown', () => {
+      down = true;
+    });
+    for (const up of ['pointerup', 'pointercancel']) d.addEventListener(up, () => setTimeout(caughtUp, 0));
+    const set = (key: string, raw: unknown) => {
       p = setValue(p, key, raw);
       dirty = true;
-      draw(redraw);
+      for (const r of ROWS) syncRow(d, r, p);
+      if (down) later = true;
+      else words();
     };
     const rowOf = (key: string) => ROWS.find(r => r.key === key)!;
     const close = async () => {
@@ -856,6 +900,8 @@ const RuleProfilesLib = (function (root: any) {
     d.onchange = (ev: Event) => {
       const t = ev.target as HTMLInputElement;
       if (readOnly || !t || !t.dataset) return;
+      const key = t.dataset.rpNum || t.dataset.rpRange;
+      if (key && !String(t.value).trim()) return syncRow(d, rowOf(key), p); // (emptied: the value it had comes back, it is not a 0)
       if (t.dataset.rpNum) {
         const row = rowOf(t.dataset.rpNum),
           n = Number(String(t.value).replace(',', '.'));

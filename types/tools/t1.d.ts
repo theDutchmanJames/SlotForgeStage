@@ -116,7 +116,7 @@ declare namespace SF {
     /** settings on a row */
     cols?: number;
   }
-  /** One entry of the settings search (renderer/settingsindex.js), made by tools/settings-index/generate.cts from the harvest of the App Settings pages. */
+  /** One entry of the settings search (renderer/settingsindex.js), first made from a harvest of the App Settings pages. */
   interface SettingsIndexEntry {
     /** the words on the page */
     t: string;

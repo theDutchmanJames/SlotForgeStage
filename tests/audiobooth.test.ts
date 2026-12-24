@@ -82,7 +82,15 @@ test('an urgent call stops what plays and the queue goes on with it; Stop emptie
     stop: () => stops++
   };
   const line = (text: string) => ({ on: true, lines: [{ text, mode: 'text' }] });
-  const set = { ...Sound.defaultSet(), id: 'q', calls: { dragrun: { on: true, lines: [{ file: 'data:audio/wav;base64,AA', mode: 'file' }] }, dragmov: line('Second'), prerace: line('Urgent') } };
+  const set = {
+    ...Sound.defaultSet(),
+    id: 'q',
+    calls: {
+      dragrun: { on: true, lines: [{ file: 'data:audio/wav;base64,AA', mode: 'file' }] },
+      dragmov: line('Second'),
+      prerace: line('Urgent')
+    }
+  };
   assert(Announcer.CALLS.some((c: { id: string }) => c.id === 'dragrun'));
   Sound.say(set, 'dragrun', {});
   Sound.say(set, 'dragmov', {});
@@ -119,11 +127,25 @@ test('the sample race: the pair staged, the winner, the figures, a new No. 1 and
   );
   assert.deepEqual(
     steps.filter((s: { title?: string }) => s.title).map((s: { title?: string }) => s.title),
-    ['Before the start', 'Prestaged', 'Staged', 'A perfect light', 'The winner', 'The figures', 'New No. 1 qualifier', 'The winner of the final']
+    [
+      'Before the start',
+      'To the strip',
+      'Prestaged',
+      'Staged',
+      'A perfect light',
+      'The winner',
+      'The figures',
+      'New No. 1 qualifier',
+      'The winner of the final'
+    ]
   );
   assert.equal(steps.find((s: { id: string }) => s.id === 'dragmov').vars.driver, 'Byorn');
   assert.equal(steps.find((s: { id: string }) => s.id === 'dragmov').vars.other, 'Anna');
-  for (const s of steps) assert(Announcer.CALLS.some((c: { id: string }) => c.id === s.id), s.id + ' is a call of the catalogue');
+  for (const s of steps)
+    assert(
+      Announcer.CALLS.some((c: { id: string }) => c.id === s.id),
+      s.id + ' is a call of the catalogue'
+    );
   const html = AB.sampleHtml(steps, 0, { prerace: true, dragmov: 'now' });
   assert.match(html, /class="ab-tr done"[^]*Before the start[^]*said/);
   assert.match(html, /class="ab-tr now"[^]*The winner[^]*● speaking/);

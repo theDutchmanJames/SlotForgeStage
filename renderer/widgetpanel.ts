@@ -236,16 +236,20 @@ const WidgetPanel = (() => {
       vf = fonts('value', 'Font', 'Weight', w.valueBold === false ? 400 : null),
       sf = fonts('support', 'Small text', 'Its weight'),
       family = String((w.fonts as Opt | undefined)?.value || ''),
+      // (a Drag widget draws its own title and figures, in the size and fonts of its theme: only the words of its title count)
+      drawn = every(x => !!G.Widgets?.def(x.type)?.ownTitle),
       text: Sub[] = [];
     text.push({
       name: 'Title',
-      main: p.showTitle + (shown ? p.title + p.titleAlign + c.ty('titleSize', 'Size') : ''),
-      more: shown ? tf.font + tf.weight + tf.note : '',
+      main: p.showTitle + (shown ? p.title + (drawn ? '' : p.titleAlign + c.ty('titleSize', 'Size')) : ''),
+      more: shown && !drawn ? tf.font + tf.weight + tf.note : '',
       state: say(x => [x.showTitle !== false, x.title], shown ? w.title || 'Standard' : 'Off'),
-      keys: ['title', 'showTitle', 'titleAlign', 'titleSize', 'titleBold', ...ty('titleSize'), 'fonts.title', 'fonts.titleWeight'],
-      find: 'widget title title alignment title in bold title font title weight title size'
+      keys: drawn
+        ? ['title', 'showTitle']
+        : ['title', 'showTitle', 'titleAlign', 'titleSize', 'titleBold', ...ty('titleSize'), 'fonts.title', 'fonts.titleWeight'],
+      find: drawn ? 'widget title' : 'widget title title alignment title in bold title font title weight title size'
     });
-    text.push({
+    const sizeSub: Sub = {
       name: 'Size',
       main:
         c.ty('mode', '', [
@@ -267,8 +271,8 @@ const WidgetPanel = (() => {
       state: say(x => F.typography(x).mode, t.mode === 'manual' ? 'My size' : 'Fits by itself'),
       keys: ['textSize', ...ty('mode', 'valueSize', 'shrink', 'longText', 'minSize')],
       find: 'text sizing minimum value size primary value size shrink to fit long names and descriptions'
-    });
-    text.push({
+    };
+    const fontSub: Sub = {
       name: 'Font and colour',
       main:
         vf.font +
@@ -303,7 +307,8 @@ const WidgetPanel = (() => {
         ...['fonts.value', 'fonts.valueWeight', 'fonts.support', 'fonts.supportWeight']
       ],
       find: 'fonts text colour automatic contrast value styling and alignment value in bold value in italic text alignment value font value weight supporting text font browse installed fonts'
-    });
+    };
+    if (!drawn) text.push(sizeSub, fontSub);
     // Look
     const theme = T ? named(T.THEMES, T.of(w, layout)) : '',
       source = (key: string): Pair[] => [['theme', 'As the theme'], ...lane(key), ['custom', 'My own']],
@@ -535,7 +540,7 @@ const WidgetPanel = (() => {
       }
     ];
     return {
-      text: { subs: text, state: text.find(s => s.name === 'Size')?.state || '' },
+      text: { subs: text, state: drawn ? text[0].state : sizeSub.state },
       look: { subs: look, state: look[0].state },
       effects: { subs: effects, state: lit ? lit + ' on' : 'None' },
       states: { subs: states, state: states[0]?.state || '' },

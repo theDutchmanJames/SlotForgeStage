@@ -978,7 +978,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       sel = () => run<SF.Widget>('state.editing.sel[0]'),
       pick = (id: string, v: string) => E('side').onchange({ target: { id, value: v, dataset: {} } }),
       n0 = run<number>('state.editing.draft.widgets.length');
-    run("editorAdd('drrt')");
+    run("editorAdd('name')");
     say(
       'alignment: every widget has Title alignment (left) and Text alignment (center) as its standard',
       /id="s-talign">[\s\S]*?<option value="left" selected>/.test(h()) &&
@@ -1303,8 +1303,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('the copy was moved into the same row', widgets()[1].x === 300 && widgets()[1].y === 100);
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
   say(
-    'Duplicate repeats the step you moved the last copy by (a row); there is no third lane, so it stays in the last one',
-    widgets().length === 3 && widgets()[2].lane === 1 && widgets()[2].x === 500 && widgets()[2].y === 100
+    'Duplicate repeats the step you moved the last copy by (a row); from the right lane the copy is for the left one',
+    widgets().length === 3 && widgets()[2].lane === 0 && widgets()[2].x === 500 && widgets()[2].y === 100
   );
   drag(onW(2, { clientX: 600, clientY: 130 }), 0, 100); // nudge the newest copy down, which changes the step for the next one
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
@@ -3072,7 +3072,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'every call sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 16 &&
+        run('Announcer.CALLS.length') === 42 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
@@ -3336,7 +3336,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
           'On the strip|The start|Race moments|The crowd|Trouble|Background sounds' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 16
+        (h().match(/class="audcall"/g) || []).length === 42
     );
     say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 12 sounds have a file'));
     say(
@@ -3574,7 +3574,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       addA[2].calls.dragredlight.lines[2].text === 'Oh no, {driver}!' &&
       addA[2].calls.dragno1.on === false &&
       addA[2].calls.prerace.on === true &&
-      addA[2].calls.prerace.lines.length === 1
+      addA[2].calls.prerace.lines.length === 2
   );
   say(
     '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, not again within), and a sound that is switched off',
@@ -3610,7 +3610,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 16 && Number(m[1]) === on && on <= 16 && Object.keys(addA![2].calls).length > 16;
+      return !!m && Number(m[2]) === 42 && Number(m[1]) === on && on <= 42 && Object.keys(addA![2].calls).length > 42;
     })()
   );
   store.drivers = [

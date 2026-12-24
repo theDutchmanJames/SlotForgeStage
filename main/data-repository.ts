@@ -10,8 +10,9 @@ class DataRepository {
   constructor(db: Database) {
     this.db = db;
   }
-  list(entity: string) {
-    return this.db.list(entity);
+  list(entity: string, options?: SF.ListOptions | null) {
+    const rows = this.db.list(entity);
+    return options?.light === true ? require('./compatibility-read').withoutMedia(rows) : rows;
   }
   choices(entity: string) {
     return this.db.list(entity).map((r: SF.RecordBase) => ({ id: r.id, name: r.name || 'Untitled' }));

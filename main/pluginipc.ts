@@ -15,6 +15,7 @@ function register({
   appVersion,
   root,
   launch,
+  quit = () => app.quit(),
   getSettings = (): SF.Settings => ({}),
   onTiming = () => {}
 }: {
@@ -28,6 +29,7 @@ function register({
   appVersion: string;
   root: string;
   launch?: (init: { dataDir: string; manifest: SF.PluginStoredManifest }) => unknown;
+  quit?: () => void;
   getSettings?: () => SF.Settings;
   onTiming?: (event: object) => void;
 }) {
@@ -169,7 +171,7 @@ function register({
     'restartSafe',
     () => {
       app.relaunch({ args: [...process.argv.slice(1).filter(a => a !== '--disable-plugins'), '--disable-plugins'] });
-      app.quit();
+      quit();
     },
     true
   );

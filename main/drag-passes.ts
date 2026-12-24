@@ -14,6 +14,43 @@ const text = (v: unknown, max = 200) => typeof v === 'string' && v.length <= max
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v); // any: a stored row, read by name
 const isPass = (row: unknown): row is SF.DragPassRow => object(row) && row.kind === 'pass';
 
+// A beam that flickers gives hundreds of events a second. A pass with too many of them is kept with fewer, never refused: everything from shortly before
+// the tree and the last staging edges; a beam that kept switching during the run itself loses the middle of its events, the other beams none.
+const MAX_BEAMS = 5000,
+  STAGING_BEAMS = 1000,
+  BEFORE_TREE_US = 2000000;
+type BeamEvent = { role?: unknown; us?: unknown };
+// at most `room` events, shared by the beams: the quiet beams first, whole; of a busy one its first and last events (first = false: only its last)
+function thin(list: BeamEvent[], room: number, first: boolean) {
+  const byRole = new Map<unknown, BeamEvent[]>();
+  for (const e of list) {
+    const g = byRole.get(e.role);
+    if (g) g.push(e);
+    else byRole.set(e.role, [e]);
+  }
+  const keep = new Set<BeamEvent>(),
+    groups = [...byRole.values()].sort((a, b) => a.length - b.length);
+  let left = room;
+  groups.forEach((g, i) => {
+    const share = Math.floor(left / (groups.length - i)),
+      head = first ? Math.floor(share / 2) : 0,
+      kept = g.length <= share ? g : [...g.slice(0, head), ...g.slice(g.length - (share - head))];
+    kept.forEach(e => keep.add(e));
+    left -= kept.length;
+  });
+  return list.filter(e => keep.has(e));
+}
+function trimmed<T>(row: T): T {
+  if (!isPass(row)) return row;
+  const { beams, treeStartUs } = row as SF.DragPassRow & { beams?: unknown; treeStartUs?: unknown };
+  if (!Array.isArray(beams) || beams.length <= MAX_BEAMS || !beams.every(object)) return row;
+  const from = ok(treeStartUs) ? treeStartUs - BEFORE_TREE_US : -Infinity,
+    late = beams.filter(e => !(ok(e.us) && e.us < from)),
+    early = beams.filter(e => ok(e.us) && e.us < from);
+  const staging = thin(early, STAGING_BEAMS, false);
+  return { ...row, beams: [...staging, ...thin(late, MAX_BEAMS - staging.length, true)] };
+}
+
 // one pass row as the race window sends it (a stored one has its id and sessionId too)
 function checkPass(row: Record<string, any>, i: number) {
   // any: untrusted IPC payload, checked field by field
@@ -33,7 +70,7 @@ function checkPass(row: Record<string, any>, i: number) {
   if (!Array.isArray(row.fouls) || row.fouls.length > 20 || row.fouls.some((f: unknown) => !text(f, 40))) bad('fouls');
   if (row.splits !== undefined && row.splits !== null && (!object(row.splits) || Object.values(row.splits).some(v => v !== null && !ok(v))))
     bad('splits');
-  if (row.beams !== undefined && (!Array.isArray(row.beams) || row.beams.length > 5000 || row.beams.some((b: unknown) => !object(b))))
+  if (row.beams !== undefined && (!Array.isArray(row.beams) || row.beams.length > MAX_BEAMS || row.beams.some((b: unknown) => !object(b))))
     bad('beams');
   if (!text(row.date, 40) || !Number.isFinite(Date.parse(row.date))) bad('date');
 }
@@ -48,6 +85,29 @@ function check(session: unknown, rows: unknown) {
   rows.forEach((r, i) => {
     if (isPass(r)) checkPass(r, i);
   });
+}
+// A race whose results went to a file and were imported from it (its rescueKey) is saved from the race screen after all. found: the sessions made by those
+// imports, with their rows. The same passes: the id of that session, so nothing is stored twice. Other passes (the race went on after the file was
+// written): an error, because taking the imported session for the race would lose them.
+function imported(found: { id: string; rows: unknown[] }[], rows: unknown[]) {
+  if (!found.length) return null;
+  const keys = (list: unknown[]) =>
+    JSON.stringify(
+      list
+        .map(r => {
+          const p = object(r) ? r : {};
+          return JSON.stringify(
+            [p.runId, p.lane, p.time, p.rtUs, p.etUs, p.result, !!p.rerun, !!p.invalid, p.fouls || []].map(v => v ?? null)
+          );
+        })
+        .sort()
+    );
+  const want = keys(rows),
+    same = found.find(f => keys(f.rows) === want);
+  if (same) return same.id;
+  throw Error(
+    `This race is already in the Database, imported from a file, but with other passes (${found.map(f => f.rows.length).join(' and ')} there, ${rows.length} here). Delete that session in the Database, then save again.`
+  );
 }
 // the session as it is kept: a drag session without its event (kept as a dragevents record) and with the number of its passes
 function stored(session: SF.NewSession, rows: unknown[]): SF.NewSession {
@@ -108,7 +168,7 @@ function corrected(input: any, from: { session: unknown; event: unknown; rows: u
     if (!isPass(row) || row.runId !== input.runId || row.rerun || seen.has(row.id)) return bad('That run is not in the saved session.');
     if (!object(c.patch) || Object.keys(c.patch).some(k => !FIXABLE.includes(k))) return bad('Only fouls and results can be corrected.');
     seen.add(row.id);
-    const next = { ...row, ...JSON.parse(JSON.stringify(c.patch)) };
+    const next = trimmed({ ...row, ...JSON.parse(JSON.stringify(c.patch)) });
     checkPass(next, i);
     return next as SF.Lap;
   });
@@ -134,7 +194,8 @@ function corrected(input: any, from: { session: unknown; event: unknown; rows: u
 
 // ---- reading ----
 const KEYS = ['carId', 'driverId', 'stripId', 'classId', 'eventId', 'sessionId'];
-// api.dragPasses(query): { carId?, driverId?, stripId?, classId?, eventId?, sessionId?, limit? (default 200, at most 20000) }
+// api.dragPasses(query): { carId?, driverId?, stripId?, classId?, eventId?, sessionId?, limit? (default 200, at most 20000), all? (true: every pass,
+// the limit does not count: the records and the all-time figures need the oldest pass too) }
 function query(value: unknown) {
   if (value === undefined || value === null) value = {};
   if (!object(value)) throw Error('Invalid pass query.');
@@ -147,7 +208,7 @@ function query(value: unknown) {
   }
   const limit = value.limit ?? 200;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20000) throw Error('Invalid pass query.');
-  out.limit = limit;
+  out.limit = value.all === true ? Infinity : limit;
   return out;
 }
 function matches(p: unknown, q: SF.DragPassQuery) {
@@ -176,9 +237,12 @@ function answer(rows: SF.DragPassRow[], q: SF.DragPassQuery) {
     .slice(0, q.limit)
     .map(({ row }) => {
       if (q.sessionId) return row;
-      const { beams: _beams, ...rest } = row as SF.DragPassRow & { beams?: unknown };
-      return rest;
+      return withoutBeams(row);
     });
+}
+function withoutBeams(row: SF.DragPassRow) {
+  const { beams: _beams, ...rest } = row as SF.DragPassRow & { beams?: unknown };
+  return rest;
 }
 function jsonPasses(db: SF.JsonDatabaseHandle, value: unknown) {
   const q = query(value);
@@ -210,7 +274,7 @@ function sqlitePasses(s: SF.SqliteWorkSession, value: unknown) {
       )
       .iterate(...args)) {
       const row = JSON.parse(r.json);
-      if (matches(row, q)) rows.push(row);
+      if (matches(row, q)) rows.push(q.sessionId ? row : withoutBeams(row));
     }
     return answer(rows, q);
   });
@@ -221,6 +285,8 @@ module.exports = {
   isPass,
   checkPass,
   check,
+  trimmed,
+  imported,
   stored,
   eventRecord,
   withoutSession,

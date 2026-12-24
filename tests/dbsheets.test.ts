@@ -93,7 +93,7 @@ test('the record from the saved passes: events, passes, wins, low ET, the first 
   assert(S.underRail('tracks', t).includes('low ET 1.0870') && S.underRail('tracks', t).includes('Anna'));
   assert(S.recordHtml('drivers', 'Zed', S.recordOf('drivers', 'z', passes)).includes('Zed has no saved pass yet.'));
   for (const f of ['renderer/database.js', 'renderer/database/manager.js'])
-    assert(has(code(f), 'await api.dragPasses({ limit: 20000 })'), 'the sheet and the delete question count the passes');
+    assert(has(code(f), 'await api.dragPasses({ all: true })'), 'the sheet and the delete question count the passes');
 });
 
 test('Delete a driver: what goes, Retire and Merge first, Delete only with the name typed', () => {

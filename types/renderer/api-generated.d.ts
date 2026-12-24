@@ -87,7 +87,7 @@ declare namespace SF {
     /** asks 'voices:report' */
     voiceReport(): Promise<any>;
     /** asks 'db:list' */
-    list(entity: any): Promise<any>;
+    list(entity: any, options?: any): Promise<any>;
     /** asks 'db:get' */
     getRecord?(entity: any, id: any): Promise<any>;
     /** asks 'db:editor-read' */

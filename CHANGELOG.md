@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.10.1 — the whole app reviewed
+
+Every part of the app was gone through, and what came out of it is fixed. The board sketch is now 1.2.1; a board with an older sketch keeps working.
+
+### Fixed: the result of a race
+
+- **A foul called while a run is held for review counts.** It was lost before, so the wrong racer could win.
+- **A dial-in changed after an abort or before a rerun is used.** The pair was called with the old one before.
+- **King of the Hill:** Next pair no longer sends a challenger out alone, and the hill can not go to somebody who did not race.
+- **Bracket and Index setups on the standard rules have a breakout**, as Home and Help say.
+- **An index profile uses the class index** in a ladder, King of the Hill and match races as well.
+- **Both lanes run out of time: rerun.** With a handicap the slower dial-in always lost before.
+- **A car that never staged** no longer beats one that left a thousandth too early.
+- **A red-lit car keeps its ET**, also when it finishes last.
+
+### Fixed: safety and hardware
+
+- **Abort and Rerun switch the lane power off** when the board does that. The power stayed on before.
+- **Cut the power after the finish** also happens when you accept the run early.
+- **Continue after a lane call gives the full countdown again.**
+- **The win light follows the director's changes**, and goes off when there is no winner any more.
+- **ESP32:** the wiring texts are for 3.3 V.
+
+### Fixed: your data
+
+- **A race that was interrupted is kept.** Starting another one asks first.
+- **Large photo collections** no longer make the lists of cars and racers fail.
+- **Backups to a USB stick** (exFAT or FAT32) work.
+- **An item opened with Find** keeps its photos, notes and own fields when you save it, also in a large collection.
+- **The widget theme of a layout is saved.**
+- **"SQLite request queue is full"** no longer appears when a busy computer draws several pages at once.
+
+### The spoken calls
+
+- **You hear what matters.** The winner after a double breakout, the next pair after a qualifying run and "on deck" at the first pair were often never said, because the figures of the run were in front of them. Now who won, who comes to the strip and who is next always come through, and the figures make way when it gets busy.
+- **26 new calls:** the pair that comes to the strip and in which lane, the session or round that begins, lane choice, the dial-ins, ten seconds left to stage, a racer who is out, swapped lanes, no winner, a decision of the race director, a changed result, a result that is taken back, the end of qualifying, a strip record, a racer's best run, run stopped, the pair runs again, a racer who calls, the repair pause, the race goes on, a rain delay, timing connection lost and restored, King of the Hill, the score of a match race and the end of the event.
+- **Stops come first.** A stopped run ends everything that is being said; a racer who calls, the shot clock and a lost connection cut off the figures and the news.
+- **New sentences,** at least two for every call. A red light says how much too soon, a double breakout says who had the bigger one, and without a speed trap the figures are said without a speed (nothing was said before).
+- **Your audio sets keep what is yours.** Ready-made sentences are renewed; a sentence or recording of your own stays, and a call that was off stays off. In a new set the staging calls, the dial-ins and a racer's best run are off.
+
+### Better
+
+- **km/h everywhere** when you chose it: the race window, the slips, the results, the phones, the spoken calls and the widgets.
+- **Repair pause** has a button in each lane card.
+- **The Race Director page** can finish a run that is held for review.
+- **The full-screen race screen asks less of the computer:** the page under it is no longer drawn.
+- After an abort the bar and the time slip no longer ask to accept a run that was stopped.
+
 ## 0.10.0 — buttons at the strip, TrackMate DragPro
 
 The board sketch is now 1.2.0: upload it once more to use the buttons. A board that runs 1.1 keeps its pins, and it keeps working without the upload.

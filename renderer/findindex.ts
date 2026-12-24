@@ -13,7 +13,7 @@ const FindIndexLib = (function (root: any) {
       .toLowerCase()
       .normalize('NFD')
       .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9.:]+/g, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}.:]+/gu, ' ')
       .trim();
   const etText = (us: unknown) => (Number(us) > 0 ? U.fmt(Number(us), 3) : '');
   const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -428,6 +428,8 @@ const FindIndexLib = (function (root: any) {
       kind = o.kind && o.kind !== 'all' ? o.kind : '';
     const pool = (only ? items.filter((x: SF.FindItem) => x.kind === 'do') : items).concat(only ? [] : o.settings || []);
     const counts = { all: 0 };
+    // (something typed that holds no letter or number finds nothing: the list for an empty box would put an action under Enter)
+    if (text.trim() && !norm(text)) return { best: null, list: [], counts };
     // "Its events": the events linked to one thing (a strip, a racer, a car, a series), the newest first
     if (o.of && o.of.id) {
       const list = items

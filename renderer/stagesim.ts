@@ -154,6 +154,12 @@ const StageSimLib = (function (root: any) {
       const held = k !== 'stop' && btnDown(k);
       S.btns[k] = { raw: held, on: held, at: nowUs() };
     };
+    // (a stop stays until RESUME, also when its button gets another pin; a button that was down counts as let go)
+    const btnDetach = (k: string, now: number) => {
+      const down = !!S.btns[k] && S.btns[k].on;
+      delete S.btns[k];
+      if (down) event(`C ${k} 0 ${now}`);
+    };
     const blockedLevel = (k: string, lv: number) => (C().inv[k] ? lv !== 0 : lv === 0);
     const inBlocked = (l: Lane, role: string) => {
       const k = fkey(l, role, false);
@@ -616,8 +622,7 @@ const StageSimLib = (function (root: any) {
           S.tests = [];
           S.cfg = defaults(board);
           S.beams = {};
-          S.btns = {};
-          S.halted = false;
+          for (const k of Object.keys(S.btns)) btnDetach(k, now);
           send('I forgotten (not saved)');
           break;
         default:
@@ -784,8 +789,7 @@ const StageSimLib = (function (root: any) {
       if (S.tree.state === 'r') return err('refused: tree running');
       if ((C().btn[key] || '') === pin && (C().btnInv[key] || 0) === inv) return;
       delete C().btn[key];
-      delete S.btns[key];
-      if (key === 'stop') S.halted = false;
+      btnDetach(key, nowUs());
       C().btnInv[key] = inv;
       if (!pin) return;
       C().btn[key] = pin;

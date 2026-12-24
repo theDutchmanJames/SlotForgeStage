@@ -453,8 +453,9 @@ const DragEventsLib = (function (root: any) {
   function kothRecord(k: Koth, winnerId: string | null, rerun = false): Koth {
     const n = clone(k),
       cur = kothNext(n);
-    if (!cur || rerun) return n;
-    const w = winnerId === cur.king || winnerId === cur.challenger ? winnerId : null;
+    // (a winner who is not in this pair: nothing changes hands)
+    if (!cur || rerun || (winnerId !== null && winnerId !== cur.king && winnerId !== cur.challenger)) return n;
+    const w = winnerId;
     n.history.push({ king: cur.king, challenger: cur.challenger, winner: w });
     if (w === cur.king) n.defenses[w] = (n.defenses[w] || 0) + 1;
     else if (w) n.king = w;

@@ -1,4 +1,4 @@
-# SlotForge Stage board sketch 1.2.0 (protocol SFSTAGE 1)
+# SlotForge Stage board sketch 1.2.1 (protocol SFSTAGE 1)
 
 The sketch for the **SlotForge Stage board**: the beams, the Christmas tree, the win lights and the lane relays of a two-lane slot car drag strip, driven
 by SlotForge Stage over USB (115200 baud). One sketch for an **Arduino Mega 2560**, **Uno R3**, **Nano V3** and an **ESP32** (DevKit / WROOM-32).

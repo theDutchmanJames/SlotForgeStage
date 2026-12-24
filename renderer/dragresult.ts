@@ -10,7 +10,7 @@ const DragResultLib = (function (root: any) {
   const LANES: Drag.Lane[] = ['L', 'R'];
   const OTHER: Record<Drag.Lane, Drag.Lane> = { L: 'R', R: 'L' };
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const { esc, fmt, fmtRt, mph, icon } = S;
+  const { esc, fmt, fmtRt, speed, icon } = S;
 
   // ---- the parts every screen has ----
   const chip = (cls: string, k: string, v: string, unit = '') =>
@@ -134,8 +134,8 @@ const DragResultLib = (function (root: any) {
         (ok(x.et) ? fmt(b, x.et) : x.fouls.includes('deslot') ? 'DNF' : '–'),
       'drr-et ' + (x.low || x.record ? 'drr-lo' : over !== null && over < 0 ? 'drr-neg' : '')
     );
-    const sp = S.speed(b, x.mmps);
-    row('MPH', sp ? `<small>scale ${Math.round(sp.scaleMph)}</small>${U.fmtSpeed(sp.realMph)}` : '–');
+    const sp = speed(b, x.mmps);
+    row(S.unitHead(b), sp === '–' ? sp : `<small>scale ${S.scaleSpeed(b, x.mmps)}</small>${sp}`);
     const sub = [x.num ? '#' + x.num : '', x.car, x.cls].filter(Boolean).join(' · ');
     return `<article class="drr-slip drr-${l} ${x.win ? 'drr-won' : s.winner ? 'drr-lost' : ''}"><div class="drr-sh"><span class="drr-lt">${esc(x.label)}</span><div><b>${esc(x.name)}</b><small>${esc(sub)}</small>${badges}</div>${s.single && !s.bye ? '' : `<span class="drr-win ${x.win ? 'drr-on' : ''}"><i></i>WIN</span>`}</div><dl class="drr-fig">${rows.join('')}</dl></article>`;
   }
@@ -361,10 +361,10 @@ const DragResultLib = (function (root: any) {
   }
   function qRow(o: SF.DragResultInput, r: SF.DragQualRow, isNew: boolean) {
     const b = o.book;
-    return `<div class="drr-rw ${r.pos === 1 && ok(r.et) ? 'drr-top' : ''} ${r.bump ? 'drr-bump' : ''} ${isNew ? 'drr-new' : ''} ${r.inField ? '' : 'drr-out'}"><span class="drr-pos ${r.pos < 4 && ok(r.et) ? 'drr-p' + r.pos : ''}">${r.pos}</span><b>${esc(r.name)}</b><span class="drr-t">${fmt(b, r.et)}</span><span class="drr-m">${mph(b, r.mmps)}</span><span class="drr-s">${r.bump ? 'BUMP' : r.inField ? r.passes : 'DNQ'}</span></div>`;
+    return `<div class="drr-rw ${r.pos === 1 && ok(r.et) ? 'drr-top' : ''} ${r.bump ? 'drr-bump' : ''} ${isNew ? 'drr-new' : ''} ${r.inField ? '' : 'drr-out'}"><span class="drr-pos ${r.pos < 4 && ok(r.et) ? 'drr-p' + r.pos : ''}">${r.pos}</span><b>${esc(r.name)}</b><span class="drr-t">${fmt(b, r.et)}</span><span class="drr-m">${speed(b, r.mmps)}</span><span class="drr-s">${r.bump ? 'BUMP' : r.inField ? r.passes : 'DNQ'}</span></div>`;
   }
-  const qHead =
-    '<div class="drr-hd"><span></span><span>Racer</span><span>Best ET</span><span>MPH</span><span style="text-align:center">Runs</span></div>';
+  const qHead = (b: SF.DragBook) =>
+    `<div class="drr-hd"><span></span><span>Racer</span><span>Best ET</span><span>${S.unitHead(b)}</span><span style="text-align:center">Runs</span></div>`;
   function nextView(o: SF.DragResultInput) {
     const f = o.frame,
       b = o.book,
@@ -410,7 +410,7 @@ const DragResultLib = (function (root: any) {
     let side: string;
     if (f.ladder) side = `<h3 class="drr-h3">Ladder <small>${f.event.entrants} cars</small></h3>${ladderHtml(o)}`;
     else if (f.qual)
-      side = `<h3 class="drr-h3">Qualifying <small>after ${b.slips.filter(s => s.step === 'qualifying' && !s.rerun).length} runs</small></h3><div class="drr-st" style="flex:1">${qHead}${f.qual.rows
+      side = `<h3 class="drr-h3">Qualifying <small>after ${b.slips.filter(s => s.step === 'qualifying' && !s.rerun).length} runs</small></h3><div class="drr-st" style="flex:1">${qHead(o.book)}${f.qual.rows
         .slice(0, 9)
         .map(r => qRow(o, r, false))
         .join('')}</div>`;
@@ -499,7 +499,7 @@ const DragResultLib = (function (root: any) {
           chip('', 'Session', `${Math.min(session, q.sessions)} / ${q.sessions}`)
         ]
       }),
-      `<div class="drr-q" ${second.length ? '' : 'style="grid-template-columns:1fr"'}><div class="drr-st">${qHead}${list(shown.slice(0, half))}${pad(second.length ? 0 : 8 - shown.length)}</div>${second.length ? `<div class="drr-st">${qHead}${list(second)}${pad(half - second.length)}</div>` : ''}</div>`
+      `<div class="drr-q" ${second.length ? '' : 'style="grid-template-columns:1fr"'}><div class="drr-st">${qHead(o.book)}${list(shown.slice(0, half))}${pad(second.length ? 0 : 8 - shown.length)}</div>${second.length ? `<div class="drr-st">${qHead(o.book)}${list(second)}${pad(half - second.length)}</div>` : ''}</div>`
     );
   }
 
@@ -623,12 +623,11 @@ const DragResultLib = (function (root: any) {
     } else out.push({ k: 'Low ET of the event', v: fmt(b, low.x.et), unit: 's', note: `${low.x.name} · ${low.s.title}`, cls: 'low' });
     const fast = good.filter(q => ok(q.x.mmps));
     if (fast.length) {
-      const t = fast.reduce((a, q) => (q.x.mmps! > a.x.mmps! ? q : a)),
-        sp = S.speed(b, t.x.mmps)!;
+      const t = fast.reduce((a, q) => (q.x.mmps! > a.x.mmps! ? q : a));
       out.push({
         k: 'Top speed',
-        v: U.fmtSpeed(sp.realMph),
-        unit: `mph · scale ${Math.round(sp.scaleMph)}`,
+        v: speed(b, t.x.mmps),
+        unit: `${S.unit(b)} · scale ${S.scaleSpeed(b, t.x.mmps)}`,
         note: `${t.x.name} · ${t.s.title}`,
         cls: ''
       });
@@ -679,7 +678,7 @@ const DragResultLib = (function (root: any) {
       chips.push(chip('', e.last.roundName === 'Final' ? 'Final margin' : 'Last margin', fmt(b, e.last.movUs)));
     const pts = r.some(x => x.pts);
     const row = (x: SF.DragResultRow) =>
-      `<div class="drr-row ${x.lane ? 'drr-' + x.lane : ''}${pts ? ' drr-haspts' : ''}"><span class="drr-pos ${x.pos < 4 ? 'drr-p' + x.pos : ''}">${esc(x.word)}</span><i class="drr-str"></i><b>${esc(x.name)}<small>${esc([x.car, x.note, inSeries(x)].filter(Boolean).join(' · '))}</small></b><span class="drr-t ${x.record ? 'drr-rec' : ''}"><small>${esc(x.etWord)}</small>${fmt(b, x.et)}</span><span class="drr-t"><small>MPH</small>${mph(b, x.mmps)}</span>${pts ? `<span class="drr-t drr-pts"><small>Points</small>${x.pts ? '+' + x.pts.points : '–'}</span>` : ''}</div>`;
+      `<div class="drr-row ${x.lane ? 'drr-' + x.lane : ''}${pts ? ' drr-haspts' : ''}"><span class="drr-pos ${x.pos < 4 ? 'drr-p' + x.pos : ''}">${esc(x.word)}</span><i class="drr-str"></i><b>${esc(x.name)}<small>${esc([x.car, x.note, inSeries(x)].filter(Boolean).join(' · '))}</small></b><span class="drr-t ${x.record ? 'drr-rec' : ''}"><small>${esc(x.etWord)}</small>${fmt(b, x.et)}</span><span class="drr-t"><small>${S.unitHead(b)}</small>${speed(b, x.mmps)}</span>${pts ? `<span class="drr-t drr-pts"><small>Points</small>${x.pts ? '+' + x.pts.points : '–'}</span>` : ''}</div>`;
     return screen(
       o,
       'over',
@@ -730,7 +729,7 @@ const DragResultLib = (function (root: any) {
       const more =
         i === 0
           ? cell('R/T', fmtRt(b, x.rt)) +
-            cell('MPH', mph(b, x.mmps)) +
+            cell(S.unitHead(b), speed(b, x.mmps)) +
             (last && ok(last.movUs) && x.word === 'WIN' ? cell('Margin', fmt(b, last.movUs)) : '')
           : cell('R/T', fmtRt(b, x.rt));
       return `<article class="drr-spot drr-${cls} ${x.lane ? 'drr-' + x.lane : ''}"><header class="drr-spot-h"><span class="drr-spot-av" style="--lane:var(--c,#667)">${esc(init(x.name))}<span>${x.pos}</span></span><div><p>${esc(place(x, i))}</p><h3>${esc(x.name)}</h3><span>${esc([x.car, i < 2 && x.seed ? `No. ${x.seed} qualifier` : ''].filter(Boolean).join(' · '))}${x.pts ? `<em class="drr-spot-pts">${esc([`+${x.pts.points} points`, inSeries(x)].filter(Boolean).join(' · '))}</em>` : ''}</span></div></header><div class="drr-spot-s"><div class="drr-feat ${x.record ? 'drr-rec' : ''}"><span>${esc(x.etWord)}${x.record ? ' · strip record' : ''}</span><strong>${fmt(b, x.et)}</strong></div>${more}</div></article>`;

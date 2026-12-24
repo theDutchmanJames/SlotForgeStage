@@ -172,7 +172,7 @@ const EventPagesLib = (function (root: any) {
       .map(e => {
         const owner = e.ownerId && G.byId(d.racers, e.ownerId),
           car = G.byId(d.cars, e.carId) as (SF.Slotcar & { number?: unknown }) | null,
-          w = G.numOf(e.weightG) ?? G.numOf(car && (car as Record<string, unknown>).weight);
+          w = G.numOf(e.weightG) ?? G.gramsOf(car && (car as Record<string, unknown>).weight);
         return `<tr><td class="num">${esc((car && car.number) || list.indexOf(e) + 1)}</td><td><b>${esc(owner ? owner.name : e.name)}</b>${owner ? `<small>Proxy entry${e.parcel ? ` · parcel in ${esc(G.day(e.parcel, { day: 'numeric', month: 'short' }))}` : ''}</small>` : ''}</td><td>${esc(carOf(d, e) || 'No car')}</td><td>${esc(G.className(d, e.classId))}</td><td>${esc(e.name)}</td><td class="n">${et(e.dialUs)}</td><td>${
           planned
             ? `<button type="button" class="drp-chip${e.checkedIn ? ' good' : ''}" aria-pressed="${!!e.checkedIn}" data-ev-check="${esc(e.id)}">${e.checkedIn ? '✓ Checked in' : 'Check in'}</button>`
@@ -330,7 +330,7 @@ const EventPagesLib = (function (root: any) {
     const line = (r: (typeof runs)[number], l: Lane) => {
       const p = r[l];
       if (!p) return '';
-      const red = ok(p.rtUs) && p.rtUs < 0;
+      const red = G.isRed(p);
       return `<tr class="click${r.rerun ? ' out' : ''}${openPair === r.sessionId + r.runId ? ' on' : ''}" data-ev-run="${esc(r.sessionId + r.runId)}">${l === 'L' || !r.L ? `<td rowspan="${r.L && r.R ? 2 : 1}"><b>${esc(G.whereOf(r, rounds))}</b><small>${esc(G.time(r.date))}${r.rerun ? ' · <span class="amber">rerun, not counted</span>' : ''}</small></td>` : ''}<td>${tile(l)}<b>${esc(nameOf(d, ev, p.entryId))}</b></td>${dials ? `<td class="n">${et(p.dialUs)}</td>` : ''}<td class="n${red ? ' red' : ''}">${rt(p.rtUs).replace('-', '−')}</td><td class="n">${p.splits && ok(p.splits.s60) ? et(p.splits.s60) : '–'}</td><td class="n"><b>${et(p.etUs)}</b></td><td class="n">${G.speed(p.speedMmps)}</td><td>${!r.rerun && r.winner === l ? `<i class="drp-win"></i> ${r.L && r.R ? 'Win' : 'Finished'}${ok(r.movUs) && r.L && r.R ? ` <span class="num">${et(r.movUs)}</span>` : ''}` : ''} ${(p.fouls || []).map(f => G.reasonBadge(f)).join(' ')}${r.winner === l && r.reason === 'holeshot' ? G.reasonBadge('holeshot') : ''}</td></tr>`;
     };
     const open = runs.find(r => r.sessionId + r.runId === openPair);
@@ -938,15 +938,72 @@ const EventPagesLib = (function (root: any) {
     if (inIt.length > need && kind === 'match') return 'A match race is for two cars: check in two.';
     if (inIt.some(e => !G.byId(d.racers, e.driverId) || !G.byId(d.cars, e.carId)))
       return 'An entry has a racer or a car that was deleted. Edit it or take it out.';
-    if (inIt.length > 32 && has(ev, 'ladder'))
-      return 'A ladder holds 32 cars at most; the field of the race setup cuts the rest after qualifying.';
+    if (D.tooMany(D.setupOpts(setup), inIt.length))
+      return 'A ladder holds 32 cars at most. Add qualifying or a field size to the race setup, or check cars out.';
     return '';
+  }
+  // a race that was interrupted goes on: Home's card, and the question below
+  async function bringBack(kept: Record<string, any>) {
+    // any: the snapshot that race.ts saved
+    if (liveNow() || !(await timingReady())) return;
+    state.race = { setup: kept.race.setup, track: kept.race.track, rows: kept.race.rows, resume: kept } as unknown as typeof state.race;
+    state.tab = 'race';
+    return root.render();
+  }
+  // Every start of a new race asks this last (Home, a planned event, the setup guide): there is room for one interrupted race, and the new one would
+  // write over it. true: the new race can start; false: it does not (the other one was brought back, or the question was cancelled)
+  async function askKept(): Promise<boolean> {
+    let kept: Awaited<ReturnType<NonNullable<typeof api.getResume>>> = null;
+    try {
+      if (api.getResume) kept = await api.getResume();
+    } catch {
+      // (it may well be there: starting would write over it, so that is for the user to say)
+      return !!(await Dialog.confirm(
+        'The app could not check if an interrupted race is waiting. If there is one, a new race writes over it and its passes are lost.',
+        {
+          title: 'Start a new race?',
+          ok: 'Start anyway',
+          cancel: 'Do not start',
+          danger: true
+        }
+      ));
+    }
+    if (!kept || !kept.race) return true;
+    const what = `${kept.name || 'A race'}${kept.trackName ? ' on ' + kept.trackName : ''}`;
+    const answer = await Dialog.choose(`${what} was interrupted. Its finished passes are only kept until another race starts.`, {
+      title: 'A race was interrupted',
+      choices: [
+        { value: 'back', label: 'Bring it back', note: 'Go on where it stopped. The new race can start afterwards.' },
+        { value: 'drop', label: 'Delete it and start the new race', note: 'Its passes are lost.' }
+      ]
+    });
+    if (answer === 'back') {
+      await bringBack(kept);
+      return false;
+    }
+    if (answer !== 'drop') return false;
+    if (
+      !(await Dialog.confirm('Delete the race that was interrupted? Its passes are lost.', {
+        ok: 'Delete it and start',
+        cancel: 'Keep it',
+        danger: true
+      }))
+    )
+      return false;
+    try {
+      await api.clearResume!();
+    } catch (x) {
+      await Dialog.alert('The race that was interrupted could not be deleted: ' + ((x as Error).message || x));
+      return false;
+    }
+    return !liveNow();
   }
   // hands a planned event to the race window with its own entries, dial-ins and conditions: the session is made here and opened as one that goes on
   async function start(d: Data, ev: Event) {
     if (raceKept()) return Dialog.alert('A race is still open. Finish or leave it first.');
     const why = missing(d, ev);
     if (why) return Dialog.alert(why);
+    if (!(await askKept())) return;
     const setup = G.byId(d.setups, ev.setupId) as unknown as Record<string, unknown>,
       track = G.byId(d.strips, setup.track) as unknown as Record<string, unknown>,
       opts = {
@@ -969,7 +1026,7 @@ const EventPagesLib = (function (root: any) {
         indexUs: D.classIndexOf(c, d.classes as unknown as Record<string, unknown>[]),
         ownerId: e.ownerId || '',
         ownerName: own ? own.name : '',
-        tyreSetId: (D.mountedSet(c) || D.tyreSetsOf(c)[0] || { id: '' }).id
+        tyreSetId: (D.mountedSet(c) || { id: '' }).id
       };
     });
     const ses = DragSession.create({
@@ -1067,6 +1124,9 @@ const EventPagesLib = (function (root: any) {
     facts,
     recordsOf,
     missing,
+    start,
+    askKept,
+    bringBack,
     ladderHtml,
     qualifyingHtml,
     resultsHtml,

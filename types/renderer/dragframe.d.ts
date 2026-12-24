@@ -3,6 +3,8 @@
 declare namespace SF {
   type DragStateKey =
     'idle' | 'called' | 'prestage' | 'staged' | 'tree' | 'running' | 'result' | 'review' | 'red' | 'aborted' | 'between' | 'done';
+  /** the setting speedUnit: the unit a speed is shown and typed in (stored speeds stay mm per second) */
+  type DragSpeedUnit = 'mph' | 'kmh';
   interface DragFigures {
     rt: number | null;
     et: number | null;
@@ -51,6 +53,8 @@ declare namespace SF {
     stats: {
       bestEt: number | null;
       avgRt: number | null;
+      /** how many reactions the average is made of */
+      rts: number;
       avgEt: number | null;
       lastEt: number | null;
       lastRt: number | null;
@@ -78,6 +82,8 @@ declare namespace SF {
     reason: string;
     movUs: number | null;
     rerun: boolean;
+    /** two racers and neither won */
+    noWinner: boolean;
     round: string;
   }
   interface DragQualRow {
@@ -138,6 +144,8 @@ declare namespace SF {
     laneIds: Drag.Lane[];
     decimals: number;
     rtDecimals: number;
+    /** the speed unit of the race computer, for every screen and phone (left out: the setting of the device that draws) */
+    speedUnit?: DragSpeedUnit;
     event: { name: string; kind: string; club: string; done: boolean; entrants: number; runs: number };
     round: {
       step: string;
@@ -156,6 +164,8 @@ declare namespace SF {
       startAt: number | null;
       treeAt: number | null;
       schedule: Drag.Schedule | null;
+      /** how much later than the schedule the board's own tree runs, µs per lane (0 or absent: on the schedule) */
+      shift: Partial<Record<Drag.Lane, number>>;
       shotClockLeftUs: number | null;
       paused: boolean;
     };
@@ -169,6 +179,8 @@ declare namespace SF {
       notes: string[];
     } | null;
     call: DragCallVm | null;
+    /** the lanes whose racer can still have the repair pause of this pair (left out: the rules have none) */
+    repair?: Drag.Lane[];
     next: DragFramePair[];
     feed: DragFeedRow[];
     qual: {
@@ -203,6 +215,7 @@ declare namespace SF {
     labels: Record<Drag.Lane, string>;
     now: number;
     source?: string;
+    speedUnit?: DragSpeedUnit;
     review?: boolean;
     aborted?: boolean;
     done?: boolean;

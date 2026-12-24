@@ -100,14 +100,20 @@ function list(folder: string) {
     .sort((a: any, b: any) => (a.order < b.order ? 1 : a.order > b.order ? -1 : 0)) // any: a backup of the list (filter(Boolean) left out the nulls, which TypeScript does not see); any: the same
     .map(({ order: _o, ...x }: any) => x); // any: the same
 }
-// removes the oldest automatic backups beyond `keep` (nothing else in the folder is touched) -> the names removed.
+// removes the oldest automatic backups beyond `keep` (nothing else in the folder is touched) -> the names that are really gone: one that cannot be
+// removed now (another program has it open) stays, and is tried again after the next backup.
 // mine (audit 2026-11): the names this copy of the app made. The standard folder is shared by every copy on the computer (the installed app and the
 // portable one), so only its own are counted and removed; without the list (an older state file) every automatic backup counts, as before.
 function prune(folder: string, keep: number, mine?: unknown) {
   const ours = Array.isArray(mine) ? own(folder).filter((n: string) => mine.includes(n)) : own(folder);
-  const gone = ours.slice(keep);
-  for (const n of gone) fs.rmSync(path.join(folder, n), { recursive: true, force: true });
-  return gone;
+  return ours.slice(keep).filter((n: string) => {
+    try {
+      fs.rmSync(path.join(folder, n), { recursive: true, force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
@@ -169,9 +175,11 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
       if (busy && (kind === 'auto' || busy === 'a race is open')) return { skipped: busy };
       const before = readState(),
         target = freeName(cfg.folder, nameOf(now(), kind));
+      let complete = false;
       try {
         fs.mkdirSync(cfg.folder, { recursive: true });
         await o.make(target);
+        complete = true;
         if (o.afterMake) await o.afterMake(target, { kind, note: String(opts.note || '').slice(0, 120), reason });
         // (audit 2026-11) the automatic backups this copy made: adopted from the folder the first time, then only its own
         const made = kind === 'auto' ? path.basename(target) : '';
@@ -191,13 +199,16 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
         writeState(s);
         return s;
       } catch (e) {
-        try {
-          fs.rmSync(target, { recursive: true, force: true }); // (a half-made backup is not left looking like a good one)
-        } catch {
-          /* nothing was made */
-        }
+        // (a half-made backup is not left looking like a good one; one that was made completely stays, whatever went wrong after it)
+        if (!complete)
+          try {
+            fs.rmSync(target, { recursive: true, force: true });
+          } catch {
+            /* nothing was made */
+          }
         const s = {
           ...before,
+          ...(complete && kind === 'auto' && Array.isArray(before.mine) ? { mine: [...before.mine, path.basename(target)] } : {}),
           ok: false,
           error: String((e && (e as Error).message) || e),
           failedAt: new Date(now()).toISOString(),

@@ -109,21 +109,24 @@ const DragUILib = (function (root: any) {
     series: SF.DragSeries[];
     ladders: SF.LadderTemplate[];
   }
+  // The lists come without their pictures (a club's photos together can be more than one answer holds); loadPictures brings in the ones that are shown.
+  // A list a race is made from is never taken as empty when it could not be read: the page says so. The other lists only add something.
   let kept: { epoch: unknown; data: Promise<Data> } | null = null;
   function read(fresh = false): Promise<Data> {
     const epoch = api.writeEpoch ? api.writeEpoch() : Date.now();
     if (kept && !fresh && kept.epoch === epoch) return kept.data;
-    const list = <E extends SF.Entity>(e: E) => api.list(e).catch(() => [] as SF.Records[E][]);
+    const need = <E extends SF.Entity>(e: E) => api.list(e, { light: true });
+    const list = <E extends SF.Entity>(e: E) => need(e).catch(() => [] as SF.Records[E][]);
     const data = Promise.all([
-      (api as SF.Api & { dragPasses?: (q: unknown) => Promise<Pass[]> }).dragPasses?.({ limit: 20000 }) || Promise.resolve([]),
-      list('dragevents'),
+      (api as SF.Api & { dragPasses?: (q: unknown) => Promise<Pass[]> }).dragPasses?.({ all: true }) || Promise.resolve([]),
+      need('dragevents'),
       list('sessions'),
-      list('tracks'),
-      list('drivers'),
-      list('slotcars'),
-      list('raceclasses'),
-      list('racesetups'),
-      list('dragprofiles'),
+      need('tracks'),
+      need('drivers'),
+      need('slotcars'),
+      need('raceclasses'),
+      need('racesetups'),
+      need('dragprofiles'),
       list('tyresystems'),
       list('trackweather'),
       list('dragseries'),
@@ -149,6 +152,82 @@ const DragUILib = (function (root: any) {
     });
     return data;
   }
+
+  // ---- the pictures of racers and cars, brought in where a page marked their place (data-pic="entity|id") ----
+  const seen = new Map<string, string>(); // (the last ones that were shown: a page that is drawn again shows them at once)
+  let revision: { epoch: unknown; of: Promise<unknown> } | null = null;
+  async function pictureOf(entity: SF.Entity, id: string): Promise<string> {
+    if (typeof api.catalogue !== 'function') return '';
+    const ask = async () => {
+      const epoch = api.writeEpoch ? api.writeEpoch() : 0;
+      if (!revision || revision.epoch !== epoch)
+        revision = { epoch, of: api.catalogue!(entity, { limit: 1 }).then((p: { revision: unknown }) => p.revision) };
+      const rev = await revision.of,
+        load = () => api.cataloguePicture(entity, id, rev);
+      return (await (typeof CatalogueThumbnails === 'undefined' ? load() : CatalogueThumbnails.get(JSON.stringify([entity, id, rev]), load))) || '';
+    };
+    try {
+      return await ask();
+    } catch {
+      revision = null; // (the database changed since: once more with what it is now)
+      return ask();
+    }
+  }
+  const picAttr = (entity: 'drivers' | 'slotcars', id: string) => ` data-pic="${entity}|${esc(id)}"`;
+  const picSeen = (entity: 'drivers' | 'slotcars', id: string) => seen.get(`${entity}|${id}`) || '';
+  function loadPictures(box: ParentNode) {
+    if (typeof box.querySelectorAll !== 'function') return;
+    const wait: HTMLElement[] = [];
+    let busy = 0;
+    const put = async (el: HTMLElement) => {
+      const key = el.dataset.pic!,
+        at = key.indexOf('|'),
+        src = await pictureOf(key.slice(0, at) as SF.Entity, key.slice(at + 1)).catch(() => null);
+      if (src === null) return;
+      seen.delete(key);
+      if (src) seen.set(key, src);
+      if (seen.size > 40) seen.delete(seen.keys().next().value!);
+      if (!el.isConnected) return;
+      if (el.tagName === 'IMG') {
+        const want = src || el.dataset.picNone;
+        if (want && el.getAttribute('src') !== want) (el as HTMLImageElement).src = want;
+      } else if (src) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = src;
+        el.replaceWith(img);
+      }
+    };
+    const pump = () => {
+      while (busy < 4 && wait.length) {
+        const el = wait.shift()!;
+        if (!el.isConnected) continue;
+        busy++;
+        put(el).finally(() => {
+          busy--;
+          pump();
+        });
+      }
+    };
+    const marks = [...box.querySelectorAll<HTMLElement>('[data-pic]')];
+    if (typeof IntersectionObserver === 'undefined') {
+      wait.push(...marks);
+      return pump();
+    }
+    const look = new IntersectionObserver(
+      list => {
+        for (const x of list)
+          if (x.isIntersecting) {
+            look.unobserve(x.target);
+            wait.push(x.target as HTMLElement);
+          }
+        pump();
+      },
+      { rootMargin: '100px' }
+    );
+    marks.forEach(el => look.observe(el));
+  }
+
   const byId = <T extends { id: string }>(list: T[], id: unknown) => list.find(x => x.id === id) || null;
   const racerName = (d: Data, id: unknown) => {
     const r = byId(d.racers, id);
@@ -173,6 +252,9 @@ const DragUILib = (function (root: any) {
     const w = name.trim().split(/\s+/);
     return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : name;
   };
+
+  // was this start called a red light? (the rule profile may allow a start just before the green)
+  const isRed = (p: { fouls?: unknown }) => Array.isArray(p.fouls) && p.fouls.includes('redLight');
 
   // ---- small parts ----
   const chip = (text: string, tone = '') => `<span class="drp-chip${tone ? ' ' + tone : ''}">${text}</span>`;
@@ -294,7 +376,7 @@ const DragUILib = (function (root: any) {
     const rows = [
       row(
         'R/T',
-        p => (ok(p.rtUs) && p.rtUs < 0 ? `<span class="red">${rt(p.rtUs).replace('-', '−')}</span>` : rt(p.rtUs)),
+        p => (isRed(p) ? `<span class="red">${rt(p.rtUs).replace('-', '−')}</span>` : rt(p.rtUs).replace('-', '−')),
         best(p => (ok(p.rtUs) && p.rtUs >= 0 ? p.rtUs : null))
       ),
       has('s60')
@@ -511,6 +593,13 @@ const DragUILib = (function (root: any) {
       n = Number(s);
     return s !== '' && Number.isFinite(n) ? n : null;
   };
+  // a weight as it was typed: 92, '92', '92,5 g', '92 grams'
+  const gramsOf = (t: unknown) =>
+    numOf(
+      String(t ?? '')
+        .trim()
+        .replace(/\s*(g|gr|grams?)\.?$/i, '')
+    );
   function control(f: Field, v: Record<string, any>) {
     // any: as above
     const x = v[f.key],
@@ -709,6 +798,10 @@ const DragUILib = (function (root: any) {
     ROLE_NAME,
     whereOf,
     read,
+    picAttr,
+    picSeen,
+    loadPictures,
+    isRed,
     byId,
     racerName,
     carName,
@@ -735,6 +828,7 @@ const DragUILib = (function (root: any) {
     plotSvg,
     editor,
     numOf,
+    gramsOf,
     icon,
     css,
     esc

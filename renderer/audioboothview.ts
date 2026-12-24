@@ -178,6 +178,16 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
   if (audSample) audSample.stop();
   const el = box.querySelector('[data-ab-samplebox]');
   if (!el) return;
+  // The run counts the times everything was stopped (Sound.state.gen). When something else stopped the sound (a Test button, a race), or the page was
+  // left, the run ends there and says nothing more. (box stays on the page when the editor draws itself again.)
+  let gen = 0,
+    saying = false;
+  const end = () => {
+    stopped = true;
+    clearTimeout(timer);
+    if (audSample === run) audSample = null;
+    draw();
+  };
   const drivers = (typeof audDrivers !== 'undefined' ? audDrivers : []).filter(x => x.driverType !== 'virtual').slice(0, 2),
     steps = AudioBooth.sampleRace(drivers, { names: d.names || {} }),
     said: Record<string, unknown> = {};
@@ -197,20 +207,22 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
   };
   const next = () => {
     if (stopped) return;
-    if (i >= steps.length) {
-      stopped = true;
-      audSample = null;
-      return draw();
-    }
+    if (Sound.state.gen !== gen) return end();
+    if (box.isConnected === false) return run.stop();
+    if (i >= steps.length) return run.stop(); // (the background sounds end too: the last call has none that ends them)
     const s = steps[i];
     said[s.id] = 'now';
+    saying = true;
     const what = Sound.say(d, s.id, s.vars, Math.random, () => {
       if (stopped) return;
+      if (!saying && Sound.state.gen !== gen) return end(); // (cut off by something else)
       said[s.id] = true;
       i++;
       draw();
       timer = setTimeout(next, 700);
     });
+    saying = false;
+    gen = Sound.state.gen; // (the first call of a race raises it itself)
     if (!what) {
       s.off = true;
       said[s.id] = '';
@@ -222,16 +234,16 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
     s.text = AudioBooth.plainText(what.text || ((what as SF.SoundWhat).file ? 'a sound file' : ''), d.names);
     draw();
   };
-  audSample = {
+  const run = {
     stop() {
-      stopped = true;
-      clearTimeout(timer);
+      stopped = true; // (before the sound stops: the call that is cut off does not go on to the next)
       Sound.stop();
-      audSample = null;
-      draw();
+      end();
     }
   };
+  audSample = run;
   Sound.stop();
+  gen = Sound.state.gen;
   draw();
   el.scrollIntoView({ block: 'nearest' });
   next();

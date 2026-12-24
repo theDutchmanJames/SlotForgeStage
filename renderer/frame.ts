@@ -132,6 +132,10 @@ const FrameLib = (function (root: any) {
     return pct === null || !(U > 0) ? '' : `${Math.round(((pct * Math.min(w.w, w.h)) / U) * 100) / 100}cqw`;
   };
 
+  const themeOf = (l: SF.FrameLayout): string =>
+    (root.WidgetThemes || (typeof require !== 'undefined' ? require('./widgetthemes.js') : null))?.layoutTheme(l) || '';
+  // what pickLayout leaves out when it is standard: an update of a saved layout sends these first, as it only changes the fields it is given
+  const LAYOUT_CLEARED = { laneColorStyle: 'full', widgetTheme: '', widgetAppearance: {}, widgetFonts: {}, widgetStyles: [] };
   // what a layout keeps of the frame settings
   const pickLayout = (l: SF.FrameLayout) => ({
     ...(l?.widgetStyles
@@ -143,6 +147,7 @@ const FrameLib = (function (root: any) {
     radius: cornerPct(l && l.radius) ?? '',
     widgetTransparency: layoutTransparency(l),
     ...(layoutLaneStyle(l) !== 'full' ? { laneColorStyle: layoutLaneStyle(l) } : {}),
+    ...(themeOf(l) ? { widgetTheme: themeOf(l) } : {}),
     ...(l?.widgetAppearance ? { widgetAppearance: cleanAppearance(l.widgetAppearance) } : {}),
     ...(l?.widgetFonts
       ? {
@@ -937,6 +942,7 @@ const FrameLib = (function (root: any) {
     ownTransparency,
     layoutTransparency,
     pickLayout,
+    LAYOUT_CLEARED,
     shadeOf,
     style,
     css,

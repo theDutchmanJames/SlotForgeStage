@@ -90,9 +90,10 @@ function create(/** @type {any} */ plugin, /** @type {any} */ context, /** @type
         values = off();
         const inputs = await serial(() => driver.connect(context, session));
         lastPulse = performance.now();
+        // (a little longer than the 4 s of the main process, plugintiming.ts, which decides; this one is for a main process that is gone)
         watch = setInterval(() => {
           if (renewing && performance.now() - renewAt > 1000) send({ type: 'fatal', message: 'Output lease renewal timed out.' });
-          if (session && performance.now() - lastPulse > 1500) {
+          if (session && performance.now() - lastPulse > 4500) {
             const old = session;
             session = null;
             old.disconnected('Host heartbeat expired; outputs requested off.');

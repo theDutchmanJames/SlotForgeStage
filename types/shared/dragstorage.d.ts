@@ -36,6 +36,12 @@ declare namespace SF {
     classId?: string;
     eventId?: string;
     sessionId?: string;
+    /** every pass there is, without a limit */
+    all?: boolean;
     limit: number;
+  }
+  /** api.list(entity, options): light = the full records without their pictures (each is null) */
+  interface ListOptions {
+    light?: boolean;
   }
 }

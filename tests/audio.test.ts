@@ -16,7 +16,7 @@ ok('which calls can have a sentence for one racer: the ones about a racer', A.CA
   const on = (name: string) => A.CALLS.filter((c: SF.AnnouncerCall) => Sound.profile(Sound.defaultSet(), name).calls[c.id].on).map((c: SF.AnnouncerCall) => c.id);
   const said = (name: string, id: string, vars: Record<string, unknown>) => Sound.choose(Sound.profile(Sound.defaultSet(), name), id, vars, () => 0, {});
   ok('a preset never leaves the race without a voice: Essential says who won and why', ['dragmov', 'dragholeshot', 'dragfoulwin', 'dragbye', 'dragfinal'].every(id => on('Essential').includes(id)) && said('Essential', 'dragmov', { driver: 'Alex', other: 'Sam', margin: 'one tenth' }).text === 'Alex wins by one tenth.');
-  ok('...Club says everything but the staging, Broadcast everything', !on('Club').includes('dragstaged') && on('Club').length === A.CALLS.length - 2 && on('Broadcast').length === A.CALLS.length);
+  ok('...Club says everything but the staging, the dial-ins and own bests, Broadcast everything', !on('Club').includes('dragstaged') && on('Club').length === A.CALLS.length - 4 && on('Broadcast').length === A.CALLS.length);
   ok('Broadcast does not repeat itself about one racer, and the call of the first pair never waits', (() => { const s = Sound.profile(Sound.defaultSet(), 'Broadcast'); return s.calls.dragrun.cooldown === 20 && s.calls.dragrun.coolFor === 'driver' && !s.calls.prerace.cooldown; })());
   ok('a sentence whose value the race does not have is not said, another one is', Sound.choose({ calls: { dragrun: { on: true, lines: [{ text: '{driver} at {speed}', file: '' }, { text: '{driver}: {et}', file: '' }] } } }, 'dragrun', { driver: 'Alex', et: '1.087', speed: '' }, () => 0, {}).text === 'Alex: 1.087');
 }

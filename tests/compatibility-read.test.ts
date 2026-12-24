@@ -64,7 +64,7 @@ test('network routes await worker reads and keep private endpoints and commands 
  assert.equal((await post('/api/command',{cmd:{type:'drag',op:'call'}})).status,401);
  const {token}=(await (await post('/api/auth',{password:'private'})).json()) as { token: string };assert.equal((await post('/api/command',{token,cmd:{type:'pause'}})).status,400,'only the commands of a drag session');assert.equal((await post('/api/command',{token,cmd:{type:'drag',op:'call'}})).status,200);assert.equal(commands.length,1);
  settings={...settings,netPassword:'changed'};assert.equal((await post('/api/command',{token,cmd:{type:'drag',op:'call'}})).status,401);
- await sql.client.close();assert.equal((await fetch(url+'/api/list/drivers')).status,400);
+ await sql.client.close();server.changed();assert.equal((await fetch(url+'/api/list/drivers')).status,400);
 });
 test('production list IPC awaits an asynchronous repository before measuring and returning rows',async()=>{
  const vm=require('node:vm'),source=fs.readFileSync(path.resolve(__dirname,'../main/main.js'),'utf8'),line=source.slice(source.indexOf("ipcMain.handle('db:list'")).match(/^[^\n]*\{\n[\s\S]*?\n\s*\}\);/)[0];let handler,measured;

@@ -95,7 +95,11 @@ test('the commentary: staging calls, silent between staged and green, the verdic
     'dragroundwinner',
     'dragfinal',
     'dragondeck',
-    'dragrun'
+    'dragrun',
+    'dragcall',
+    'dragrerun',
+    'dragstop',
+    'draglost'
   ])
     assert.ok(ids.includes(id), id + ' joins the announcer');
   const lane = (o: Record<string, unknown>) => ({ entry: { name: o.n }, prestaged: false, staged: false, red: false, rt: null, ...o });

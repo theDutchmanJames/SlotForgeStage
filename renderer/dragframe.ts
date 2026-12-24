@@ -43,6 +43,21 @@ const DragFrameLib = (function (root: any) {
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const mean = (a: number[]) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
 
+  // ---- the speed unit: the frame and the book carry the one of the race computer; without it the setting of this device counts, else mph ----
+  const unitOf = (x?: { speedUnit?: unknown } | null): SF.DragSpeedUnit => {
+    const u = x && x.speedUnit ? x.speedUnit : typeof state !== 'undefined' && state.settings && state.settings.speedUnit;
+    return u === 'kmh' ? 'kmh' : 'mph';
+  };
+  const unitName = (u: SF.DragSpeedUnit) => (u === 'kmh' ? 'km/h' : 'mph');
+  const unitHead = (u: SF.DragSpeedUnit) => (u === 'kmh' ? 'km/h' : 'MPH'); // (above a column or beside a figure)
+  const realSpeed = (mmps: number | null | undefined, u: SF.DragSpeedUnit) =>
+    ok(mmps) && mmps > 0 ? (u === 'kmh' ? U.realKmh(mmps) : U.realMph(mmps)) : null;
+  const speedText = (mmps: number | null | undefined, u: SF.DragSpeedUnit) => U.fmtSpeed(realSpeed(mmps, u));
+  const scaleText = (mmps: number | null | undefined, scale: number, u: SF.DragSpeedUnit) => {
+    const v = realSpeed(mmps, u);
+    return v === null ? '\u2013' : String(Math.round(v * U.scaleOf(scale)));
+  };
+
   type Session = ReturnType<typeof DragSessionLib.create>;
   type Pass = Session['state']['passes'][number];
   // the place of a pass in the event: Q1, R2, KH3, a practice pass counts per racer
@@ -60,10 +75,12 @@ const DragFrameLib = (function (root: any) {
       snap = ses.snapshot(now),
       st = ses.state,
       strip = ses.strip;
-    const plan = snap.plan || snap.current || snap.upcoming[0] || null,
-      prof = ses.profileFor(plan ? plan.step : null),
-      v = snap.verdict,
+    const v = snap.verdict,
       rs = snap.run,
+      // (after an abort the pair runs again as it is planned now: a dial-in may have been changed since)
+      again = rs && rs.state === 'aborted' && snap.current && snap.plan && snap.current.id === snap.plan.id ? snap.current : null,
+      plan = again || snap.plan || snap.current || snap.upcoming[0] || null,
+      prof = ses.profileFor(plan ? plan.step : null),
       // (the result of the run as the beams have it so far: the splits and the moments of each beam)
       data = ses.run ? ses.run.result() : null;
     const drivers = ctx.drivers || [],
@@ -213,6 +230,7 @@ const DragFrameLib = (function (root: any) {
         stats: {
           bestEt: best ? best.etUs : null,
           avgRt: mean(rts),
+          rts: rts.length,
           avgEt: mean(ets),
           lastEt: good.length ? good[good.length - 1].etUs : null,
           lastRt: good.length ? good[good.length - 1].rtUs : null,
@@ -220,7 +238,7 @@ const DragFrameLib = (function (root: any) {
           wins: mine.filter(p => p.winner && p.result !== 'rerun').length,
           passes: mine.length
         },
-        hist: hist.slice(-12),
+        hist: hist.slice(-24), // (as many as the Pass Chart can show)
         tyre
       };
     }
@@ -246,6 +264,7 @@ const DragFrameLib = (function (root: any) {
         reason: x.reason,
         movUs: x.movUs,
         rerun: x.rerun,
+        noWinner: !x.winner && !x.rerun,
         round: m[1] && m[2] ? m[1] + m[2] : ''
       });
     }
@@ -475,6 +494,13 @@ const DragFrameLib = (function (root: any) {
     }
 
     const dialsOpen = st.opts.dialsBy === 'racer' && (st.steps.includes('bracket') || prof.handicap === 'dial') && !st.done;
+    // the board's own green against the schedule: its tree starts a little after the app's (the way of the command)
+    const shift: Partial<Record<Drag.Lane, number>> = {};
+    if (rs && rs.schedule && rs.treeStart !== null)
+      for (const l of laneIds) {
+        const d = data && data.lanes[l];
+        if (d && d.greenFrom === 'board' && ok(d.green)) shift[l] = d.green - rs.treeStart - rs.schedule[l].green;
+      }
     const onStrip = new Set(rs && plan && !['judged', 'aborted'].includes(rs.state) ? laneIds.map(l => plan.lanes[l]).filter(Boolean) : []);
     return {
       v: 1,
@@ -485,6 +511,7 @@ const DragFrameLib = (function (root: any) {
       laneIds,
       decimals: prof.decimals,
       rtDecimals: prof.rtDecimals,
+      ...(ctx.speedUnit ? { speedUnit: ctx.speedUnit } : {}),
       event: {
         name: st.name || 'Drag race',
         kind: st.kind,
@@ -515,6 +542,7 @@ const DragFrameLib = (function (root: any) {
         startAt: rs ? rs.treeStart : null,
         treeAt: rs ? rs.treeAt : null,
         schedule: rs ? rs.schedule : null,
+        shift,
         shotClockLeftUs: rs ? rs.shotClockLeftUs : null,
         paused: !!(rs && rs.paused)
       },
@@ -561,10 +589,12 @@ const DragFrameLib = (function (root: any) {
     };
   }
 
+  // the time since the start of a lane's tree as the lamps at the strip run it (null: no tree)
+  const treeRel = (f: SF.DragFrame, l: Drag.Lane, nowUs: number) =>
+    f.tree.startAt === null ? null : nowUs - f.tree.startAt - (f.tree.shift[l] || 0);
   // the frame at a later moment: what moves by itself between two messages
   function at(f: SF.DragFrame, nowUs: number): SF.DragFrame {
     if (!f || !f.tree.schedule || f.tree.startAt === null || !['tree', 'running', 'staged', 'red'].includes(f.state) || f.verdict) return f;
-    const rel = nowUs - f.tree.startAt;
     const lane: SF.DragFrame['lane'] = {};
     for (const l of f.laneIds) {
       const x = f.lane[l];
@@ -574,7 +604,7 @@ const DragFrameLib = (function (root: any) {
           bulbs: T.bulbs(
             f.tree.schedule,
             l,
-            rel,
+            treeRel(f, l, nowUs),
             {
               prestaged: x.prestaged && (!ok(x.leaveAt) || x.red),
               staged: x.staged && (!ok(x.leaveAt) || x.red),
@@ -927,7 +957,14 @@ const DragFrameLib = (function (root: any) {
 
   const api = {
     make,
+    unitOf,
+    unitName,
+    unitHead,
+    realSpeed,
+    speedText,
+    scaleText,
     at,
+    treeRel,
     etNow,
     posOf,
     leadAt,

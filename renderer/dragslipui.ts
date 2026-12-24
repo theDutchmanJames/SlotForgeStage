@@ -154,6 +154,7 @@ const DragSlipUiLib = (function (root: any) {
       tree: o.profile.tree,
       decimals: o.profile.decimals,
       rtDecimals: o.profile.rtDecimals,
+      ...(o.speedUnit ? { speedUnit: o.speedUnit } : {}),
       labels: o.labels,
       strip: {
         name: o.strip.name,
@@ -256,11 +257,11 @@ const DragSlipUiLib = (function (root: any) {
   // ---- the words of a slip ----
   const fmt = (b: Pick<SF.DragBook, 'decimals'>, us: number | null | undefined) => minus(U.fmt(us ?? null, b.decimals));
   const fmtRt = (b: Pick<SF.DragBook, 'rtDecimals'>, us: number | null | undefined) => minus(U.fmtRt(us ?? null, b.rtDecimals));
-  const speed = (b: SF.DragBook, mmps: number | null) => U.speeds(mmps, b.strip.scale);
-  const mph = (b: SF.DragBook, mmps: number | null) => {
-    const s = speed(b, mmps);
-    return s ? U.fmtSpeed(s.realMph) : '–';
-  };
+  // (a speed in the unit of the book: the race computer's own)
+  const speed = (b: SF.DragBook, mmps: number | null) => F.speedText(mmps, F.unitOf(b));
+  const scaleSpeed = (b: SF.DragBook, mmps: number | null) => F.scaleText(mmps, b.strip.scale, F.unitOf(b));
+  const unit = (b: SF.DragBook) => F.unitName(F.unitOf(b));
+  const unitHead = (b: SF.DragBook) => F.unitHead(F.unitOf(b));
   // the first name when both racers have another one, else the whole name
   function shortNames(s: SF.DragSlip): Record<Drag.Lane, string> {
     const full = { L: s.lanes.L ? s.lanes.L.name : '', R: s.lanes.R ? s.lanes.R.name : '' };
@@ -425,7 +426,7 @@ const DragSlipUiLib = (function (root: any) {
     const at = nameOfFt(b.strip.timedFt);
     r.push(['ET · ' + at, et, cls]);
     const sp = speed(b, x.mmps);
-    r.push(['MPH', sp ? `${U.fmtSpeed(sp.realMph)}<small>scale ${Math.round(sp.scaleMph)} mph</small>` : '–', '']);
+    r.push([unitHead(b), sp === '–' ? sp : `${sp}<small>scale ${scaleSpeed(b, x.mmps)} ${unit(b)}</small>`, '']);
     r.push(['Package', fmt(b, x.package), '']);
     return r.map(([a, v, c]) => `<dt class="${c.includes('dsl-big') ? 'dsl-big' : ''}">${esc(a)}</dt><dd class="${c}">${v}</dd>`).join('');
   }
@@ -512,7 +513,7 @@ const DragSlipUiLib = (function (root: any) {
     if (s.handicap !== 'none')
       out.push(two('', x => (ok(x.et) && ok(x.dialUs) ? (x.et - x.dialUs < 0 ? '' : '+') + fmt(b, x.et - x.dialUs) : '')));
     out.push(
-      two('MPH', x => mph(b, x.mmps)),
+      two(unit(b).toUpperCase(), x => speed(b, x.mmps)),
       two('PACKAGE', x => fmt(b, x.package)),
       line
     );
@@ -549,7 +550,7 @@ const DragSlipUiLib = (function (root: any) {
       n = shortNames(s);
     const foul = Lo && Lo.fouls[0];
     const row = (x: SF.DragSlipLane, p: string) =>
-      `<div class="dpr-r ${x.win ? 'dpr-p1' : ''} dpr-${x.lane}"><b class="dpr-p">${p}</b><i></i><span class="dpr-nm">${esc(x.name)}<small>${esc([x.lane === 'L' ? 'Left' : 'Right', x.car].filter(Boolean).join(' · '))}</small></span><span class="dpr-v ${x.fouls.includes('redLight') ? 'dpr-neg' : ''}">${fmtRt(b, x.rt)}</span><span class="dpr-v ${x.low || x.record ? 'dpr-lo' : ''}">${ok(x.et) ? fmt(b, x.et) : x.fouls.includes('deslot') ? 'DNF' : '–'}</span><span class="dpr-v">${mph(b, x.mmps)}</span></div>`;
+      `<div class="dpr-r ${x.win ? 'dpr-p1' : ''} dpr-${x.lane}"><b class="dpr-p">${p}</b><i></i><span class="dpr-nm">${esc(x.name)}<small>${esc([x.lane === 'L' ? 'Left' : 'Right', x.car].filter(Boolean).join(' · '))}</small></span><span class="dpr-v ${x.fouls.includes('redLight') ? 'dpr-neg' : ''}">${fmtRt(b, x.rt)}</span><span class="dpr-v ${x.low || x.record ? 'dpr-lo' : ''}">${ok(x.et) ? fmt(b, x.et) : x.fouls.includes('deslot') ? 'DNF' : '–'}</span><span class="dpr-v">${speed(b, x.mmps)}</span></div>`;
     const strips: string[] = [];
     const strip = (cls: string, ic: string, name: string, v: string) =>
       strips.push(
@@ -588,7 +589,7 @@ const DragSlipUiLib = (function (root: any) {
     ]
       .filter(Boolean)
       .join(' · ');
-    return `<div class="dpr-gp"><div class="dpr-top"><b>${esc(b.name)}</b><span>${esc(s.roundName)}</span></div><div class="dpr-hero dpr-${w}"><i class="dpr-bar"></i><div class="dpr-k">${esc(kick)}</div><div class="dpr-pp ${big[0].length > 7 ? 'dpr-long' : ''}">${esc(big[0])}<small>${esc(big[1])}</small></div><div class="dpr-w">${esc(W.name)}</div><div class="dpr-s">${esc([W.car, W.lane === 'L' ? 'Left lane' : 'Right lane'].filter(Boolean).join(' · '))}</div>${s.winner ? '<div class="dpr-lamp"><i></i><b>WIN</b></div>' : ''}</div><div class="dpr-tbl"><div class="dpr-r dpr-hd"><span></span><span></span><span class="dpr-nm">Lane</span><span class="dpr-v">R/T</span><span class="dpr-v">ET</span><span class="dpr-v">MPH</span></div>${row(W, W.win ? 'WIN' : esc(W.label))}${Lo ? row(Lo, esc(Lo.win ? 'WIN' : s.winner ? '2' : Lo.label)) : ''}</div><div class="dpr-fls">${strips.slice(0, 2).join('')}</div><div class="dpr-cond">${esc(cond)}</div><div class="dpr-foot"><div><b>${esc(b.club || b.strip.name)}</b>${esc(when(s.date).date)}</div><div class="dpr-sf">${svg('bolt')}SlotForge Stage</div></div></div>`;
+    return `<div class="dpr-gp"><div class="dpr-top"><b>${esc(b.name)}</b><span>${esc(s.roundName)}</span></div><div class="dpr-hero dpr-${w}"><i class="dpr-bar"></i><div class="dpr-k">${esc(kick)}</div><div class="dpr-pp ${big[0].length > 7 ? 'dpr-long' : ''}">${esc(big[0])}<small>${esc(big[1])}</small></div><div class="dpr-w">${esc(W.name)}</div><div class="dpr-s">${esc([W.car, W.lane === 'L' ? 'Left lane' : 'Right lane'].filter(Boolean).join(' · '))}</div>${s.winner ? '<div class="dpr-lamp"><i></i><b>WIN</b></div>' : ''}</div><div class="dpr-tbl"><div class="dpr-r dpr-hd"><span></span><span></span><span class="dpr-nm">Lane</span><span class="dpr-v">R/T</span><span class="dpr-v">ET</span><span class="dpr-v">${unitHead(b)}</span></div>${row(W, W.win ? 'WIN' : esc(W.label))}${Lo ? row(Lo, esc(Lo.win ? 'WIN' : s.winner ? '2' : Lo.label)) : ''}</div><div class="dpr-fls">${strips.slice(0, 2).join('')}</div><div class="dpr-cond">${esc(cond)}</div><div class="dpr-foot"><div><b>${esc(b.club || b.strip.name)}</b>${esc(when(s.date).date)}</div><div class="dpr-sf">${svg('bolt')}SlotForge Stage</div></div></div>`;
   }
 
   // ---- (d) the A4 pages ----
@@ -596,7 +597,7 @@ const DragSlipUiLib = (function (root: any) {
     const st = story(b, s),
       R = roles(b).slice(0, 2);
     const row = (x: SF.DragSlipLane) =>
-      `<tr class="${x.win ? 'dpr-w' : ''} dpr-${x.lane}"><td>${esc(x.name)}</td><td class="${x.fouls.includes('redLight') ? 'dpr-neg' : ''}">${fmtRt(b, x.rt)}</td>${R.map(q => `<td>${fmt(b, x.splits[q.role])}</td>`).join('')}${s.handicap !== 'none' ? `<td>${fmt(b, x.dialUs)}</td>` : ''}<td class="${x.record ? 'dpr-rec' : x.low ? 'dpr-lo' : x.fouls.includes('breakout') ? 'dpr-neg' : ''}">${ok(x.et) ? fmt(b, x.et) : x.fouls.includes('deslot') ? 'DNF' : '–'}</td><td>${mph(b, x.mmps)}</td></tr>`;
+      `<tr class="${x.win ? 'dpr-w' : ''} dpr-${x.lane}"><td>${esc(x.name)}</td><td class="${x.fouls.includes('redLight') ? 'dpr-neg' : ''}">${fmtRt(b, x.rt)}</td>${R.map(q => `<td>${fmt(b, x.splits[q.role])}</td>`).join('')}${s.handicap !== 'none' ? `<td>${fmt(b, x.dialUs)}</td>` : ''}<td class="${x.record ? 'dpr-rec' : x.low ? 'dpr-lo' : x.fouls.includes('breakout') ? 'dpr-neg' : ''}">${ok(x.et) ? fmt(b, x.et) : x.fouls.includes('deslot') ? 'DNF' : '–'}</td><td>${speed(b, x.mmps)}</td></tr>`;
     const foot = [
       s.winner
         ? `${esc(shortNames(s)[s.winner])} · <b>${esc(st.big)}${st.unit ? ' ' + st.unit : ''}</b>${s.reason === 'holeshot' ? ' · holeshot' : ''}`
@@ -606,7 +607,7 @@ const DragSlipUiLib = (function (root: any) {
     ]
       .filter(Boolean)
       .join(' · ');
-    return `<div class="dpr-a4s"><header><b>${esc(s.title)}</b><span class="dpr-mono">${esc(when(s.date).time)}</span></header><table><thead><tr><th>Racer</th><th>R/T</th>${R.map(q => `<th>${q.label}</th>`).join('')}${s.handicap !== 'none' ? '<th>Dial</th>' : ''}<th>ET</th><th>MPH</th></tr></thead><tbody>${LANES.map(l => (s.lanes[l] ? row(s.lanes[l]!) : '')).join('')}</tbody></table><footer>${foot}</footer></div>`;
+    return `<div class="dpr-a4s"><header><b>${esc(s.title)}</b><span class="dpr-mono">${esc(when(s.date).time)}</span></header><table><thead><tr><th>Racer</th><th>R/T</th>${R.map(q => `<th>${q.label}</th>`).join('')}${s.handicap !== 'none' ? '<th>Dial</th>' : ''}<th>ET</th><th>${unitHead(b)}</th></tr></thead><tbody>${LANES.map(l => (s.lanes[l] ? row(s.lanes[l]!) : '')).join('')}</tbody></table><footer>${foot}</footer></div>`;
   }
   interface Report {
     /** the podium: from the ladder or the standings */
@@ -631,18 +632,25 @@ const DragSlipUiLib = (function (root: any) {
       `<table class="dpr-a4-t"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     if (rep && rep.rows && rep.rows.length)
       body += `<h2 class="dpr-a4-rh">Result</h2>${table(
-        ['Place', 'Racer', 'Car', 'R/T', 'ET', 'MPH'],
-        rep.rows.map(r => [esc(r.word || String(r.pos)), `<b>${esc(r.name)}</b>`, esc(r.car), fmtRt(b, r.rt), fmt(b, r.et), mph(b, r.mmps)])
+        ['Place', 'Racer', 'Car', 'R/T', 'ET', unitHead(b)],
+        rep.rows.map(r => [
+          esc(r.word || String(r.pos)),
+          `<b>${esc(r.name)}</b>`,
+          esc(r.car),
+          fmtRt(b, r.rt),
+          fmt(b, r.et),
+          speed(b, r.mmps)
+        ])
       )}`;
     if (rep && rep.qual && rep.qual.length)
       body += `<h2 class="dpr-a4-rh">Qualifying</h2>${table(
-        ['No.', 'Racer', 'Car', 'Best ET', 'MPH', 'Passes'],
+        ['No.', 'Racer', 'Car', 'Best ET', unitHead(b), 'Passes'],
         rep.qual.map(r => [
           String(r.pos),
           `<b>${esc(r.name)}</b>${r.inField ? '' : ' · did not qualify'}`,
           esc(r.car),
           fmt(b, r.et),
-          mph(b, r.mmps),
+          speed(b, r.mmps),
           String(r.passes)
         ])
       )}`;
@@ -659,7 +667,7 @@ const DragSlipUiLib = (function (root: any) {
         .filter((x, i, a) => x && a.indexOf(x) === i)
         .join(' · ')
         .replace(/(\d\u2032) mile/, '$1')
-    )}</div></div>${mark}${dd.length === 3 ? `<div class="dpr-a4-date"><b>${dd[0]}</b><small>${dd[1].toUpperCase()} ${dd[2]}</small></div>` : ''}</header><div class="dpr-a4-chk"></div>${body}<footer class="dpr-a4-ft"><span>R/T is outside the ET. Times in seconds, speeds in real mph.</span><span>SlotForge Stage</span></footer></div>`;
+    )}</div></div>${mark}${dd.length === 3 ? `<div class="dpr-a4-date"><b>${dd[0]}</b><small>${dd[1].toUpperCase()} ${dd[2]}</small></div>` : ''}</header><div class="dpr-a4-chk"></div>${body}<footer class="dpr-a4-ft"><span>R/T is outside the ET. Times in seconds, speeds in real ${unit(b)}.</span><span>SlotForge Stage</span></footer></div>`;
   }
 
   // ---- whole documents for the export windows ----
@@ -875,8 +883,10 @@ const DragSlipUiLib = (function (root: any) {
     nameOfFt,
     fmt,
     fmtRt,
-    mph,
     speed,
+    scaleSpeed,
+    unit,
+    unitHead,
     when,
     card,
     receipt,

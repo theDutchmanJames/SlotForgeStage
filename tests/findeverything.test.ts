@@ -198,6 +198,8 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(mb, "if (a.id === 'again')"));
   assert(has(mb, "const r = await api.backupMake({ kind: 'hand', note: 'Made from Find' });"));
   assert(has(mb, 'Help.view().select(x.id);'));
+  // (the form gets the whole record, or does not open: saving Find's own short one would empty the photos and the notes)
+  assert(has(mb, 'await Promise.resolve(api.getRecord(e, x.id)).catch(() => null);') && !has(mb, '|| x.rec;'));
   assert(has(mb, '<aside class="fd-pv" aria-live="polite"></aside>'));
   assert(has(code('renderer/helpview.js'), "'find',"), 'the Help article is in the navigation');
 });

@@ -173,6 +173,7 @@ const store: LiveTestStore = {
 };
 const saved: [SF.NewSession, SF.NewLap[]][] = [];
 const sent: LiveTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0, fresh: false, full: new Set() },
+  leftRace: (() => void)[] = [],
   cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] },
   cmds: LiveTestCommand[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
@@ -207,6 +208,10 @@ const api: any = {
     }
   },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })),
+  onLiveClosed: (f: () => void) => {
+    leftRace.push(f);
+    return () => {};
+  },
   onLive: (f: SF.ScreenTestListener) => {
     cbs.dyn.push(f);
     return () => {};
@@ -363,10 +368,16 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       });
     const S = LS.sender(),
       m1 = wire(S.pack(make(0), 0));
-    say('the first message of a sender has the book of slips with it, and a receiver with nothing builds the state from it', m1.book.slips.length === 1 && LS.applyDynamic(null, m1).ok);
+    say(
+      'the first message of a sender has the book of slips with it, and a receiver with nothing builds the state from it',
+      m1.book.slips.length === 1 && LS.applyDynamic(null, m1).ok
+    );
     say('when only the clocks moved, nothing is sent', S.pack(make(300), 300) === null);
     const m2 = wire(S.pack(make(1100), 1100));
-    say('...but a message goes out every second, without the book, so that the clocks of the other screens stay right', m2 && !('book' in m2) && m2.seq === 2);
+    say(
+      '...but a message goes out every second, without the book, so that the clocks of the other screens stay right',
+      m2 && !('book' in m2) && m2.seq === 2
+    );
     let st = LS.applyDynamic(LS.applyDynamic(null, m1).state, m2);
     say('...the receiver puts the book it has with it', st.ok && st.state.seq === 2 && st.state.book.slips[0] === 's1');
     const m3 = wire(S.pack(make(1150, { phase: 'between' }), 1150));
@@ -376,7 +387,10 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     const m4 = wire(S.pack(make(1200, { bookVer: 2, book: { slips: ['s1', 's2'] } }), 1200)),
       m5 = wire(S.pack(make(1250, { bookVer: 2, book: { slips: ['s1', 's2'] }, phase: 'review' }), 1250));
     say('a new slip sends the whole book', m4.book.slips.length === 2 && !('book' in m5));
-    say('a missed message with a new book is noticed (the next one does not fit), instead of being shown with the old slips', !LS.applyDynamic(st.state, m5).ok);
+    say(
+      'a missed message with a new book is noticed (the next one does not fit), instead of being shown with the old slips',
+      !LS.applyDynamic(st.state, m5).ok
+    );
     say('...and a message of another race does not fit either', !LS.applyDynamic(st.state, { ...m5, raceId: 'b', bookVer: 1 }).ok);
     S.reset();
     say('after reset() everything is sent again (the app asked for it)', 'book' in wire(S.pack(make(1260, { bookVer: 2 }), 1260)));
@@ -387,7 +401,10 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     say('a viewer that misses a message does not draw it, and says it needs the whole state', drew && !missed && V.needsSync());
     say('...given the whole state it carries on', V.feedDynamic(m4, 1400) && !V.needsSync() && V.feedDynamic(m5, 1450));
     V.feedStatic({ raceId: 'a' });
-    say('a window that opens late and is handed one of the small messages cannot use it, and knows it', !V.feedDynamic(m2, 1500) && V.needsSync());
+    say(
+      'a window that opens late and is handed one of the small messages cannot use it, and knows it',
+      !V.feedDynamic(m2, 1500) && V.needsSync()
+    );
   }
 
   // ---------- the pages of a drag race: the sample event, sent the way the drag window sends it ----------
@@ -434,7 +451,10 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   });
   pushDrag(sample.frame);
   ctx.__sent = sent;
-  say('the changing part is small enough to send often: no pictures or layout in it', !('layout' in sent.last!) && !JSON.stringify(sent.last).includes('data:image'));
+  say(
+    'the changing part is small enough to send often: no pictures or layout in it',
+    !('layout' in sent.last!) && !JSON.stringify(sent.last).includes('data:image')
+  );
   {
     const logo = (stat: string, opt: string) =>
       run<string>(
@@ -503,6 +523,14 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       !cls.has('lv-clean') && !cls.has('lv-show') && hostC.onpointermove === null && hostC.onpointerdown === null
     );
     await run<LiveTestFn>('LiveView.mount')(host, {}); // (the page that follows uses its own host)
+    leftRace.forEach(f => f());
+    say('a race that is left: the landing page of a phone says that no race is running', E('lv-air').innerHTML.includes('Off air'));
+    run<LiveTestFn>('LiveView.go')('timing');
+    say('...and Race timing is empty', body().innerHTML.includes('No race is running'));
+    pushDrag(sample.frame, { phase: 'between' });
+    run<LiveTestFn>('LiveView.go')('tiles');
+    say('...until that computer sends a race again', E('lv-air').innerHTML.includes('Club Final Night'));
+    pushDrag({ ...sample.frame, at: sample.frame.at + 1 }); // (a newer picture: the race is on again)
   }
   for (const p of ['board', 'slips', 'pairs', 'dial', 'results', 'rules']) {
     run<LiveTestFn>('LiveView.go')(p);
@@ -586,7 +614,9 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     say('the second screen opens on Race timing while a race is on', body().innerHTML.includes('id="lv-canvas"'));
     pushDrag(sample.frame, { show: { view: 'result', runId: '' } });
     say(
-      '...shows the result screen while the race window has one up', body().innerHTML.includes('drr-tvfit') && /<em>wins<\/em>/.test(body().innerHTML));
+      '...shows the result screen while the race window has one up',
+      body().innerHTML.includes('drr-tvfit') && /<em>wins<\/em>/.test(body().innerHTML)
+    );
     pushDrag(sample.frame, { show: { view: '' } });
     say('...and the race screen again after it', body().innerHTML.includes('id="lv-canvas"'));
     run<LiveTestFn>('LiveView.unmount')();

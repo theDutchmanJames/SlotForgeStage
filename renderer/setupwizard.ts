@@ -492,7 +492,7 @@ const SetupWizardLib = (function (root: any) {
         assignments: { ...(S.settings.assignments || {}), [setup.id]: rows },
         setupGuide: { ...p, setupId: setup.id, v: VERSION }
       } as Partial<SF.Settings>);
-      if (!(await timingReady()) || EventPages.liveNow()) return;
+      if (!(await timingReady()) || EventPages.liveNow() || !(await EventPages.askKept())) return;
       state.race = {
         setup,
         track: x.rec,
@@ -570,6 +570,22 @@ const SetupWizardLib = (function (root: any) {
       }
       if (k.wzHw) return choose(k.wzHw);
       if (k.wzBoard) {
+        const K = StageLink,
+          now = (state.settings.stageBoard || {}) as { type?: string; layout?: unknown },
+          type = K.boardOf(now.type),
+          b = K.boardOf(k.wzBoard);
+        if (b === type && (now.type || now.layout)) return;
+        // (pins that were changed go with another board: the page of the board asks the same)
+        const beams = DragStrip.beamsOf(DragData.stripOf(x.rec), 'L').map(y => y.role);
+        if (
+          now.layout &&
+          JSON.stringify(K.cleanLayout(now.layout, type)) !== JSON.stringify(K.cleanLayout(K.layout(type, { beams }), type)) &&
+          !(await Dialog.confirm(
+            `Change to the ${K.BOARD_NAMES[b]}? The pins you set for the ${K.BOARD_NAMES[type]} are replaced by the recommended wiring.`,
+            { title: 'Another board', ok: 'Change it' }
+          ))
+        )
+          return;
         await save({ stageBoard: { type: k.wzBoard } });
         return again();
       }
@@ -652,6 +668,7 @@ const SetupWizardLib = (function (root: any) {
           if (v.timedFt === 'custom' && !((G.numOf(v.customFt) || 0) >= 60)) return msg('Type the timed distance: 60 scale ft or more.');
           if (!String(v.name || '').trim()) v.name = 'My strip';
           const made = StripWizard.recordOf(v as any) as Partial<SF.Track>; // any: the values of the strip window
+          if (p.trackId && x.rec) delete made.picture; // (no picture is asked here, and the lists come without it: the strip keeps its own)
           const row = p.trackId && x.rec ? await api.update('tracks', p.trackId, made) : await api.add('tracks', made);
           draft = null;
           return await go(2, { trackId: p.trackId && x.rec ? p.trackId : (row as { id: string }).id });
@@ -662,6 +679,7 @@ const SetupWizardLib = (function (root: any) {
         if (step === 'beams') {
           if (
             check &&
+            ['stage', 'virtual'].includes(Devices.chosen(S.settings)) && // (the others light no beam here: the box says where to look)
             !check.done() &&
             !(await Dialog.confirm(
               'Not every beam of both lanes has seen a car yet. Go on anyway?\n\nDatabase › Beam Check has this test too.',

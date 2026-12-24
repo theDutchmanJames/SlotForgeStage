@@ -3,6 +3,8 @@
 // collects the words: section titles, setting labels and buttons) and save its JSON answer; then: node tools/settings-index/generate.cts . harvest.json, and npm run format
 const fs = require('fs'),
   path = require('path');
+// (0.10.1) the list was corrected by hand and tests/review-audio.test.ts checks every entry; writing it again from a harvest would undo that
+if (!process.argv.includes('--overwrite')) throw new Error('renderer/settingsindex.js is kept by hand now. Change it there.');
 const repo = process.argv[2];
 const raw = JSON.parse(fs.readFileSync(process.argv[3] || 'harvest.json', 'utf8'));
 const bad = /\d+ ticked|^Use .* for races$|\.\.\.$|\(\d+\.\d+\.\d+\)|\d{4,} baud|^Lane \d+ /; // (words made while the page runs: counts, versions, a speed, a lane)

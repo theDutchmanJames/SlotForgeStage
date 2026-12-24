@@ -64,3 +64,16 @@ repeats the ones that concern it. Every time is an integer number of µs; every 
 - Sim model: time to x mm = `et × (x/D)^p`, p from the 60 ft time (≈ 0.43); trap from the car's speed. Prestage releases 6 ms and a start beam
   blocks 5 ms before the stage release. `DragSim.drive` honours the run's timers through `next()`/`tick()`.
 - Slip: on a 1/4-mile strip the 1/8 speed is the 330 ft → 1/8 segment; speed in real mph with the scale mph as a second line.
+
+**Choices of the review (0.10.1)**
+- Both lanes deslotted by the run timeout: unclear, so rerun (also with a handicap).
+- Both red and a lane was not staged when the tree started: its leave counts from the tree start at the latest.
+- A red-lit lane whose power can not be cut keeps its ET: the result waits for its finish, a deslot call or the run timeout.
+- A result is changed after the win light went on: the light follows, and goes off without a winner (`win` with lane `null`).
+- A stopped run is no result: nothing to accept, no slip.
+
+**The spoken calls (0.10.1)**
+- Four ranks (AudioCalls.rank): 1 right away, 2 must be heard, 3 news, 4 extras. "Before the start" and a stopped run end everything; the other calls of rank 1 cut off ranks 3 and 4 and wait for a call of rank 2.
+- Rank 1 and 2 do not get too old. When four or more calls wait, the oldest extra goes first, then the oldest news. A new pair ends the figures and the older "on deck" that wait.
+- Nothing is said between both cars staged and the end of the tree.
+- A strip record in the commentary: quicker than the record of the database and than every run of this event, without a foul; the quicker car when both do it.

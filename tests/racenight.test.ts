@@ -14,7 +14,8 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
   const S = { tmDevice: { vid: 0x0403, pid: 0x6001 } };
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', open: false }), { action: 'connect', hw: 'trackmate' });
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', open: true }), { action: 'none' }, 'already connected');
-  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', racing: true }), { action: 'none' }, 'never in the middle of a race');
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', racing: true }), { action: 'connect', hw: 'trackmate' }, 'a race may get it later');
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'plugin', racing: true }), { action: 'none' }, 'never another one in the middle of a race');
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'plugin', open: false }), { action: 'switch', hw: 'trackmate' });
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'plugin', open: true }), { action: 'none' }, 'the hardware in use works: no question');
   assert.deepEqual(HD.decide(S, ch340, { chosen: 'plugin' }), { action: 'ask', hw: null });

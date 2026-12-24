@@ -280,11 +280,17 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
 }
 
 // What the picked items use (transitively), apart from the picked items themselves: { entity: [{ id, required }] }. Laps are not listed (they belong to their session).
-// required: a picked session cannot do without it.
+// required: a picked session cannot do without it. A picked event always takes its own sessions, and so their passes; a picked session brings its event, but
+// not the other sessions of that event.
 function dependencies(data: any, picks: SF.TransferPicks | null | undefined) {
   // any: forwarded unchanged to collect (db.ts's data or a storage reader)
-  const all = collect(data, picks, true).items,
-    forced = collect(data, { sessions: (picks && picks.sessions) || [] }, false).items,
+  const sessionsOf = (id: string): string[] =>
+      typeof data.sessionsOf === 'function'
+        ? data.sessionsOf(id)
+        : (data.sessions || []).filter((s: SF.Session) => s.eventId === id).map((s: SF.Session) => s.id),
+    sessions = [...new Set<string>([...((picks && picks.sessions) || []), ...((picks && picks.dragevents) || []).flatMap(sessionsOf)])],
+    all = collect(data, sessions.length ? { ...picks, sessions } : picks, true).items,
+    forced = collect(data, { sessions }, false).items,
     out: Record<string, { id: string; required: boolean }[]> = {};
   ORDER.forEach(e => {
     if (e === 'laps' || !all[e]) return;
@@ -356,7 +362,12 @@ function apply(
     if (keep && typeof keep === 'object') Object.keys(keep).forEach(k => typeof keep[k] === 'string' && keep[k] && (map[e][k] = keep[k]));
   });
   const hadFields = Object.entries<SF.DbCustomField[]>(d.customFields).map(([e, list]): [string, number] => [e, list.length]);
+  const linked = new Map<SF.RecordBase, unknown>(); // (the events that get a session, with the sessions they had)
   const rollback = () => {
+    for (const [ev, ids] of linked) {
+      ev.sessionIds = ids;
+      if (db.touch) db.touch(ev); // (its text for the file may hold the new sessions already)
+    }
     ORDER.forEach(e => {
       d[e].length = had[e];
     });
@@ -397,7 +408,7 @@ function apply(
           continue;
         }
         if (e === 'laps' && rescuedHere.has(src.sessionId)) continue;
-        const row = clone(src);
+        const row = require('./drag-passes').trimmed(clone(src)); // (too many beam events would stop a later correction of the pass)
         delete row.paddock;
         delete row.paddockJournal;
         delete row.paddockDelivery;
@@ -412,7 +423,10 @@ function apply(
         if (e === 'dragevents') row.sessionIds = []; // (its sessions add themselves when they come in)
         if (e === 'sessions' && row.eventId) {
           const ev = d.dragevents.find((x: { id: string }) => x.id === row.eventId);
-          if (ev) ev.sessionIds = [...(ev.sessionIds || []), row.id];
+          if (ev) {
+            if (!linked.has(ev)) linked.set(ev, ev.sessionIds);
+            ev.sessionIds = [...(ev.sessionIds || []), row.id];
+          }
         }
         if (row.custom) {
           const m: Record<string, unknown> = {};
@@ -461,6 +475,7 @@ function apply(
     for (const [car, since, driven] of counted.reverse()) {
       car.lapsSinceService = since;
       car.lapsDriven = driven;
+      if (db.touch) db.touch(car);
     }
     rollback();
     throw x;
@@ -545,6 +560,7 @@ function plan(
     refsOf(r.e, row).forEach(ref => ref.set((keep[ref.entity] && keep[ref.entity][ref.get()]) || ''));
     // (2.4.0 review) as for a copy: a driver that did not come along leaves the team
     if (r.e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
+    if (r.e === 'dragevents') delete row.sessionIds; // (mine keeps its own sessions; those of the file add themselves)
     // (a setting the file does not have is empty there: mine is emptied too, so it ends up the same as the file's)
     ((schema[r.e] && schema[r.e].fields) || []).forEach((f: { key: string; type?: string }) => {
       if (!Object.hasOwn(row, f.key)) row[f.key] = f.type === 'members' ? [] : '';

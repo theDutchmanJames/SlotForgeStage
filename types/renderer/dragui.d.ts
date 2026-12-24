@@ -70,7 +70,9 @@ declare namespace SF {
     s60: string;
     s330: string;
     et: string;
+    /** the speed as it is shown, in `unit` (left out: mph) */
     mph: string;
+    unit?: DragSpeedUnit;
     best?: string;
   }
   interface DragLaneVm {
@@ -90,7 +92,13 @@ declare namespace SF {
     best: string;
     bestNote: string;
     tyres: string;
-    can: { press: boolean; deslot: boolean; foul: boolean; bye: boolean };
+    can: {
+      press: boolean;
+      deslot: boolean;
+      foul: boolean;
+      bye: boolean;
+      /** undefined: the rules have no repair pause */ repair?: boolean;
+    };
   }
   interface DragBarVm {
     race: string;

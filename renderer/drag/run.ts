@@ -30,7 +30,8 @@
 //   never lights its green), and again when the green really lit.
 // - A lane is done when it finished, deslotted, is disqualified or out, or timed out (maxRunMs after its green): never left = noStart; left = deslot
 //   (timeout), unless it passed the last beam before the finish (a missed finish beam: problem 'finishMissed', review). A lane whose power was cut
-//   for a foul is done at once (it gets no timeout deslot on top of its foul, so first-or-worse stays fair).
+//   for a foul is done at once (it gets no timeout deslot on top of its foul, so first-or-worse stays fair). A source that can not cut the power
+//   (opts.cuts 'none') lets the car run on: its finish still counts, up to the timeout. 'typed': the whole slip comes in at once, before the next tick.
 // - review instead of finished when a lane has a problem: finished without a leave time ('noLeave'), an ET outside etWindow ('etWindow'), a missed
 //   finish ('finishMissed'). resolve() accepts the run as it is (finished), the director can first deslot() or dq() a lane, or abort() for a rerun.
 // - Deslot (director button) before the tree is ignored (warning): the car is put back. After the lane finished it is kept as deslotAfterFinish
@@ -109,8 +110,11 @@ const DragRunLib = (function (root: any) {
       profile?: Partial<Drag.Profile> | null;
       strip?: Partial<Drag.Strip> | null;
       rnd?: () => number;
+      /** what a foul does to the lane: its power really goes off (the default), nothing, or nothing and the figures are typed */
+      cuts?: 'power' | 'none' | 'typed';
     } = {}
   ) {
+    const cuts = opts.cuts || 'power';
     const profile = P.clean(opts.profile),
       strip = S.clean(opts.strip),
       rnd = opts.rnd || Math.random;
@@ -128,6 +132,7 @@ const DragRunLib = (function (root: any) {
       held = false, // (a pause for the call button of a lane: it does not end by itself)
       pausedAt: number | null = null,
       pausedTotal = 0,
+      resumedAt = 0,
       aborted = false,
       abortWhy: string | null = null,
       verdict: Drag.Verdict | null = null,
@@ -323,7 +328,8 @@ const DragRunLib = (function (root: any) {
           armDelay = ms(Math.max(profile.stageHoldMs, a + (Math.max(a, b) - a) * rnd()));
         } else if (!cond) armedAt = null;
         if (armedAt !== null) treeAt = allStaged ? Math.max(lastStaged!, armedAt) + armDelay : armedAt + ms(profile.autoTimeoutMs);
-      } else if (profile.startBy === 'countdown' && !paused && allStaged) treeAt = lastStaged! + ms(profile.countdownMs);
+      } else if (profile.startBy === 'countdown' && !paused && allStaged)
+        treeAt = Math.max(lastStaged!, resumedAt) + ms(profile.countdownMs); // (after a pause the countdown runs in full again)
       setState(treeAt !== null ? 'armed' : allStaged ? 'staged' : 'prestage', t, out);
     }
 
@@ -510,7 +516,7 @@ const DragRunLib = (function (root: any) {
         }
         if (!L.done) {
           if (L.finished && !(profile.speedFrom === 'carLength' && !finishCleared(L))) L.done = true;
-          else if (L.deslot || L.cut) L.done = true;
+          else if (L.deslot || (L.cut && cuts === 'power')) L.done = true;
         }
       }
       if (state === 'tree' && present().some(l => (ok(lanes[l]!.green) && t >= lanes[l]!.green!) || leaveOf(l).us !== null))
@@ -581,13 +587,19 @@ const DragRunLib = (function (root: any) {
         for (const l of present()) {
           const L = lanes[l]!;
           if (L.done || L.dq || L.noShow) continue;
+          if (L.cut && cuts === 'typed') {
+            L.done = true; // (its slip had no finish)
+            continue;
+          }
           const g = ok(L.green) ? L.green : treeStart!;
           if ((profile.powerOn === 'atGreen' || profile.launch === 'relay') && !L.cut && !L.powered && t >= g) power(l, true, g, out);
           if (L.finished && profile.speedFrom === 'carLength' && t >= L.finishAt! + 1000000) L.done = true; // (no finish clear within a second)
           if (!L.finished && t >= g + maxRun) {
             const lv = leaveOf(l).us;
             const fin = firstBlock(L, 'finish', L.green);
-            if (lv === null && fin !== null) {
+            if (L.cut) {
+              // (it has its foul already: nothing on top of it)
+            } else if (lv === null && fin !== null) {
               // it ran (the finish saw it) but no leave edge came: a missed staging beam, for the director to look at
               L.finished = true;
               L.finishAt = fin;
@@ -640,6 +652,7 @@ const DragRunLib = (function (root: any) {
         for (const l of present()) {
           const L = lanes[l]!;
           if (L.done || L.dq || L.noShow) continue;
+          if (L.cut && cuts === 'typed') c.push(treeStart!);
           const g = ok(L.green) ? L.green : treeStart!;
           if (state === 'tree' || ((profile.powerOn === 'atGreen' || profile.launch === 'relay') && !L.powered && !L.cut)) c.push(g);
           if (L.finished && profile.speedFrom === 'carLength') c.push(L.finishAt! + 1000000);
@@ -647,6 +660,13 @@ const DragRunLib = (function (root: any) {
         }
       for (const l of present()) if (lanes[l]!.powerOffAt !== null) c.push(lanes[l]!.powerOffAt!);
       return c.length ? Math.min(...c) : null;
+    }
+
+    // the power that still has to go off after the finish, for who lets go of the run before that moment
+    function openCuts(): Drag.Command[] {
+      return present()
+        .filter(l => lanes[l]!.powerOffAt !== null && lanes[l]!.powered !== false)
+        .map(lane => ({ cmd: 'power', lane, on: false, at: lanes[lane]!.powerOffAt! }));
     }
 
     // ---- the director ----
@@ -697,6 +717,12 @@ const DragRunLib = (function (root: any) {
       const out: Drag.Command[] = [];
       if (state === 'judged' || state === 'aborted' || state === 'idle') return out;
       if (treeStart !== null && running()) out.push({ cmd: 'treeAbort', at: t });
+      // (always sent, whatever the run knows: a board switches the power on by itself at green)
+      for (const l of present()) {
+        lanes[l]!.powered = false;
+        lanes[l]!.powerOffAt = null;
+        out.push({ cmd: 'power', lane: l, on: false, at: t });
+      }
       aborted = true;
       abortWhy = why || null;
       treeAt = null;
@@ -724,6 +750,7 @@ const DragRunLib = (function (root: any) {
       }
       paused = held = false;
       pausedAt = null;
+      resumedAt = t;
       updateStaging(t, out);
       return out;
     }
@@ -880,6 +907,7 @@ const DragRunLib = (function (root: any) {
         finished: L.finished,
         deslot: L.deslot,
         dq: L.dq,
+        dqWhy: L.dqWhy,
         noShow: L.noShow,
         rt: d.rt,
         et: d.et,
@@ -918,6 +946,7 @@ const DragRunLib = (function (root: any) {
       go,
       tick,
       next,
+      openCuts,
       deslot,
       dq,
       resolve,

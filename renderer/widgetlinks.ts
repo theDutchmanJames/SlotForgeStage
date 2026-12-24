@@ -39,8 +39,11 @@ const WidgetLinksLib = (function (root: any) {
     let changed = 0;
     const next = (Array.isArray(widgets) ? widgets : []).map(w => {
       if (!(w && (w.src ? w.src === r.id : isCopy(w, { ...(before || r), id: r.id }, toWidget)))) return w;
+      const race = c.type === 'textrace' || c.type === 'imagerace';
       const n = {
         ...w,
+        type: c.type, // (the kind may have changed: a lane's text became a text of the race, or a picture)
+        lane: race ? null : (w.lane ?? 0),
         opt: clone(c.opt),
         textSize: c.textSize,
         valueBold: c.valueBold,
@@ -49,6 +52,7 @@ const WidgetLinksLib = (function (root: any) {
         title: oldTitle !== null && (w.title || '') !== oldTitle ? w.title : c.title,
         src: r.id
       };
+      if (race) delete n.follow;
       if (!same(n, w)) changed++;
       return n;
     });
@@ -66,10 +70,12 @@ const WidgetLinksLib = (function (root: any) {
       per = !!o.perLane,
       lane = per ? Math.min((o.lanes || 8) - 1, mine.length) : null;
     const w = toWidget(r, lane === null ? 0 : lane);
-    w.x = 20;
-    w.y = 20;
-    w.w = Math.min(Number(w.w) || 300, o.width || 1000);
-    w.h = Math.min(Number(w.h) || 60, o.height || 562);
+    const W = o.width || 1000,
+      H = o.height || 562;
+    w.w = Math.min(Number(w.w) || 300, W);
+    w.h = Math.min(Number(w.h) || 60, H);
+    w.x = Math.max(0, Math.min(20, W - w.w));
+    w.y = Math.max(0, Math.min(20, H - w.h));
     w.lane = lane;
     w.src = r.id;
     if (!w.id) w.id = 'w' + Math.random().toString(36).slice(2, 10);

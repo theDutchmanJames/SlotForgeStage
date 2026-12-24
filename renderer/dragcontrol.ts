@@ -5,6 +5,7 @@
 // winner, the changes). Pure: it builds HTML from a view model the race window (race.ts) makes; the buttons carry data-dr="..." for race.ts.
 const DragControlLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const F: typeof DragFrameLib = typeof module !== 'undefined' ? require!('./dragframe.js') : root.DragFrame;
   const esc = (s: unknown) =>
     String(s ?? '').replace(
       /[&<>"']/g,
@@ -50,11 +51,11 @@ const DragControlLib = (function (root: any) {
       hold?: string;
     } = {}
   ): Ctl[] {
-    // (the stop button, or a lane that calls: nothing starts until the director goes on)
+    // (the stop button, a lane that calls or a repair pause: nothing starts until the director goes on)
     if (o.hold)
       return [
         { act: 'resume', label: 'Continue', key: 'G', cls: 'primary', disabled: false },
-        ...(o.hold === 'lanecall' && ['called', 'prestage', 'staged'].includes(key)
+        ...(['lanecall', 'repair'].includes(o.hold) && ['called', 'prestage', 'staged'].includes(key)
           ? [{ act: 'abort', label: 'Abort', key: 'Esc', cls: 'rc-stop', disabled: false }]
           : [])
       ];
@@ -147,9 +148,9 @@ const DragControlLib = (function (root: any) {
   const warn =
     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
   function cells(c: SF.DragCellsVm) {
-    const one = (k: keyof SF.DragCellsVm, label: string) =>
+    const one = (k: Exclude<keyof SF.DragCellsVm, 'unit'>, label: string) =>
       `<span class="${c.best === k ? 'best' : ''}"><small>${label}</small>${esc(c[k] || '–')}</span>`;
-    return `<div class="mini">${one('rt', 'RT')}${one('s60', "60'")}${one('s330', "330'")}${one('et', 'ET')}${one('mph', 'MPH')}</div>`;
+    return `<div class="mini">${one('rt', 'RT')}${one('s60', "60'")}${one('s330', "330'")}${one('et', 'ET')}${one('mph', F.unitHead(c.unit || 'mph'))}</div>`;
   }
   function laneCard(l: SF.DragLaneVm, o: { manual?: boolean; keys?: string; n: number } = { n: 1 }) {
     const badges = l.badges.map(b => `<span class="chipx ${esc(b.cls)}">${esc(b.text)}</span>`).join('');
@@ -163,12 +164,12 @@ const DragControlLib = (function (root: any) {
           `<button type="button" class="btn foul" data-dr="lanefoul" data-foul="${f}" data-lane="${l.lane}"${l.can.foul ? '' : ' disabled'}><span>${warn}${label}</span><small><kbd>${mod}</kbd><kbd>${o.n}</kbd></small></button>`
       )
       .join('');
-    const more = `<div class="dr-more"><button type="button" class="btn" data-dr="lanefoul" data-foul="noShow" data-lane="${l.lane}"${l.can.foul ? '' : ' disabled'}>No-show</button><button type="button" class="btn" data-dr="bye" data-lane="${l.lane}"${l.can.bye ? '' : ' disabled'}>Bye run</button>${l.dialEdit ? `<label class="dr-dial">Dial-in <input type="text" inputmode="decimal" data-dr-dial="${esc(l.entryId)}" value="${esc(l.dial)}" aria-label="Dial-in of ${esc(l.name)}"></label>` : ''}</div>`;
+    const more = `<div class="dr-more"><button type="button" class="btn" data-dr="lanefoul" data-foul="noShow" data-lane="${l.lane}"${l.can.foul ? '' : ' disabled'}>No-show</button><button type="button" class="btn" data-dr="bye" data-lane="${l.lane}"${l.can.bye ? '' : ' disabled'}>Bye run</button>${l.can.repair === undefined ? '' : `<button type="button" class="btn" data-dr="repair" data-lane="${l.lane}" title="The shot clock waits while the racer repairs the car: once per racer and pair"${l.can.repair ? '' : ' disabled'}>Repair pause</button>`}${l.dialEdit ? `<label class="dr-dial">Dial-in <input type="text" inputmode="decimal" data-dr-dial="${esc(l.entryId)}" value="${esc(l.dial)}" aria-label="Dial-in of ${esc(l.name)}"></label>` : ''}</div>`;
     const manual = o.manual
-      ? `<div class="dr-fr dr-manual"><i>Slip</i><span class="dr-man">${(['rt', 'et', 'mph'] as const)
+      ? `<div class="dr-fr dr-manual"><i>Slip</i><span class="dr-man">${(['rt', 'et', l.run.unit || 'mph'] as const)
           .map(
             k =>
-              `<label>${k.toUpperCase()}<input type="text" inputmode="decimal" data-dr-man="${l.lane}:${k}" placeholder="${k === 'rt' ? '0.050' : k === 'et' ? '1.0874' : '24.61'}"></label>`
+              `<label>${k === 'kmh' ? F.unitHead(k) : k.toUpperCase()}<input type="text" inputmode="decimal" data-dr-man="${l.lane}:${k}" placeholder="${k === 'rt' ? '0.050' : k === 'et' ? '1.0874' : k === 'kmh' ? '39.61' : '24.61'}"></label>`
           )
           .join('')}</span><span></span></div>`
       : '';
@@ -285,7 +286,7 @@ const DragControlLib = (function (root: any) {
     if (o.hold)
       return {
         key: !o.runState || o.aborted ? 'between' : o.runState === 'called' ? 'called' : o.runState === 'prestage' ? 'prestage' : 'staged',
-        kicker: 'Lane call',
+        kicker: o.hold.kind === 'repair' ? 'Repair pause' : 'Lane call',
         title: o.hold.title,
         sub: o.hold.sub
       };
@@ -340,7 +341,13 @@ const DragControlLib = (function (root: any) {
     if (rs === 'aborted')
       return { key: 'aborted', kicker: 'Aborted', title: 'Run stopped · nothing saved', sub: o.sub || 'Call the pair again or rerun it.' };
     if (o.reason === 'redLight' || o.reason === 'dq')
-      return { key: 'red', kicker: 'Red light · ' + nm(o.loser || ''), title: o.title || 'Result', sub: o.sub || '' };
+      // (both lanes out: there is no loser to name)
+      return {
+        key: 'red',
+        kicker: (o.reason === 'dq' ? 'Disqualified' : 'Red light') + (o.loser ? ' · ' + nm(o.loser) : ''),
+        title: o.title || 'Result',
+        sub: o.sub || ''
+      };
     if (o.reason === 'rerun') return { key: 'review', kicker: 'Rerun', title: o.title || 'No winner: run again', sub: o.sub || '' };
     return {
       key: 'result',

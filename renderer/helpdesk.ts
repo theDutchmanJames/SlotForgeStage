@@ -214,6 +214,21 @@ const HelpDesk = (() => {
       if (isOpen() && view && view.state.topic === topicNow()) return close();
       open();
     });
+    // Escape closes the drawer that stands beside the page (one over a form gets 'cancel'). In the capture phase: in the race window Escape is Abort too.
+    document.addEventListener(
+      'keydown',
+      ev => {
+        if (ev.key !== 'Escape' || ev.defaultPrevented || !isOpen() || box!.matches(':modal')) return;
+        const t = ev.target as HTMLElement | null;
+        if (t && t.closest && t.closest('.mb-find-box')) return; // (Find closes itself first)
+        if (document.querySelector('dialog[open]:not(.hlp-drawer)')) return; // (a question over the page: it is its Escape)
+        if (t && t.hasAttribute && t.hasAttribute('data-help-search') && (t as HTMLInputElement).value) return; // (the search is emptied first)
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        close();
+      },
+      true
+    );
     setInterval(() => {
       decorate();
       foldNotes();

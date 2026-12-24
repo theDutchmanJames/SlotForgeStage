@@ -51,19 +51,42 @@ function renameSyncWithRetry(from: string, to: string) {
   }
 }
 
+// All of a text. One call of writeSync may write only a part of it and say so in its answer (Linux and macOS, when the disk is nearly full): the rest is
+// written too, or the reason it cannot be is an error. Ignoring the answer gave a cut-off file that was reported as saved.
+function writeAll(fd: number, text: string) {
+  let done = fs.writeSync(fd, text);
+  const size = Buffer.byteLength(text);
+  if (done >= size) return;
+  const bytes = Buffer.from(text);
+  while (done < size) {
+    const n = fs.writeSync(fd, bytes, done, size - done);
+    if (!(n > 0)) throw Object.assign(new Error('The disk did not take the whole file (is it full?).'), { code: 'ENOSPC' });
+    done += n;
+  }
+}
+
 // Written whole to a file of its own, flushed to the disk, then renamed over the real file: a crash or a power cut leaves the earlier version, never half of a new one.
 function writeAtomic(file: string, text: string) {
   const tmp = file + '.tmp',
     fd = fs.openSync(tmp, 'w');
   try {
-    fs.writeSync(fd, text);
     try {
-      fs.fsyncSync(fd);
-    } catch {
-      /* not every file system can flush */
+      writeAll(fd, text);
+      try {
+        fs.fsyncSync(fd);
+      } catch {
+        /* not every file system can flush */
+      }
+    } finally {
+      fs.closeSync(fd);
     }
-  } finally {
-    fs.closeSync(fd);
+  } catch (x) {
+    try {
+      fs.rmSync(tmp, { force: true }); // (a write that failed leaves no half file behind, as writeChunksSync)
+    } catch {
+      /* it stays */
+    }
+    throw x;
   }
   renameSyncWithRetry(tmp, file);
 }
@@ -107,7 +130,7 @@ function writeChunksSync(file: string, chunks: string[]) {
     fd = fs.openSync(tmp, 'w');
   try {
     try {
-      for (const c of chunks) for (const s of slicesOf(c)) fs.writeSync(fd, s);
+      for (const c of chunks) for (const s of slicesOf(c)) writeAll(fd, s);
       try {
         fs.fsyncSync(fd);
       } catch {
@@ -264,6 +287,7 @@ const settingsFileOf = (file: string) => String(file).replace(/\.json$/, '') + '
 class Database {
   // (TypeScript: the helpers set on the class below it, type-only)
   declare static writeAtomic: typeof writeAtomic;
+  declare static writeAll: typeof writeAll;
   declare static writeChunksSync: typeof writeChunksSync;
   declare static renameSyncWithRetry: typeof renameSyncWithRetry;
   declare static LatestWriter: typeof LatestWriter;
@@ -809,7 +833,15 @@ class Database {
       // (audit 2026-11) as SQLite does: a race that was saved and then deleted is not saved again from old recovery data
       if ((this.data.deletedSaveKeys || []).includes(session.saveKey))
         throw Error('This race was already finalized and its result deleted.');
+      const again = DragPasses.imported(
+        this.data.sessions
+          .filter((s: SF.Session) => s.rescueKey === session.saveKey)
+          .map((s: SF.Session) => ({ id: s.id, rows: this.data.laps.filter((l: SF.Lap) => l.sessionId === s.id) })),
+        laps
+      );
+      if (again) return again;
     }
+    laps = laps.map(DragPasses.trimmed);
     DragPasses.check(session, laps); // (SlotForge Stage: a drag session and its passes are checked before anything is kept)
     const s = { ...DragPasses.stored(session, laps), id: crypto.randomUUID() },
       before = new Map<SF.Slotcar, { since: SF.Num | undefined; driven: SF.Num | undefined }>(),
@@ -1136,6 +1168,7 @@ class Database {
 }
 
 Database.writeAtomic = writeAtomic;
+Database.writeAll = writeAll;
 Database.writeChunksSync = writeChunksSync; // (audit 2026-11: a backup is written in pieces, as the database itself)
 Database.renameSyncWithRetry = renameSyncWithRetry; // (2.4.0 review)
 Database.LatestWriter = LatestWriter;

@@ -13,7 +13,9 @@
 // - Test & tune and qualifying pair the entrants two by two (DragEvents.sessionPairs: the lanes swap every session). Test & tune goes on round after
 //   round until the director ends the step. Proxy: proxyRuns rounds of the same pairs, ranked by ET like a qualifying.
 // - Bracket: the dial-in of an entrant for a round is the one typed for that round (setDial) or, missing, the car's default dial-in. Index: the
-//   class index of the entrant. The profile's handicap follows the step (bracket 'dial', index 'index', qualifying and proxy 'none').
+//   class index of the entrant, in every step that runs with an index handicap (a ladder, King of the Hill or match race with such a profile too).
+//   The profile's handicap follows the step (DragProfile.forStep: bracket 'dial', index 'index', qualifying and proxy 'none').
+// - King of the Hill: another challenger may be chosen; at the call he moves to the front of the line, the ones he passed come right after him.
 // - A ladder pair with one seat (a bye with byeRun 'mustStage') runs as a single. A rerun keeps the pair open; its passes are kept with result
 //   'rerun' when the run had times. Undo takes back the last accepted run (or rerun) with everything it changed.
 // - On a one-lane strip every pair runs as two singles; heads-up steps need two lanes and are skipped on one.
@@ -250,8 +252,11 @@ const DragSessionLib = (function (root: any) {
       st.resumed = (st.resumed || 0) + 1;
     } else {
       const lanes = o.lanes && o.lanes.length ? o.lanes.filter(l => LANES.includes(l)) : LANES.slice();
-      const steps = (o.steps && o.steps.length ? o.steps : ['testTune']).filter(s => STEP_NAMES[s]);
       const op = o.opts || {};
+      const asked = (o.steps && o.steps.length ? o.steps : ['testTune']).filter(s => STEP_NAMES[s]);
+      // (0 qualifying sessions: no qualifying, unless it is all there is)
+      const raced = op.qualifySessions === 0 ? asked.filter(s => s !== 'qualifying') : asked;
+      const steps = raced.length ? raced : asked;
       st = {
         v: 1,
         kind: o.kind || steps[0] || 'testTune',
@@ -308,14 +313,7 @@ const DragSessionLib = (function (root: any) {
       if (st.log.length > 200) st.log.length = 200;
     }
     function profileFor(stepId: string | null): Drag.Profile {
-      const p = clone(baseProfile);
-      if (stepId === 'bracket') p.handicap = 'dial';
-      else if (stepId === 'index') p.handicap = 'index';
-      else if (stepId === 'qualifying' || stepId === 'proxy' || stepId === 'testTune') {
-        p.handicap = 'none';
-        p.breakout = false; // (nobody races against a dial-in here: a quick pass is a good pass)
-      }
-      return p;
+      return P.forStep(baseProfile, stepId);
     }
     function twoLanes() {
       return st.lanes.length === 2;
@@ -415,11 +413,26 @@ const DragSessionLib = (function (root: any) {
         bye: !L || !Rr,
         ...x
       };
+      if (!Object.keys(p.dials).length && profileFor(s).handicap === 'index')
+        for (const l of LANES) {
+          const e = entry(p.lanes[l]);
+          if (e) p.dials[l] = e.indexUs || null; // (null, not left out: the run would take the dial-in of the car)
+        }
       if ((st.swaps || []).includes(s + ':' + id)) {
         p.lanes = { L: p.lanes.R, R: p.lanes.L };
         p.dials = { L: p.dials.R, R: p.dials.L };
       }
       return p;
+    }
+    // King of the Hill: challenger i against the king of now
+    const kothPlan = (i: number) =>
+      plan('k' + i, 'koth', { L: st.koth.king, R: st.koth.order[i] }, `King of the Hill · challenger ${i} of ${st.koth.order.length - 1}`);
+    const kothAt = (p: PairPlan) => (p.step === 'koth' && step() === 'koth' && st.koth ? Number(p.id.slice(1)) : 0);
+    // a pair of the step as it is now, ready to be called (null: it is not to be run any more)
+    function pairNow(p: PairPlan): PairPlan | null {
+      const i = kothAt(p);
+      if (i) return i >= st.koth.next && i < st.koth.order.length ? kothPlan(i) : null;
+      return upcoming(32).find(x => x.id === p.id) || null;
     }
     // the pairs still to run in the step now, in order (the first is called next)
     function upcoming(n = 4): PairPlan[] {
@@ -475,9 +488,7 @@ const DragSessionLib = (function (root: any) {
         const k = st.koth,
           nx = k && E.kothNext(k);
         if (!nx) return [];
-        out.push(
-          plan('k' + k.next, s, { L: nx.king, R: nx.challenger }, `King of the Hill · challenger ${k.next} of ${k.order.length - 1}`)
-        );
+        out.push(kothPlan(k.next));
         for (let i = k.next + 1; out.length < n && i < k.order.length; i++)
           out.push(plan('k' + i, s, { L: null, R: k.order[i] }, `King of the Hill · challenger ${i}`, { bye: false }));
         return out;
@@ -502,12 +513,28 @@ const DragSessionLib = (function (root: any) {
       return !st.ladder || E.done(st.ladder);
     }
 
+    // the chosen challenger moves to the front of the line (the history of the hill and the pair ids go by the place in it)
+    function bringForward(i: number) {
+      const { order, next } = st.koth;
+      order.splice(next, 0, order.splice(i, 1)[0]);
+      const moved = (k: string) => {
+        const n = k.startsWith('koth:k') ? Number(k.slice(6)) : 0;
+        return n === i ? 'koth:k' + next : n >= next && n < i ? 'koth:k' + (n + 1) : k;
+      };
+      if (st.swaps) st.swaps = st.swaps.map(moved);
+    }
+
     // ---- the run ----
     const busy = () => !!run && !['judged', 'aborted'].includes(run.state);
     function call(t: number, which?: PairPlan | null): Drag.Command[] {
       if (busy()) return [];
-      const p = which || st.current || upcoming(1)[0];
+      let p = which || st.current || upcoming(1)[0];
       if (!p) return [];
+      const i = kothAt(p);
+      if (i && i > st.koth.next && i < st.koth.order.length) {
+        bringForward(i);
+        p = kothPlan(st.koth.next);
+      }
       st.current = clone(p);
       runPlan = clone(p);
       st.pairNo++;
@@ -518,9 +545,16 @@ const DragSessionLib = (function (root: any) {
         const e = entry(p.lanes[l]);
         if (e) pair[l] = { ...e };
       }
-      run = R.create({ id: newId(), profile: profileFor(p.step), strip, rnd });
+      run = R.create({ id: newId(), profile: profileFor(p.step), strip, rnd, cuts: cutsOf(source) });
       log(t, `${p.label}: ${laneWords(p)} called.`);
       return run.call(pair, t, p.dials);
+    }
+    // what the timing does when a foul cuts a lane: only the board (and its virtual one) switches power, unless it says that it has no relays
+    // for it (power: false); unknown: as the board
+    function cutsOf(s: Record<string, unknown> | null): 'power' | 'none' | 'typed' {
+      if (!s) return 'power';
+      if (s.id === 'manual' || s.id === 'Manual entry') return 'typed'; // (the race window gives the name)
+      return (s.id === 'stage' || s.id === 'virtual') && s.power !== false ? 'power' : 'none';
     }
     function laneWords(p: PairPlan) {
       return (
@@ -538,7 +572,11 @@ const DragSessionLib = (function (root: any) {
       const j = run.judge({ dials: runPlan ? runPlan.dials : {} });
       judged = j.verdict;
       verdict = judged ? apply(judged, change) : null;
-      return j.commands;
+      if (!change || !verdict || !j.commands.length) return j.commands;
+      // (the win light follows a change the director made before the run was judged)
+      const rest = j.commands.filter(c => c.cmd !== 'win');
+      const end = rest.find(c => c.cmd === 'state');
+      return verdict.winner && end ? [{ cmd: 'win', lane: verdict.winner, at: end.at }, ...rest] : rest;
     }
     function judge(): Drag.Verdict | null {
       if (!run) return null;
@@ -592,6 +630,23 @@ const DragSessionLib = (function (root: any) {
       return verdict;
     }
 
+    // the beam events of a pass as they are kept. A beam that flickers gives thousands: then per beam and edge only the last ones before the tree
+    // and the first ones after it, plus the edges the times came from.
+    const BEAMS_ALL = 1500,
+      BEAMS_EACH = 60;
+    function keptBeams(list: Drag.SensorEvent[], treeStart: number | null, used: (number | null)[]): Drag.SensorEvent[] {
+      if (list.length <= BEAMS_ALL) return list;
+      const groups = new Map<string, Drag.SensorEvent[]>();
+      for (const e of [...list].sort((a, b) => a.us - b.us)) {
+        const k = `${e.role}:${e.edge}:${treeStart !== null && e.us >= treeStart}`;
+        const g = groups.get(k);
+        if (g) g.push(e);
+        else groups.set(k, [e]);
+      }
+      const keep = new Set<Drag.SensorEvent>();
+      for (const [k, g] of groups) (k.endsWith('true') ? g.slice(0, BEAMS_EACH) : g.slice(-BEAMS_EACH)).forEach(e => keep.add(e));
+      return list.filter(e => keep.has(e) || used.includes(e.us));
+    }
     // the passes of the run that is judged, one per lane
     function passRows(v: Drag.Verdict, rerun: boolean, date: string): PassRow[] {
       if (!run || !runPlan) return [];
@@ -662,7 +717,11 @@ const DragSessionLib = (function (root: any) {
           dialDelta: pl.dialDelta,
           conditions: { ...st.conditions },
           tyreSetId: e.tyreSetId,
-          beams: data.events.filter(x => x.lane === l),
+          beams: keptBeams(
+            data.events.filter(x => x.lane === l),
+            data.treeStart,
+            [d.leave, d.finishAt, ...Object.values(d.beams)]
+          ),
           treeStartUs: data.treeStart,
           greenUs: d.green,
           greenFrom: d.greenFrom,
@@ -828,6 +887,7 @@ const DragSessionLib = (function (root: any) {
       notes.push({ kind: 'rerun' });
       st.current = clone(runPlan);
       forget();
+      refreshCurrent(); // (a dial-in typed since the call counts)
       return { ok: true, notes, passes: rows };
     }
     // stop the run (the tree or the pass): nothing is kept; the pair stays the current one (clearRun to call it again)
@@ -841,6 +901,7 @@ const DragSessionLib = (function (root: any) {
       if (busy()) return false;
       if (runPlan) st.current = clone(runPlan);
       forget();
+      refreshCurrent();
       return true;
     }
     function undo(t: number) {
@@ -886,6 +947,8 @@ const DragSessionLib = (function (root: any) {
         const nx = E.nextPairs(st.ladder);
         const round = nx.length ? Math.min(...nx.map((x: { round: number }) => x.round)) : 1;
         st.ladder = E.setDial(st.ladder, entryId, round, v);
+        // (after an undo a later round may still hold an older one)
+        for (const r of Object.keys(st.ladder.dials)) if (Number(r) > round) delete st.ladder.dials[r][entryId];
       }
       const e = entry(entryId);
       if (e) e.dialUs = v;
@@ -895,7 +958,7 @@ const DragSessionLib = (function (root: any) {
     function choose(p: PairPlan | null) {
       if (busy()) return false;
       forget();
-      st.current = p ? clone(p) : null;
+      st.current = p ? (kothAt(p) && pairNow(p)) || clone(p) : null;
       return true;
     }
     // the two racers of the next pair change lanes, for this pair only (a rerun keeps it); before the call, never with a pair on the strip
@@ -907,12 +970,12 @@ const DragSessionLib = (function (root: any) {
         was = st.swaps || [];
       st.swaps = was.includes(k) ? was.filter(x => x !== k) : [...was, k];
       forget();
-      st.current = upcoming(32).find(x => x.id === p.id) || null;
+      st.current = pairNow(p);
       if (st.current) log(t, `${p.label}: lanes swapped, ${laneWords(st.current)}.`);
       return true;
     }
     function refreshCurrent() {
-      if (st.current && !busy()) st.current = upcoming(32).find(p => p.id === st.current!.id) || st.current;
+      if (st.current && !busy()) st.current = pairNow(st.current) || st.current;
     }
     function setPreference(entryId: string, lane: Drag.Lane) {
       if (st.ladder) st.ladder = E.setPreference(st.ladder, entryId, lane);
@@ -939,7 +1002,7 @@ const DragSessionLib = (function (root: any) {
 
     // ---- what the screens and the save read ----
     function standings() {
-      const mine = (id: string) => st.passes.filter(p => p.entryId === id);
+      const mine = (id: string) => st.passes.filter(p => p.entryId === id && !p.rerun);
       const row = (id: string, pos: number, extra: Record<string, unknown> = {}) => {
         const e = entry(id)!;
         let b: PassRow | null = null,
@@ -1045,7 +1108,8 @@ const DragSessionLib = (function (root: any) {
         done: st.done,
         current: st.current ? clone(st.current) : null,
         run: run ? run.snapshot(t) : null,
-        plan: runPlan ? clone(runPlan) : null,
+        // (after an abort the pair as it will be called again, with a dial-in typed since)
+        plan: runPlan ? clone(run && run.state === 'aborted' && st.current ? st.current : runPlan) : null,
         verdict: run && (run.state === 'finished' || run.state === 'judged' || run.state === 'aborted') ? judge() : null,
         upcoming: upcoming(4),
         runs: st.runs.slice(0, 30),
@@ -1053,6 +1117,7 @@ const DragSessionLib = (function (root: any) {
       };
     }
 
+    if (o.state) refreshCurrent(); // (a pair that was called by an older version: its class indexes were not kept with it)
     return {
       get state() {
         return st;
@@ -1091,6 +1156,8 @@ const DragSessionLib = (function (root: any) {
       finishCommands,
       done,
       judge,
+      /** the power that still has to go off after the finish; read it before accept, rerun, undo or clearRun */
+      openCuts: () => fwd(r => r.openCuts()),
       review,
       setChange,
       accept,

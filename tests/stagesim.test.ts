@@ -54,12 +54,12 @@ function board(o: { board?: string; layout?: any } = {}) {
 test('start: HELLO, the beams, the state; an empty board says so', () => {
   const b = board();
   assert.deepEqual(b.lines().slice(0, 2), [
-    'HELLO SFSTAGE 1.2.0 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom chk=1',
+    'HELLO SFSTAGE 1.2.1 1 mega lanes=2 pins=70 q=32 res=4 store=eeprom chk=1',
     'BEAM L prestage c'
   ]);
   const e = board({ board: 'esp32', layout: null });
   const l = e.lines();
-  assert.deepEqual(l, ['HELLO SFSTAGE 1.2.0 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs chk=1', 'I config empty', 'Q 0 0 0 i 0 0']);
+  assert.deepEqual(l, ['HELLO SFSTAGE 1.2.1 1 esp32 lanes=2 pins=40 q=32 res=1 store=nvs chk=1', 'I config empty', 'Q 0 0 0 i 0 0']);
 });
 
 test('the full tree: one amber after another 500 ms apart, green at 1500 ms, G with its time; ambers that stay lit; a lane not in the run', () => {

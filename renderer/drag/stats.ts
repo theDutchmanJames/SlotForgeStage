@@ -40,7 +40,9 @@ const DragStatsLib = (function (root: any) {
     const real = list.filter(counts),
       good = real.filter(clean),
       ets = good.map(p => p.etUs as number),
-      rts = real.filter(p => ok(p.rtUs)).map(p => p.rtUs as number),
+      timed = real.filter(p => ok(p.rtUs)),
+      rts = timed.map(p => p.rtUs as number),
+      reds = timed.filter(p => fouls(p).includes('redLight')).length, // (as judged: a start within the tolerance is no red light)
       green = rts.filter(x => x >= 0);
     const top = good.reduce<Pass | null>((m, p) => (!m || (p.etUs as number) < (m.etUs as number) ? p : m), null),
       fast = good.reduce<Pass | null>((m, p) => (ok(p.speedMmps) && (!m || p.speedMmps > (m.speedMmps as number)) ? p : m), null),
@@ -62,8 +64,8 @@ const DragStatsLib = (function (root: any) {
       sdRtUs: spread(green),
       bestRtUs: least(green),
       lights: rts.length,
-      redLights: rts.filter(x => x < 0).length,
-      redPct: rts.length ? (100 * rts.filter(x => x < 0).length) / rts.length : null,
+      redLights: reds,
+      redPct: rts.length ? (100 * reds) / rts.length : null,
       wins: wins.length,
       losses: losses.length,
       pairs: wins.length + losses.length,

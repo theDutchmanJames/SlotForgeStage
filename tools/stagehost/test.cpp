@@ -252,7 +252,7 @@ static void suite() {
   // ---- HELLO, an empty store, the state ----
   {
     boot();
-    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.2.0 1 %s lanes=2 pins=%d q=32 res=%d store=%s chk=1", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
+    snprintf(want, sizeof(want), "HELLO SFSTAGE 1.2.1 1 %s lanes=2 pins=%d q=32 res=%d store=%s chk=1", BOARD, (int)NPINS, (int)RES_US, SFS_STORE);
     check("reset: HELLO SFSTAGE with the board and its capabilities first", g_nlines >= 1 && !strcmp(g_lines[0], want), join());
     check("reset: an empty store says so", has("I config empty"), join());
     poll();
@@ -1045,6 +1045,19 @@ static void suite() {
     take();
     runMs(600);
     check("noise: quiet again: said, and its interrupt is back", has("N R finish 0") && g_cap[p], join());
+    // the queue is full while it starts: said when there is room again
+    g_txFree = 0;
+    send("DUMP");
+    runMs(50);
+    for (int i = 0; i < 20; i++) { beam(0, 0, true); runMs(4); beam(0, 0, false); runMs(4); }
+    for (int i = 0; i < 100; i++) { setIn(p, (uint8_t)(i & 1)); beam(0, 0, (i & 1) != 0); runMs(8); }
+    take();
+    g_txFree = 63;
+    for (int i = 0; i < 30; i++) { setIn(p, (uint8_t)(i & 1)); runMs(8); }
+    check("noise: with a full queue it is said as soon as there is room, once", count("N R finish 1") == 1, join());
+    setIn(p, 1);
+    beam(0, 0, false);
+    runMs(700);
     take();
     uint64_t t3 = g_now;
     beam(1, 9, true);
@@ -1230,6 +1243,16 @@ static void buttonSuite() {
   boot(true);
   runMs(10);
   check("a stop button that is pressed at the start stops", g_core.isStopped());
+  take();
+  send("FORGET");
+  send("P LR 1");
+  check("FORGET does not end a stop; the button that was down counts as let go", g_core.isStopped() && has("E refused: stop button") && count("C stop 0") == 1 && !has("H 0"), join());
+  take();
+  send("?");
+  runMs(50);
+  check("...and HELLO is followed by it, also without a stop button", has("H 1"), join());
+  send("RESUME");
+  check("...RESUME ends it", !g_core.isStopped() && has("H 0"), join());
   // a board that was saved by 1.1: the pins stay, no buttons
   for (int i = 134; i < 142; i++) g_cfg[i] = 0xFF;
   boot(true);

@@ -143,9 +143,11 @@ const DragDataLib = (function (root: any) {
       programSteps = [...new Set(steps.filter(x => x !== 'ladder' && x !== 'bracket'))];
       if (elim.length) programSteps.push(elim[0]);
       if (!programSteps.length) programSteps = ['testTune', 'qualifying', 'ladder'];
+      // (0 sessions: no qualifying, unless it is all there is)
+      if (!qualifySessions && programSteps.length > 1) programSteps = programSteps.filter(x => x !== 'qualifying');
     } else if (kind === 'ladder') programSteps = withQ(['ladder']);
     else if (kind === 'bracket') programSteps = withQ(['bracket']);
-    else if (kind === 'index') programSteps = ['qualifying', 'index'];
+    else if (kind === 'index') programSteps = withQ(['index']);
     else programSteps = [kind];
     return {
       kind,
@@ -157,6 +159,12 @@ const DragDataLib = (function (root: any) {
       proxyRuns,
       askConditions: s.askConditions !== 'no' && s.askConditions !== false
     };
+  }
+
+  // more cars than a ladder holds (32), and nothing in the setup that cuts them: no qualifying before it and no field size
+  function tooMany(opts: { programSteps: string[]; fieldSize: number }, cars: number) {
+    const at = opts.programSteps.findIndex(s => ['ladder', 'bracket', 'index'].includes(s));
+    return cars > 32 && at >= 0 && !opts.fieldSize && !opts.programSteps.slice(0, at).includes('qualifying');
   }
 
   // a ladder template as the event engine takes it (null: the classic ladder)
@@ -214,6 +222,7 @@ const DragDataLib = (function (root: any) {
     laneIds,
     profileOf,
     setupOpts,
+    tooMany,
     ladderOf,
     dialOf,
     classIndexOf,

@@ -57,6 +57,7 @@ const SetupWordsLib = (function (root: any) {
     const elim = steps.find(x => x === 'ladder' || x === 'bracket');
     steps = [...new Set(steps.filter(x => x !== 'ladder' && x !== 'bracket'))].concat(elim ? [elim] : []);
     if (kind === 'program' && !steps.length) steps = ['testTune', 'qualifying', 'ladder'];
+    if (!qs && steps.length > 1) steps = steps.filter(x => x !== 'qualifying');
     return { kind, qs, field, bestOf, runs, steps, dialsBy: s.dialsBy === 'car' ? 'car' : 'racer' };
   }
   const fieldText = (field: number) => (field ? `a field of ${field}` : 'everyone who entered');
@@ -83,7 +84,7 @@ const SetupWordsLib = (function (root: any) {
         };
       case 'index':
         return {
-          runs: `${cap(qualText(o.qs))} to the class index, then a ladder of ${fieldText(o.field)} with the index as the dial-in.`,
+          runs: `${cap(qualText(o.qs))}${o.qs ? ' to the class index' : ''}, then a ladder of ${fieldText(o.field)} with the index as the dial-in.`,
           limit: [o.qs ? `Q×${o.qs}` : '', 'Index'].filter(Boolean).join(' · ')
         };
       case 'koth':
@@ -106,8 +107,8 @@ const SetupWordsLib = (function (root: any) {
       }
     }
   }
-  // who wins, in words
-  function winsOf(s: any) {
+  // who wins, in words; breakout: does running under the dial-in or the index lose? (the standard rules: yes)
+  function winsOf(s: any, breakout = true) {
     // any: as above
     const o = opts(s);
     if (o.kind === 'testTune') return 'Nobody: every pass goes in the logbook with its time slip.';
@@ -119,8 +120,9 @@ const SetupWordsLib = (function (root: any) {
     }
     if (o.kind === 'proxy') return 'The car with the best ET.';
     if (o.kind === 'bracket' || (o.kind === 'program' && o.steps.includes('bracket')))
-      return 'The last racer standing; under your dial-in is a breakout.';
-    if (o.kind === 'index') return 'The last racer standing; closest to the index without going under.';
+      return `The last racer standing; ${breakout ? 'under your dial-in is a breakout' : 'running under your dial-in is allowed'}.`;
+    if (o.kind === 'index')
+      return `The last racer standing; first to the finish wins a pair${breakout ? ', and under the index is a breakout' : ', also under the index'}.`;
     if (o.kind === 'program' && !o.steps.some(x => x === 'ladder' || x === 'bracket')) return 'The best qualifier.';
     return 'The last racer standing: the winner of every pair goes on.';
   }
@@ -131,7 +133,8 @@ const SetupWordsLib = (function (root: any) {
     return [name, d].filter(Boolean).join(', ');
   };
 
-  function describe(s: any, ctx: SF.SetupWordsContext | null | undefined) {
+  // ctx.breakout: what the chosen rule profile says about it (left out: the standard rules, where a breakout counts)
+  function describe(s: any, ctx: (SF.SetupWordsContext & { breakout?: boolean }) | null | undefined) {
     // any: the setup or the values of its form (every value may be text), read by name
     s = s || {};
     ctx = ctx || {};
@@ -141,7 +144,7 @@ const SetupWordsLib = (function (root: any) {
       classes = Array.isArray(ctx.classes) ? ctx.classes.filter(Boolean) : [];
     const kind = kindOf(s),
       r = runsOf(s),
-      wins = winsOf(s),
+      wins = winsOf(s, !profile || ctx.breakout !== false),
       place = stripText(track);
     const say: { t: string; b: boolean }[] = [],
       add = (x: string, b?: boolean) => {

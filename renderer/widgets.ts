@@ -43,7 +43,9 @@ const WidgetsLib = (function (root: any) {
   const TEXT_LANE_DEFAULT = '{name}  {et}',
     TEXT_RACE_DEFAULT = '{round}  {pair}';
   const fillText = (text: string, vars: Record<string, unknown>) =>
-    esc(String(text ?? '')).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? '') : m));
+    esc(String(text ?? '')).replace(/\{(\w+)\}/g, (m, k) =>
+      Object.prototype.hasOwnProperty.call(vars, k) ? esc(String(vars[k] ?? '')) : m
+    );
   const textOpts = (vars: string[][], dflt: string) => [
     { key: 'text', label: 'Text, with {variables}', type: 'text', default: dflt },
     { key: 'vars', label: 'Variables: ' + vars.map((v: string[]) => '{' + v[0] + '} ' + v[1]).join(', '), type: 'note' }
@@ -68,13 +70,11 @@ const WidgetsLib = (function (root: any) {
     return m ? parseFloat(m[0].replace(',', '.')) : NaN;
   };
   const pureNum = (t: string) => /^[-+]?\d+(?:[.,]\d+)?$/.test(t);
-  const unesc = (t: string) =>
-    t
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&amp;/g, '&'); // (the values of the variables are made safe for the page: a name with an & is compared as typed)
+  // the text of a value or of a rule, to compare: the times are shown with a real minus sign (\u2212), a rule is typed with a hyphen
+  const plain = (v: unknown) =>
+    String(v ?? '')
+      .trim()
+      .replace(/^\u2212/, '-');
   // (2.4.0) a rule of a simple picture: its condition, and every condition of its "and" list
   function ruleHolds(r: any, vars: Record<string, unknown>) {
     // any: a rule as saved (an imported layout's too): its and list is checked as it is read
@@ -85,8 +85,8 @@ const WidgetsLib = (function (root: any) {
   }
   function oneHolds(r: Partial<Pick<SF.WidgetImageRule, 'var' | 'op' | 'value'>> | null | undefined, vars: Record<string, unknown>) {
     if (!r || !r.var || !Object.prototype.hasOwnProperty.call(vars, r.var)) return false;
-    const a = unesc(String(vars[r.var] ?? '').trim()),
-      b = String(r.value ?? '').trim(),
+    const a = plain(vars[r.var]),
+      b = plain(r.value),
       na = numOf(a),
       nb = numOf(b),
       num = Number.isFinite(na) && Number.isFinite(nb);
@@ -670,7 +670,7 @@ const WidgetsLib = (function (root: any) {
     }
     return { v, h };
   }
-  // Copies of the selection for the next lane, one step away (default: just below the group).
+  // Copies of the selection for the other lane, one step away (default: just below the group).
   function duplicateWidgets(sel: any, step: { x: number; y: number } | null | undefined, W: number, H: number) {
     // any: widgets, as edgesX
     const box = bbox(sel),
@@ -691,9 +691,9 @@ const WidgetsLib = (function (root: any) {
         id: uid(),
         x: g.x + dx,
         y: g.y + dy,
-        lane: g.lane === null || g.lane === undefined ? g.lane : Math.min(LANES - 1, g.lane + 1)
+        lane: g.lane === null || g.lane === undefined ? g.lane : (g.lane + 1) % LANES
       };
-      delete copy.follow; // (audit 2026-11: a copy for the next lane shows that lane, not the followed one again)
+      delete copy.follow; // (audit 2026-11: a copy for the other lane shows that lane, not the followed one again)
       return copy;
     });
   }

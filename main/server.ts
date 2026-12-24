@@ -40,6 +40,7 @@ const DRAG_OPS: Record<string, Record<string, (v: unknown) => boolean>> = {
   rerun: { run: RUN_ID },
   foul: { run: RUN_ID, lane: LANE_ID, foul: v => typeof v === 'string' && DRAG_FOULS.includes(v) },
   bye: { run: RUN_ID, lane: LANE_ID },
+  repair: { run: RUN_ID, lane: LANE_ID },
   dial: { entryId: ENTRY_ID, us: v => v === null || DIAL_US(v) }
 };
 // what a racer's phone may send without a login: its own dial-in, nothing else. The race window takes it only while the event lets racers send
@@ -198,6 +199,37 @@ function createServer(o: SF.NetServerOptions) {
     allUntil = (addr: string) => (loopback(addr) || trusted.has(addr) ? 0 : AUTH.all.until);
   const dials = new Map<string, number[]>(); // the moments a device sent a dial-in
   const MAX_PER_ADDR = o.maxPerAddress ?? 8;
+  // Every list holds a whole table with its pictures. Its text is made once and kept for a moment, so many phones (or one that keeps asking) cost the
+  // app one reading; changed() lets go of it when the records change.
+  const LIST_MS = 1500,
+    lists = new Map<string, Promise<Buffer>>();
+  const listBody = (entity: string) => {
+    const kept = lists.get(entity);
+    if (kept) return kept;
+    const made = (async () => Buffer.from(JSON.stringify(publicList(entity, await o.list(entity))) ?? 'null'))();
+    const drop = () => {
+      if (lists.get(entity) === made) lists.delete(entity);
+    };
+    lists.set(entity, made);
+    made.then(() => setTimeout(drop, LIST_MS).unref(), drop);
+    return made;
+  };
+  // (a page asks for a handful of lists at once, so this is far above what a phone needs)
+  const LIST_MAX = 120,
+    LIST_WINDOW = 10e3,
+    asked = new Map<string, { from: number; n: number }>();
+  const tooMany = (addr: string) => {
+    if (loopback(addr) && !o.limitLoopback) return false;
+    const now = Date.now();
+    let r = asked.get(addr);
+    if (!r || now - r.from >= LIST_WINDOW || now < r.from) {
+      r = { from: now, n: 0 };
+      asked.delete(addr);
+      asked.set(addr, r);
+      if (asked.size > 500) asked.delete(asked.keys().next().value!);
+    }
+    return ++r.n > LIST_MAX;
+  };
   const send = (res: import('node:http').ServerResponse, code: number, body: unknown, type = 'application/json') => {
     res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -305,7 +337,13 @@ function createServer(o: SF.NetServerOptions) {
           return send(res, 200, s);
         }
         if (what === 'live') return send(res, 200, o.getLive());
-        if (what === 'list' && READABLE.includes(arg)) return send(res, 200, publicList(arg, await o.list(arg)));
+        if (what === 'list' && READABLE.includes(arg)) {
+          if (tooMany(String(req.socket.remoteAddress || ''))) {
+            res.setHeader('Retry-After', '10');
+            return send(res, 429, { error: 'Too many requests from this device. Try again in a moment.' });
+          }
+          return send(res, 200, await listBody(arg));
+        }
         if (what === 'custom' && READABLE.includes(arg)) return send(res, 200, await o.customFields(arg));
         if (what === 'director') return send(res, 200, { passwordSet: !!password() });
         return send(res, 404, { error: 'not found' });
@@ -416,6 +454,8 @@ function createServer(o: SF.NetServerOptions) {
         if (!b.cmd || typeof b.cmd !== 'object' || b.cmd.type !== 'drag') return send(res, 400, { error: 'unknown command' });
         const cmd = cleanCommand(b.cmd);
         if (!cmd) return send(res, 400, { error: 'bad command' });
+        const now: any = o.getLive() || {}; // any: only its closed mark is read
+        if (now.closed) return send(res, 409, { error: 'This race was closed on the race computer.' });
         if (work.closing) return send(res, 503, { error: 'SlotForge Stage is closing', code: 'APP_CLOSING' });
         await o.onCommand(cmd);
         return send(res, 200, { ok: true });
@@ -484,7 +524,9 @@ function createServer(o: SF.NetServerOptions) {
           server.closeAllConnections?.();
         });
       })()),
-    // tell every connected browser: event 'static' or 'push'
+    // the records changed: the lists are read again
+    changed: () => lists.clear(),
+    // tell every connected browser: event 'static', 'push' or 'closed'
     broadcast: (event: string, data: unknown) => {
       if (!clients.size) return;
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;

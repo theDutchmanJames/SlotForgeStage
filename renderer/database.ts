@@ -351,11 +351,13 @@ function openForm(e: string, item?: any, preset?: any) {
       const form = byId('frm');
       if (form) form.dataset.sessionKind = v.sessionType || 'race';
     }
-    const rctx: SF.DbFormContext =
+    const ruleRec = e === 'racesetups' ? (state.refs.dragprofiles || []).find(r => r.id === v.ruleProfile) : null;
+    const rctx: SF.DbFormContext & { breakout?: boolean } =
       e === 'racesetups'
         ? {
             track: (state.refs.tracks || []).find(t => t.id === v.track) || null,
-            profile: ((state.refs.dragprofiles || []).find(r => r.id === v.ruleProfile) || {}).name || '',
+            profile: (ruleRec || {}).name || '',
+            breakout: !ruleRec || DragData.profileOf(ruleRec).breakout,
             classes: (Array.isArray(v.classes) ? v.classes : [])
               .map((id: unknown) => ((state.refs.raceclasses || []).find(c => c.id === id) || {}).name || '')
               .filter(Boolean)
@@ -444,7 +446,18 @@ function openForm(e: string, item?: any, preset?: any) {
     syncControls();
     fields.forEach(f => {
       const w = dlg.querySelector(`[data-key="${f.id}"]`);
-      if (w) w.hidden = !isShown(f, getValue);
+      if (!w) return;
+      w.hidden = !isShown(f, getValue);
+      // (a hidden box with a value it does not take would block Save without a word: it is switched off until it is shown again)
+      w.querySelectorAll?.('input,select,textarea').forEach((x: HTMLInputElement) => {
+        if (w.hidden && !x.disabled) {
+          x.disabled = true;
+          x.dataset.hiddenOff = '1';
+        } else if (!w.hidden && x.dataset.hiddenOff) {
+          x.disabled = false;
+          delete x.dataset.hiddenOff;
+        }
+      });
     });
     if (groups)
       groups.forEach(g => {
@@ -480,7 +493,7 @@ function openForm(e: string, item?: any, preset?: any) {
       ...sheetCtx,
       item,
       values: formValues,
-      record: async () => DbSheet.recordOf(e, item!.id, await api.dragPasses({ limit: 20000 }), e === 'teams' ? [item!] : []),
+      record: async () => DbSheet.recordOf(e, item!.id, await api.dragPasses({ all: true }), e === 'teams' ? [item!] : []),
       act: async (act: string) => {
         if (!item) return;
         // (2.4.0 review) the More menu closes the form: what was typed and not saved is asked about first

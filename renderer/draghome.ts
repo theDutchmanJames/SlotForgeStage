@@ -69,6 +69,8 @@ const DragHomeLib = (function (root: any) {
     if (!o.rows.length || (full.length < need && !bad.some(b => b.row !== undefined)))
       bad.push({ text: `${G.PHASE[kind] || 'This session'} needs ${need === 1 ? 'a racer and a car' : 'at least two cars'}` });
     if (kind === 'match' && o.rows.length > 2) bad.push({ text: 'A match race is for two cars' });
+    if (D.tooMany(opts, full.length))
+      bad.push({ text: 'A ladder holds 32 cars at most: add qualifying or a field size to the race setup, or take cars out', go: 'setup' });
     const twice = full.find((r, i) => full.findIndex(x => x.carId === r.carId) !== i);
     if (twice) bad.push({ text: `${G.carNameOf(o.d, twice.carId)} is entered twice` });
     const both = full.find((r, i) => full.findIndex(x => x.driverId === r.driverId) !== i);
@@ -79,7 +81,7 @@ const DragHomeLib = (function (root: any) {
         cls = String((c && c.raceClass) || ''),
         rec = G.byId(o.d.classes, cls) as Rec | null,
         min = rec && G.numOf(rec.minWeight),
-        weight = c && G.numOf(c.weight);
+        weight = c && G.gramsOf(c.weight);
       if (classes.length && !classes.includes(cls))
         know.push({
           text: `${G.carNameOf(o.d, r.carId)} is not in a class of this setup`,
@@ -265,10 +267,12 @@ const DragHomeLib = (function (root: any) {
   // ---- the start card ----
   const treeWords = (p: Drag.Profile) =>
     `${p.tree === 'pro' ? 'Pro tree' : 'Full tree'} <b>· ${((p.tree === 'pro' ? p.proDelayMs : p.amberMs) / 1000).toFixed(3).replace(/^0/, '')}${p.startBy === 'director' ? '' : p.startBy === 'countdown' ? ' · countdown' : ' · auto-start'}</b>`;
+  // does a breakout count in this step? as the session judges it
+  const breakoutIn = (v: View, step: string): boolean => (v.live ? v.live.ses.profileFor(step) : P.forStep(v.profile, step)).breakout;
   const rulesWords = (v: View) => {
-    const k = v.live ? String(v.live.ses.step()) : v.opts.kind;
-    if (k === 'bracket') return `Breakout: <b>${v.profile.breakout ? 'under the dial-in loses' : 'does not count'}</b>`;
-    if (k === 'index') return 'Under the class index is a <b>breakout</b>';
+    const k = v.live ? String(v.live.ses.step()) : v.opts.kind === 'program' ? v.opts.programSteps.slice(-1)[0] : v.opts.kind;
+    if (k === 'bracket') return `Breakout: <b>${breakoutIn(v, k) ? 'under the dial-in loses' : 'does not count'}</b>`;
+    if (k === 'index') return breakoutIn(v, k) ? 'Under the class index is a <b>breakout</b>' : 'Breakout: <b>does not count</b>';
     if (['testTune', 'qualifying', 'proxy'].includes(k))
       return k === 'testTune' ? 'Test & Tune: <b>no winner is kept</b>' : 'The <b>best pass</b> counts';
     return 'Heads-up: <b>first to the finish wins</b>';
@@ -310,8 +314,11 @@ const DragHomeLib = (function (root: any) {
     } else if (step === 'index' && car) chip('Index', et(D.classIndexOf(car, d.classes as Rec[])));
     const need = !r.driverId || !r.carId,
       num = car && (car.number || car.raceNumber),
+      own = racer && typeof racer.avatar === 'string' && racer.avatar,
+      helmet = `avatars/Lane${typeof Garage !== 'undefined' && racer ? Garage.helmetOf(racer) : lane === 'L' ? 2 : 3}.png`,
+      face = `src="${esc(own || (racer && G.picSeen('drivers', racer.id)) || helmet)}"${racer && !own ? `${G.picAttr('drivers', racer.id)} data-pic-none="${esc(helmet)}"` : ''}`,
       color = racer && /^#[0-9a-f]{6}$/i.test(String(racer.color || '')) ? String(racer.color) : 'var(--drp-' + lane.toLowerCase() + ')';
-    return `<article class="drh-seat ${lane}${need ? ' need' : ''}"><div class="drh-seathead">${tile(lane, true)}<div><div class="drh-eye">${eye}${plan && plan.chooser === plan.lanes?.[lane] && plan.chooser && !plan.bye ? ' · lane choice' : ''}</div><h3>${r.driverId ? esc(G.racerName(d, r.driverId)) : 'Choose a racer'}</h3><p>${car ? `${num ? `<i class="drh-num" style="background:${esc(color)}">${esc(num)}</i>` : ''}${esc(G.carName(car as SF.Slotcar))}` : `<span class="amber">${icon('alert', 15)} No car chosen</span>`}</p>${chips.length ? `<div class="drh-chips">${chips.join('')}</div>` : ''}${v.display || v.live ? '' : `<div class="drh-act"><button type="button" class="btn${r.driverId ? '' : ' primaryish'}" data-h-racer="${i}">${icon('users', 15)} ${r.driverId ? 'Change racer' : 'Choose a racer'}</button><button type="button" class="btn${r.carId ? '' : ' primaryish'}" data-h-car="${i}">${icon('car', 15)} ${r.carId ? 'Browse cars' : 'Choose a car'}</button>${bracket && car ? `<button type="button" class="btn" data-h-dial="${i}">Change dial-in</button>` : ''}${need && v.rows.length === 2 && ALONE.includes(v.opts.kind) ? `<button type="button" class="btn" data-h-alone="${i}">Run ${lane === 'L' ? 'the other car' : 'Left'} alone</button>` : ''}</div>`}</div></div><img class="drh-helmet" src="${esc((racer && typeof racer.avatar === 'string' && racer.avatar) || `avatars/Lane${typeof Garage !== 'undefined' && racer ? Garage.helmetOf(racer) : lane === 'L' ? 2 : 3}.png`)}" alt="">${need || v.display ? '' : `<span class="drh-tick" role="img" aria-label="Ready">${icon('check', 14)}</span>`}</article>`;
+    return `<article class="drh-seat ${lane}${need ? ' need' : ''}"><div class="drh-seathead">${tile(lane, true)}<div><div class="drh-eye">${eye}${plan && plan.chooser === plan.lanes?.[lane] && plan.chooser && !plan.bye ? ' · lane choice' : ''}</div><h3>${r.driverId ? esc(G.racerName(d, r.driverId)) : 'Choose a racer'}</h3><p>${car ? `${num ? `<i class="drh-num" style="background:${esc(color)}">${esc(num)}</i>` : ''}${esc(G.carName(car as SF.Slotcar))}` : `<span class="amber">${icon('alert', 15)} No car chosen</span>`}</p>${chips.length ? `<div class="drh-chips">${chips.join('')}</div>` : ''}${v.display || v.live ? '' : `<div class="drh-act"><button type="button" class="btn${r.driverId ? '' : ' primaryish'}" data-h-racer="${i}">${icon('users', 15)} ${r.driverId ? 'Change racer' : 'Choose a racer'}</button><button type="button" class="btn${r.carId ? '' : ' primaryish'}" data-h-car="${i}">${icon('car', 15)} ${r.carId ? 'Browse cars' : 'Choose a car'}</button>${bracket && car ? `<button type="button" class="btn" data-h-dial="${i}">Change dial-in</button>` : ''}${need && v.rows.length === 2 && ALONE.includes(v.opts.kind) ? `<button type="button" class="btn" data-h-alone="${i}">Run ${lane === 'L' ? 'the other car' : 'Left'} alone</button>` : ''}</div>`}</div></div><img class="drh-helmet" ${face} alt="">${need || v.display ? '' : `<span class="drh-tick" role="img" aria-label="Ready">${icon('check', 14)}</span>`}</article>`;
   }
   function vsText(v: View) {
     const p = v.plans[0];
@@ -884,6 +891,7 @@ const DragHomeLib = (function (root: any) {
     dlg.oninput = e => {
       q = (e.target as HTMLInputElement).value;
       dlg.querySelector('.drh-picks')!.innerHTML = list();
+      G.loadPictures(dlg);
     };
     dlg.onclick = e => {
       const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
@@ -912,14 +920,27 @@ const DragHomeLib = (function (root: any) {
     };
     document.body.appendChild(dlg);
     dlg.showModal();
+    G.loadPictures(dlg);
     (dlg.querySelector('[data-q]') as HTMLElement).focus();
   }
-  const carPic = (c: Rec) =>
-    typeof c.picture === 'string' && c.picture
-      ? `<img src="${esc(c.picture)}" alt="">`
-      : `<i>${Garage.carSvg(Garage.carColors(c as never, c.colour ? [c.colour] : undefined), Garage.numberOf(c as never, ''), c.id + 'pk')}</i>`;
-  const racerPic = (r: Rec) =>
-    `<img src="${esc((typeof r.avatar === 'string' && r.avatar) || `avatars/Lane${Garage.helmetOf(r as never)}.png`)}" alt="">`;
+  // (a photo that was shown before is there at once, and read again: it may have been changed or taken away since)
+  const carPic = (c: Rec) => {
+    if (typeof c.picture === 'string' && c.picture) return `<img src="${esc(c.picture)}" alt="">`;
+    const drawn = Garage.carSvg(
+        Garage.carColors(c as never, c.colour ? [c.colour] : undefined),
+        Garage.numberOf(c as never, ''),
+        c.id + 'pk'
+      ),
+      seen = G.picSeen('slotcars', c.id);
+    if (!seen) return `<i${G.picAttr('slotcars', c.id)}>${drawn}</i>`;
+    const none = 'data:image/svg+xml,' + encodeURIComponent(drawn.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+    return `<img src="${esc(seen)}"${G.picAttr('slotcars', c.id)} data-pic-none="${esc(none)}" alt="">`;
+  };
+  const racerPic = (r: Rec) => {
+    if (typeof r.avatar === 'string' && r.avatar) return `<img src="${esc(r.avatar)}" alt="">`;
+    const none = `avatars/Lane${Garage.helmetOf(r as never)}.png`;
+    return `<img src="${esc(G.picSeen('drivers', r.id) || none)}"${G.picAttr('drivers', r.id)} data-pic-none="${esc(none)}" alt="">`;
+  };
   const carSub = (d: Data, c: Rec) => {
     const f = F.figures(d.passes.filter(p => p.carId === c.id));
     return [c.raceClass ? G.className(d, c.raceClass) : 'No class', f.bestEtUs ? `best ${et(f.bestEtUs)}` : 'no passes yet'].join(' · ');
@@ -1025,8 +1046,22 @@ const DragHomeLib = (function (root: any) {
       box = opts.into || view,
       no = display ? 0 : ++drawNo,
       current = () => display || (no === drawNo && state.tab === 'home');
-    const v = await look(display),
-      d = v.d;
+    let v: View;
+    try {
+      v = await look(display);
+    } catch (x) {
+      // (no line-up is drawn and none is saved: an empty one here would take the racers and cars off the lanes)
+      if (!current()) return;
+      box.innerHTML = `<div class="drh"><section class="drp-note warn" role="alert"><span><b>The racers and cars could not be read.</b> ${esc((x as Error).message || x)} Nothing was changed.</span>${display ? '' : '<button type="button" class="btn" data-h-again>Try again</button>'}</section></div>`;
+      box.onchange = null;
+      box.onclick = display
+        ? null
+        : (e: MouseEvent) => {
+            if ((e.target as Element).closest('[data-h-again]')) void render();
+          };
+      return;
+    }
+    const d = v.d;
     if (!current()) return;
     const resume = !display && !v.live && api.getResume ? await api.getResume().catch(() => null) : null;
     if (!current()) return;
@@ -1123,6 +1158,7 @@ const DragHomeLib = (function (root: any) {
         : '';
     if (display) box.classList.add('hm-display');
     box.innerHTML = `<div class="drh${display ? ' crowd' : ''}"><div class="drh-hero${header ? ' pic' : ''}">${header || art}<div class="drh-words"><p>${esc(display && v.setup ? String(v.setup.name) : day)}${v.strip ? ' · ' + esc(v.strip.name) : ''}</p><h1>${display ? 'Next pair on the line' : esc(welcomeOf())}</h1></div>${display ? '' : `<button type="button" class="btn drh-custom" data-h-custom>${icon('custom', 15)} Customize</button>`}</div><div class="drh-main">${startCard(v)}${resumeHtml}<div id="hm-detect" hidden></div>${!display && Devices.notice(state.settings) ? `<p class="drp-note warn" role="status"><span>${esc(Devices.notice(state.settings))}</span><button type="button" class="btn" data-h-hw>Choose timing hardware</button></p>` : ''}${state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 && !display ? `<p class="drp-note warn" role="status">${esc(state.homeMsg)}</p>` : ''}<div class="drh-grid">${cards}</div></div></div>`;
+    G.loadPictures(box);
     if (display) return;
     if (api.homeChanged) api.homeChanged();
     if (typeof mountHwDetect === 'function') mountHwDetect();
@@ -1338,10 +1374,7 @@ const DragHomeLib = (function (root: any) {
         return again();
       }
       if (b.id === 'resumego' && resume && resume.race) {
-        if (EventPages.liveNow() || !(await timingReady())) return;
-        state.race = { setup: resume.race.setup, track: resume.race.track, rows: resume.race.rows, resume } as unknown as typeof state.race;
-        state.tab = 'race';
-        return root.render();
+        return EventPages.bringBack(resume);
       }
       if (b.id === 'resumedrop') {
         if (
@@ -1367,7 +1400,7 @@ const DragHomeLib = (function (root: any) {
           ))
         )
           return;
-        if (EventPages.liveNow()) return;
+        if (EventPages.liveNow() || !(await EventPages.askKept())) return;
         const full = v.rows.filter(r => r.driverId && r.carId);
         state.race = {
           setup: v.setup,

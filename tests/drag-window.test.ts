@@ -94,7 +94,7 @@ function page(over: { settings?: Record<string, unknown>; store?: Record<string,
       alert: note('alert', Promise.resolve()),
       confirm: note('confirm', Promise.resolve(true))
     },
-    Sound: { say: note('say'), stop: note('stopTalk'), resetCool: note('resetCool') },
+    Sound: { normalize: (x: object) => x, say: note('say'), stop: note('stopTalk'), resetCool: note('resetCool') },
     state: { tab: 'race', race: null, settings: { timingHw: 'manual', ...over.settings } }
   });
   ctx.window = ctx;
@@ -443,6 +443,48 @@ test('a device that drops out in the middle of a race: said at once, the race go
   assert.equal(L.linkFault, '');
   assert.match(L.msg, /connected again/);
   close(p);
+});
+
+test('a cable that drops during a run: not "nothing is lost", and what the source says itself stays', async () => {
+  for (const own of ['', 'Abort the run and call the pair again.']) {
+    const p = page({ settings: { timingHw: 'rig' } });
+    let on = true,
+      power = true,
+      emit: (e: unknown) => void = () => {};
+    p.ctx.Devices.register({
+      id: 'rig',
+      name: 'Rig',
+      note: '',
+      caps: { tree: 'board', beams: true, rt: true, et: true, keys: 'none', manual: false, autoStage: true },
+      connected: () => on,
+      bind: (c: { emit: typeof emit }) => {
+        emit = c.emit;
+        return { send() {}, off() {}, info: () => ({ power }), status: () => ({ text: 'Rig', tone: 'on' }) };
+      }
+    });
+    const L = await open(p),
+      told: { power?: boolean }[] = [],
+      tell = L.ses.setSource;
+    L.ses.setSource = (x: { power?: boolean }) => (told.push(x), tell(x));
+    power = false;
+    emit({ type: 'status' });
+    assert.equal(told.at(-1)?.power, false, 'what the board says later about its relays reaches the race');
+    await wait(80); // (the window has seen that the source is there)
+    L.act('call');
+    for (const lane of ['L', 'R'])
+      for (const role of ['prestage', 'stage'])
+        emit({ type: 'sensor', ev: { lane, role, edge: 'block', us: Math.round(performance.now() * 1000) } });
+    L.act('arm');
+    assert.equal(L.ses.run.state, 'tree');
+    if (own) emit({ type: 'fault', text: own });
+    on = false;
+    await wait(80);
+    assert.match(L.msg, own ? /^Abort the run/ : /during the run, so a time may be missing/);
+    on = true;
+    await wait(80);
+    assert.match(L.msg, own ? /^Abort the run/ : /connected again/);
+    close(p);
+  }
 });
 
 // (left, right: the sensors of the two lanes, as chosen on the TrackMate page)

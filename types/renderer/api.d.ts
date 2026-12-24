@@ -46,7 +46,7 @@ declare namespace SF {
     /** web only: a racer's own dial-in, no login (server.ts /api/dial) */
     dialSend?(c: Record<string, unknown>): Promise<{ ok: boolean; why: string }>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
-    list<E extends Entity>(entity: E): Promise<Records[E][]>;
+    list<E extends Entity>(entity: E, options?: ListOptions): Promise<Records[E][]>; // (light: without the pictures)
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */
     getRecord?<E extends Entity>(entity: E, id: string): Promise<Records[E] | null>;
     /** adds a record; the database gives it its id */

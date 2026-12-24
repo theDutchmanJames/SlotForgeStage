@@ -12,8 +12,8 @@ const AudioBoothLib = (function (root: any) {
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
   const PRESETS = [
-    ['Essential', 'Only who won and why. Quiet for practice nights.'],
-    ['Club', 'A club night: the lights, the figures, the winners and the qualifying.'],
+    ['Essential', 'Who comes to the strip, who won and why, and what stops the race. Quiet for practice nights.'],
+    ['Club', 'A club night: also the figures, records, the qualifying and who is next.'],
     ['Broadcast', 'Everything, like TV. Calls wait their turn so it never talks over itself.']
   ];
   // what every preset would do to this set: how many calls it has on, how many switch on or off, and which preset the set is closest to
@@ -93,6 +93,7 @@ const AudioBoothLib = (function (root: any) {
       b = nm(1);
     return [
       { at: 0, id: 'prerace', title: 'Before the start', vars: { track: o.track || 'Club Strip' } },
+      { at: 3, id: 'dragcall', title: 'To the strip', vars: { driver: a, other: b } },
       { at: 6, id: 'dragprestaged', title: 'Prestaged', vars: { driver: a, lane: 'left' } },
       { at: 9, id: 'dragstaged', title: 'Staged', vars: { driver: a, lane: 'left' } },
       { at: 15, id: 'dragperfect', title: 'A perfect light', vars: { driver: b, rt: 'point zero zero zero' } },

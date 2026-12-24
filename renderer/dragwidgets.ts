@@ -64,9 +64,10 @@ const DragWidgetsLib = (function (root: any) {
     ['s660', '1/8 mile'],
     ['s1000', '1000 ft'],
     ['et', 'ET'],
+    ['speed', 'Speed (as in App Settings)'],
     ['mph', 'Speed (mph)'],
     ['kmh', 'Speed (km/h)'],
-    ['scale', 'Scale speed (mph)']
+    ['scale', 'Scale speed']
   ];
   // every Drag widget has these: what it does between pairs and the colour of the race state
   const COMMON: Opt[] = [
@@ -160,9 +161,10 @@ const DragWidgetsLib = (function (root: any) {
         ['led', 'LED board']
       ]),
       sel('speed', 'Speed', [
+        ['app', 'As in App Settings'],
         ['mph', 'mph'],
         ['kmh', 'km/h'],
-        ['scale', 'Scale mph'],
+        ['scale', 'Scale speed'],
         ['none', 'Hidden']
       ]),
       chk('lamp', 'Win lamp', true),
@@ -191,9 +193,10 @@ const DragWidgetsLib = (function (root: any) {
         chk('dial', 'Dial-in', false),
         chk('package', 'Package', false),
         sel('speed', 'Speed', [
+          ['app', 'As in App Settings'],
           ['mph', 'mph'],
           ['kmh', 'km/h'],
-          ['scale', 'Scale mph'],
+          ['scale', 'Scale speed'],
           ['none', 'Hidden']
         ]),
         chk('lead', 'Mark the splits this lane led at', true),
@@ -301,7 +304,7 @@ const DragWidgetsLib = (function (root: any) {
         ['et', 'ET'],
         ['rt', 'Reaction time'],
         ['s60', '60 ft time'],
-        ['mph', 'Speed (mph)'],
+        ['mph', 'Speed'],
         ['package', 'Package (RT + ET)']
       ]),
       num('rows', 'Passes', 3, 24, 8)
@@ -539,12 +542,14 @@ const DragWidgetsLib = (function (root: any) {
   const DASH = '\u2014';
   const chip = (d: { f: SF.DragFrame }, l: Drag.Lane, style = '') =>
     `<span class="lchip" data-lane="${l}"${style ? ` style="${style}"` : ''}>${esc(d.f.labels[l])}</span>`;
-  const speedOf = (d: { f: SF.DragFrame }, mmps: number | null | undefined, unit: string) => {
-    const s = U.speeds(mmps, d.f.strip.scale);
-    if (!s) return DASH;
-    return unit === 'kmh' ? U.fmtSpeed(s.realKmh) : unit === 'scale' ? String(Math.round(s.scaleMph)) : U.fmtSpeed(s.realMph);
+  // a speed as a widget asks for it: 'mph' or 'kmh' always so, 'scale' the scale speed, anything else ('app') as the race computer shows speeds
+  const unitIn = (d: { f: SF.DragFrame }, how = 'app') => (how === 'mph' || how === 'kmh' ? how : F.unitOf(d.f));
+  const speedOf = (d: { f: SF.DragFrame }, mmps: number | null | undefined, how = 'app') => {
+    if (!ok(mmps) || mmps <= 0) return DASH;
+    return how === 'scale' ? F.scaleText(mmps, d.f.strip.scale, F.unitOf(d.f)) : F.speedText(mmps, unitIn(d, how));
   };
-  const UNIT: Record<string, string> = { mph: 'MPH', kmh: 'KM/H', scale: 'Scale mph' };
+  const headOf = (d: { f: SF.DragFrame }, how = 'app') =>
+    how === 'scale' ? 'Scale ' + F.unitName(F.unitOf(d.f)) : F.unitName(unitIn(d, how)).toUpperCase();
   const lanesOf = (d: Draw): Drag.Lane[] => (d.o.lanes === 'L' || d.o.lanes === 'R' ? [d.o.lanes] : d.f.laneIds);
   const live = (f: SF.DragFrame) => ['tree', 'running', 'red'].includes(f.state) && !f.verdict;
   const etName = (f: SF.DragFrame) => 'ET \u00b7 ' + F.distName(f.strip.timedFt);
@@ -577,14 +582,14 @@ const DragWidgetsLib = (function (root: any) {
           const any = b.amber.some(Boolean);
           b.amber = [any, any, any];
         }
-        const sch = f.tree.schedule && f.tree.schedule[l];
-        if (sch && f.tree.startAt !== null && !b.red && !pro && o.ambers === 'stay') {
-          const rel = d.now - f.tree.startAt;
+        // (an aborted tree is off; a real Pro tree lights its three ambers together, so none of them goes out for the next)
+        const sch = f.state !== 'aborted' && f.tree.schedule ? f.tree.schedule[l] : null,
+          rel = F.treeRel(f, l, d.now);
+        if (sch && rel !== null && !b.red && !pro && o.ambers === 'stay') {
           b.amber = b.amber.map((_a, i) => rel >= sch.amberOn[i] && rel < sch.green) as Drag.Bulbs['amber'];
         }
-        if (sch && f.tree.startAt !== null && !b.red && !pro && o.ambers === 'out') {
-          const rel = d.now - f.tree.startAt,
-            on = sch.amberOn;
+        if (sch && rel !== null && !b.red && !pro && o.ambers === 'out' && sch.amberOn[0] !== sch.amberOn[2]) {
+          const on = sch.amberOn;
           b.amber = b.amber.map((_a, i) => rel >= on[i] && rel < (i < 2 ? on[i + 1] : sch.green)) as Drag.Bulbs['amber'];
         }
         if (b.red && x && o.onRed === 'only') b.prestage = b.stage = false;
@@ -623,7 +628,7 @@ const DragWidgetsLib = (function (root: any) {
         };
       if (o.show === 'avg')
         return {
-          html: `${d.head(right, true)}<div class="rt-v fig">${d.R(x.stats.avgRt)}</div>${o.sub !== false ? `<span class="wsub">average of ${x.stats.passes} ${x.stats.passes === 1 ? 'pass' : 'passes'}</span>` : ''}`,
+          html: `${d.head(right, true)}<div class="rt-v fig">${d.R(x.stats.avgRt)}</div>${o.sub !== false ? `<span class="wsub">average of ${x.stats.rts} ${x.stats.rts === 1 ? 'pass' : 'passes'}</span>` : ''}`,
           cls: 'rt stripe',
           lane: d.lane
         };
@@ -664,7 +669,7 @@ const DragWidgetsLib = (function (root: any) {
         const fig = (s: string, c: string, tone: string) =>
           led ? `<span class="ledb ${tone}"><span class="t">${esc(s)}</span></span>` : seg7(s, c);
         return `<div class="sb-h" data-lane="${l}"><div class="sb-n">${chip(d, l)}<span>${esc(x ? x.name : '')}</span>${o.lamp !== false ? `<i class="sb-win${x && x.win ? ' on' : ''}">WIN</i>` : ''}</div>
-<div class="sb-et${led ? ' sb-isled' : ''}">${fig(et, '#ff3b30', '')}</div>${foul && o.foul !== false ? `<span class="sb-foul">${esc(foul)}</span>` : o.speed !== 'none' ? `<div class="sb-mph">${fig(sp, '#ffb000', 'y')}<small>${UNIT[o.speed] || 'MPH'}</small></div>` : ''}</div>`;
+<div class="sb-et${led ? ' sb-isled' : ''}">${fig(et, '#ff3b30', '')}</div>${foul && o.foul !== false ? `<span class="sb-foul">${esc(foul)}</span>` : o.speed !== 'none' ? `<div class="sb-mph">${fig(sp, '#ffb000', 'y')}<small>${headOf(d, o.speed)}</small></div>` : ''}</div>`;
       };
       const fw = ls.length > 1 ? 28 : 15;
       return {
@@ -722,7 +727,7 @@ const DragWidgetsLib = (function (root: any) {
       for (const r of F.splitRoles(f)) cells.push(cell(r.label, x.splits[r.role], d.T(x.splits[r.role]), '', r.role));
       cells.push(cell(etName(f), x.et, d.T(x.et), 'hi' + (o.best !== false && isLowEt(f, x) ? ' best' : ''), 'finish'));
       if (o.speed !== 'none')
-        cells.push(cell(UNIT[o.speed] || 'MPH', x.mmps, speedOf(d, x.mmps, o.speed), o.best !== false && isTop(f, x) ? 'best' : ''));
+        cells.push(cell(headOf(d, o.speed), x.mmps, speedOf(d, x.mmps, o.speed), o.best !== false && isTop(f, x) ? 'best' : ''));
       if (o.package) cells.push(cell('Package', x.package, d.T(x.package), ''));
       return {
         html: `${d.head(o.racer !== false ? esc(x.name) : '', true)}<div class="cells" style="--n:${cells.length}">${cells.join('')}</div>`,
@@ -736,15 +741,14 @@ const DragWidgetsLib = (function (root: any) {
       const { x, f, o } = d;
       if (!x) return { html: '', empty: true };
       const k = o.split || 's60';
-      const label = k === 'et' ? etName(f) : (SPLITS.find(s => s[0] === k) || SPLITS[1])[1];
+      const fast = ['speed', 'mph', 'kmh', 'scale'].includes(k);
+      const label = fast
+        ? `${k === 'scale' ? 'Scale speed' : 'Speed'} (${F.unitName(unitIn(d, k))})`
+        : k === 'et'
+          ? etName(f)
+          : (SPLITS.find(s => s[0] === k) || SPLITS[1])[1];
       const t =
-        k === 'rt'
-          ? d.R(x.rt)
-          : k === 'et'
-            ? d.T(F.etNow(f, d.lane, d.now))
-            : ['mph', 'kmh', 'scale'].includes(k)
-              ? speedOf(d, x.mmps, k)
-              : d.T(x.splits[k as Drag.Role]);
+        k === 'rt' ? d.R(x.rt) : k === 'et' ? d.T(F.etNow(f, d.lane, d.now)) : fast ? speedOf(d, x.mmps, k) : d.T(x.splits[k as Drag.Role]);
       return {
         html: `<div class="wh">${chip(d, d.lane)}${d.showTitle ? esc(d.title === 'Split' ? label : d.title) : ''}</div><div class="spl-v fig">${t === '\u2013' ? DASH : t}</div>`,
         cls: 'spl stripe',
@@ -1125,13 +1129,24 @@ const DragWidgetsLib = (function (root: any) {
         mph: (a, b) => (b.mmps || 0) - (a.mmps || 0) || a.pos - b.pos,
         name: (a, b) => a.name.localeCompare(b.name)
       };
-      const rows = (by[o.order] ? [...q.rows].sort(by[o.order]) : q.rows).slice(0, n);
+      const all = by[o.order] ? [...q.rows].sort(by[o.order]) : q.rows,
+        keep = new Set(all.slice(0, n));
+      if (f.round.step === 'qualifying')
+        for (const r of all.slice(n)) {
+          if (!on.has(r.id)) continue;
+          const out = [...keep].reverse().find(k => !on.has(k.id)); // (the last place that is not on the strip itself)
+          if (out) {
+            keep.delete(out);
+            keep.add(r);
+          }
+        }
+      const rows = all.filter(r => keep.has(r));
       const row = (r: SF.DragQualRow) => {
         const l = f.laneIds.find(k => f.lane[k] && f.lane[k]!.entryId === r.id);
-        return `<tr class="${[r.bump && !by[o.order] ? 'bump' : '', r.inField ? '' : 'outf', on.has(r.id) && f.round.step === 'qualifying' ? 'now' : ''].join(' ')}"${l && f.round.step === 'qualifying' ? ` data-lane="${l}"` : ''}><td>${r.pos}</td><td class="qn">${esc(r.name)}</td>${o.rt ? `<td>${ok(r.rt) ? d.R(r.rt) : DASH}</td>` : ''}<td class="${r.pos === 1 && ok(r.et) ? 'pb' : ''}">${ok(r.et) ? d.T(r.et) : DASH}</td>${o.speed !== false ? `<td>${speedOf(d, r.mmps, 'mph')}</td>` : ''}</tr>`;
+        return `<tr class="${[r.bump && !by[o.order] ? 'bump' : '', r.inField ? '' : 'outf', on.has(r.id) && f.round.step === 'qualifying' ? 'now' : ''].join(' ')}"${l && f.round.step === 'qualifying' ? ` data-lane="${l}"` : ''}><td>${r.pos}</td><td class="qn">${esc(r.name)}</td>${o.rt ? `<td>${ok(r.rt) ? d.R(r.rt) : DASH}</td>` : ''}<td class="${r.pos === 1 && ok(r.et) ? 'pb' : ''}">${ok(r.et) ? d.T(r.et) : DASH}</td>${o.speed !== false ? `<td>${speedOf(d, r.mmps)}</td>` : ''}</tr>`;
       };
       return {
-        html: `<div class="wh">${d.showTitle ? esc(d.title) : ''}<span class="r">Session ${Math.max(1, Math.min(q.session || 1, q.sessions))} of ${q.sessions}</span></div><table class="rh qlt"><thead><tr><th></th><th class="qn">Racer</th>${o.rt ? '<th>RT</th>' : ''}<th>ET</th>${o.speed !== false ? '<th>MPH</th>' : ''}</tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`,
+        html: `<div class="wh">${d.showTitle ? esc(d.title) : ''}<span class="r">Session ${Math.max(1, Math.min(q.session || 1, q.sessions))} of ${q.sessions}</span></div><table class="rh qlt"><thead><tr><th></th><th class="qn">Racer</th>${o.rt ? '<th>RT</th>' : ''}<th>ET</th>${o.speed !== false ? `<th>${headOf(d)}</th>` : ''}</tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`,
         cls: 'qlw',
         fw: 24,
         fh: 4 + rows.length * 1.5
@@ -1144,7 +1159,7 @@ const DragWidgetsLib = (function (root: any) {
         rows = x.hist.slice(-n);
       const cell = (v: string, c = '') => `<td${c ? ` class="${c}"` : ''}>${v}</td>`;
       return {
-        html: `${d.head(o.racer !== false ? esc(x.name) : '', true)}<table class="rh"><thead><tr><th></th><th>RT</th>${o.s60 !== false ? '<th>60\u2032</th>' : ''}<th>ET</th>${o.speed !== false ? '<th>MPH</th>' : ''}</tr></thead><tbody>${rows.map(r => `<tr${r.now ? ' class="now"' : ''}>${cell(esc(r.label))}${cell(ok(r.rt) ? d.R(r.rt) : DASH, ok(r.rt) && r.rt < 0 ? 'neg' : '')}${o.s60 !== false ? cell(ok(r.splits.s60) ? d.T(r.splits.s60) : DASH) : ''}${cell(ok(r.et) ? d.T(r.et) : esc(r.foul || DASH), r.best ? 'pb' : '')}${o.speed !== false ? cell(speedOf(d, r.mmps, 'mph')) : ''}</tr>`).join('') || `<tr><td colspan="5">No passes yet</td></tr>`}</tbody></table>`,
+        html: `${d.head(o.racer !== false ? esc(x.name) : '', true)}<table class="rh"><thead><tr><th></th><th>RT</th>${o.s60 !== false ? '<th>60\u2032</th>' : ''}<th>ET</th>${o.speed !== false ? `<th>${headOf(d)}</th>` : ''}</tr></thead><tbody>${rows.map(r => `<tr${r.now ? ' class="now"' : ''}>${cell(esc(r.label))}${cell(ok(r.rt) ? d.R(r.rt) : DASH, ok(r.rt) && r.rt < 0 ? 'neg' : '')}${o.s60 !== false ? cell(ok(r.splits.s60) ? d.T(r.splits.s60) : DASH) : ''}${cell(ok(r.et) ? d.T(r.et) : esc(r.foul || DASH), r.best ? 'pb' : '')}${o.speed !== false ? cell(speedOf(d, r.mmps)) : ''}</tr>`).join('') || `<tr><td colspan="5">No passes yet</td></tr>`}</tbody></table>`,
         cls: 'hist stripe',
         lane: d.lane,
         fw: 18,
@@ -1162,16 +1177,17 @@ const DragWidgetsLib = (function (root: any) {
           : k === 's60'
             ? (r.splits.s60 ?? null)
             : k === 'mph'
-              ? r.mmps
-                ? U.speeds(r.mmps, f.strip.scale)!.realMph
-                : null
+              ? F.realSpeed(r.mmps, F.unitOf(f))
               : k === 'package'
                 ? ok(r.rt) && ok(r.et)
                   ? r.rt + r.et
                   : null
                 : r.et;
       const show = (v: number) => (k === 'mph' ? v.toFixed(2) : k === 'rt' ? d.R(v) : d.T(v));
-      const label = { et: etName(f), rt: 'Reaction time', s60: '60 ft time', mph: 'Speed (mph)', package: 'Package (RT + ET)' }[k] || '';
+      const label =
+        { et: etName(f), rt: 'Reaction time', s60: '60 ft time', mph: `Speed (${F.unitName(F.unitOf(f))})`, package: 'Package (RT + ET)' }[
+          k
+        ] || '';
       const lines = f.laneIds.map(l => ({ l, pts: (f.lane[l] ? f.lane[l]!.hist : []).slice(-n).map(r => ({ at: r.label, v: val(r) })) }));
       const all = lines.flatMap(x => x.pts.map(p => p.v)).filter(ok);
       const head = `<div class="wh">${d.showTitle ? esc(d.title) : ''}<span class="r">${label}</span></div>`;
@@ -1216,17 +1232,20 @@ const DragWidgetsLib = (function (root: any) {
           rows
             .map((r, i) => {
               const single = !r.lose,
+                nobody = !!r.noWinner && !single,
                 qual = /^Q/.test(r.tag) && !r.rerun; // (a qualifying pair has no winner: two racers each on their own time)
               const right = qual
                 ? ''
                 : r.rerun
                   ? '<span class="badge warn">Rerun</span>'
-                  : r.reason === 'faster' || !r.reason
-                    ? ok(r.movUs)
-                      ? `<span class="wsub fig">MOV ${d.T(r.movUs)}</span>`
-                      : ''
-                    : `<span class="badge ${r.reason === 'holeshot' ? 'best' : r.reason === 'bye' ? 'ghost' : 'bad'}">${esc(F.why(r.reason))}</span>`;
-              return `<div class="fd-r${i ? '' : ' new'}"><small>${esc(r.tag)}</small><span><b>${esc(r.win)}</b>${single ? '' : qual ? ` \u00b7 <b>${esc(r.lose)}</b>` : r.rerun ? ` and ${esc(r.lose)}` : ` beat ${esc(r.lose)}`}</span><span class="fig">${et(r.winEt)}${single ? '' : ` <i>${qual ? '\u00b7' : 'vs'}</i> ${et(r.loseEt)}`}</span><span class="fd-t">${right}</span></div>`;
+                  : nobody
+                    ? '<span class="badge bad">No winner</span>'
+                    : r.reason === 'faster' || !r.reason
+                      ? ok(r.movUs)
+                        ? `<span class="wsub fig">MOV ${d.T(r.movUs)}</span>`
+                        : ''
+                      : `<span class="badge ${r.reason === 'holeshot' ? 'best' : r.reason === 'bye' ? 'ghost' : 'bad'}">${esc(F.why(r.reason))}</span>`;
+              return `<div class="fd-r${i ? '' : ' new'}"><small>${esc(r.tag)}</small><span><b>${esc(r.win)}</b>${single ? '' : qual ? ` \u00b7 <b>${esc(r.lose)}</b>` : r.rerun || nobody ? ` and ${esc(r.lose)}` : ` beat ${esc(r.lose)}`}</span><span class="fig">${et(r.winEt)}${single ? '' : ` <i>${qual ? '\u00b7' : 'vs'}</i> ${et(r.loseEt)}`}</span><span class="fd-t">${right}</span></div>`;
             })
             .join('') || '<div class="fd-r"><span></span><span class="wsub">No runs yet</span></div>'
         }`,
@@ -1256,7 +1275,8 @@ const DragWidgetsLib = (function (root: any) {
     drlow(d) {
       const { f, o } = d,
         k = (o.show || 'lowRound') as keyof SF.DragFrame['marks'],
-        m = f.marks[k];
+        m = f.marks[k],
+        unit = F.unitName(F.unitOf(f));
       const label = m
         ? m.record && k !== 'record'
           ? 'New strip record'
@@ -1271,12 +1291,11 @@ const DragWidgetsLib = (function (root: any) {
             } as Record<string, string>
           )[k];
       const gold = k === 'record' || !!(m && m.record);
-      const sp = m && k === 'topSpeed' ? U.speeds(m.mmps, f.strip.scale) : null;
-      const val = !m ? DASH : k === 'topSpeed' ? speedOf(d, m.mmps, 'mph') : k === 'bestRt' ? d.R(m.us) : d.T(m.us);
+      const val = !m ? DASH : k === 'topSpeed' ? speedOf(d, m.mmps) : k === 'bestRt' ? d.R(m.us) : d.T(m.us);
       const sub = !m
         ? 'No pass yet'
-        : k === 'topSpeed' && sp
-          ? `mph \u00b7 scale ${Math.round(sp.scaleMph)} mph`
+        : k === 'topSpeed'
+          ? `${unit} \u00b7 scale ${speedOf(d, m.mmps, 'scale')} ${unit}`
           : [m.car, m.where].filter(Boolean).join(' \u00b7 ');
       const own = d.title !== 'Low ET' ? d.title : label;
       return {
@@ -1329,8 +1348,8 @@ const DragWidgetsLib = (function (root: any) {
       if (f.rules.handicap !== 'none') rows.push([f.rules.handicap === 'index' ? 'Index' : 'Dial-in', x => d.T(x.dialUs)]);
       rows.push(['Reaction', x => d.R(x.rt), 'start']);
       for (const r of F.splitRoles(f)) rows.push([r.label, x => d.T(x.splits[r.role]), r.role]);
-      rows.push([etName(f), x => d.T(x.et), 'finish'], ['MPH', x => speedOf(d, x.mmps, 'mph')]);
-      if (o.scale !== false) rows.push(['Scale mph', x => speedOf(d, x.mmps, 'scale')]);
+      rows.push([etName(f), x => d.T(x.et), 'finish'], [headOf(d), x => speedOf(d, x.mmps)]);
+      if (o.scale !== false) rows.push([headOf(d, 'scale'), x => speedOf(d, x.mmps, 'scale')]);
       if (o.package !== false) rows.push(['Package', x => d.T(x.package)]);
       const v = f.verdict;
       const val = (t: string) => (hide || t === '\u2013' ? DASH : t);

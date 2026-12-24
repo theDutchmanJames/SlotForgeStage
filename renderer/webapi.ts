@@ -44,7 +44,7 @@
   let pairError = '';
   let token = store('slt-token'),
     base = {};
-  const lists = { static: new Set<(data: unknown) => void>(), push: new Set<(data: unknown) => void>() },
+  const lists = { static: new Set<(data: unknown) => void>(), push: new Set<(data: unknown) => void>(), closed: new Set<() => void>() },
     no = () => Promise.reject(new Error('This device can only follow the race.'));
   let es: EventSource | null = null,
     everOpened = false,
@@ -73,7 +73,10 @@
       if (everOpened)
         getJson('/api/live')
           .then(g => {
-            if (!g || !g.stat) return;
+            if (!g || !g.stat) {
+              if (g) lists.closed.forEach(f => f()); // (the race was left while this device was away)
+              return;
+            }
             lists.static.forEach(f => f(g.stat));
             if (g.dyn) lists.push.forEach(f => f(g.dyn));
           })
@@ -108,6 +111,11 @@
       } catch {
         /* bad message */
       }
+    });
+    // the race computer left its race: there is no race to follow until the next 'static'
+    es.addEventListener('closed', () => {
+      lastEventAt = Date.now();
+      lists.closed.forEach(f => f());
     });
   };
   let lastEventAt = 0;
@@ -168,6 +176,11 @@
       lists.push.add(f);
       stream();
       return () => lists.push.delete(f);
+    },
+    onLiveClosed: (f: () => void) => {
+      lists.closed.add(f);
+      stream();
+      return () => lists.closed.delete(f);
     },
     liveLink: () => ({ ...link }),
     // (2.5.2) reconnect now: a tap on the Reconnecting pill, or a phone that wakes up or gets its wifi back (no waiting for the next try)

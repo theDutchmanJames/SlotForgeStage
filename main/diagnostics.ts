@@ -34,6 +34,35 @@ function cleanValue(v: unknown, depth: number): unknown {
   }
   return v;
 }
+// The plugins as pluginruntime.ts list() gives them (or a text, or an error, when they could not be read). What somebody typed in a text setting can be a
+// password whatever the setting is called, so every text value goes; numbers, ticks and choices from a list stay. The log is the plugin's own text: left out.
+function cleanPlugins(plugins: unknown) {
+  const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v); // any: a plugin's record, read by name
+  const one = (p: unknown) => {
+    if (!object(p)) return p;
+    const out = { ...p },
+      typed: string[] = [];
+    if (object(p.settings)) {
+      const fields = Array.isArray(p.manifest?.settings) ? p.manifest.settings : [];
+      out.settings = Object.fromEntries(
+        Object.entries<unknown>(p.settings).map(([id, v]) => {
+          const type = fields.find((f: { id?: unknown } | null) => f?.id === id)?.type;
+          if (v === '' || v === null || typeof v === 'number' || typeof v === 'boolean' || (type === 'select' && typeof v === 'string'))
+            return [id, v];
+          if (typeof v === 'string') typed.push(v);
+          return [id, '[left out]'];
+        })
+      );
+    }
+    if (Array.isArray(p.logs)) out.logs = `[${p.logs.length} lines left out]`;
+    // (a plugin may repeat a setting in its message: "Login with hunter2 failed")
+    for (const k of ['message', 'error'])
+      if (typeof out[k] === 'string') for (const v of typed) if (v.length > 2) out[k] = out[k].split(v).join('[left out]');
+    return out;
+  };
+  if (Array.isArray(plugins)) return plugins.map(one);
+  return object(plugins) && Array.isArray(plugins.plugins) ? { ...plugins, plugins: plugins.plugins.map(one) } : plugins;
+}
 // the user's own folder (it holds their Windows/macOS user name) becomes %USERPROFILE% / ~
 function redactPaths(text: string, home: string) {
   let s = String(text);
@@ -61,7 +90,7 @@ function report(info: SF.DiagnosticsInfo, home: string) {
     section('Storage', info.storage || {}),
     section('Timing hardware', info.timing || {}),
     section('Network sharing', info.network || {}),
-    section('Plugins', info.plugins || []),
+    section('Plugins', cleanPlugins(info.plugins || [])),
     section('Update check', info.update || {}),
     section('Settings (cleaned)', cleanSettings(info.settings)),
     section('Recent errors and warnings', (info.errors || []).length ? info.errors!.join('\n') : '(none)')

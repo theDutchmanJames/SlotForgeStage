@@ -279,6 +279,10 @@ html[data-theme='light'] .drs-t td.drs-best {
   place-items: center;
   background: var(--bg);
 }
+/* (speed) what the full screen covers is not painted. Dialogs are children of the body and stay */
+body.drs-full > :is(header, main, footer) {
+  visibility: hidden;
+}
 .drs-fullview .drs-b {
   width: min(100vw, calc(100vh * 16 / 9));
   padding: 0;

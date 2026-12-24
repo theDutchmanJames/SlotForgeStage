@@ -235,7 +235,7 @@ declare namespace Drag {
     | { cmd: 'tree'; start: number; schedule: Schedule; greens: Partial<Record<Lane, number>>; relay: boolean }
     | { cmd: 'treeAbort'; at: number }
     | { cmd: 'power'; lane: Lane; on: boolean; at: number }
-    | { cmd: 'win'; lane: Lane; at: number }
+    | { cmd: 'win'; lane: Lane | null; at: number } // (null: no winner any more, the light goes off)
     | { cmd: 'state'; state: string; at: number }
     | { cmd: 'foul'; lane: Lane; foul: string; at: number };
 }

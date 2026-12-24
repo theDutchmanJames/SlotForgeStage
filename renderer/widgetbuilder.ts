@@ -488,7 +488,8 @@ function renderWidgetBuilderEditor(box: any) {
     try {
       const token = U.hist.commit(),
         data = clone({ ...d, name: String(d.name).trim() }); // (the state that is written is the one the steps call saved)
-      if (wbEd.id) await api.update('customwidgets', wbEd.id, data);
+      if (wbEd.id)
+        await api.update('customwidgets', wbEd.id, { ...data, composition: null }); // (an update keeps what it is not given: the canvas of before would win)
       else {
         const row = await api.add('customwidgets', data);
         wbEd.id = row.id;
@@ -498,6 +499,8 @@ function renderWidgetBuilderEditor(box: any) {
       msg('Saved.'); // (a change made while it was being written is not saved yet)
       if (typeof wwAfterSave === 'function') await wwAfterSave({ ...data, id: wbEd.id }, wbEd.saved, msg); // (2.4.0: the layouts that use it)
       wbEd.saved = { ...data, id: wbEd.id };
+    } catch (x: unknown) {
+      msg('Could not save: ' + ((x as Error)?.message || x));
     } finally {
       saving = false;
     }

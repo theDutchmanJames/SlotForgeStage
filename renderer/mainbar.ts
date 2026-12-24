@@ -141,15 +141,13 @@ const MainBar = (() => {
     } else if (go === 'sensors') {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
+      state.hwSub = 'overview';
     } else {
       state.tab = 'settings';
       state.settingsSub =
         ({ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
-      if (go === 'hardware') {
-        const first = unusedTimingConnected(state.settings)[0];
-        if (first) state.hwSub = first;
-      }
+      if (go === 'hardware') state.hwSub = unusedTimingConnected(state.settings)[0] || 'overview';
     }
     render();
   }
@@ -419,7 +417,7 @@ const MainBar = (() => {
       if (low.length === raw.length)
         words.forEach(w => {
           for (let at = low.indexOf(w); at >= 0; at = low.indexOf(w, at + 1))
-            if (!at || !/[a-z0-9]/.test(low[at - 1])) for (let i = at; i < at + w.length; i++) hit[i] = true;
+            if (!at || !/[\p{L}\p{N}]/u.test(low[at - 1])) for (let i = at; i < at + w.length; i++) hit[i] = true;
         });
       let out = '',
         on = false;
@@ -527,7 +525,15 @@ const MainBar = (() => {
         Object.assign(state, patch);
         await render();
       };
-      const fresh = async () => ((await Promise.resolve(api.list(x.e)).catch(() => [])) || []).find(r => r.id === x.id) || x.rec;
+      // the whole record for its form. Never the short one of Find: saving that would empty the photos, the notes and the own fields.
+      const edit = async (e: SF.Entity) => {
+        const item = await Promise.resolve(api.getRecord!(e, x.id)).catch(() => null);
+        if (!item) {
+          await Dialog.alert(`${x.t || 'This item'} could not be read, so it was not opened. Nothing was changed.`);
+          return;
+        }
+        if (typeof openForm === 'function') openForm(e, item);
+      };
       if (x.kind === 'page') return to(x.go);
       if (x.kind === 'setting' && typeof settingsGo === 'function') {
         await to({ tab: 'settings' });
@@ -558,15 +564,11 @@ const MainBar = (() => {
       if (x.kind === 'track') return to({ tab: 'database', sub: 'tracks', focusStrip: x.id });
       if (['driver', 'car', 'team'].includes(x.kind)) {
         await to({ tab: 'database', sub: x.e });
-        const item = await fresh();
-        if (item && typeof openForm === 'function') openForm(x.e, item);
-        return;
+        return edit(x.e);
       }
       if (x.kind === 'setup') {
         await to({ tab: 'setup', setupSub: 'setups' });
-        const item = await fresh();
-        if (item && typeof openForm === 'function') openForm('racesetups', item);
-        return;
+        return edit('racesetups');
       }
       if (x.kind === 'system' || x.kind === 'custom') {
         DragSystems.reset();
@@ -729,7 +731,9 @@ const MainBar = (() => {
   const liveOnly = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('lv-window');
   document.addEventListener('keydown', ev => {
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k') {
-      if (liveOnly() || document.querySelector('dialog[open]') || (typeof state !== 'undefined' && state.tab === 'race')) return;
+      // (the Help drawer beside the page does not count; over a form it does, through that form)
+      if (liveOnly() || document.querySelector('dialog[open]:not(.hlp-drawer)') || (typeof state !== 'undefined' && state.tab === 'race'))
+        return;
       ev.preventDefault();
       Find.open();
     }

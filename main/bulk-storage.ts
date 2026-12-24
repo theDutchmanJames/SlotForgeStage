@@ -50,10 +50,15 @@ class JsonBulkStorage {
     // Include current settings, not a potentially older main-file copy. Never swallow failure.
     const fd = fs.openSync(file, 'wx');
     try {
-      for (const c of this.backupChunks()) for (const s of Database.slicesOf(c)) fs.writeSync(fd, s); // (audit 2026-11: in pieces)
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
+      try {
+        for (const c of this.backupChunks()) for (const s of Database.slicesOf(c)) Database.writeAll(fd, s); // (audit 2026-11: in pieces)
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch (x) {
+      fs.rmSync(file, { force: true }); // (a half copy must not look like a good one)
+      throw x;
     }
     return file;
   }

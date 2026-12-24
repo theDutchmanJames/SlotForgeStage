@@ -128,7 +128,9 @@ function openView(e: string, item: any) {
             state.sub = 'beamcheck';
             return drawSub();
           }
-          const fresh = (await api.list(e as SF.Entity)).find(x => x.id === item.id);
+          const fresh = api.getRecord
+            ? await api.getRecord(e as SF.Entity, item.id)
+            : (await api.list(e as SF.Entity)).find(x => x.id === item.id);
           openView(e, fresh || item);
         };
       })

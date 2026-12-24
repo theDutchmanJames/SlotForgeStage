@@ -5,6 +5,7 @@ import type { WorkingStore } from './sqlite-working.ts';
 const schema = require('./schema');
 const Catalogue = require('./sqlite-catalogue');
 const { stale } = require('./catalogue-read');
+const { withoutMedia } = require('./compatibility-read');
 const PAGE_ROWS = 64,
   PAGE_BYTES = 4 * 1024 * 1024,
   MAX_RECORD_BYTES = 64 * 1024 * 1024;
@@ -20,7 +21,7 @@ function page(store: WorkingStore, table: string, options: any = {}) {
   // any: untrusted IPC payload (a page request: its cursor and mode, checked here)
   entity(table);
   const { cursor = null, mode = 'full' } = options;
-  if (!['full', 'choices', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
+  if (!['full', 'light', 'choices', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
   if (
     cursor &&
     (cursor.entity !== table ||
@@ -65,7 +66,9 @@ function page(store: WorkingStore, table: string, options: any = {}) {
             }
           : mode === 'choices'
             ? { id: row.id, name: Catalogue.read(store, table, row.id, ['name']) || 'Untitled' }
-            : store.get(table, row.id, true)!.value;
+            : mode === 'light'
+              ? withoutMedia(store.get(table, row.id)!.value)
+              : store.get(table, row.id, true)!.value;
       const size = Buffer.byteLength(JSON.stringify(value)) + 1;
       if (size > MAX_RECORD_BYTES) throw Error('This item is too large for a compatibility list. Open it through a targeted view.');
       if (items.length && bytes + size > PAGE_BYTES) break;
