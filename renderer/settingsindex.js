@@ -19,6 +19,7 @@
     { t: 'Performance', k: 'page', s: 'performance' },
     { t: 'Updates and help', k: 'page', s: 'updates' },
     { t: 'SlotForge Stage board', k: 'page', s: 'hardware', hw: 'stage' },
+    { t: 'Lamp board', k: 'page', s: 'hardware', hw: 'lamps', w: 'second board win lights finish tree copy spectators' },
     { t: 'Virtual strip', k: 'page', s: 'hardware', hw: 'virtual' },
     { t: 'No hardware', k: 'page', s: 'hardware', hw: 'nohw' },
     { t: 'TrackMate DragPro', k: 'page', s: 'hardware', hw: 'dragpro' },
@@ -178,6 +179,7 @@
     trackmate: 'Trackmate Interface',
     stage: 'SlotForge Stage board',
     virtual: 'Virtual strip',
+    lamps: 'Lamp board',
     nohw: 'No hardware',
     plugin: 'Plugin interface'
   });

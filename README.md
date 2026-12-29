@@ -12,7 +12,7 @@ SlotForge Stage is a desktop app for slot car **drag racing**. It runs the Chris
 
 Use it for a few passes at home or a full club event, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the race follows your rules.
 
-> **Before you connect a strip:** version 0.10.1 is tested with simulated hardware. The timing board and the TrackMate units have not been tried on a real strip yet. Test your wiring, and above all the stop button and the lane power, before you race with it.
+> **Before you connect a strip:** version 0.11.0 is tested with simulated hardware. The timing board and the TrackMate units have not been tried on a real strip yet. Test your wiring, and above all the stop button and the lane power, before you race with it.
 
 [Download Stage](https://github.com/theDutchmanJames/SlotForgeStage/releases/latest) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
@@ -115,6 +115,7 @@ Choose what times the passes in **App Settings → Timing Hardware**.
 | TrackMate DragPro 2000, 3000 and 500 | The wired drag units: staging beams, their own tree and win lights, reaction time, splits, speed and ET. They do not switch lane power. Not yet tried on a real unit. |
 | TrackMate lap interface | As a finish timer: ET only. |
 | Timing plugin | A separately installed driver, for the finish beams. |
+| Lamp board *(optional, next to any of these)* | A second Arduino or ESP32 for lamps far from the timing board: win lights at the finish, or a second tree for the spectators. |
 | No hardware | The tree on the screen with two keys, times you type in, or a judge at the finish. |
 | Virtual strip | Two simulated cars, to try the app. |
 

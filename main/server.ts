@@ -65,6 +65,7 @@ const PRIVATE_KEYS = [
   'tmDevice',
   'tmDragDevice',
   'stageDevice',
+  'lampDevice',
   'abDevice',
   'mgDevice'
 ];

@@ -36,6 +36,7 @@ const RaceCheckLib = (function (root: any) {
         text: ctx.unused.join(' and ') + (ctx.unused.length > 1 ? ' are' : ' is') + ' connected but not in use',
         state: 'warn'
       });
+    if (ctx.lamps) out.push({ key: 'lamps', text: 'Lamp board · ' + ctx.lamps, state: 'warn' });
     if (ctx.backupFailed) out.push({ key: 'backup', text: 'The automatic backup failed', state: 'warn' });
     out.push({ key: 'net', text: ctx.netOn ? 'Shared on the network' : 'Not shared on the network', state: ctx.netOn ? 'on' : 'off' });
     out.push({
@@ -99,6 +100,14 @@ const RaceCheckLib = (function (root: any) {
         title: unused.text,
         sub: 'Only the timing hardware in use times the passes',
         fix: { go: 'hardware', label: 'Choose it' }
+      });
+    const lamps = chip('lamps');
+    if (lamps)
+      timing.push({
+        level: 'warn',
+        title: lamps.text,
+        sub: 'A race can run without it',
+        fix: { go: 'lamps', label: 'Open its page' }
       });
     // ---- sharing ----
     const sharing = [],

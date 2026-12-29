@@ -255,7 +255,7 @@ const DragSourcesLib = (function (root: any) {
   }
 
   // ---- the board over Web Serial ----
-  const board: any = { link: null, port: null, writer: null, reader: null, ka: null }; // any: the open port and its streams
+  const board: any = { link: null, port: null, writer: null, reader: null, ka: null, connecting: null, turn: 0 }; // any: the open port and its streams
   const boardLink = () => (board.link = board.link || K().createLink());
   // which of the ports is the board: the one device that is remembered (settings.stageDevice). Every port of the computer is in the list, so
   // nothing is guessed: not remembered, or two of the same kind (two CH340 boards), and the person is asked
@@ -268,23 +268,51 @@ const DragSourcesLib = (function (root: any) {
     });
     return mine.length === 1 ? mine[0] : null;
   }
+  // the same, next to a lamp board that may have the same USB numbers: that one is never taken (lampboard.ts)
+  const findPort = (ports: any[], dev: { vid?: number; pid?: number } | null | undefined, id: string): Promise<any> =>
+    // any: as above
+    root.LampBoard && settingsNow().lampDevice ? root.LampBoard.timingPort(ports, dev, id) : Promise.resolve(rememberedPort(ports, dev));
   const settingsNow = (): any => (typeof state !== 'undefined' && state && state.settings) || {}; // any: the settings, or none (a test)
-  async function boardConnect(force: boolean | 'choose' = false, given: any = null) {
+  // one attempt at a time: asking two boards which is which takes a few seconds (findPort), and a second one would find the port in use
+  function boardConnect(force: boolean | 'choose' = false, given: any = null, since = Date.now()): Promise<boolean> {
     // any: a Web Serial port that was found (hwdetect.ts)
-    const link = boardLink();
-    if (link.connected) return true;
+    if (boardLink().connected) return Promise.resolve(true);
+    const pending: Promise<boolean> | null = board.connecting;
+    if (pending && force !== 'choose')
+      return force || given ? pending.catch(() => false).then(on => on || boardConnect(force, given, since)) : pending;
+    const turn = ++board.turn;
+    const p: Promise<boolean> = boardOpen(force, given, since, () => board.turn === turn).finally(() => {
+      if (board.connecting === p) board.connecting = null;
+    });
+    board.connecting = p;
+    return p;
+  }
+  async function boardOpen(force: boolean | 'choose', given: any, since: number, mine: () => boolean) {
+    // any: as above
+    const link = boardLink(),
+      LB = root.LampBoard;
     const serial = typeof navigator !== 'undefined' ? (navigator as any).serial : null; // any: Web Serial (Electron)
     if (!serial) return false;
-    let port = given || (force === 'choose' ? null : rememberedPort(await serial.getPorts(), settingsNow().stageDevice));
+    let port = given || (force === 'choose' ? null : await findPort(await serial.getPorts(), settingsNow().stageDevice, 'stage'));
+    if (!mine()) return false;
     const asked = !port && !!force;
     if (asked)
       try {
-        port = await serial.requestPort();
+        port = await (LB ? LB.askPort(serial, since) : serial.requestPort());
       } catch (x) {
         if ((x as Error).name !== 'NotFoundError') throw x; // (NotFoundError: Cancel)
       }
     if (!port) return false;
+    if (LB) {
+      await LB.finder.idle();
+      if (LB.openPort() === port || LB.finder.kind(port) === 'lamps') throw new Error('that port is your lamp board');
+    }
+    if (!mine()) return false;
     await port.open({ baudRate: K().BAUD });
+    if (!mine()) {
+      await port.close();
+      return false;
+    }
     board.port = port;
     const info = port.getInfo ? port.getInfo() : {};
     if (asked && info.usbVendorId !== undefined && typeof api !== 'undefined' && api.setSettings)
@@ -335,6 +363,7 @@ const DragSourcesLib = (function (root: any) {
     return true;
   }
   async function boardClose() {
+    board.turn++;
     const link = boardLink(),
       { port, reader, writer } = board;
     clearInterval(board.ka);
@@ -634,6 +663,9 @@ const DragSourcesLib = (function (root: any) {
   registerAll();
   const lib = {
     rememberedPort,
+    findPort,
+    boardClose,
+    openPort: () => board.port,
     SOURCES,
     registerAll,
     boardLink,

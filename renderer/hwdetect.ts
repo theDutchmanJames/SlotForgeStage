@@ -71,6 +71,13 @@ const HwDetectLib = (function (root: any) {
       d = decide(c.settings || {}, info, c);
     const key = idOf(info);
     if (d.action === 'none' || !key) return d;
+    // (a lamp board with the same USB numbers: the boards themselves say which one times, and nothing is offered for the other)
+    if (same(c.settings && c.settings.lampDevice, info)) {
+      const mine = d.action === 'connect' && c.find ? await c.find(d.hw as string) : null;
+      if (!mine) return { action: 'none' };
+      await connect(d.hw as string, mine, info);
+      return d;
+    }
     if (d.action === 'connect') {
       // (ctx.faulted: the race lost exactly this device, and it is plugged in again)
       if (!c.faulted && !(await onlyOne(port!, key))) return { action: 'none' };

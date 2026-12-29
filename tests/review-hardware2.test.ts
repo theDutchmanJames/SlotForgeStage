@@ -47,6 +47,8 @@ g.Trackmate = require('../renderer/trackmate.js');
 g.Devices = require('../renderer/devices.js');
 g.DragSources = require('../renderer/dragsources.js');
 g.TrackmateDrag = require('../renderer/trackmatedrag.js');
+g.LampBoard = require('../renderer/lampboard.js');
+g.LampBoardUI = require('../renderer/lampboardui.js');
 const Desk = require('../renderer/timingdesk.js'),
   Beams = require('../renderer/strippage.js'),
   Detect = require('../renderer/hwdetect.js'),
@@ -615,6 +617,7 @@ function tmPage(settings: object, ports: object[] = []) {
     state: { settings: { timingHw: 'trackmate', ...settings } }
   });
   c.window = c;
+  c.DragSources = g.DragSources;
   for (const f of ['hardware.js', 'trackmate.js', 'trackmatesim.js', 'devices.js', 'hardwareui.js'])
     vm.runInContext(require('./source.cjs').code('renderer/' + f), c, { filename: f });
   c.Hardware.timingChosen = () => 'trackmate';

@@ -476,6 +476,18 @@ const Help = (() => {
             <li>A Nano or Uno has room for six beams per lane; its tree, win lights and relays go through three 74HC595 chips.</li></ul>`
         },
         {
+          id: 'lampboard',
+          title: 'The lamp board',
+          note: 'A second board for lamps far away',
+          body: `<ul><li>Optional: a second Arduino or ESP32 that only drives lamps. Use it for win lights at the finish, or for a second tree for the spectators, so no long lamp wires run along the strip.</li>
+            <li>It has the <b>same sketch</b> as the timing board. Its page is <b>App Settings › Timing Hardware › Lamp board</b>: connect it, choose the lamps, check the pins and put them on the board. A Nano has a pin for every lamp.</li>
+            <li>It works next to any timing hardware, and also without.</li>
+            <li>Its lamps go through the computer, so they come on a moment later than those of the timing board. Let the racers start on the tree of the timing board.</li>
+            <li>It times nothing, and it never switches lane power. A board with beams, buttons or relays on its pins is not used for lamps.</li>
+            <li>Two boards of the same type look the same to the computer. SlotForge Stage then asks each board what is on its pins, which takes a few seconds. When it still cannot tell, it connects nothing by itself and you choose the port.</li>
+            <li>When it drops out, the race goes on and the race window says so. It comes back by itself when you plug it in again.</li></ul>`
+        },
+        {
           id: 'buttons',
           title: 'Buttons at the strip',
           note: 'Stop, lane calls, next pair, swap lanes',

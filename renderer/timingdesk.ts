@@ -243,6 +243,7 @@ const TimingDeskLib = (function (root: any) {
     ['virtual', 'Virtual strip', 'parallel'],
     ['nohw', 'No hardware', 'clock'],
     ['plugin', 'Plugin', 'layers'],
+    ['lamps', 'Lamp board', 'lights'],
     ['forgotten', 'Forgotten devices', 'ban']
   ];
   const NOHW = ['treeonly', 'manual', 'judge'];
@@ -278,6 +279,7 @@ const TimingDeskLib = (function (root: any) {
   const standing = (id: string): [string, string] => {
     const now = chosen(),
       use = deskOf(now) === id;
+    if (id === 'lamps') return LampBoardUI.standing();
     if (id === 'forgotten') return ['off', `${(state.settings.hwIgnored || []).length} set aside`];
     if (id === 'nohw')
       return use ? ['on', `In use · ${Devices.get(now)!.name.replace(' (keys)', '')}`] : ['off', 'Tree only · typed · judge'];
@@ -778,7 +780,7 @@ const TimingDeskLib = (function (root: any) {
     const liveCard = () =>
       `<section class="drp-card"><header><h3>Live strip</h3>${G.badge('Listening', 'green')}<span class="drp-right"><button type="button" class="btn small" data-t-act="clear|x">Clear</button></span></header><div data-t-live>${liveHtml(strip)}</div><footer>Nothing is saved here. Between the beams: the time from one to the next on the last pass.</footer></section>`;
     const draw = () => {
-      if (sub !== 'forgotten' && sub !== 'plugin') hero.innerHTML = heroHtml(id, strip, rec);
+      if (sub !== 'forgotten' && sub !== 'plugin' && sub !== 'lamps') hero.innerHTML = heroHtml(id, strip, rec);
       if (sub === 'overview') body.innerHTML = `${Devices.get(id)!.caps.beams ? liveCard() : ''}${treeHtml(profile)}${cardsHtml()}`;
       else if (sub === 'stage') body.innerHTML = stageHtml(strip);
       else if (sub === 'dragpro') body.innerHTML = dragproHtml(profile);
@@ -795,12 +797,13 @@ const TimingDeskLib = (function (root: any) {
       hero.innerHTML = heroHtml(id, strip, rec);
       renderHardwareSettings(body);
     } else if (sub === 'plugin') renderPluginTimingSettings(body);
+    else if (sub === 'lamps') offs.push(LampBoardUI.mount(body));
     else if (sub === 'forgotten') {
       body.innerHTML = `<h3 class="drp-h2">Forgotten devices</h3><p class="drp-line" style="margin:6px 0 12px">USB devices you said are not timing hardware. SlotForge Stage does not ask about them again until you choose Ask again.</p>${forgottenHtml(state.settings.hwIgnored, (k: string) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`; // any: HwDetect has no nameOf (yet), read only when it is there
     } else draw();
 
     // the link of the source in use: the live strip, the pins that light, a wire that is looked for
-    const link = linkOf(sub === 'stage' ? 'stage' : chosen());
+    const link = sub === 'lamps' ? null : linkOf(sub === 'stage' ? 'stage' : chosen());
     let dirty = false;
     if (link) {
       offs.push(
@@ -856,7 +859,8 @@ const TimingDeskLib = (function (root: any) {
       );
     }
     // (the page of the DragPro looks at its own silence: above)
-    const sig = () => `${chosen()}|${Devices.ready(chosen())}|${TrackmateDrag.link.connected}|${silent('stage')}|${silent('trackmate')}`;
+    const sig = () =>
+      `${chosen()}|${Devices.ready(chosen())}|${TrackmateDrag.link.connected}|${silent('stage')}|${silent('trackmate')}|${LampBoardUI.standing()[1]}`;
     const was = sig();
     timer = setInterval(() => {
       if (box.isConnected === false || !box.querySelector('.drt')) {

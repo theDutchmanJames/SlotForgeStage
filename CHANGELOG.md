@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 — a second board for the lamps
+
+- **Lamp board:** a second Arduino or ESP32 that only drives lamps far from the timing board: win lights at the finish, a copy of the tree, or both. It has the same sketch, works next to any timing hardware and is optional. The race goes on without it when it drops out. Its page is under App Settings, Timing Hardware.
+- **Two boards of the same type** are told apart by what is on their pins, when one of them is the lamp board.
+
 ## 0.10.1 — the whole app reviewed
 
 Every part of the app was gone through, and what came out of it is fixed. The board sketch is now 1.2.1; a board with an older sketch keeps working.

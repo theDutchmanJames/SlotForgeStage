@@ -546,7 +546,13 @@ function startHwDetect() {
         chosen,
         open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
         racing: raceKept(),
-        faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
+        faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen, // (audit 2026-11)
+        find: async (id: string) =>
+          LampBoard.timingPort(
+            await navigator.serial!.getPorts(),
+            state.settings[(HwDetect.KEYS as Record<string, string>)[id]] as { vid?: number; pid?: number },
+            id
+          )
       };
     },
     connect: async (id: string, port: unknown) => {
@@ -1394,6 +1400,7 @@ function bootFailed(e?: Error) {
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
   if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
+  LampBoard.start(); // (the lamp board, when there is one)
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()
   .catch(bootFailed)

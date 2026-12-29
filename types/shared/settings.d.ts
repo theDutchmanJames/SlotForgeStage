@@ -23,6 +23,9 @@ declare namespace SF {
     dragConditions?: unknown;
     /** (SlotForge Stage) the board chosen in Timing Hardware and its pins, for when it is not connected (timingdesk.ts) */
     stageBoard?: { type?: string; layout?: unknown };
+    /** (SlotForge Stage) the lamp board: its type, which lamps it has and their pins (lampboardui.ts); lampDevice: its USB numbers, null when forgotten */
+    lampBoard?: { type?: string; fit?: string; layout?: unknown };
+    lampDevice?: { vid?: number; pid?: number; at?: string } | null;
     /** (SlotForge Stage) what the call button of a lane does before the tree: 'hold' the start (default), only 'show' who called, or 'off' */
     laneCall?: string;
     rules?: string;

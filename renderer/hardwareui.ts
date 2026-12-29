@@ -368,13 +368,8 @@ async function tmAutoConnect() {
     )
       return false; // (only the timing hardware in use connects by itself)
     const ports = await navigator.serial.getPorts();
-    const mine = ports.filter((p: any) => {
-      // any: a Web Serial port (not in the DOM types)
-      const i = p.getInfo ? p.getInfo() : {};
-      return i.usbVendorId === t.device.vid && i.usbProductId === t.device.pid;
-    });
-    if (mine.length !== 1) return false; // (two of the same kind: the person says which one, with Find the Trackmate)
-    const port = mine[0];
+    const port = await DragSources.findPort(ports, t.device, 'trackmate');
+    if (!port || hw.open) return false; // (two of the same kind: the person says which one, with Find the Trackmate)
     hw.kind = 'serial';
     hw.dev = port;
     hw.info = port.getInfo();

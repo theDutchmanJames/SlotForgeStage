@@ -122,6 +122,12 @@ D13 takes no output on an AVR (the bootloader blinks it after every reset). On a
 chain is on (`sr` ≥ 1) its four pins are taken. Every output is driven to its inactive level before it becomes an output, and the chain's outputs stay
 disabled (OE high, by its own pull-up resistor) until its first all-off image is latched, so no relay or lamp blips at power-up.
 
+## A second board for lamps only
+
+The same sketch, with only bulbs and win lights on its pins (`renderer/lampboard.ts`). The app sends it `B`, `W`, `TREE CLEAR`, the keep-alive and, on its page, `TEST` and
+the pins; never `TREE full|pro`, `P` or `LAUNCH`. A board with a beam, a button or a relay on its pins counts as a timing board. When both boards have the same USB numbers
+the app listens at a port until it hears a checked line (or the `HELLO` of sketch 1.0) and then asks for the `DUMP`.
+
 ## The app side
 
 The app sends nothing to an AVR board while it is silent after the port opens (its bootloader listens for about a second after the reset the port open

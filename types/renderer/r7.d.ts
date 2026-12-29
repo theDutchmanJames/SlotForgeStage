@@ -221,6 +221,8 @@ declare namespace SF {
     open?: boolean;
     racing?: boolean;
     faulted?: boolean;
+    /** the port of the remembered timing hardware, when a lamp board has the same USB numbers (lampboard.ts timingPort) */
+    find?: (hw: string) => Promise<unknown>;
   }
   /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect */
   interface HwDetectOffer extends HwOffer {

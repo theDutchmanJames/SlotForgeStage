@@ -495,22 +495,38 @@ const TrackmateDragLib = (function (root: any) {
     opening = false;
   const settingsNow = (): any => (typeof state !== 'undefined' && state && state.settings) || {}; // any: the settings, or none (a test)
   const confNow = () => conf(settingsNow().tmDrag);
-  async function connect(force: boolean | 'choose' = false, given: any = null): Promise<boolean> {
+  // (one attempt at a time; a press during one waits for it: asking a lamp board which port is which takes a few seconds)
+  let pending: Promise<boolean> | null = null;
+  function connect(force: boolean | 'choose' = false, given: any = null, since = Date.now()): Promise<boolean> {
     // any: a Web Serial port that was found
-    if (link.connected) return true;
+    if (link.connected) return Promise.resolve(true);
+    if (pending)
+      return force || given ? pending.catch(() => false).then(on => (on && force !== 'choose') || connect(force, given, since)) : pending;
+    const p: Promise<boolean> = openUnit(force, given, since).finally(() => (pending = null));
+    return (pending = p);
+  }
+  async function openUnit(force: boolean | 'choose', given: any, since: number): Promise<boolean> {
+    // any: as above
+    const LB = root.LampBoard;
     const serial = typeof navigator !== 'undefined' ? (navigator as any).serial : null; // any: Web Serial (Electron)
     if (!serial || opening) return false;
     opening = true;
     try {
-      let p = given || (force === 'choose' ? null : root.DragSources.rememberedPort(await serial.getPorts(), settingsNow().tmDragDevice));
+      let p =
+        given ||
+        (force === 'choose' ? null : await root.DragSources.findPort(await serial.getPorts(), settingsNow().tmDragDevice, 'dragpro'));
       const asked = !p && !!force;
       if (asked)
         try {
-          p = await serial.requestPort();
+          p = await (LB ? LB.askPort(serial, since) : serial.requestPort());
         } catch (x) {
           if ((x as Error).name !== 'NotFoundError') throw x; // (NotFoundError: Cancel)
         }
       if (!p) return false;
+      if (LB) {
+        await LB.finder.idle();
+        if (LB.openPort() === p || LB.finder.kind(p) === 'lamps') throw new Error('that port is your lamp board');
+      }
       const model = confNow().model;
       await p.open({ baudRate: MODELS[model].baud });
       try {
@@ -587,7 +603,7 @@ const TrackmateDragLib = (function (root: any) {
     bind: ctx => bind(link, ctx, confNow)
   };
   if (root.Devices && typeof root.Devices.register === 'function') root.Devices.register(def);
-  const lib = { MODELS, BEAMS, SPLITS, C, conf, wire, parser, createLink, bind, link, connect, close, def };
+  const lib = { MODELS, BEAMS, SPLITS, C, conf, wire, parser, createLink, bind, link, connect, close, def, openPort: () => port };
   root.TrackmateDrag = lib;
   if (typeof module !== 'undefined') module.exports = lib;
   return lib;

@@ -214,6 +214,8 @@ declare namespace SF {
     timing?: { name: string; ready: boolean; retired: string } | null;
     /** the names of the timing hardware that is connected but not in use */
     unused?: string[];
+    /** what is wrong with the lamp board ('' when it is ready, or when there is none) */
+    lamps?: string;
     backupFailed?: boolean;
     netOn?: boolean;
     drivers?: number;

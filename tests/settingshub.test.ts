@@ -73,7 +73,7 @@ test('the side list by task, and the old pages open where they are now', () => {
   assert(
     has(
       code('renderer/mainbar.js'),
-      "{ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' }[go] || 'overview'"
+      "{ hardware: 'hardware', lamps: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' }[go] || 'overview'"
     )
   );
   assert(has(code('renderer/generalpage.js'), 'function build(box, only) {'));

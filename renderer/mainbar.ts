@@ -83,6 +83,7 @@ const MainBar = (() => {
     const chips = RaceCheck.chips({
       ...(state.raceCheckChips || {}),
       timing: dev ? { name: dev.name, ready: Devices.ready(dev.id), retired: old } : null,
+      lamps: state.settings.lampDevice && !(LampBoard.link.connected && LampBoard.driver.ready()) ? LampBoardUI.standing()[1] : '',
       netOn: !!state.settings.netOn,
       backupFailed: homeBackupFailed,
       unused: unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as Record<string, string>)[id] || id)
@@ -145,8 +146,11 @@ const MainBar = (() => {
     } else {
       state.tab = 'settings';
       state.settingsSub =
-        ({ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
+        ({ hardware: 'hardware', lamps: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[
+          go
+        ] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
+      if (go === 'lamps') state.hwSub = 'lamps';
       if (go === 'hardware') state.hwSub = unusedTimingConnected(state.settings)[0] || 'overview';
     }
     render();

@@ -117,6 +117,7 @@ module.exports = [
   ['racecheck.test.js', 'node-test'],
   ['garage.test.js', 'node-test'],
   ['stagelink.test.js', 'node-test'],
+  ['lampboard.test.js', 'node-test'],
   ['stagesim.test.js', 'node-test'],
   ['audiobooth.test.js', 'node-test'],
   ['widgetworkshop.test.js', 'node-test'],

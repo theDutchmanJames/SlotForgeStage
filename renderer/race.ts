@@ -1752,6 +1752,7 @@ async function renderRace() {
     if (typeof PerfUI !== 'undefined') PerfUI.race = null;
     if (L.screen) L.screen.leave();
     clearInterval(ticker);
+    lamps.off();
     clearTimeout(L.timer);
     document.removeEventListener('keydown', key);
     document.removeEventListener('pointerdown', pointer, true);
@@ -1779,6 +1780,26 @@ async function renderRace() {
     afterChange();
   }
   bindSource();
+  // the lamp board, when there is one: a copy of the tree on the screen and the win lights (lampboard.ts)
+  const lamps = LampBoard.bindRace(
+    () => {
+      const run = ses.run;
+      if (!run) return null;
+      const s = run.snapshot(nowUs());
+      return {
+        L: s.lanes.L && s.lanes.L.bulbs,
+        R: s.lanes.R && s.lanes.R.bulbs,
+        win: L.lastJudged === run && L.lamp ? [L.lamp] : [],
+        tree: ['armed', 'tree', 'running'].includes(run.state)
+      };
+    },
+    gone => {
+      // (what happened to the timing is said first; the status light shows the lamp board as well)
+      if (L.linkFault || (ses.run && ['tree', 'running'].includes(ses.run.state))) return;
+      L.msg = gone ? 'The lamp board lost its connection. The race goes on without its lamps.' : 'The lamp board is connected again.';
+      paint();
+    }
+  );
   L.screen = DragScreen.create({
     el: part('screen')!,
     big: part('big')!,
